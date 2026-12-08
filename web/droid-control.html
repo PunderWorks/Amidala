@@ -242,7 +242,7 @@ function renderFavorites() {
 
   var h = '<div class="ctrl-section">';
   if (favs.length === 0) {
-    h += '<div class="empty-note">No favorites yet. Star commands in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+    h += '<div class="empty-note">No favorites yet. Star commands in <a href="/config/serial-strings">Commands</a>.</div>';
   } else {
     h += '<div class="cmd-grid">';
     favs.forEach(function(item) {
@@ -334,7 +334,7 @@ function renderSequences() {
   });
 
   if (visItems.length === 0 && sstr.length === 0) {
-    h += '<div class="empty-note">No serial commands configured. <a href="/config/serial-strings">Add some in Serial Commands.</a></div>';
+    h += '<div class="empty-note">No commands configured. <a href="/config/serial-strings">Add some in Commands.</a></div>';
   } else if (visItems.length === 0) {
     h += '<div class="empty-note">All commands are hidden or assigned to gadgets.</div>';
   } else {
@@ -421,9 +421,9 @@ function renderGadgets() {
     });
 
     if (i === 0 && g.type === 2) {
-      // Periscope (Uppity Spinner): show serial commands categorized as "Periscope"
+      // Periscope (Uppity Spinner): show commands categorized as "Periscope"
       if (catItems.length === 0) {
-        h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands yet. Create serial commands and set their category to <strong>Periscope</strong> in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+        h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands yet. Create commands and set their category to <strong>Periscope</strong> in <a href="/config/serial-strings">Commands</a>.</div>';
       } else {
         h += '<div class="cmd-grid">';
         catItems.sort(function(a, b) { return a.s.n.toLowerCase() < b.s.n.toLowerCase() ? -1 : 1; });
@@ -433,7 +433,7 @@ function renderGadgets() {
         h += '</div>';
       }
     } else if (slots.length === 0 && catItems.length === 0) {
-      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/gadgets">Configure</a> or set category in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/gadgets">Configure</a> or set category in <a href="/config/serial-strings">Commands</a>.</div>';
     } else {
       h += '<div class="cmd-grid">';
       slots.forEach(function(idx) {

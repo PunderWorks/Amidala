@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Serial Commands — AMIDALA</title>
+<title>Commands — AMIDALA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
@@ -52,7 +52,7 @@
 <body>
 <div class="page-header">
   <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">Serial Commands</span><span class="dot"></span></div>
+  <div class="page-title"><span class="dot"></span><span class="label">Commands</span><span class="dot"></span></div>
 </div>
 <div id="filter-bar" hidden>
   <input type="search" id="sstr-filter" placeholder="Filter commands…" oninput="render()">
@@ -116,7 +116,7 @@ function editRow(i, name, s, cat, fav, hid, util, id) {
     +'<div class="ss-idx">'+ob+'<br>'+idLabel+'</div>'
     +'<div class="ss-fields">'
     +'<input type="text" id="ed-name" value="'+esc(name)+'" placeholder="Name" autocomplete="off">'
-    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Serial string" class="mono" autocomplete="off">'
+    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off">'
     +'<input type="text" id="ed-cat" value="'+esc(cat)+'" placeholder="Category (optional)" list="cat-list" autocomplete="off">'
     +'<div class="ss-checkrow">'
     +'<label><input type="checkbox" id="ed-fav"'+(fav?' checked':'')+'>&#9733; Favorite</label>'
@@ -140,7 +140,7 @@ function render() {
 
   var h = '';
   if (_d.length === 0 && !_isNew) {
-    h += '<div id="empty">No serial commands yet.</div>';
+    h += '<div id="empty">No commands yet.</div>';
   } else {
     var anyVisible = false;
     _d.forEach(function(row, i) {

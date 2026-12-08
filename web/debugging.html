@@ -53,7 +53,7 @@ function load() {
     document.getElementById('cfg-area').innerHTML =
       '<div class="section-label">Debug Log Capture</div>' +
       buildRow({key: 'debugmode', label: 'Debug Mode', type: 'bool',
-                note: 'Writes everything the Serial Monitor sees to a capped file on the SD card. Turn off when you\'re done troubleshooting.'}, val);
+                note: 'Writes everything the Monitor sees to a capped file on the SD card. Turn off when you\'re done troubleshooting.'}, val);
   }).catch(function() {
     document.getElementById('cfg-area').innerHTML = '<div id="status">Failed to load</div>';
   });

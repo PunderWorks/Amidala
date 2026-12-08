@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Serial Monitor — AMIDALA</title>
+<title>Monitor — AMIDALA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
@@ -56,7 +56,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
 <body>
 <div class="page-header">
   <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">Serial Monitor</span><span class="dot"></span></div>
+  <div class="page-title"><span class="dot"></span><span class="label">Monitor</span><span class="dot"></span></div>
 </div>
 <main>
   <div class="toolbar">
@@ -76,7 +76,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
   </div>
   <div class="log" id="log"></div>
   <div class="send-bar">
-    <input id="cmd" type="text" placeholder="Serial command (e.g. :LD00)" autocomplete="off"
+    <input id="cmd" type="text" placeholder="Command (e.g. :LD00)" autocomplete="off"
            autocorrect="off" autocapitalize="none" spellcheck="false"
            inputmode="text" enterkeyhint="send"
            onkeydown="if(event.key==='Enter')sendCmd()">

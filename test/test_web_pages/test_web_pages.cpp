@@ -751,7 +751,7 @@ void test_gadgets_page_has_no_sequence_store_endpoint() {
 }
 
 void test_droid_control_periscope_uses_category_filter() {
-    // Periscope gadget tab shows serial commands categorized as "Periscope"
+    // Periscope gadget tab shows commands categorized as "Periscope"
     // via the existing isGadgetCat mechanism, not hardcoded button lists
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "isGadgetCat"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "catItems"));
@@ -781,12 +781,29 @@ void test_controllers_page_uses_config_endpoint() {
 }
 
 void test_controllers_page_groups_serial_cmds_by_category() {
-    // Serial commands are grouped by sstr_cats; optgroup labels are generated
+    // Commands are grouped by sstr_cats; optgroup labels are generated
     // dynamically so no hardcoded "Periscope" label exists in the static page.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "sstr_cats"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "sstr_user_cnt"));
-    // Uncategorised commands fall under "Serial Commands"
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Serial Commands"));
+    // Uncategorised commands fall under "Commands"
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "cat || 'Commands'"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "Serial Commands"));
+}
+
+void test_pages_use_transport_neutral_command_and_monitor_labels() {
+    // Commands and the Monitor aren't serial-only (CAN bus is coming), so
+    // no page should call them "Serial Commands" or "Serial Monitor".
+    const char *pages[] = {WEB_PAGE_HOME, WEB_PAGE_MONITOR, WEB_PAGE_SERIAL_STRINGS,
+                           WEB_PAGE_DROID_CONTROL, WEB_PAGE_GADGETS, WEB_PAGE_CONTROLLERS,
+                           WEB_PAGE_SAFETY, WEB_PAGE_DEBUGGING};
+    for (const char *page : pages) {
+        TEST_ASSERT_FALSE(contains(page, "Serial Commands"));
+        TEST_ASSERT_FALSE(contains(page, "Serial Monitor"));
+    }
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "<div class=\"name\">Commands</div>"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "<div class=\"name\">Monitor</div>"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "<title>Monitor"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "<title>Commands"));
 }
 
 void test_controllers_page_offers_each_motor_toggle() {
@@ -1317,6 +1334,7 @@ int main(int /*argc*/, char** /*argv*/) {
     // Controllers page
     RUN_TEST(test_controllers_page_uses_config_endpoint);
     RUN_TEST(test_controllers_page_groups_serial_cmds_by_category);
+    RUN_TEST(test_pages_use_transport_neutral_command_and_monitor_labels);
     RUN_TEST(test_controllers_page_offers_each_motor_toggle);
     RUN_TEST(test_controllers_page_has_bluetooth_gamepad_labels);
 

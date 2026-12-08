@@ -394,8 +394,8 @@ _config = parse_example_config(_EXAMPLE_CONFIG)
 _monitor = {
     "seq": 3,
     "lines": [
-        {"t": "Serial monitor initialized", "c": "info"},
-        {"t": f"Loaded {len(_config['sstr'])} serial commands from config", "c": "info"},
+        {"t": "Monitor initialized", "c": "info"},
+        {"t": f"Loaded {len(_config['sstr'])} commands from config", "c": "info"},
         {"t": "Dome driver ready @ RoboClaw 128", "c": "info"},
     ],
 }
