@@ -189,7 +189,7 @@ function actionOptions(sel) {
   order.forEach(function(cat) {
     var items = groups[cat];
     if (!items || !items.length) return;
-    var label = cat || 'Serial Commands';
+    var label = cat || 'Commands';
     h += '<optgroup label="' + label.replace(/"/g, '&quot;') + '">';
     items.forEach(function(item) { h += opt('5,' + item.id, item.name, sel); });
     h += '</optgroup>';

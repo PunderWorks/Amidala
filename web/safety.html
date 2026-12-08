@@ -67,7 +67,7 @@ function renderList(arr, listKey, containerId) {
   arr.forEach(function(cmd, i) {
     if (_edKey === listKey && _edIdx === i && !_isNew) {
       h += '<div class="sc-row">'
-        + '<input type="text" id="sc-input" value="'+esc(cmd)+'" placeholder="Serial command">'
+        + '<input type="text" id="sc-input" value="'+esc(cmd)+'" placeholder="Command">'
         + '<div class="sc-acts">'
         + '<button class="bs" onclick="saveEdit(\''+listKey+'\','+i+')" title="Save">&#10003;</button>'
         + '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>'
@@ -83,7 +83,7 @@ function renderList(arr, listKey, containerId) {
   });
   if (_isNew && _edKey === listKey) {
     h += '<div class="sc-row">'
-      + '<input type="text" id="sc-input" value="" placeholder="Serial command">'
+      + '<input type="text" id="sc-input" value="" placeholder="Command">'
       + '<div class="sc-acts">'
       + '<button class="bs" onclick="saveNew(\''+listKey+'\')" title="Save">&#10003;</button>'
       + '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>'
@@ -178,14 +178,14 @@ buildPage(SCHEMA, '/api/config', function() {
   main.insertAdjacentHTML('beforeend',
     '<div class="sc-section">'
     + '<div class="sc-heading">E-Stop Broadcast Commands</div>'
-    + '<div class="sc-desc">These serial commands are sent to the WCB when the emergency-stop button is pressed, '
+    + '<div class="sc-desc">These commands are sent to the WCB when the emergency-stop button is pressed, '
     + 'allowing every child device (servos, periscope, lights, etc.) to receive a stop signal. '
-    + 'Use the same serial string format as the Serial Commands page.</div>'
+    + 'Use the same format as the Commands page.</div>'
     + '<div id="estop-list"></div>'
     + '</div>'
     + '<div class="sc-section">'
     + '<div class="sc-heading">Resume Broadcast Commands</div>'
-    + '<div class="sc-desc">These serial commands are sent when the emergency-stop is lifted, '
+    + '<div class="sc-desc">These commands are sent when the emergency-stop is lifted, '
     + 'allowing child devices to reset and resume normal operation.</div>'
     + '<div id="resume-list"></div>'
     + '</div>'

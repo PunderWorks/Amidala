@@ -26,7 +26,7 @@
 - **Wi-Fi configuration UI** — browser-based interface for fully configuring your droid without needing to pull the SD card.
 - **WCB mesh networking** — join a [WCB](https://github.com/greghulette/WCBClient) ESP-NOW mesh to coordinate commands across multiple boards (e.g. a separate body controller) with no extra wiring.
 - **Native HCR support** — full Human Cyborg Relations vocalizer integration, whether the HCR is wired straight to the board or owned by a WCB running its native HCR mode (Audio page → Serial Configuration).
-- **Built in Serial Monitor** — full featured onboard native serial monitor to view traffic in real time, even across your WCB Mesh.
+- **Built in Monitor** — full featured onboard monitor to view traffic in real time, even across your WCB Mesh.
 - **Advanced Dome Drive** — Built-in support for auto dome drive with a Pololu encoder motor and hall sensor, or any other basic PWM dome drive.
 - **Flexible drive systems** — PWM, Sabertooth serial, or RoboteQ (PWM, serial, or hybrid)
 - **Native built-in safety features** — Web based e-stop, dome obstruction motor disconnect, auto motor disable on controller disconnect.
@@ -48,7 +48,7 @@ Amidala is natively designed to work with [Snips Controllers](https://github.com
   <img src="assets/amidala-web-ui.png" alt="Amidala" width="1000">
 </p>
 
-The Amidala web interface allows you total control over your droid's configuration. You can set up your controller configuration, which buttons trigger what, add serial commands, set defaults for audio, dome positioning, safety timeouts, emergency stop commands, configure Bluetooth, see digital pin statuses, use the serial monitor, configure your droid's gadgets, and even use the droid control page to trigger sequences, trigger emotes, and dome controls. See more in the wiki.
+The Amidala web interface allows you total control over your droid's configuration. You can set up your controller configuration, which buttons trigger what, add commands, set defaults for audio, dome positioning, safety timeouts, emergency stop commands, configure Bluetooth, see digital pin statuses, use the monitor, configure your droid's gadgets, and even use the droid control page to trigger sequences, trigger emotes, and dome controls. See more in the wiki.
 
 ## Availability and Pricing
 

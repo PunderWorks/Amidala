@@ -205,7 +205,7 @@ footer a:hover{opacity:1;}
     </a>
     <a class="card" href="/config/serial-strings">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10 l2.6 2 -2.6 2"/><line x1="12.5" y1="15" x2="16" y2="15"/></svg>
-      <div><div class="name">Serial Commands</div><div class="sub">Strings · macros</div></div>
+      <div><div class="name">Commands</div><div class="sub">Strings · macros</div></div>
     </a>
     <a class="card" href="/config/gadgets">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
@@ -225,7 +225,7 @@ footer a:hover{opacity:1;}
     </a>
     <a class="card" href="/monitor">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="2"/><line x1="6.5" y1="9" x2="12" y2="9"/><line x1="6.5" y1="12" x2="15" y2="12"/><line x1="6.5" y1="15" x2="10" y2="15"/></svg>
-      <div><div class="name">Serial Monitor</div><div class="sub">Live log</div></div>
+      <div><div class="name">Monitor</div><div class="sub">Live log</div></div>
     </a>
     <a class="card" href="/update">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><line x1="12" y1="9" x2="12" y2="3"/><path d="M9 6 l3 -3 3 3"/></svg>
@@ -6030,7 +6030,7 @@ static const char WEB_PAGE_SERIAL_STRINGS[] = R"html(<!DOCTYPE html>
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Serial Commands — AMIDALA</title>
+<title>Commands — AMIDALA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
@@ -6382,7 +6382,7 @@ footer a:hover { opacity: 1; }
 <body>
 <div class="page-header">
   <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">Serial Commands</span><span class="dot"></span></div>
+  <div class="page-title"><span class="dot"></span><span class="label">Commands</span><span class="dot"></span></div>
 </div>
 <div id="filter-bar" hidden>
   <input type="search" id="sstr-filter" placeholder="Filter commands…" oninput="render()">
@@ -6907,7 +6907,7 @@ function editRow(i, name, s, cat, fav, hid, util, id) {
     +'<div class="ss-idx">'+ob+'<br>'+idLabel+'</div>'
     +'<div class="ss-fields">'
     +'<input type="text" id="ed-name" value="'+esc(name)+'" placeholder="Name" autocomplete="off">'
-    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Serial string" class="mono" autocomplete="off">'
+    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off">'
     +'<input type="text" id="ed-cat" value="'+esc(cat)+'" placeholder="Category (optional)" list="cat-list" autocomplete="off">'
     +'<div class="ss-checkrow">'
     +'<label><input type="checkbox" id="ed-fav"'+(fav?' checked':'')+'>&#9733; Favorite</label>'
@@ -6931,7 +6931,7 @@ function render() {
 
   var h = '';
   if (_d.length === 0 && !_isNew) {
-    h += '<div id="empty">No serial commands yet.</div>';
+    h += '<div id="empty">No commands yet.</div>';
   } else {
     var anyVisible = false;
     _d.forEach(function(row, i) {
@@ -8104,7 +8104,7 @@ function render() {
   var sstr = _cfg.sstr || [];
   var h = '';
 
-  h += '<div class="info-banner">Commands assigned to a gadget appear in <a href="/droid-control#gadgets">Droid Control &rsaquo; Gadgets</a>. You can also set a command\'s category to a gadget name in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+  h += '<div class="info-banner">Commands assigned to a gadget appear in <a href="/droid-control#gadgets">Droid Control &rsaquo; Gadgets</a>. You can also set a command\'s category to a gadget name in <a href="/config/serial-strings">Commands</a>.</div>';
 
   GADGETS.forEach(function(g) {
     var cfg      = gCfg[g.id] || {type: 0, sstr: []};
@@ -8151,7 +8151,7 @@ function render() {
 
     } else if (g.serial && cfg.type > 0) {
       h += '<div class="sstr-section">';
-      h += '<div class="sstr-label">Serial Commands</div>';
+      h += '<div class="sstr-label">Commands</div>';
 
       if (assigned.length > 0) {
         h += '<div class="sstr-tags">';
@@ -8168,7 +8168,7 @@ function render() {
       }
 
       if (sstr.length === 0) {
-        h += '<div class="no-sstr">No serial commands configured. <a href="/config/serial-strings">Add some.</a></div>';
+        h += '<div class="no-sstr">No commands configured. <a href="/config/serial-strings">Add some.</a></div>';
       } else {
         h += '<div class="sstr-add-row">';
         h += '<select id="gadget-' + g.id + '-pick" class="gadget-sel">';
@@ -11959,7 +11959,7 @@ function actionOptions(sel) {
   order.forEach(function(cat) {
     var items = groups[cat];
     if (!items || !items.length) return;
-    var label = cat || 'Serial Commands';
+    var label = cat || 'Commands';
     h += '<optgroup label="' + label.replace(/"/g, '&quot;') + '">';
     items.forEach(function(item) { h += opt('5,' + item.id, item.name, sel); });
     h += '</optgroup>';
@@ -13463,7 +13463,7 @@ function renderFavorites() {
 
   var h = '<div class="ctrl-section">';
   if (favs.length === 0) {
-    h += '<div class="empty-note">No favorites yet. Star commands in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+    h += '<div class="empty-note">No favorites yet. Star commands in <a href="/config/serial-strings">Commands</a>.</div>';
   } else {
     h += '<div class="cmd-grid">';
     favs.forEach(function(item) {
@@ -13555,7 +13555,7 @@ function renderSequences() {
   });
 
   if (visItems.length === 0 && sstr.length === 0) {
-    h += '<div class="empty-note">No serial commands configured. <a href="/config/serial-strings">Add some in Serial Commands.</a></div>';
+    h += '<div class="empty-note">No commands configured. <a href="/config/serial-strings">Add some in Commands.</a></div>';
   } else if (visItems.length === 0) {
     h += '<div class="empty-note">All commands are hidden or assigned to gadgets.</div>';
   } else {
@@ -13642,9 +13642,9 @@ function renderGadgets() {
     });
 
     if (i === 0 && g.type === 2) {
-      // Periscope (Uppity Spinner): show serial commands categorized as "Periscope"
+      // Periscope (Uppity Spinner): show commands categorized as "Periscope"
       if (catItems.length === 0) {
-        h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands yet. Create serial commands and set their category to <strong>Periscope</strong> in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+        h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands yet. Create commands and set their category to <strong>Periscope</strong> in <a href="/config/serial-strings">Commands</a>.</div>';
       } else {
         h += '<div class="cmd-grid">';
         catItems.sort(function(a, b) { return a.s.n.toLowerCase() < b.s.n.toLowerCase() ? -1 : 1; });
@@ -13654,7 +13654,7 @@ function renderGadgets() {
         h += '</div>';
       }
     } else if (slots.length === 0 && catItems.length === 0) {
-      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/gadgets">Configure</a> or set category in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/gadgets">Configure</a> or set category in <a href="/config/serial-strings">Commands</a>.</div>';
     } else {
       h += '<div class="cmd-grid">';
       slots.forEach(function(idx) {
@@ -14533,7 +14533,7 @@ function renderList(arr, listKey, containerId) {
   arr.forEach(function(cmd, i) {
     if (_edKey === listKey && _edIdx === i && !_isNew) {
       h += '<div class="sc-row">'
-        + '<input type="text" id="sc-input" value="'+esc(cmd)+'" placeholder="Serial command">'
+        + '<input type="text" id="sc-input" value="'+esc(cmd)+'" placeholder="Command">'
         + '<div class="sc-acts">'
         + '<button class="bs" onclick="saveEdit(\''+listKey+'\','+i+')" title="Save">&#10003;</button>'
         + '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>'
@@ -14549,7 +14549,7 @@ function renderList(arr, listKey, containerId) {
   });
   if (_isNew && _edKey === listKey) {
     h += '<div class="sc-row">'
-      + '<input type="text" id="sc-input" value="" placeholder="Serial command">'
+      + '<input type="text" id="sc-input" value="" placeholder="Command">'
       + '<div class="sc-acts">'
       + '<button class="bs" onclick="saveNew(\''+listKey+'\')" title="Save">&#10003;</button>'
       + '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>'
@@ -14644,14 +14644,14 @@ buildPage(SCHEMA, '/api/config', function() {
   main.insertAdjacentHTML('beforeend',
     '<div class="sc-section">'
     + '<div class="sc-heading">E-Stop Broadcast Commands</div>'
-    + '<div class="sc-desc">These serial commands are sent to the WCB when the emergency-stop button is pressed, '
+    + '<div class="sc-desc">These commands are sent to the WCB when the emergency-stop button is pressed, '
     + 'allowing every child device (servos, periscope, lights, etc.) to receive a stop signal. '
-    + 'Use the same serial string format as the Serial Commands page.</div>'
+    + 'Use the same format as the Commands page.</div>'
     + '<div id="estop-list"></div>'
     + '</div>'
     + '<div class="sc-section">'
     + '<div class="sc-heading">Resume Broadcast Commands</div>'
-    + '<div class="sc-desc">These serial commands are sent when the emergency-stop is lifted, '
+    + '<div class="sc-desc">These commands are sent when the emergency-stop is lifted, '
     + 'allowing child devices to reset and resume normal operation.</div>'
     + '<div id="resume-list"></div>'
     + '</div>'
@@ -14696,7 +14696,7 @@ static const char WEB_PAGE_MONITOR[] = R"html(<!DOCTYPE html>
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Serial Monitor — AMIDALA</title>
+<title>Monitor — AMIDALA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
@@ -15052,7 +15052,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
 <body>
 <div class="page-header">
   <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">Serial Monitor</span><span class="dot"></span></div>
+  <div class="page-title"><span class="dot"></span><span class="label">Monitor</span><span class="dot"></span></div>
 </div>
 <main>
   <div class="toolbar">
@@ -15072,7 +15072,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
   </div>
   <div class="log" id="log"></div>
   <div class="send-bar">
-    <input id="cmd" type="text" placeholder="Serial command (e.g. :LD00)" autocomplete="off"
+    <input id="cmd" type="text" placeholder="Command (e.g. :LD00)" autocomplete="off"
            autocorrect="off" autocapitalize="none" spellcheck="false"
            inputmode="text" enterkeyhint="send"
            onkeydown="if(event.key==='Enter')sendCmd()">
@@ -18853,7 +18853,7 @@ function load() {
     document.getElementById('cfg-area').innerHTML =
       '<div class="section-label">Debug Log Capture</div>' +
       buildRow({key: 'debugmode', label: 'Debug Mode', type: 'bool',
-                note: 'Writes everything the Serial Monitor sees to a capped file on the SD card. Turn off when you\'re done troubleshooting.'}, val);
+                note: 'Writes everything the Monitor sees to a capped file on the SD card. Turn off when you\'re done troubleshooting.'}, val);
   }).catch(function() {
     document.getElementById('cfg-area').innerHTML = '<div id="status">Failed to load</div>';
   });

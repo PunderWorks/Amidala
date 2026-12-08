@@ -140,7 +140,7 @@ function render() {
   var sstr = _cfg.sstr || [];
   var h = '';
 
-  h += '<div class="info-banner">Commands assigned to a gadget appear in <a href="/droid-control#gadgets">Droid Control &rsaquo; Gadgets</a>. You can also set a command\'s category to a gadget name in <a href="/config/serial-strings">Serial Commands</a>.</div>';
+  h += '<div class="info-banner">Commands assigned to a gadget appear in <a href="/droid-control#gadgets">Droid Control &rsaquo; Gadgets</a>. You can also set a command\'s category to a gadget name in <a href="/config/serial-strings">Commands</a>.</div>';
 
   GADGETS.forEach(function(g) {
     var cfg      = gCfg[g.id] || {type: 0, sstr: []};
@@ -187,7 +187,7 @@ function render() {
 
     } else if (g.serial && cfg.type > 0) {
       h += '<div class="sstr-section">';
-      h += '<div class="sstr-label">Serial Commands</div>';
+      h += '<div class="sstr-label">Commands</div>';
 
       if (assigned.length > 0) {
         h += '<div class="sstr-tags">';
@@ -204,7 +204,7 @@ function render() {
       }
 
       if (sstr.length === 0) {
-        h += '<div class="no-sstr">No serial commands configured. <a href="/config/serial-strings">Add some.</a></div>';
+        h += '<div class="no-sstr">No commands configured. <a href="/config/serial-strings">Add some.</a></div>';
       } else {
         h += '<div class="sstr-add-row">';
         h += '<select id="gadget-' + g.id + '-pick" class="gadget-sel">';
