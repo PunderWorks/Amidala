@@ -24,6 +24,8 @@
 #include "debug_file_logger.h"
 #include "web_api.h"
 #include "controller.h"
+#include "power_api.h"
+#include "power_json.h"
 #include "drive_config.h"
 #include "bt_gamepad.h"
 #include <BLEDevice.h>
@@ -790,6 +792,9 @@ static void handleApiInfo() {
 #endif
 
     const bool snips = sCtrl->params.controllertype == CONTROLLER_TYPE_SNIPS;
+    const dps::PowerSystem &power = sCtrl->power();
+    const bool powerSeen = power.model().circuit(1)->everSeen || power.model().circuit(2)->everSeen;
+    const String powerAlert = dps::buildPowerAlertJson(dps::worstAlert(power.model(), power.policy(), millis()));
     sServer.send(200, "application/json",
         buildInfoJson(drive, dome, audio,
                       sCtrl->params.wifiSSID,
@@ -807,7 +812,8 @@ static void handleApiInfo() {
 #else
                       false, 0,
 #endif
-                      serial1Role, serial2Role, sCtrl->params.debugmode));
+                      serial1Role, serial2Role, sCtrl->params.debugmode,
+                      powerSeen, sCtrl->isPowerStopActive(), powerAlert.c_str()));
 }
 
 static void handleApiConfigGet() {
@@ -1419,6 +1425,34 @@ static void handleApiReboot() {
     ESP.restart();
 }
 
+// ---- DroidPowerSense boards (Power page) -------------------------------------
+
+static void handleApiPowerGet() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    dps::PowerLinksInfo links;
+#if AMIDALA_BOARD == AMIDALA_BOARD_V2
+    links.canAvailable = true;
+#endif
+    dps::PowerSystem &power = sCtrl->power();
+    sServer.send(200, "application/json",
+                 dps::buildPowerJson(power.model(), power.policy(), power.manager(), links, millis()));
+}
+
+static void handleApiPowerPost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    String circuit = sServer.arg("circuit");
+    String op = sServer.arg("op");
+    dps::PowerApiResult r = dps::handlePowerRequest(
+        sCtrl->power(), circuit.c_str(), op.c_str(), sServer.arg("preset").c_str(),
+        sServer.arg("capacity").c_str(), sServer.arg("name").c_str(), sServer.arg("value").c_str(),
+        millis());
+    if (r.status == 200 && op != "refresh") {
+        String log = "power circuit " + circuit + ": " + op;
+        monAppend(log.c_str(), 'i');
+    }
+    sServer.send(r.status, "text/plain", r.text);
+}
+
 static void handleApiDome() {
     if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
     String cmd = sServer.arg("cmd");
@@ -1725,6 +1759,7 @@ static void handleUpdatePage()          { sServer.send_P(200, "text/html", WEB_P
 static void handleDroidControl()        { sServer.send_P(200, "text/html", WEB_PAGE_DROID_CONTROL);   }
 static void handleConfigGadgets()       { sServer.send_P(200, "text/html", WEB_PAGE_GADGETS);         }
 static void handleSafety()             { sServer.send_P(200, "text/html", WEB_PAGE_SAFETY);           }
+static void handlePower()              { sServer.send_P(200, "text/html", WEB_PAGE_POWER);            }
 static void handleComingSoon()          { sServer.send_P(200, "text/html", WEB_PAGE_COMING_SOON);     }
 static void handleDiagnostics()         { sServer.send_P(200, "text/html", WEB_PAGE_DIAGNOSTICS);      }
 static void handleDebugging()           { sServer.send_P(200, "text/html", WEB_PAGE_DEBUGGING);        }
@@ -2126,6 +2161,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/config/gadgets",        HTTP_GET, handleConfigGadgets);
     sServer.on("/droid-control",        HTTP_GET, handleDroidControl);
     sServer.on("/safety",               HTTP_GET,  handleSafety);
+    sServer.on("/power",                HTTP_GET,  handlePower);
     sServer.on("/monitor",              HTTP_GET,  handleMonitor);
     sServer.on("/api/monitor",          HTTP_GET,  handleApiMonitorGet);
     sServer.on("/api/monitor",          HTTP_POST, handleApiMonitorPost);
@@ -2139,6 +2175,8 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/resume", HTTP_POST, handleApiResume);
     sServer.on("/api/reboot", HTTP_POST, handleApiReboot);
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
+    sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
+    sServer.on("/api/power",  HTTP_POST, handleApiPowerPost);
     sServer.on("/api/gadget-cmd", HTTP_POST, handleApiGadgetCmd);
     sServer.on("/api/serial",     HTTP_POST, handleApiSerial);
     sServer.on("/api/hcr",        HTTP_POST, handleApiHCR);

@@ -31,6 +31,7 @@ PAGES = [
     ("config/controllers.html",     "WEB_PAGE_CONTROLLERS"),
     ("droid-control.html",             "WEB_PAGE_DROID_CONTROL"),
     ("safety.html",                 "WEB_PAGE_SAFETY"),
+    ("power.html",                  "WEB_PAGE_POWER"),
     ("monitor.html",                "WEB_PAGE_MONITOR"),
     ("update.html",                 "WEB_PAGE_UPDATE"),
     ("config/coming-soon.html",     "WEB_PAGE_COMING_SOON"),
@@ -79,6 +80,48 @@ _DEBUG_BANNER_TAG = """<script>
 </script>
 """
 
+# DroidPowerSense power banner, injected into every page like the debug
+# badge above. Shows the most serious power alert from /api/info (low or
+# critical battery, a cutoff, a fault, an unconfigured or offline board) and
+# whether a power stop holds the motors, with a link to the Power page. Keeps
+# polling every 3 s only on droids where a board has been seen. The Power
+# page shows all of this itself, so it's skipped there.
+_POWER_BANNER_TAG = """<script>
+(function(){
+  if(location.pathname==='/power')return;
+  var timer=null;
+  function show(d){
+    var a=d.poweralert,b=document.getElementById('power-banner');
+    if(!a&&!d.powerstop){if(b)b.remove();return;}
+    if(!b){
+      b=document.createElement('a');
+      b.id='power-banner';
+      b.href='/power';
+      document.body.insertBefore(b,document.body.firstChild);
+    }
+    var danger=d.powerstop||(a&&a.level==='danger');
+    b.style.cssText='display:block;position:sticky;top:0;z-index:9998;margin:-24px -22px 16px;'
+      +'padding:.6rem 1rem;font:600 12px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;'
+      +'letter-spacing:.03em;text-decoration:none;color:#fff;'
+      +'background:'+(danger?'#a8323a':'#b7791f')+';box-shadow:0 2px 8px rgba(0,0,0,.25)';
+    var t=(a?a.text:'Power');
+    if(d.powerstop)t+=' \u2014 motors stopped until you resume';
+    b.textContent='\u26a1 '+t+'  \u203a Power';
+  }
+  function check(){
+    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        if(!d||!d.power_seen)return;
+        show(d);
+        if(!timer)timer=setInterval(check,3000);
+      }).catch(function(){});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
+  else check();
+})();
+</script>
+"""
+
 
 def run(project_dir: str) -> None:
     web_dir  = os.path.join(project_dir, "web")
@@ -102,7 +145,7 @@ def run(project_dir: str) -> None:
 
         html = _LINK_RE.sub(f"<style>\n{css}\n</style>\n", html)
         html = _SCRIPT_RE.sub(f"<script>\n{js}\n</script>\n", html)
-        html = html.replace("<head>\n", f"<head>\n{_CSP_TAG}{_DEBUG_BANNER_TAG}", 1)
+        html = html.replace("<head>\n", f"<head>\n{_CSP_TAG}{_DEBUG_BANNER_TAG}{_POWER_BANNER_TAG}", 1)
 
         if ')html"' in html:
             raise ValueError(f"{rel_path}: content contains ')html\"' which breaks the raw-string delimiter")

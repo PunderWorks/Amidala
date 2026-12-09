@@ -86,6 +86,38 @@ void test_all_motors_toggle_turns_both_off_from_a_mixed_state() {
     TEST_ASSERT_TRUE(lock.nextAllMotorsOff());
 }
 
+void test_power_stop_blocks_each_motor_separately() {
+    MotorLock lock;
+    TEST_ASSERT_FALSE(lock.powerStopActive());
+    lock.setPowerStopDrive(true);
+    TEST_ASSERT_TRUE(lock.powerStopActive());
+    TEST_ASSERT_TRUE(lock.powerStopDrive());
+    TEST_ASSERT_FALSE(lock.allowsDriveEnable());
+    TEST_ASSERT_TRUE(lock.allowsDomeEnable());
+    lock.setPowerStopDome(true);
+    TEST_ASSERT_TRUE(lock.powerStopDome());
+    TEST_ASSERT_FALSE(lock.allowsDomeEnable());
+    // A power stop isn't an e-stop or "motors off".
+    TEST_ASSERT_FALSE(lock.estopActive());
+    TEST_ASSERT_FALSE(lock.anyMotorsOff());
+    lock.clearPowerStop();
+    TEST_ASSERT_FALSE(lock.powerStopActive());
+    TEST_ASSERT_TRUE(lock.allowsDriveEnable());
+    TEST_ASSERT_TRUE(lock.allowsDomeEnable());
+}
+
+void test_clearing_power_stop_keeps_other_reasons() {
+    MotorLock lock;
+    lock.setPowerStopDrive(true);
+    lock.setPowerStopDome(true);
+    lock.setDomeMotorOff(true);
+    lock.clearPowerStop();
+    TEST_ASSERT_TRUE(lock.allowsDriveEnable());
+    TEST_ASSERT_FALSE(lock.allowsDomeEnable());
+    lock.setPowerStopDome(false);
+    TEST_ASSERT_FALSE(lock.powerStopDome());
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -97,5 +129,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_all_motors_toggle_turns_both_off_when_both_on);
     RUN_TEST(test_all_motors_toggle_turns_both_on_when_both_off);
     RUN_TEST(test_all_motors_toggle_turns_both_off_from_a_mixed_state);
+    RUN_TEST(test_power_stop_blocks_each_motor_separately);
+    RUN_TEST(test_clearing_power_stop_keeps_other_reasons);
     return UNITY_END();
 }

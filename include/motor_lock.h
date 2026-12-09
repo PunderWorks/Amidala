@@ -1,12 +1,16 @@
 // motor_lock.h
-// Whether the foot drive and the dome may be re-enabled. Three independent
+// Whether the foot drive and the dome may be re-enabled. Four independent
 // reasons keep them off:
 //   - an e-stop (web UI E-STOP, the OTA upload's automatic one, or a
 //     ButtonAction::kEstop button) -- blocks both;
 //   - the foot motors being switched off (ButtonAction::kDriveMotorsToggle,
 //     or ButtonAction::kMotorsToggle) -- blocks the drive only;
 //   - the dome motor being switched off (ButtonAction::kDomeMotorToggle, or
-//     ButtonAction::kMotorsToggle) -- blocks the dome only.
+//     ButtonAction::kMotorsToggle) -- blocks the dome only;
+//   - a power stop: a DroidPowerSense board reported critical low battery or
+//     a cutoff on a circuit that powers them (power_safety_policy.h) --
+//     blocks the drive, the dome, or both, as that circuit's setting says.
+//     Cleared by the same resume as an e-stop.
 // These gate AmidalaController::enableController()/enableDomeController(),
 // so nothing else that re-enables the motors -- a remote reconnecting, the
 // lag-based safety stop recovering, a gesture ending -- can bring them back
@@ -29,16 +33,25 @@ public:
   void setDriveMotorsOff(bool off) { fDriveOff = off; }
   void setDomeMotorOff(bool off) { fDomeOff = off; }
 
+  bool powerStopDrive() const { return fPowerDrive; }
+  bool powerStopDome() const { return fPowerDome; }
+  bool powerStopActive() const { return fPowerDrive || fPowerDome; }
+  void setPowerStopDrive(bool on) { fPowerDrive = on; }
+  void setPowerStopDome(bool on) { fPowerDome = on; }
+  void clearPowerStop() { fPowerDrive = fPowerDome = false; }
+
   // What the combined "Motors On/Off" toggle should set both to: back on
   // only when both are off, otherwise off. A mixed state (one already off)
   // goes all off, so pressing it never starts a motor you meant to stop.
   bool nextAllMotorsOff() const { return !(fDriveOff && fDomeOff); }
 
-  bool allowsDriveEnable() const { return !fEstop && !fDriveOff; }
-  bool allowsDomeEnable() const { return !fEstop && !fDomeOff; }
+  bool allowsDriveEnable() const { return !fEstop && !fDriveOff && !fPowerDrive; }
+  bool allowsDomeEnable() const { return !fEstop && !fDomeOff && !fPowerDome; }
 
 private:
   bool fEstop = false;
   bool fDriveOff = false;
   bool fDomeOff = false;
+  bool fPowerDrive = false;
+  bool fPowerDome = false;
 };

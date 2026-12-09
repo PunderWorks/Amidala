@@ -557,6 +557,15 @@ void test_full_config_json_hcrlink() {
     TEST_ASSERT_TRUE(contains(buildFullConfigJson(p).c_str(), "\"hcrlink\":1"));
 }
 
+void test_full_config_json_dps_powers() {
+    AmidalaParameters p = makeParams();
+    p.dps1powers = 9;
+    p.dps2powers = 6;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dps1powers\":9"));
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dps2powers\":6"));
+}
+
 void test_audio_page_has_hcr_serial_configuration_toggle() {
     // Only relevant to an HCR audio board -- the row must be gated on it.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'hcrlink'"));
@@ -772,6 +781,46 @@ void test_safety_page_has_schema_keys() {
 }
 
 // ---------------------------------------------------------------------------
+// Power page (DroidPowerSense boards)
+// ---------------------------------------------------------------------------
+
+void test_power_page_uses_power_endpoints() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "<title>Power"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "'/api/power'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "'/api/resume'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "href=\"/\""));
+    // The per-circuit "powers" settings save through the shared config API.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "'key=dps'+id+'powers&value='"));
+}
+
+void test_power_page_never_hard_codes_the_preset_catalog() {
+    // The board owns its battery presets; the page lists what it reports.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "c.presets.forEach"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER, "tool pack"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER, "6S LiPo"));
+}
+
+void test_power_page_cutoff_needs_confirmation() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "Confirm: cut off circuit"));
+}
+
+void test_power_page_warns_about_unconfigured_boards() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "no low-battery protection"));
+}
+
+void test_home_page_links_to_power() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/power\""));
+}
+
+void test_power_banner_on_every_page_but_power() {
+    // embed_web.py injects it everywhere; it skips itself on /power.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "power-banner"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SAFETY, "power-banner"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "if(location.pathname==='/power')return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "d.power_seen"));
+}
+
+// ---------------------------------------------------------------------------
 // Controllers page
 // ---------------------------------------------------------------------------
 
@@ -795,7 +844,7 @@ void test_pages_use_transport_neutral_command_and_monitor_labels() {
     // no page should call them "Serial Commands" or "Serial Monitor".
     const char *pages[] = {WEB_PAGE_HOME, WEB_PAGE_MONITOR, WEB_PAGE_SERIAL_STRINGS,
                            WEB_PAGE_DROID_CONTROL, WEB_PAGE_GADGETS, WEB_PAGE_CONTROLLERS,
-                           WEB_PAGE_SAFETY, WEB_PAGE_DEBUGGING};
+                           WEB_PAGE_SAFETY, WEB_PAGE_DEBUGGING, WEB_PAGE_POWER};
     for (const char *page : pages) {
         TEST_ASSERT_FALSE(contains(page, "Serial Commands"));
         TEST_ASSERT_FALSE(contains(page, "Serial Monitor"));
@@ -904,6 +953,23 @@ void test_controllers_page_shows_boot_and_current_drive_speed() {
 // ---------------------------------------------------------------------------
 // buildInfoJson — JSON content
 // ---------------------------------------------------------------------------
+
+void test_info_json_power_defaults() {
+    String json = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1");
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"debugmode\":false,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"power_seen\":false"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"powerstop\":false"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"poweralert\":null}"));
+}
+
+void test_info_json_power_alert() {
+    String json = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1", 0, 0, false, false,
+                                false, false, 0, nullptr, nullptr, false, true, true,
+                                "{\"level\":\"danger\"}");
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"power_seen\":true"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"powerstop\":true"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"poweralert\":{\"level\":\"danger\"}}"));
+}
 
 void test_info_json_contains_version_key() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
@@ -1047,7 +1113,7 @@ void test_no_embedded_page_mentions_gpio() {
         {"DROID_CONTROL", WEB_PAGE_DROID_CONTROL}, {"SAFETY", WEB_PAGE_SAFETY},
         {"MONITOR", WEB_PAGE_MONITOR}, {"UPDATE", WEB_PAGE_UPDATE},
         {"COMING_SOON", WEB_PAGE_COMING_SOON}, {"DIAGNOSTICS", WEB_PAGE_DIAGNOSTICS},
-        {"DEBUGGING", WEB_PAGE_DEBUGGING},
+        {"DEBUGGING", WEB_PAGE_DEBUGGING}, {"POWER", WEB_PAGE_POWER},
     };
     for (const Page &pg : pages) {
         TEST_ASSERT_FALSE_MESSAGE(contains(pg.html, "GPIO"), pg.name);
@@ -1358,6 +1424,15 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_wcbenable_false_by_default);
     RUN_TEST(test_full_config_json_wcb_identity_stored_correctly);
     RUN_TEST(test_full_config_json_hcrlink);
+    RUN_TEST(test_full_config_json_dps_powers);
+    RUN_TEST(test_info_json_power_defaults);
+    RUN_TEST(test_info_json_power_alert);
+    RUN_TEST(test_power_page_uses_power_endpoints);
+    RUN_TEST(test_power_page_never_hard_codes_the_preset_catalog);
+    RUN_TEST(test_power_page_cutoff_needs_confirmation);
+    RUN_TEST(test_power_page_warns_about_unconfigured_boards);
+    RUN_TEST(test_home_page_links_to_power);
+    RUN_TEST(test_power_banner_on_every_page_but_power);
     RUN_TEST(test_audio_page_has_hcr_serial_configuration_toggle);
     RUN_TEST(test_full_config_json_audio_keys);
     RUN_TEST(test_full_config_json_rc_radio_keys);

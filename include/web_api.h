@@ -41,7 +41,9 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              bool domeHomed = false, int domeDegrees = 0,
                              const char* serial1Role = nullptr,
                              const char* serial2Role = nullptr,
-                             bool debugMode = false) {
+                             bool debugMode = false,
+                             bool powerSeen = false, bool powerStop = false,
+                             const char* powerAlertJson = nullptr) {
     String driveVal = drive ? (String("\"") + drive + "\"") : String("null");
     String domeVal  = dome  ? (String("\"") + dome  + "\"") : String("null");
     String serial1Val = serial1Role ? (String("\"") + serial1Role + "\"") : String("null");
@@ -74,7 +76,14 @@ inline String buildInfoJson(const char* drive, const char* dome,
     // Polled by the shared debug-mode overlay banner (embed_web.py-injected
     // into every page) so it's visible everywhere, not just on pages that
     // otherwise fetch /api/config -- issue #199.
-    json += "\"debugmode\":" + String(debugMode ? "true" : "false");
+    json += "\"debugmode\":" + String(debugMode ? "true" : "false") + ",";
+    // DroidPowerSense boards, for the power banner on every page (also
+    // embed_web.py-injected): whether any board has ever been seen (pages
+    // keep polling only then), whether a power stop holds the motors, and
+    // the most serious alert (power_json.h's buildPowerAlertJson()) or null.
+    json += "\"power_seen\":" + String(powerSeen ? "true" : "false") + ",";
+    json += "\"powerstop\":" + String(powerStop ? "true" : "false") + ",";
+    json += "\"poweralert\":" + String(powerAlertJson ? powerAlertJson : "null");
     json += "}";
     return json;
 }
@@ -185,6 +194,8 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     // Audio
     json += "\"audiohw\":\""      + String(hw)                        + "\",";
     json += "\"hcrlink\":"        + String(p.hcrlink)                 + ",";
+    json += "\"dps1powers\":"     + String(p.dps1powers)              + ",";
+    json += "\"dps2powers\":"     + String(p.dps2powers)              + ",";
     json += "\"volumeChA\":"      + String(p.volumeChA)               + ",";
     json += "\"volumeChB\":"      + String(p.volumeChB)               + ",";
     json += "\"volumewheel\":"    + String(p.volumewheel)             + ",";
