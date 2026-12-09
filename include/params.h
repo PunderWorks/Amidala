@@ -334,6 +334,13 @@ struct AmidalaParameters {
   // ";H,RAW,<frame>" for a WCB (firmware 6.1.0+) that owns the HCR via
   // ?HCR,PORT. Applies live; still goes out per outboundserial (mesh or UART0).
   uint8_t hcrlink;
+  // dps1powers/dps2powers: what each DroidPowerSense power circuit feeds, as
+  // a dps::PowersBit mask (power_safety_policy.h): 1 Amidala itself, 2 foot
+  // motors, 4 dome motor, 8 other electronics. Decides which motors a low
+  // battery or cutoff on that circuit stops. Default 15 (everything), the
+  // safe choice for an unconfigured droid. Applies live.
+  uint8_t dps1powers;
+  uint8_t dps2powers;
   uint8_t startupem;   // Startup emote emotion (HAPPY=0..OVERLOAD=4)
   uint8_t startuplvl;  // Startup emote level (EMOTE_MODERATE=0, EMOTE_STRONG=1)
   uint8_t ackem;       // Ack emote emotion
@@ -620,6 +627,8 @@ struct AmidalaParameters {
       audiohw = AUDIO_HW_HCR;
 #endif
       hcrlink = 0;
+      dps1powers = 15;
+      dps2powers = 15;
       startupem = HAPPY;
       startuplvl = EMOTE_MODERATE;
       ackem = HAPPY;

@@ -185,6 +185,15 @@ outboundserial=0
 # out over whichever destination outboundserial selects.
 hcrlink=0
 
+# --- DroidPowerSense power circuits ---
+# What each power circuit feeds, as the sum of: 1 = Amidala itself,
+# 2 = foot motors, 4 = dome motor, 8 = other electronics. A low battery or
+# cutoff on a circuit stops the motors that follow from it: the drive for 1
+# or 2, the dome for 1 or 4 (Amidala losing power means losing control of
+# both). Default 15 (everything). Set on the Power page.
+dps1powers=15
+dps2powers=15
+
 # --- Gestures for Special Toggles ---
 # These set which stick gesture string toggles which mode (default values)
 rnd=3

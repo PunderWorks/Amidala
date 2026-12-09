@@ -1038,6 +1038,18 @@ void test_hcrlink_intparam_clamps_above_max_to_wcb_native() {
     TEST_ASSERT_EQUAL(1, p.hcrlink);
 }
 
+void test_dps_powers_intparam_parses_and_clamps() {
+    AmidalaParameters p;
+    memset(&p, 0, sizeof(p));
+    TEST_ASSERT_TRUE(intparam("dps1powers=9", "dps1powers=", p.dps1powers, 0, 15));
+    TEST_ASSERT_EQUAL(9, p.dps1powers);
+    TEST_ASSERT_TRUE(intparam("dps2powers=6", "dps2powers=", p.dps2powers, 0, 15));
+    TEST_ASSERT_EQUAL(6, p.dps2powers);
+    intparam("dps1powers=99", "dps1powers=", p.dps1powers, 0, 15);
+    TEST_ASSERT_EQUAL(15, p.dps1powers);
+    TEST_ASSERT_FALSE(intparam("dps2powers=6", "dps1powers=", p.dps1powers, 0, 15));
+}
+
 void test_hcrlink_defaults_to_serial() {
     AmidalaParameters p;
     memset(&p, 0, sizeof(p));
@@ -1290,6 +1302,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_hcrlink_intparam_parses_wcb_native);
     RUN_TEST(test_hcrlink_intparam_clamps_above_max_to_wcb_native);
     RUN_TEST(test_hcrlink_defaults_to_serial);
+    RUN_TEST(test_dps_powers_intparam_parses_and_clamps);
     RUN_TEST(test_wifichannel_intparam_parses);
     RUN_TEST(test_wifichannel_clamps_below_minimum);
     RUN_TEST(test_wifichannel_clamps_above_maximum);

@@ -128,6 +128,8 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"wcbid=",          String(params.wcbid)},
         {"outboundserial=", String(params.outboundserial)},
         {"hcrlink=",        String(params.hcrlink)},
+        {"dps1powers=",     String(params.dps1powers)},
+        {"dps2powers=",     String(params.dps2powers)},
         {"mutebutton=",     String(params.mutebutton)},
         {"b9=",             String(params.b9)},
         {"dbtimeout=",      String(params.dbtimeout)},

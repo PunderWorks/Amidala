@@ -89,6 +89,7 @@ private:
 #include "rdh_serial.h"
 #include "xbee_remote.h"
 #include "motor_lock.h"
+#include "power_system.h"
 #include "snips_downlink.h"
 #include "snips_remote.h"
 #include "xbee_at_session.h"
@@ -248,22 +249,34 @@ public:
       sendSerialString(params.EstopCmds[i].str);
   }
 
-  // Clears the e-stop, broadcasts the resumestr= commands, and re-enables
-  // the drive and dome, except whichever is also switched off.
+  // Clears the e-stop and any power stop (a DroidPowerSense low battery or
+  // cutoff, see power_safety_policy.h), broadcasts the resumestr= commands,
+  // and re-enables the drive and dome, except whichever is also switched off.
   void resume() {
     fMotorLock.setEstop(false);
+    fMotorLock.clearPowerStop();
+    fPower.resume();
     enableController();
     enableDomeController();
     for (uint8_t i = 0; i < params.resumeCmdCount; i++)
       sendSerialString(params.ResumeCmds[i].str);
   }
 
+  // A power stop counts as stopped too, so the same button resumes it.
   void toggleEstop() {
-    if (isEstopActive()) resume();
+    if (isEstopActive() || isPowerStopActive()) resume();
     else estop();
   }
 
   bool isEstopActive() const { return fMotorLock.estopActive(); }
+
+  // A DroidPowerSense board's low battery or cutoff stopped the drive or
+  // dome (see animatePower()). Cleared by resume().
+  bool isPowerStopActive() const { return fMotorLock.powerStopActive(); }
+
+  // DroidPowerSense boards: what's known about each power circuit. The
+  // links feed it; the web API reads it and starts operations through it.
+  dps::PowerSystem &power() { return fPower; }
 
   // Foot motors on/off (ButtonAction::kDriveMotorsToggle): stops and
   // disables the foot drive without an e-stop broadcast, and keeps it off
@@ -541,6 +554,11 @@ public:
   // Defined in src/controller.cpp — references servoDispatch global.
   void domeEmergencyStop();
 
+  // Applies the DroidPowerSense safety reactions (power_safety_policy.h):
+  // stops the drive, parks and stops the dome. Called every animate().
+  void animatePower();
+  dps::DomeParkStatus domeParkStatus() const;
+
   void setDigitalPin(int pin, bool state) {
     // pin is 1-based, indexing however many of the 11 pool pins currently
     // have role Dout (issue #133) -- 0-11, not a fixed 4. Out-of-range pins
@@ -614,6 +632,10 @@ private:
   AltHold fAltHold;
   uint32_t fLastMuteBtnUpTime = 0;
   MotorLock fMotorLock;
+  // ~4 KB (two circuits' catalogs, parameters and event logs), so it lives
+  // in PSRAM like params rather than in scarce internal SRAM -- see
+  // allocPowerInPSRAM() in src/controller.cpp.
+  dps::PowerSystem &fPower;
   // Last failsafe state reported for each Snips controller (right, left);
   // starts true, like XBeePocketRemote::failsafeNotice.
   bool fSnipsFailsafeNotice[2] = {true, true};

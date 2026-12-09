@@ -51,6 +51,14 @@ static AmidalaParameters& allocParamsInPSRAM() {
   return *new (mem) AmidalaParameters();
 }
 
+// The same for the DroidPowerSense state (dps::PowerSystem, ~4 KB): it would
+// otherwise add that much to internal SRAM, whose exhaustion has already
+// broken WiFi once. Its constructor initializes every field, so no memset.
+static dps::PowerSystem& allocPowerInPSRAM() {
+  void* mem = heap_caps_malloc(sizeof(dps::PowerSystem), MALLOC_CAP_SPIRAM);
+  return *new (mem) dps::PowerSystem();
+}
+
 AmidalaController::AmidalaController()
     : fConsole(),
       fHCR(&SERIAL, HCR_BAUD_RATE),
@@ -63,7 +71,8 @@ AmidalaController::AmidalaController()
 #ifdef RDH_SERIAL
       fAutoDome(RDH_SERIAL),
 #endif
-      fPPMDecoder(PPMIN_PIN, params.getRadioChannelCount()) {
+      fPPMDecoder(PPMIN_PIN, params.getRadioChannelCount()),
+      fPower(allocPowerInPSRAM()) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
   // declaration in controller.h and the "new" calls in setup() below. This
   // constructor runs at C++ global static-init time (AmidalaController is a
@@ -435,10 +444,52 @@ void AmidalaController::setup() {
   }
 }
 
+// Only a homed, calibrated RoboClaw dome that isn't obstructed (or being
+// calibrated) can drive to a heading; the others can only stop.
+dps::DomeParkStatus AmidalaController::domeParkStatus() const {
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+  DomeDriveRoboClaw::State s = fDomeDrive->getState();
+  bool canPark = fDomeDrive->isHomed() && fDomeDrive->isCalibrated() &&
+                 s != DomeDriveRoboClaw::kStateObstructed &&
+                 s != DomeDriveRoboClaw::kStateCalibrating &&
+                 fMotorLock.allowsDomeEnable();
+  return {canPark, s == DomeDriveRoboClaw::kStateGoToAngle};
+#else
+  return {false, false};
+#endif
+}
+
+void AmidalaController::animatePower() {
+  uint32_t now = millis();
+  dps::PolicyActions a = fPower.tick(now, params.dps1powers, params.dps2powers, domeParkStatus());
+  if (!a.any()) return;
+  const dps::PowerSafetyPolicy &policy = fPower.policy();
+  fConsole.print(F("POWER STOP: circuit "));
+  fConsole.print(policy.lastCircuit());
+  fConsole.println(policy.lastTrigger() == dps::PolicyTrigger::kCutoff ? F(" cutoff") : F(" battery critical"));
+  if (a.stopDrive) {
+    fMotorLock.setPowerStopDrive(true);
+    emergencyStop();
+    fConsole.println(F("POWER STOP: drive stopped"));
+  }
+  if (a.parkDome) {
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    fDomeDrive->goToAngle(0);
+#endif
+    fConsole.println(F("POWER STOP: parking dome"));
+  }
+  if (a.stopDome) {
+    fMotorLock.setPowerStopDome(true);
+    domeEmergencyStop();
+    fConsole.println(F("POWER STOP: dome stopped"));
+  }
+}
+
 void AmidalaController::animate() {
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   fDomeDrive->animate();
 #endif
+  animatePower();
   if (params.btcontrolleron) gBTGamepad.animate();
   fXBeeAT.checkTimeout(millis());
   fWCB.poll(params);

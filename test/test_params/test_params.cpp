@@ -109,6 +109,14 @@ void test_default_hcrlink_is_serial() {
     TEST_ASSERT_EQUAL(0, gDefaultParams.hcrlink);
 }
 
+void test_default_dps_powers_is_everything() {
+    // Unconfigured, a power circuit is assumed to feed everything, so a low
+    // battery or cutoff stops both motors.
+    gDefaultParams.init();
+    TEST_ASSERT_EQUAL(15, gDefaultParams.dps1powers);
+    TEST_ASSERT_EQUAL(15, gDefaultParams.dps2powers);
+}
+
 void test_default_wifichannel() {
     gDefaultParams.init();
     TEST_ASSERT_EQUAL(1, gDefaultParams.wifichannel);
@@ -658,6 +666,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_default_wcb_identity_zeroed);
     RUN_TEST(test_default_outboundserial_uart0);
     RUN_TEST(test_default_hcrlink_is_serial);
+    RUN_TEST(test_default_dps_powers_is_everything);
     RUN_TEST(test_default_wifichannel);
     RUN_TEST(test_default_mindelay);
     RUN_TEST(test_default_fst_in_valid_range);

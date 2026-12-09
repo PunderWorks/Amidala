@@ -207,6 +207,8 @@ def parse_example_config(path):
         "wcbid":         0,
         "outboundserial":0,
         "hcrlink":       0,
+        "dps1powers":    15,
+        "dps2powers":    15,
         "debugmode":     "n",
         # MAX_BUTTONS (issue #204): storage is always sized for Snips's 24
         # buttons (12 per controller, including the 4 stateful step
@@ -232,7 +234,8 @@ def parse_example_config(path):
                   "startupem", "startuplvl", "ackem", "acklvl",
                   "volumeChA", "volumeChB", "volumewheel", "altvolumewheel",
                   "snipsvolumestep", "snipsthrottlestep", "drivespeedpct",
-                  "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel"}
+                  "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
+                  "dps1powers", "dps2powers"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
@@ -475,6 +478,121 @@ _xbee_at_state = {
 }
 
 
+# Mock for /api/power (the Power page): two DroidPowerSense boards, matching
+# include/power_json.h's shape. Circuit 1 is configured on CAN, circuit 2 is
+# an unconfigured board on serial. Operations finish on the next poll. Preview
+# alerts with GET /dev/power?scenario=ok|warning|critical|overcurrent|offline.
+_DPS_PRESETS = [
+    {"id": 1, "cells": 5, "full_mv": 20500, "empty_mv": 16000, "chemistry": "Li-ion", "name": "18V/20V Max tool pack"},
+    {"id": 2, "cells": 6, "full_mv": 24600, "empty_mv": 19200, "chemistry": "Li-ion", "name": "FLEX 24V tool pack"},
+    {"id": 3, "cells": 6, "full_mv": 24600, "empty_mv": 19800, "chemistry": "LiPo", "name": "6S LiPo"},
+    {"id": 4, "cells": 7, "full_mv": 28700, "empty_mv": 22400, "chemistry": "Li-ion", "name": "7S Li-ion 24V"},
+    {"id": 5, "cells": 8, "full_mv": 27200, "empty_mv": 23200, "chemistry": "LiFePO4", "name": "8S LiFePO4 24V"},
+]
+_DPS_PARAMS = [
+    ("BATT_PRESET", False, 0, 0, 0, 5), ("BATT_CAPACITY_MAH", False, 0, 0, 0, 100000),
+    ("OC_LIMIT_A", True, 40, 40, 5, 60), ("LOWBATT_ACTION", False, 1, 1, 0, 1),
+    ("LOWBATT_COUNTDOWN_S", False, 30, 30, 5, 120), ("CAN_NODE_ID", False, 0, 0, 0, 125),
+    ("CAN_FAST_RATE_HZ", False, 20, 20, 0, 50), ("SERIAL_BAUD", False, 115200, 115200, 9600, 1000000),
+    ("SERIAL_RATE_HZ", False, 5, 5, 0, 50),
+]
+
+
+def _dps_circuit(cid, can_node, serial_slot, preset_id, soc, flags):
+    preset = next((p for p in _DPS_PRESETS if p["id"] == preset_id), None)
+    return {
+        "id": cid, "seen": True, "online": True, "can_node": can_node, "serial_slot": serial_slot,
+        "conflict": False, "age_ms": 200, "flags": flags, "reason": "none",
+        "vbat_mv": 19400 if preset_id else 24100, "vout_mv": 19350 if preset_id else 24050,
+        "ma": 6200 if cid == 2 else 1800, "soc": soc if preset_id else None,
+        "preset_id": preset_id, "preset_name": preset["name"] if preset else "",
+        "rest_mv": 19700 if preset_id else None, "capacity_mah": 5000 if preset_id else 0,
+        "used_mah": 1820 if preset_id else None, "r_mohm": 42, "temp_c": 37, "countdown_ms": None,
+        "powers": 15, "alert": None,
+        "events": [{"age_ms": 95000, "code": 1, "arg": 1, "name": "BOOT"}],
+        "catalog_complete": True, "presets": list(_DPS_PRESETS),
+        "params": [{"name": n, "real": r, "value": (preset_id if n == "BATT_PRESET" else v),
+                    "def": d, "min": lo, "max": hi} for (n, r, v, d, lo, hi) in _DPS_PARAMS],
+        "op": {"kind": "none", "state": "idle", "detail": ""},
+    }
+
+
+_dps = {
+    "powerstop": {"active": False, "trigger": "none", "circuit": 0, "drive_stopped": False, "dome": "running"},
+    "circuits": [_dps_circuit(1, 61, None, 1, 64, 0x0001), _dps_circuit(2, None, 1, 0, None, 0x0081)],
+}
+
+
+def _dps_alert(c):
+    f = c["flags"]
+    n = c["id"]
+    if not c["online"]:
+        return {"level": "warn", "circuit": n, "text": f"Circuit {n}: power board offline"}
+    if f & 4:
+        return {"level": "danger", "circuit": n, "text": f"Circuit {n}: LM5060 fault, load is off"}
+    if f & 2:
+        return {"level": "danger", "circuit": n, "text": f"Circuit {n}: load cut off ({c['reason']})"}
+    if f & 64:
+        s = (c["countdown_ms"] or 0) // 1000
+        return {"level": "danger", "circuit": n, "text": f"Circuit {n}: battery critical, cutoff in {s} s"}
+    if f & 128:
+        return {"level": "warn", "circuit": n, "text": f"Circuit {n}: no battery chosen, no low-battery protection"}
+    if f & 32:
+        return {"level": "warn", "circuit": n, "text": f"Circuit {n}: battery low"}
+    return None
+
+
+def _dps_snapshot():
+    for c in _dps["circuits"]:
+        c["powers"] = int(_config.get(f"dps{c['id']}powers", 15))
+        if c["countdown_ms"]:
+            c["countdown_ms"] = max(0, c["countdown_ms"] - 1000)
+        c["alert"] = _dps_alert(c)
+        op = c["op"]
+        if op["state"] == "running":
+            op["state"] = "done"
+    return _dps
+
+
+def _dps_worst_alert():
+    worst = None
+    for c in _dps["circuits"]:
+        a = _dps_alert(c)
+        if a and (worst is None or (a["level"] == "danger" and worst["level"] != "danger")):
+            worst = a
+    return worst
+
+
+def _dps_event(c, name, code, arg):
+    c["events"].insert(0, {"age_ms": 0, "code": code, "arg": arg, "name": name})
+    del c["events"][16:]
+
+
+def _dps_stop(trigger, cid):
+    _dps["powerstop"] = {"active": True, "trigger": trigger, "circuit": cid,
+                         "drive_stopped": True, "dome": "stopped" if trigger == "cutoff" else "parking"}
+
+
+def _dps_scenario(name):
+    c1, c2 = _dps["circuits"]
+    c1.update({"online": True, "flags": 0x0001, "reason": "none", "countdown_ms": None, "soc": 64})
+    c2.update({"online": True})
+    _dps["powerstop"] = {"active": False, "trigger": "none", "circuit": 0, "drive_stopped": False, "dome": "running"}
+    if name == "warning":
+        c1.update({"flags": 0x0021, "soc": 9})
+        _dps_event(c1, "LOW_BATT_WARNING", 3, 9)
+    elif name == "critical":
+        c1.update({"flags": 0x0061, "soc": 4, "countdown_ms": 30000})
+        _dps_event(c1, "LOW_BATT_CRITICAL", 4, 30)
+        _dps_stop("lowbatt", 1)
+    elif name == "overcurrent":
+        c1.update({"flags": 0x1002, "reason": "overcurrent"})
+        _dps_event(c1, "OVERCURRENT_CUTOFF", 2, 52)
+        _dps_stop("cutoff", 1)
+    elif name == "offline":
+        c2.update({"online": False, "age_ms": 12000})
+
+
 # Mirrors of include/xbee_link_key.h (the Snips controller's text link key).
 def _link_key_hex_from_text(text):
     text = text.rstrip(" ").upper()
@@ -518,7 +636,20 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/info":
             info = dict(_info)
             info["debugmode"] = _config.get("debugmode") == "y"
+            info["power_seen"] = True
+            info["powerstop"] = _dps["powerstop"]["active"]
+            info["poweralert"] = _dps_worst_alert()
             self._json(info)
+            return
+        if path == "/api/power":
+            snap = dict(_dps_snapshot())
+            snap["can_available"] = _BOARD["board_rev"].startswith("2")
+            self._json(snap)
+            return
+        if path == "/dev/power":
+            scenario = parse_qs(urlparse(self.path).query).get("scenario", ["ok"])[0]
+            _dps_scenario(scenario)
+            self._text(f"power scenario: {scenario}")
             return
         if path == "/api/logs":
             qs = parse_qs(urlparse(self.path).query)
@@ -653,8 +784,56 @@ class _Handler(SimpleHTTPRequestHandler):
             _monitor["seq"] += 1
             self._text("OK")
             return
+        if path == "/api/power":
+            cid = int(params.get("circuit", "0") or 0)
+            op = params.get("op", "")
+            c = next((x for x in _dps["circuits"] if x["id"] == cid), None)
+            if c is None:
+                self._text("bad circuit", 400)
+                return
+            if not c["online"]:
+                c["op"] = {"kind": op, "state": "failed", "detail": "board offline"}
+                self._text("board offline", 503)
+                return
+            if op == "refresh":
+                self._text("OK")
+                return
+            if op == "save":
+                pid = int(params.get("preset", "0"))
+                preset = next((p for p in _DPS_PRESETS if p["id"] == pid), None)
+                c["preset_id"] = pid
+                c["preset_name"] = preset["name"] if preset else ""
+                c["flags"] = (c["flags"] & ~0x80) | (0 if pid else 0x80)
+                c["soc"] = 71 if pid else None
+                if params.get("capacity", "") != "":
+                    c["capacity_mah"] = int(params["capacity"])
+                _dps_event(c, "PRESET_CHANGED", 11, pid)
+                c["op"] = {"kind": "save", "state": "running", "detail": "saved and confirmed"}
+            elif op == "setparam":
+                for p in c["params"]:
+                    if p["name"] == params.get("name"):
+                        p["value"] = float(params.get("value", "0"))
+                c["op"] = {"kind": "setparam", "state": "running", "detail": "saved"}
+            elif op == "cutoff":
+                c["flags"] = (c["flags"] & ~0xF001) | 0x3002
+                c["reason"] = "command"
+                _dps_event(c, "COMMAND_CUTOFF", 7, 0)
+                _dps_stop("cutoff", cid)
+                c["op"] = {"kind": "cutoff", "state": "running", "detail": "ok"}
+            elif op == "restore":
+                c["flags"] = (c["flags"] & ~0xF006) | 0x0001
+                _dps_event(c, "RESTORED", 10, 3)
+                c["reason"] = "none"
+                c["op"] = {"kind": "restore", "state": "running", "detail": "ok"}
+            else:
+                self._text("unknown op", 400)
+                return
+            self._text("OK")
+            return
         if path == "/api/resume":
             print("  RESUME")
+            _dps["powerstop"] = {"active": False, "trigger": "none", "circuit": 0,
+                                 "drive_stopped": False, "dome": "running"}
             _monitor["lines"].append({"t": "RESUME", "c": "info"})
             for cmd in _config.get("resume_cmds", []):
                 _monitor["lines"].append({"t": cmd, "c": "tx"})

@@ -109,12 +109,13 @@ Snips::DownlinkPacket SnipsRemote::buildDownlinkPacket() const {
     status.volumePercent =
         fDriver->fAudio.isMuted() ? 0 : fDriver->fAudio.getEffectiveVolume(wheel);
     status.throttlePercent = fDriver->currentDriveSpeedPct();
-    status.estop = fDriver->isEstopActive();
+    status.estop = fDriver->isEstopActive() || fDriver->isPowerStopActive();
     status.motorsDisabled = fDriver->areMotorsDisabled();
     status.muse = fDriver->fAudio.isMusing();
     status.autoDome = fDriver->isAutoDomeOn();
-    // No droid battery reading exists yet, so it goes out as unknown.
+    // The emptiest DroidPowerSense pack, or unknown (-1) with none.
     const uint32_t now = millis();
+    status.droidBatteryPercent = fDriver->power().model().lowestSocPct(now);
     status.sequenceId = fDriver->fSequences.id();
     status.sequenceName = fDriver->fSequences.nameAt(now);
   }

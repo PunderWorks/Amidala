@@ -357,6 +357,10 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.outboundserial == 1 ? F("WCB Mesh") : F("UART0"));
     fOutput->print(F("HCR Link: "));
     fOutput->println(params.hcrlink == 1 ? F("WCB Native") : F("Serial"));
+    fOutput->print(F("Power circuit 1 powers: "));
+    fOutput->println(params.dps1powers);
+    fOutput->print(F("Power circuit 2 powers: "));
+    fOutput->println(params.dps2powers);
     fOutput->print(F("WiFi AP: "));
     fOutput->println(params.wifion ? F("On") : F("Off"));
     fOutput->print(F("WiFi SSID: "));
@@ -1165,6 +1169,13 @@ bool AmidalaConfig::cfg_outboundserial(const char *cmd) {
 bool AmidalaConfig::cfg_hcrlink(const char *cmd) {
   return intparam(cmd, "hcrlink=", fController->params.hcrlink, 0, 1);
 }
+// Read live by AmidalaController::animatePower() every tick, so no setter.
+bool AmidalaConfig::cfg_dps1powers(const char *cmd) {
+  return intparam(cmd, "dps1powers=", fController->params.dps1powers, 0, 15);
+}
+bool AmidalaConfig::cfg_dps2powers(const char *cmd) {
+  return intparam(cmd, "dps2powers=", fController->params.dps2powers, 0, 15);
+}
 bool AmidalaConfig::cfg_wifion(const char *cmd) {
   return boolparam(cmd, "wifion=", fController->params.wifion);
 }
@@ -1570,6 +1581,8 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_wcbid,
     &AmidalaConfig::cfg_outboundserial,
     &AmidalaConfig::cfg_hcrlink,
+    &AmidalaConfig::cfg_dps1powers,
+    &AmidalaConfig::cfg_dps2powers,
     &AmidalaConfig::cfg_wifion,
     &AmidalaConfig::cfg_wifissid,
     &AmidalaConfig::cfg_wifipassword,
