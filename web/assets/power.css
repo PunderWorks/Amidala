@@ -46,6 +46,7 @@ main{max-width:980px;margin:0 auto}
 .ev.danger .n{color:var(--danger);font-weight:600}
 .ev.warn .n{color:#b7791f}
 .empty{font-size:.72rem;color:var(--muted);padding:.5rem 0}
+.hint{font-size:.64rem;color:var(--muted);line-height:1.5;padding:.35rem 0 0}
 .links{font-size:.68rem;color:var(--muted);line-height:1.6;padding:1rem 0 .2rem}
 .links a{color:var(--accent)}
 details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem}

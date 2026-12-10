@@ -835,6 +835,16 @@ void test_power_page_warns_about_unconfigured_boards() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "no low-battery protection"));
 }
 
+// Droid packs are sold in Ah: the page shows and takes capacity in Ah and
+// converts to the board's mAh, and explains leaving it at 0 when packs swap.
+void test_power_page_capacity_is_in_amp_hours() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Capacity (Ah)"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER_CIRCUIT, "Capacity (mAh)"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER_CIRCUIT, " mAh'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Math.round(v * 1000)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Leave it at 0 if you swap packs"));
+}
+
 // The shared power.js/power.css are inlined into both Power pages (the
 // firmware serves no separate asset files).
 void test_power_pages_inline_the_shared_script_and_styles() {
@@ -1519,6 +1529,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_power_page_never_hard_codes_the_preset_catalog);
     RUN_TEST(test_power_page_cutoff_needs_confirmation);
     RUN_TEST(test_power_page_warns_about_unconfigured_boards);
+    RUN_TEST(test_power_page_capacity_is_in_amp_hours);
     RUN_TEST(test_home_page_links_to_power);
     RUN_TEST(test_power_banner_on_every_page_but_power);
     RUN_TEST(test_audio_page_has_hcr_serial_configuration_toggle);
