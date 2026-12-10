@@ -99,6 +99,70 @@ def _valid_prefix(p):
     return not p or (len(p) <= 15 and all('!' <= c <= '~' and c not in ',"\\' for c in p))
 
 
+def _command_for(normal, alt, alt_held, alt_needs_normal):
+    """AnalogPercent::commandFor()."""
+    if alt_needs_normal and not normal:
+        return ""
+    return (alt or normal) if alt_held else normal
+
+
+def _clashing_command(n1, a1, n2, a2, alt_needs_normal):
+    """AnalogPercent::clashingCommand(): a command both would send at once, or None."""
+    for held in (False, True):
+        c1 = _command_for(n1, a1, held, alt_needs_normal)
+        if c1 and c1 == _command_for(n2, a2, held, alt_needs_normal):
+            return c1
+    return None
+
+
+_BIND_ONE_PER_SIDE = {1: "Drive accelerator", 2: "Dome speed", 7: "Dome flick"}
+
+
+def _binding_conflict(all_bindings, index, cand):
+    """SnipsBindings::conflictReason(): why cand can't sit in slot index, or None."""
+    if not cand["u"] or not cand["t"]:
+        return None
+    t = cand["t"]
+    for j, o in enumerate(all_bindings):
+        if j == index or not o["u"] or not o["t"]:
+            continue
+        side = "left" if o["s"] else "right"
+        if t == 3 and o["t"] == 3:
+            return "Dome position is already set on the %s controller" % side
+        if {t, o["t"]} == {3, 7}:
+            return "Dome position and Dome flick would fight over the dome"
+        if o["s"] == cand["s"] and t == o["t"] and t in _BIND_ONE_PER_SIDE:
+            return "The %s controller already has a %s" % (side, _BIND_ONE_PER_SIDE[t])
+        if t == 4 and o["t"] == 4 and cand["a"] == o["a"]:
+            return "Servo channel %d is already moved by another input" % cand["a"]
+        if t == 6 and o["t"] == 6:
+            c = _clashing_command(cand["p"], cand["ap"], o["p"], o["ap"], False)
+            if c:
+                return "Another input already sends %s" % c
+    return None
+
+
+def _shares_input(all_bindings, index):
+    """SnipsBindings::sharesInput()."""
+    b = all_bindings[index]
+    if not b["u"] or not b["t"]:
+        return False
+    return any(j != index and o["u"] and o["t"] and o["s"] == b["s"] and o["src"] == b["src"]
+               for j, o in enumerate(all_bindings))
+
+
+def _config_json():
+    """_config plus what buildFullConfigJson() computes: binding conflicts and
+    a command both BT triggers would send."""
+    out = dict(_config)
+    binds = _config["snips_bindings"]
+    out["snips_bindings"] = [dict(b, x=_binding_conflict(binds, i, b) or "", sh=1 if _shares_input(binds, i) else 0)
+                             for i, b in enumerate(binds)]
+    out["btpctclash"] = _clashing_command(_config["btl2pct"], _config["btl2altpct"],
+                                          _config["btr2pct"], _config["btr2altpct"], True) or ""
+    return out
+
+
 def _make_button():
     return {"p": {"t": 0}, "l": {"t": 0}, "a": {"t": 0}}
 
@@ -718,7 +782,7 @@ class _Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
 
         if path == "/api/config":
-            self._json(_config)
+            self._json(_config_json())
             return
         if path == "/api/info":
             info = dict(_info)
@@ -1302,6 +1366,14 @@ class _Handler(SimpleHTTPRequestHandler):
             if not _valid_prefix(value):
                 self._text("up to 15 characters, no spaces, commas, quotes or backslashes", 400)
                 return
+            # The two triggers mustn't send one command at once (wifi_ap.cpp).
+            mine, other = ("l2", "r2") if "l2" in key else ("r2", "l2")
+            normal = value if "alt" not in key else _config["bt%spct" % mine]
+            alt = value if "alt" in key else _config["bt%saltpct" % mine]
+            clash = _clashing_command(normal, alt, _config["bt%spct" % other], _config["bt%saltpct" % other], True)
+            if clash:
+                self._text("The other trigger already sends " + clash, 409)
+                return
             _config[key] = value
             self._text("OK")
             return
@@ -1428,6 +1500,10 @@ class _Handler(SimpleHTTPRequestHandler):
                 parsed = _parse_binding(value) if value else _unused_binding()
                 if parsed is None:
                     self._text("invalid binding", 400)
+                    return
+                reason = _binding_conflict(_config["snips_bindings"], idx, parsed)
+                if reason:
+                    self._text(reason, 409)
                     return
                 _config["snips_bindings"][idx] = parsed
         # sstr_util — replace full utility list; value: "1,4"

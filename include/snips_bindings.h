@@ -207,6 +207,66 @@ inline int formatBinding(const Binding &b, char *buf, size_t size) {
                   alt ? "," : "", b.altPrefix);
 }
 
+// ---- conflicts ------------------------------------------------------------------
+// Bindings that would fight over the same output are refused by the web API
+// (and flagged if config.txt already has them): one Dome position on the
+// droid, and not alongside a Dome flick; one Dome flick, Drive accelerator
+// and Dome speed per controller; one Servo binding per channel; and no two
+// Send percent bindings sending the same command at the same moment.
+
+inline const char *sideName(uint8_t side) { return side ? "left" : "right"; }
+
+// Why `cand`, in slot `index`, can't sit beside the other bindings: writes
+// the reason into `buf` and returns true, or returns false.
+inline bool conflictReason(const Binding *all, int index, const Binding &cand, char *buf, size_t size) {
+  if (!cand.used || cand.target == Target::kNone) return false;
+  for (int j = 0; j < kMaxBindings; j++) {
+    const Binding &o = all[j];
+    if (j == index || !o.used || o.target == Target::kNone) continue;
+    bool sameSide = o.side == cand.side;
+    Target t = cand.target;
+    if (t == Target::kDomePosition && o.target == Target::kDomePosition) {
+      snprintf(buf, size, "Dome position is already set on the %s controller", sideName(o.side));
+      return true;
+    }
+    if ((t == Target::kDomePosition && o.target == Target::kDomeFlick) ||
+        (t == Target::kDomeFlick && o.target == Target::kDomePosition)) {
+      snprintf(buf, size, "Dome position and Dome flick would fight over the dome");
+      return true;
+    }
+    if (sameSide && t == o.target &&
+        (t == Target::kDomeFlick || t == Target::kDriveAccel || t == Target::kDomeSpeed)) {
+      snprintf(buf, size, "The %s controller already has a %s", sideName(o.side),
+               t == Target::kDomeFlick ? "Dome flick" : t == Target::kDriveAccel ? "Drive accelerator" : "Dome speed");
+      return true;
+    }
+    if (t == Target::kServo && o.target == Target::kServo && cand.arg == o.arg) {
+      snprintf(buf, size, "Servo channel %u is already moved by another input", (unsigned)cand.arg);
+      return true;
+    }
+    if (t == Target::kPercent && o.target == Target::kPercent) {
+      const char *c = AnalogPercent::clashingCommand(cand.prefix, cand.altPrefix, o.prefix, o.altPrefix, false);
+      if (c) {
+        snprintf(buf, size, "Another input already sends %s", c);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Another binding reads the same input (controller and source): allowed --
+// pulling a trigger can both open panels and press a button -- but shown.
+inline bool sharesInput(const Binding *all, int index) {
+  const Binding &b = all[index];
+  if (!b.used || b.target == Target::kNone) return false;
+  for (int j = 0; j < kMaxBindings; j++) {
+    const Binding &o = all[j];
+    if (j != index && o.used && o.target != Target::kNone && o.side == b.side && o.source == b.source) return true;
+  }
+  return false;
+}
+
 // ---- evaluation ---------------------------------------------------------------
 
 struct ServoMove {

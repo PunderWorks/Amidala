@@ -11886,6 +11886,7 @@ footer a:hover { opacity: 1; }
 .bind-row input[type=number]{width:4.2rem}
 .bind-row input[type=text]{width:7.5rem;font-family:var(--mono,monospace)}
 .card-note{font-size:.65rem;color:var(--muted);margin:.3rem 0;flex-basis:100%}
+.card-note.bind-warn{color:var(--danger)}
 .bind-row label{font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:.25rem}
 .capture-status{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.7rem 0;gap:.6rem;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--text)}
 .capture-status .cap-seq{font-family:ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.12em;min-width:1.5rem}
@@ -12486,6 +12487,7 @@ function renderBtTriggerCard(n) {
     h += '<input type="text" name="btn-' + n + '-altprefix" class="act-sel" maxlength="15" placeholder="same as Command" value="' +
          escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
   }
+  if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
   h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves, ' +
        'e.g. <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
        'Letting go, or the gamepad dropping out, sends 0.' +
@@ -12667,7 +12669,12 @@ function apiPost(key, value, cb) {
         if (cb) cb();
       });
     } else {
-      showToast('Save failed', true);
+      // A refused setting (e.g. 409, it clashes with another) says why; put
+      // the control back to what's saved.
+      r.text().then(function(t) {
+        showToast(r.status === 409 && t ? t : 'Save failed', true);
+        render();
+      });
     }
   }).catch(function() { showToast('Network error', true); });
 }
@@ -12882,7 +12889,8 @@ function addBinding() {
   var list = bindings();
   for (var i = 0; i < list.length; i++) {
     if (!list[i].u) {
-      saveBinding(i, {s: 0, src: 0, t: 1, a: 0, min: 0, max: 100, inv: 0});
+      // No target yet: one picked by default could clash with another row.
+      saveBinding(i, {s: 0, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0});
       return;
     }
   }
@@ -12943,6 +12951,9 @@ function renderAnalogInputs() {
     if (t === BIND_TARGET_BUTTON) h += '<div class="card-note">Its Press, Long Press and Alt actions are on the Buttons tab, as Analog ' + (i + 1) + '.</div>';
     if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
     if (t === BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
+    // Saved before the checks existed, or both sides changed since.
+    if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
+    if (Number(b.sh) && !b.x) h += '<div class="card-note">This input also drives another row: both happen together.</div>';
     h += '</div>';
   });
   if (!any) h += '<div class="empty-note">No analog inputs bound.</div>';
