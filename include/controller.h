@@ -345,6 +345,10 @@ public:
   void snipsSideDisconnected(uint8_t side);
   // Before binding `index` changes: closes what a percent binding opened.
   void snipsBindingChanging(int index);
+  // A coasting dome flick (dome_flick.h) drives the dome stick while the
+  // left Snips stick is centred; every loop, before the stick's tick.
+  void applyDomeFlick();
+  bool fFlickDriving = false;
   // Sends kPercent bindings' rate-limited values; every loop.
   void tickSnipsBindings();
   // Back to the unscaled speed cap and dome speed, e.g. after switching

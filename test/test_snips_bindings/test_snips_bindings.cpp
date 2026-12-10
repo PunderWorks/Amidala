@@ -94,7 +94,7 @@ void test_parse_rejects_bad_lines() {
     TEST_ASSERT_FALSE(parseBinding("0,0,1,0,0,100", &b));      // short
     TEST_ASSERT_FALSE(parseBinding("2,0,1,0,0,100,0", &b));    // side
     TEST_ASSERT_FALSE(parseBinding("0,6,1,0,0,100,0", &b));    // source
-    TEST_ASSERT_FALSE(parseBinding("0,0,7,0,0,100,0", &b));    // target
+    TEST_ASSERT_FALSE(parseBinding("0,0,8,0,0,100,0", &b));    // target
     TEST_ASSERT_FALSE(parseBinding("0,0,4,300,0,100,0", &b));  // arg
     TEST_ASSERT_FALSE(parseBinding("0,0,1,0,0,40000,0", &b));  // range
     TEST_ASSERT_EQUAL(77, b.arg);  // untouched on failure
@@ -514,6 +514,100 @@ void test_percent_outputs_never_overflow() {
     TEST_ASSERT_EQUAL_STRING("P5:61", out.percents[5].command);
 }
 
+// ---- kDomeFlick ------------------------------------------------------------------
+
+static Binding flickBinding(uint8_t side) {
+    return make(side, Source::kRateZ, Target::kDomeFlick, kFlickStartDps, kFlickFullDps, kFlickGlideTenths);
+}
+
+static Snips::UplinkPacket rateZ(float dps) {
+    Snips::UplinkPacket pkt = imuPacket();
+    pkt.rateDeciDps[2] = (int16_t)(dps * 10);
+    return pkt;
+}
+
+static void flickOn(Evaluator &eval, const Binding *bindings, uint8_t side, float peak, bool alt, uint32_t t) {
+    const float shape[] = {0.3f, 1.0f, 0.2f};
+    for (float f : shape) {
+        Outputs out;
+        eval.evaluate(side, rateZ(peak * f), t, bindings, &out, alt);
+        t += 10;
+    }
+}
+
+void test_flick_binding_round_trips() {
+    // The Controllers page fills in these same defaults (test_web_pages).
+    TEST_ASSERT_EQUAL(120, kFlickStartDps);
+    TEST_ASSERT_EQUAL(600, kFlickFullDps);
+    TEST_ASSERT_EQUAL(15, kFlickGlideTenths);
+    Binding b;
+    TEST_ASSERT_TRUE(parseBinding("1,5,7,15,120,600,0", &b));
+    TEST_ASSERT_EQUAL(Target::kDomeFlick, b.target);
+    DomeFlick::Config c = flickConfig(b);
+    TEST_ASSERT_EQUAL_FLOAT(120, c.startDps);
+    TEST_ASSERT_EQUAL_FLOAT(600, c.fullDps);
+    TEST_ASSERT_EQUAL(1500, c.glideMs);
+}
+
+void test_flick_binding_turns_the_dome_with_alt() {
+    Binding bindings[kMaxBindings] = {flickBinding(1)};
+    Evaluator eval;
+    flickOn(eval, bindings, 1, 300, false, 1000);
+    TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(1030, bindings));
+    flickOn(eval, bindings, 1, 300, true, 2000);
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.5f, eval.flickSpeed(2020, bindings));
+}
+
+void test_flick_binding_invert_reverses() {
+    Binding b = flickBinding(1);
+    b.invert = true;
+    Binding bindings[kMaxBindings] = {b};
+    Evaluator eval;
+    flickOn(eval, bindings, 1, 300, true, 1000);
+    TEST_ASSERT_TRUE(eval.flickSpeed(1020, bindings) < 0);
+}
+
+void test_flick_binding_ignores_non_rate_sources() {
+    Binding b = flickBinding(1);
+    b.source = Source::kPitch;
+    Binding bindings[kMaxBindings] = {b};
+    Evaluator eval;
+    Snips::UplinkPacket pkt = imuPacket();
+    pkt.pitchDeg = 90;
+    Outputs out;
+    eval.evaluate(1, pkt, 0, bindings, &out, true);
+    TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(10, bindings));
+}
+
+void test_flick_stops_on_request_disconnect_or_edit() {
+    Binding bindings[kMaxBindings] = {flickBinding(1), flickBinding(0)};
+    Evaluator eval;
+    flickOn(eval, bindings, 1, 600, true, 1000);
+    TEST_ASSERT_TRUE(eval.flickSpeed(1020, bindings) > 0);
+    eval.stopFlicks();
+    TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(1030, bindings));
+
+    flickOn(eval, bindings, 1, 600, true, 2000);
+    eval.reset(0, bindings);                       // the other controller
+    TEST_ASSERT_TRUE(eval.flickSpeed(2020, bindings) > 0);
+    eval.reset(1, bindings);                       // this one
+    TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(2030, bindings));
+
+    flickOn(eval, bindings, 1, 600, true, 3000);
+    bindings[0].target = Target::kServo;           // edited mid-coast
+    TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(3020, bindings));
+    bindings[0].target = Target::kDomeFlick;
+    TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(3030, bindings));
+}
+
+void test_fastest_flick_wins() {
+    Binding bindings[kMaxBindings] = {flickBinding(1), flickBinding(0)};
+    Evaluator eval;
+    flickOn(eval, bindings, 1, 150, true, 1000);
+    flickOn(eval, bindings, 0, -600, true, 1000);
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, -1.0f, eval.flickSpeed(1020, bindings));
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -547,5 +641,11 @@ int main(int argc, char **argv) {
     RUN_TEST(test_percent_binding_without_alt_command_keeps_its_own);
     RUN_TEST(test_percent_binding_alt_only_sends_only_with_alt);
     RUN_TEST(test_percent_outputs_never_overflow);
+    RUN_TEST(test_flick_binding_round_trips);
+    RUN_TEST(test_flick_binding_turns_the_dome_with_alt);
+    RUN_TEST(test_flick_binding_invert_reverses);
+    RUN_TEST(test_flick_binding_ignores_non_rate_sources);
+    RUN_TEST(test_flick_stops_on_request_disconnect_or_edit);
+    RUN_TEST(test_fastest_flick_wins);
     return UNITY_END();
 }

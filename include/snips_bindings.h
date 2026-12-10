@@ -2,7 +2,8 @@
 // Configurable analog inputs for Snips controllers: each binding maps one
 // controller's trigger, tilt or rotation rate to something on the droid --
 // a drive accelerator, dome speed, dome position, a servo, a button, or
-// "<prefix><percent>" serial commands (analog_percent.h).
+// "<prefix><percent>" serial commands (analog_percent.h), or a dome flick
+// (dome_flick.h).
 // Set on the Controllers page and stored as sbind= lines in config.txt.
 //
 // Pure: parsing, formatting and evaluation live here so they're
@@ -21,6 +22,7 @@
 #include <string.h>
 
 #include "analog_percent.h"
+#include "dome_flick.h"
 #include "button_dispatch.h"
 #include "snips_packet.h"
 
@@ -44,6 +46,8 @@ enum class Target : uint8_t {
   kServo,         // servo channel `arg` (1-based) across its travel
   kButton,        // virtual button buttonFor(index), with press/long/alt/double
   kPercent,       // sends prefix + 0..100 (e.g. DM:PIEPCT42), see analog_percent.h
+  kDomeFlick,     // rate: Alt + flick turns the dome, coasting to a stop (dome_flick.h);
+                  // inMin/inMax = start / full-speed rate, arg = glide in tenths of a second
   kCount
 };
 
@@ -68,7 +72,8 @@ struct Binding {
   uint8_t side = 0;  // SnipsRemote::Side: 0 right, 1 left
   Source source = Source::kTrigger;
   Target target = Target::kNone;
-  uint8_t arg = 0;     // kServo: channel; kDomePosition (tilt): range degrees
+  uint8_t arg = 0;     // kServo: channel; kDomePosition (tilt): range degrees;
+                       // kDomeFlick: glide, tenths of a second
   int16_t inMin = 0;   // source units, mapped to 0
   int16_t inMax = 100; // source units, mapped to 1
   bool invert = false;
@@ -85,6 +90,11 @@ inline void defaultRange(Source source, int16_t *outMin, int16_t *outMax) {
     default: *outMin = -180; *outMax = 180; break;
   }
 }
+
+// Defaults the UI gives a new kDomeFlick binding.
+constexpr int16_t kFlickStartDps = 120;
+constexpr int16_t kFlickFullDps = 600;
+constexpr uint8_t kFlickGlideTenths = 15;
 
 inline bool isRate(Source source) {
   return source == Source::kRateX || source == Source::kRateY || source == Source::kRateZ;
@@ -113,6 +123,14 @@ inline bool sourceValue(Source source, const Snips::UplinkPacket &pkt, float *ou
     }
     default: return false;
   }
+}
+
+inline DomeFlick::Config flickConfig(const Binding &b) {
+  DomeFlick::Config c;
+  c.startDps = b.inMin;
+  c.fullDps = b.inMax;
+  c.glideMs = (uint32_t)b.arg * 100;
+  return c;
 }
 
 // Maps a raw value through the binding's range to 0..1, clamped, then
@@ -257,6 +275,9 @@ public:
         case Target::kButton:
           pressButton(i, v, nowMs, out);
           break;
+        case Target::kDomeFlick:
+          if (isRate(b.source)) fFlick[i].feed(b.invert ? -raw : raw, altHeld, nowMs, flickConfig(b));
+          break;
         case Target::kPercent: {
           // Alt pressed or let go mid-pull: closes one command, then opens
           // the other on the next uplink.
@@ -280,6 +301,27 @@ public:
     }
   }
 
+  // The dome speed flick bindings ask for now, -1..1 (0 for none): the
+  // fastest one coasting. Call every loop.
+  float flickSpeed(uint32_t nowMs, const Binding *bindings) {
+    float best = 0;
+    for (int i = 0; i < kMaxBindings; i++) {
+      const Binding &b = bindings[i];
+      if (!b.used || b.target != Target::kDomeFlick) {
+        fFlick[i].stop();  // edited away mid-coast
+        continue;
+      }
+      float v = fFlick[i].speed(nowMs, flickConfig(b));
+      if (fabsf(v) > fabsf(best)) best = v;
+    }
+    return best;
+  }
+
+  // The dome stick moved, e-stop, the dome motor went off: stop coasting.
+  void stopFlicks() {
+    for (auto &f : fFlick) f.stop();
+  }
+
   // Binding `i` is about to be edited or removed: whatever its command
   // opened is closed first, and its stream starts over.
   void releasePercent(int i, Outputs *out) {
@@ -296,6 +338,7 @@ public:
       if (bindings[i].side != side) continue;
       if (out) releasePercent(i, out);
       else fPercent[i].release(fScratch);
+      fFlick[i].stop();
       fPressed[i] = false;
       fLongPress[i] = ButtonLongPress();
       fLastMs[i] = 0;
@@ -342,6 +385,7 @@ private:
   uint32_t fLastMs[kMaxBindings] = {};
   bool fHaveLast[kMaxBindings] = {};
   AnalogPercent::PrefixedStream fPercent[kMaxBindings];
+  DomeFlick::Coaster fFlick[kMaxBindings];
   char fScratch[AnalogPercent::kCommandLen];
 };
 

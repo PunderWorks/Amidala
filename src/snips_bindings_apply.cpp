@@ -5,6 +5,8 @@
 
 #include "controller.h"
 #include "button_dispatch.h"
+#include "dome_flick.h"
+#include "snips_drive.h"
 
 // See src/servo.cpp: the base-class reference avoids pulling in
 // ServoDispatchDirect.h's ISR handlers a second time.
@@ -82,6 +84,21 @@ void AmidalaController::snipsBindingChanging(int index) {
   SnipsBindings::Outputs out;
   fBindingEval.releasePercent(index, &out);
   sendPercents(*this, out);  // with the command it was sending
+}
+
+void AmidalaController::applyDomeFlick() {
+  // The left stick past the dome's deadband takes the dome back; e-stop,
+  // the dome motor off or the left controller gone stop it too.
+  if (abs(fSnipsLeft.stickXPercent) >= 20 || !fSnipsLeft.isConnected() ||
+      !fMotorLock.allowsDomeEnable())
+    fBindingEval.stopFlicks();
+  float v = fBindingEval.flickSpeed(millis(), params.sbind);
+  if (v == 0 && !fFlickDriving) return;
+  // Coasting: the flick's speed as the stick. Just stopped: the real stick.
+  fFlickDriving = v != 0;
+  int x = fFlickDriving ? DomeFlick::stickForSpeed(v)
+                        : SnipsDrive::stickXFromPercent(fSnipsLeft.stickXPercent);
+  fDomeStick.x = SnipsDrive::rawForStick(x);
 }
 
 void AmidalaController::tickSnipsBindings() {

@@ -1487,7 +1487,7 @@ void test_controllers_page_has_an_analog_tab() {
 // Analog Input target with its command, and a "Use as" choice on the BT
 // gamepad's L2/R2 that keeps them buttons by default.
 void test_controllers_page_offers_percent_commands() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Button', 'Send percent']"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Button', 'Send percent', "));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "BIND_TARGET_PERCENT = 6"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-altprefix\""));
@@ -1500,6 +1500,19 @@ void test_controllers_page_offers_percent_commands() {
     // Same rule as AnalogPercent::validPrefix(), and the prefix is escaped.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "/^[!#-+\\--\\[\\]-~]{1,15}$/"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "escAttr(b.p || '')"));
+}
+
+// Dome flick (dome_flick.h): an Analog Inputs target with start/full-speed
+// rates and a glide time, defaulting to Rotation Z and the firmware's
+// defaults, with hints when there's no rotation source or Alt button.
+void test_controllers_page_offers_dome_flick() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick'];"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "b.min = 120; b.max = 600; b.a = 15;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "v = Math.max(1, Math.min(100, Math.round(v * 10)));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-glide\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "A dome flick needs a rotation source"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "a flick only counts while it’s held"));
 }
 
 int main(int /*argc*/, char** /*argv*/) {
@@ -1691,5 +1704,6 @@ int main(int /*argc*/, char** /*argv*/) {
 
     RUN_TEST(test_controllers_page_offers_percent_commands);
     RUN_TEST(test_controllers_page_has_an_analog_tab);
+    RUN_TEST(test_controllers_page_offers_dome_flick);
     return UNITY_END();
 }

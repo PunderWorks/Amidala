@@ -883,6 +883,7 @@ void AmidalaController::animate() {
     // remotes use (see snips_drive.h), so they get the same per-tick
     // failsafe check and update().
     const uint32_t now = millis();
+    applyDomeFlick();
     SnipsDrive::tick(&fDriveStick, params.fst, now);
     SnipsDrive::tick(&fDomeStick, params.fst, now);
     // Same connect/disconnect notice and status pins as the XBee remotes:
