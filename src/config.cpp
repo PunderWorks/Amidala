@@ -103,6 +103,13 @@ static constexpr bool driveNeedsSerialPort() {
 // means anything is decided at the construction site in controller.cpp's
 // setup() (only consumed if this build's DOME_DRIVE/DRIVE_SYSTEM actually
 // needs a serial port) and in the web UI's visibility rules.
+SerialPortHolders AmidalaConfig::serialPortHolders(const AmidalaParameters &params) {
+  SerialPortHolders h = {domeNeedsSerialPort(), params.domeSerialPort,
+                         driveNeedsSerialPort(), params.driveSerialPort, {}};
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) h.dps[i] = params.dpsPort[i];
+  return h;
+}
+
 static bool applySerialPortParam(AmidalaParameters &params, const char *cmd,
                                   const char *match, SerialConsumer consumer,
                                   Print *out, bool loadingConfigFile) {
@@ -111,6 +118,17 @@ static bool applySerialPortParam(AmidalaParameters &params, const char *cmd,
   if (!serialPortFromString(cmd, &newPort)) {
     if (out) out->println(F("serial port rejected: unrecognized port"));
     return false;
+  }
+  // A power board's port isn't available to a motor link (and isn't
+  // swapped: that would silently unplug the power board). While loading,
+  // validateSerialPortAssignments() sorts it out instead.
+  if (!loadingConfigFile) {
+    SerialPortValidationResult r =
+        validateMotorPortAgainstDps(AmidalaConfig::serialPortHolders(params), newPort);
+    if (!r.ok) {
+      if (out) { out->print(F("serial port rejected: ")); out->println(r.reason); }
+      return false;
+    }
   }
   bool swapped = applySerialPortChange(params.domeSerialPort, params.driveSerialPort,
                                        domeNeedsSerialPort(), driveNeedsSerialPort(),
@@ -134,6 +152,18 @@ void AmidalaConfig::validateSerialPortAssignments() {
     if (fOutput)
       fOutput->println(F("WARNING: dome/drive serial port conflict -- dome reset to default"));
     params.domeSerialPort = defDome;
+  }
+  // Then power boards: any left on a motor link's port, or sharing one,
+  // is turned off (the motor link always wins).
+  SerialPortHolders h = serialPortHolders(params);
+  uint8_t reset = sanitizeDpsPorts(h);
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+    params.dpsPort[i] = h.dps[i];
+    if ((reset & (1u << i)) && fOutput) {
+      fOutput->print(F("WARNING: power board "));
+      fOutput->print(i + 1);
+      fOutput->println(F(" serial port conflicts with another link -- set to none"));
+    }
   }
 }
 
@@ -361,6 +391,14 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.dps1powers);
     fOutput->print(F("Power circuit 2 powers: "));
     fOutput->println(params.dps2powers);
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+      fOutput->print(F("Power board "));
+      fOutput->print(i + 1);
+      fOutput->print(F(" serial: "));
+      fOutput->print(optionalSerialPortToString(params.dpsPort[i]));
+      fOutput->print(F(" @ "));
+      fOutput->println(params.dpsBaud[i]);
+    }
     fOutput->print(F("WiFi AP: "));
     fOutput->println(params.wifion ? F("On") : F("Off"));
     fOutput->print(F("WiFi SSID: "));
@@ -1237,6 +1275,41 @@ bool AmidalaConfig::cfg_driveserialport(const char *cmd) {
   return applySerialPortParam(fController->params, cmd, "driveserialport=", SerialConsumer::kDrive, fOutput, fLoadingConfigFile);
 }
 
+// ---- DroidPowerSense power boards on serial ----------------------------------
+// Both apply live: the controller reopens (or releases) the port at once.
+
+bool AmidalaConfig::cfg_dpsport(const char *cmd) {
+  static const char *const kKeys[kDpsSerialSlots] = {"dpsport1=", "dpsport2="};
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+    if (!startswith(cmd, kKeys[i])) continue;
+    AmidalaParameters &params = fController->params;
+    OptionalSerialPort port;
+    if (!optionalSerialPortFromString(cmd, &port)) {
+      if (fOutput) fOutput->println(F("power board port rejected: unrecognized port"));
+      return false;
+    }
+    SerialPortHolders h = serialPortHolders(params);
+    SerialPortValidationResult r = applyDpsPortChange(h, i + 1, port, fLoadingConfigFile, &params.dpsPort[i]);
+    if (!r.ok) {
+      if (fOutput) { fOutput->print(F("power board port rejected: ")); fOutput->println(r.reason); }
+      return false;
+    }
+    if (!fLoadingConfigFile) fController->applyDpsSerialPorts();
+    return true;
+  }
+  return false;
+}
+
+bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
+  static const char *const kKeys[kDpsSerialSlots] = {"dpsbaud1=", "dpsbaud2="};
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+    if (!intparam(cmd, kKeys[i], fController->params.dpsBaud[i], kDpsMinBaud, kDpsMaxBaud)) continue;
+    if (!fLoadingConfigFile) fController->applyDpsSerialPorts();
+    return true;
+  }
+  return false;
+}
+
 // ---- Reboot -------------------------------------------------------------
 
 bool AmidalaConfig::cfg_reboot(const char *cmd) {
@@ -1591,6 +1664,8 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_pinrole,
     &AmidalaConfig::cfg_domeserialport,
     &AmidalaConfig::cfg_driveserialport,
+    &AmidalaConfig::cfg_dpsport,
+    &AmidalaConfig::cfg_dpsbaud,
     &AmidalaConfig::cfg_reboot,
 };
 

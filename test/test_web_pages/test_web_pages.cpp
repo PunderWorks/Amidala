@@ -566,6 +566,33 @@ void test_full_config_json_dps_powers() {
     TEST_ASSERT_TRUE(contains(s.c_str(), "\"dps2powers\":6"));
 }
 
+void test_full_config_json_dps_serial_ports() {
+    AmidalaParameters p = makeParams();
+    p.dpsPort[0] = OptionalSerialPort::kNone;
+    p.dpsBaud[0] = 115200;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport1\":\"none\",\"dpsbaud1\":115200"));
+    p.dpsPort[1] = OptionalSerialPort::kSerial2;
+    p.dpsBaud[1] = 57600;
+    s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport2\":\"serial2\",\"dpsbaud2\":57600"));
+}
+
+// Power boards pick a port on the Serial Ports page: never one a motor link
+// or the other board holds, and a motor link isn't offered a board's port.
+void test_serial_ports_page_has_power_board_rows() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'Power Board ' + slot + ' Serial Port'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'dpsbaud' + slot"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (motorHolds(d, v) || (holder !== 0 && holder !== slot)) return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpsSlotOn(d, v) === 0"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpsport[12]"));
+}
+
+void test_power_page_shows_the_serial_port_and_links_to_its_setting() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "_data.serial_ports[slot-1]"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "<a href=\"/config/serial-ports\">Serial Ports</a>"));
+}
+
 void test_audio_page_has_hcr_serial_configuration_toggle() {
     // Only relevant to an HCR audio board -- the row must be gated on it.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'hcrlink'"));
@@ -1425,6 +1452,9 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_wcb_identity_stored_correctly);
     RUN_TEST(test_full_config_json_hcrlink);
     RUN_TEST(test_full_config_json_dps_powers);
+    RUN_TEST(test_full_config_json_dps_serial_ports);
+    RUN_TEST(test_serial_ports_page_has_power_board_rows);
+    RUN_TEST(test_power_page_shows_the_serial_port_and_links_to_its_setting);
     RUN_TEST(test_info_json_power_defaults);
     RUN_TEST(test_info_json_power_alert);
     RUN_TEST(test_power_page_uses_power_endpoints);

@@ -117,6 +117,15 @@ void test_default_dps_powers_is_everything() {
     TEST_ASSERT_EQUAL(15, gDefaultParams.dps2powers);
 }
 
+void test_default_dps_serial_ports_are_off() {
+    // A power board on serial is opt-in: no port is taken from anything else.
+    gDefaultParams.init();
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+        TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)gDefaultParams.dpsPort[i]);
+        TEST_ASSERT_EQUAL_UINT32(115200, gDefaultParams.dpsBaud[i]);
+    }
+}
+
 void test_default_wifichannel() {
     gDefaultParams.init();
     TEST_ASSERT_EQUAL(1, gDefaultParams.wifichannel);
@@ -667,6 +676,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_default_outboundserial_uart0);
     RUN_TEST(test_default_hcrlink_is_serial);
     RUN_TEST(test_default_dps_powers_is_everything);
+    RUN_TEST(test_default_dps_serial_ports_are_off);
     RUN_TEST(test_default_wifichannel);
     RUN_TEST(test_default_mindelay);
     RUN_TEST(test_default_fst_in_valid_range);

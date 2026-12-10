@@ -153,6 +153,101 @@ void test_boot_load_of_a_swapped_pair_keeps_the_swap() {
     TEST_ASSERT_TRUE(SerialPortId::kSerial1 == drive);
 }
 
+// ---- DroidPowerSense power board ports -------------------------------------
+
+static SerialPortHolders holders(bool domeOn, SerialPortId dome, bool driveOn, SerialPortId drive,
+                                 OptionalSerialPort d1 = OptionalSerialPort::kNone,
+                                 OptionalSerialPort d2 = OptionalSerialPort::kNone) {
+    SerialPortHolders h = {domeOn, dome, driveOn, drive, {d1, d2}};
+    return h;
+}
+
+void test_optional_port_strings_round_trip() {
+    OptionalSerialPort p = OptionalSerialPort::kSerial1;
+    TEST_ASSERT_TRUE(optionalSerialPortFromString("none", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)p);
+    TEST_ASSERT_TRUE(optionalSerialPortFromString("serial2", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)p);
+    TEST_ASSERT_TRUE(optionalSerialPortFromString("serial1", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial1, (int)p);
+    TEST_ASSERT_FALSE(optionalSerialPortFromString("serial3", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial1, (int)p);  // untouched
+    TEST_ASSERT_EQUAL_STRING("none", optionalSerialPortToString(OptionalSerialPort::kNone));
+    TEST_ASSERT_EQUAL_STRING("serial1", optionalSerialPortToString(OptionalSerialPort::kSerial1));
+    TEST_ASSERT_EQUAL_STRING("serial2", optionalSerialPortToString(OptionalSerialPort::kSerial2));
+}
+
+void test_dps_can_take_a_port_no_motor_holds() {
+    // RoboClaw dome on Serial1, PWM drive (no serial).
+    SerialPortHolders h = holders(true, SerialPortId::kSerial1, false, SerialPortId::kSerial2);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 1, OptionalSerialPort::kSerial2).ok);
+    SerialPortValidationResult r = validateDpsPortChange(h, 1, OptionalSerialPort::kSerial1);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by the dome or drive", r.reason);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 1, OptionalSerialPort::kNone).ok);
+    TEST_ASSERT_FALSE(validateDpsPortChange(h, 3, OptionalSerialPort::kNone).ok);
+    TEST_ASSERT_FALSE(validateDpsPortChange(h, 0, OptionalSerialPort::kSerial2).ok);
+}
+
+void test_dps_slots_cant_share_a_port() {
+    SerialPortHolders h = holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2,
+                                  OptionalSerialPort::kSerial1);
+    SerialPortValidationResult r = validateDpsPortChange(h, 2, OptionalSerialPort::kSerial1);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by the other power board", r.reason);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 2, OptionalSerialPort::kSerial2).ok);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 1, OptionalSerialPort::kSerial1).ok);  // its own
+}
+
+void test_motor_cant_move_onto_a_power_board_port() {
+    SerialPortHolders h = holders(true, SerialPortId::kSerial1, false, SerialPortId::kSerial1,
+                                  OptionalSerialPort::kNone, OptionalSerialPort::kSerial2);
+    SerialPortValidationResult r = validateMotorPortAgainstDps(h, SerialPortId::kSerial2);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by a power board", r.reason);
+    TEST_ASSERT_TRUE(validateMotorPortAgainstDps(h, SerialPortId::kSerial1).ok);
+}
+
+void test_claimed_ports() {
+    SerialPortHolders h = holders(false, SerialPortId::kSerial1, true, SerialPortId::kSerial2,
+                                  OptionalSerialPort::kSerial1);
+    TEST_ASSERT_TRUE(portClaimed(h, SerialPortId::kSerial1));
+    TEST_ASSERT_TRUE(portClaimed(h, SerialPortId::kSerial2));
+    TEST_ASSERT_EQUAL(1, dpsSlotHolding(h, SerialPortId::kSerial1));
+    TEST_ASSERT_EQUAL(0, dpsSlotHolding(h, SerialPortId::kSerial2));
+    h.dps[0] = OptionalSerialPort::kNone;
+    TEST_ASSERT_FALSE(portClaimed(h, SerialPortId::kSerial1));  // inactive dome holds nothing
+}
+
+void test_sanitize_drops_conflicting_power_boards() {
+    // Hand-edited file: both boards on Serial2, the drive on Serial1.
+    SerialPortHolders h = holders(false, SerialPortId::kSerial2, true, SerialPortId::kSerial1,
+                                  OptionalSerialPort::kSerial2, OptionalSerialPort::kSerial2);
+    TEST_ASSERT_EQUAL(0x2, sanitizeDpsPorts(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)h.dps[0]);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.dps[1]);
+
+    h = holders(true, SerialPortId::kSerial1, true, SerialPortId::kSerial2,
+                OptionalSerialPort::kSerial1, OptionalSerialPort::kSerial2);
+    TEST_ASSERT_EQUAL(0x3, sanitizeDpsPorts(h));
+    TEST_ASSERT_EQUAL(0, sanitizeDpsPorts(h));  // nothing left to fix
+}
+
+void test_apply_dps_port_change_checks_live_but_not_while_loading() {
+    SerialPortHolders h = holders(true, SerialPortId::kSerial1, false, SerialPortId::kSerial2);
+    OptionalSerialPort stored = OptionalSerialPort::kNone;
+    SerialPortValidationResult r = applyDpsPortChange(h, 1, OptionalSerialPort::kSerial1, false, &stored);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)stored);
+    TEST_ASSERT_TRUE(applyDpsPortChange(h, 1, OptionalSerialPort::kSerial2, false, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)stored);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)h.dps[0]);
+    // Loading: assigned as written, sanitized afterwards.
+    TEST_ASSERT_TRUE(applyDpsPortChange(h, 2, OptionalSerialPort::kSerial1, true, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial1, (int)stored);
+    TEST_ASSERT_FALSE(applyDpsPortChange(h, 3, OptionalSerialPort::kNone, true, &stored).ok);
+}
+
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -173,5 +268,12 @@ int main(int argc, char** argv) {
     RUN_TEST(test_apply_loading_assigns_without_a_conflict_check);
     RUN_TEST(test_boot_load_of_a_swapped_pair_keeps_the_swap);
 
+    RUN_TEST(test_optional_port_strings_round_trip);
+    RUN_TEST(test_dps_can_take_a_port_no_motor_holds);
+    RUN_TEST(test_dps_slots_cant_share_a_port);
+    RUN_TEST(test_motor_cant_move_onto_a_power_board_port);
+    RUN_TEST(test_claimed_ports);
+    RUN_TEST(test_sanitize_drops_conflicting_power_boards);
+    RUN_TEST(test_apply_dps_port_change_checks_live_but_not_while_loading);
     return UNITY_END();
 }

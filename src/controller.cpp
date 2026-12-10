@@ -59,6 +59,12 @@ static dps::PowerSystem& allocPowerInPSRAM() {
   return *new (mem) dps::PowerSystem();
 }
 
+// And the serial links' line buffers (~400 bytes).
+static dps::DpsSerialLinks& allocDpsSerialInPSRAM(dps::PowerSystem& sys) {
+  void* mem = heap_caps_malloc(sizeof(dps::DpsSerialLinks), MALLOC_CAP_SPIRAM);
+  return *new (mem) dps::DpsSerialLinks(sys);
+}
+
 AmidalaController::AmidalaController()
     : fConsole(),
       fHCR(&SERIAL, HCR_BAUD_RATE),
@@ -72,7 +78,8 @@ AmidalaController::AmidalaController()
       fAutoDome(RDH_SERIAL),
 #endif
       fPPMDecoder(PPMIN_PIN, params.getRadioChannelCount()),
-      fPower(allocPowerInPSRAM()) {
+      fPower(allocPowerInPSRAM()),
+      fDpsSerial(allocDpsSerialInPSRAM(fPower)) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
   // declaration in controller.h and the "new" calls in setup() below. This
   // constructor runs at C++ global static-init time (AmidalaController is a
@@ -276,6 +283,9 @@ void AmidalaController::setup() {
 #endif
   if (params.auxserial3)
     AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+  // After auxserial3: a power board on Serial2 takes it over.
+  fPower.manager().addLink(&fDpsSerial);
+  applyDpsSerialPorts();
 
   remote[0]->addr = params.xbr;
   remote[1]->addr = params.xbl;
@@ -485,10 +495,77 @@ void AmidalaController::animatePower() {
   }
 }
 
+// ---- DroidPowerSense power boards on serial ---------------------------------
+
+// Never blocks the loop: a command that doesn't fit in the TX buffer isn't
+// sent (the operation then fails with "couldn't send", or discovery tries
+// again).
+bool AmidalaController::UartTx::write(const char *line) {
+  size_t n = strlen(line);
+  if (!port || (size_t)port->availableForWrite() < n) return false;
+  return port->write((const uint8_t *)line, n) == n;
+}
+
+void AmidalaController::applyDpsSerialPorts() {
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+    OptionalSerialPort want = params.dpsPort[i];
+    uint32_t baud = params.dpsBaud[i];
+    if (want == fDpsOpenPort[i] && (want == OptionalSerialPort::kNone || baud == fDpsOpenBaud[i]))
+      continue;
+    // Release the old port, unless the other slot has just moved onto it.
+    OptionalSerialPort old = fDpsOpenPort[i];
+    if (old != OptionalSerialPort::kNone && params.dpsPort[1 - i] != old) {
+      SerialPortId id = (old == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
+      resolveSerialPort(id).end();
+      // Serial2 goes back to being the aux port if that's switched on.
+      if (id == SerialPortId::kSerial2 && params.auxserial3)
+        AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+    }
+    fDpsTx[i].port = nullptr;
+    fDpsSerial.attach(i + 1, nullptr);
+    fDpsOpenPort[i] = want;
+    fDpsOpenBaud[i] = baud;
+    if (want == OptionalSerialPort::kNone) continue;
+    SerialPortId id = (want == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
+    HardwareSerial &port = resolveSerialPort(id);
+    // Buffer sizes can only be set while the port is closed. The board
+    // sends a burst of lines (its catalog, its parameters) at once.
+    port.end();
+    port.setRxBufferSize(1024);
+    port.setTxBufferSize(256);
+    beginSerialPort(id, baud);
+    fDpsTx[i].port = &port;
+    fDpsSerial.attach(i + 1, &fDpsTx[i]);
+    fConsole.print(F("Power board "));
+    fConsole.print(i + 1);
+    fConsole.print(F(" on "));
+    fConsole.println(optionalSerialPortToString(want));
+  }
+}
+
+void AmidalaController::pollDpsSerial(uint32_t nowMs) {
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+    HardwareSerial *port = fDpsTx[i].port;
+    if (!port) continue;
+    char buf[64];
+    // Bounded per loop, so a flood can't starve everything else.
+    for (int round = 0; round < 8; round++) {
+      int n = port->available();
+      if (n <= 0) break;
+      if (n > (int)sizeof(buf)) n = sizeof(buf);
+      n = port->read((uint8_t *)buf, n);
+      if (n <= 0) break;
+      fDpsSerial.feed(i + 1, buf, (size_t)n, nowMs);
+    }
+  }
+  fDpsSerial.tick(nowMs);
+}
+
 void AmidalaController::animate() {
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   fDomeDrive->animate();
 #endif
+  pollDpsSerial(millis());
   animatePower();
   if (params.btcontrolleron) gBTGamepad.animate();
   fXBeeAT.checkTimeout(millis());

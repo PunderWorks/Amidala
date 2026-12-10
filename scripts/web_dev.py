@@ -209,6 +209,13 @@ def parse_example_config(path):
         "hcrlink":       0,
         "dps1powers":    15,
         "dps2powers":    15,
+        # Power boards on serial (serial_assignment.h). The firmware default
+        # is none; the mock's circuit 2 board is on serial slot 1, so put it
+        # on Serial 2 (the RoboClaw dome holds Serial 1).
+        "dpsport1":      "serial2",
+        "dpsport2":      "none",
+        "dpsbaud1":      115200,
+        "dpsbaud2":      115200,
         "debugmode":     "n",
         # MAX_BUTTONS (issue #204): storage is always sized for Snips's 24
         # buttons (12 per controller, including the 4 stateful step
@@ -235,7 +242,7 @@ def parse_example_config(path):
                   "volumeChA", "volumeChB", "volumewheel", "altvolumewheel",
                   "snipsvolumestep", "snipsthrottlestep", "drivespeedpct",
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
-                  "dps1powers", "dps2powers"}
+                  "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
@@ -639,11 +646,17 @@ class _Handler(SimpleHTTPRequestHandler):
             info["power_seen"] = True
             info["powerstop"] = _dps["powerstop"]["active"]
             info["poweralert"] = _dps_worst_alert()
+            # A power board's port reports the "power" role (wifi_ap.cpp).
+            for n in ("1", "2"):
+                if "serial" + n in (_config["dpsport1"], _config["dpsport2"]):
+                    info["serial" + n + "_role"] = "power"
             self._json(info)
             return
         if path == "/api/power":
             snap = dict(_dps_snapshot())
             snap["can_available"] = _BOARD["board_rev"].startswith("2")
+            labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
+            snap["serial_ports"] = [labels.get(_config["dpsport1"]), labels.get(_config["dpsport2"])]
             self._json(snap)
             return
         if path == "/dev/power":
@@ -1079,8 +1092,33 @@ class _Handler(SimpleHTTPRequestHandler):
             dome_active = _config.get("domehw") in ("roboclaw", "saber")
             drive_active = _config.get("drivehw") in ("sabertooth", "roboteq-serial", "roboteq-pwm-serial")
             other = "driveserialport" if key == "domeserialport" else "domeserialport"
+            # A power board's port isn't available (validateMotorPortAgainstDps()).
+            if value in (_config["dpsport1"], _config["dpsport2"]):
+                self._text("port already used by a power board", 400)
+                return
             if dome_active and drive_active and _config[other] == value and _config[key] != value:
                 _config[other] = _config[key]
+            _config[key] = value
+            self._text("OK")
+            return
+
+        # dpsport1 / dpsport2 — mirrors serial_assignment.h's
+        # validateDpsPortChange(): no swapping, a held port is unavailable.
+        if key in ("dpsport1", "dpsport2"):
+            if value not in ("none", "serial1", "serial2"):
+                self._text("unrecognized port", 400)
+                return
+            if value != "none":
+                dome_active = _config.get("domehw") in ("roboclaw", "saber")
+                drive_active = _config.get("drivehw") in ("sabertooth", "roboteq-serial", "roboteq-pwm-serial")
+                if (dome_active and _config["domeserialport"] == value) or \
+                   (drive_active and _config["driveserialport"] == value):
+                    self._text("port already used by the dome or drive", 400)
+                    return
+                other = "dpsport2" if key == "dpsport1" else "dpsport1"
+                if _config[other] == value:
+                    self._text("port already used by the other power board", 400)
+                    return
             _config[key] = value
             self._text("OK")
             return

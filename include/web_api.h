@@ -507,6 +507,12 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\",\"driveserialport\":\"";
     json += String(serialPortToString(p.driveSerialPort));
     json += "\"";
+    // DroidPowerSense power boards on serial (serial_assignment.h).
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+        json += ",\"dpsport" + String(i + 1) + "\":\"";
+        json += optionalSerialPortToString(p.dpsPort[i]);
+        json += "\",\"dpsbaud" + String(i + 1) + "\":" + String(p.dpsBaud[i]);
+    }
     // Silkscreen name of the fixed UART0 header (WCB / main serial out).
     json += ",\"mainSerialLabel\":\"" MAIN_SERIAL_LABEL "\"";
 

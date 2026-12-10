@@ -790,6 +790,11 @@ static void handleApiInfo() {
     if (sCtrl->params.driveSerialPort == SerialPortId::kSerial1) serial1Role = drive;
     else serial2Role = drive;
 #endif
+    // A power board (dpsport1/dpsport2) on a port no motor link holds.
+    if (sCtrl->params.dpsPort[0] == OptionalSerialPort::kSerial1 ||
+        sCtrl->params.dpsPort[1] == OptionalSerialPort::kSerial1) serial1Role = "power";
+    if (sCtrl->params.dpsPort[0] == OptionalSerialPort::kSerial2 ||
+        sCtrl->params.dpsPort[1] == OptionalSerialPort::kSerial2) serial2Role = "power";
 
     const bool snips = sCtrl->params.controllertype == CONTROLLER_TYPE_SNIPS;
     const dps::PowerSystem &power = sCtrl->power();
@@ -926,6 +931,12 @@ static void handleApiConfigPost() {
         // (rejecting it would make a swap impossible -- see
         // applySerialPortChange()), so persist the other's new port too. The
         // client re-fetches /api/config afterward for the other row's value.
+        SerialPortValidationResult dpsCheck =
+            validateMotorPortAgainstDps(AmidalaConfig::serialPortHolders(params), newPort);
+        if (!dpsCheck.ok) {
+            sServer.send(400, "text/plain", dpsCheck.reason);
+            return;
+        }
         bool swapped = applySerialPortChange(params.domeSerialPort, params.driveSerialPort,
                                              kDomeActive, kDriveActive, consumer, newPort, false);
         bool saved = updateConfigFile(key.c_str(), value.c_str());
@@ -941,6 +952,23 @@ static void handleApiConfigPost() {
         }
         sServer.send(200, "text/plain", "OK");
         return;
+    }
+
+    // Power board serial ports: validated here too for the specific reason
+    // (processConfig() only says yes or no), then applied by it as usual.
+    if (key == "dpsport1" || key == "dpsport2") {
+        OptionalSerialPort port;
+        if (!optionalSerialPortFromString(value.c_str(), &port)) {
+            sServer.send(400, "text/plain", "unrecognized port");
+            return;
+        }
+        SerialPortValidationResult r = validateDpsPortChange(
+            AmidalaConfig::serialPortHolders(sCtrl->params), key == "dpsport1" ? 1 : 2, port);
+        if (!r.ok) {
+            sServer.send(400, "text/plain", r.reason);
+            return;
+        }
+        // Falls through to the generic processConfig() + save below.
     }
 
     // sstr_del_N — delete serial string at index N, shift remainder down
@@ -1433,6 +1461,11 @@ static void handleApiPowerGet() {
 #if AMIDALA_BOARD == AMIDALA_BOARD_V2
     links.canAvailable = true;
 #endif
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+        OptionalSerialPort port = sCtrl->params.dpsPort[i];
+        if (port != OptionalSerialPort::kNone)
+            links.serialPorts[i] = port == OptionalSerialPort::kSerial2 ? "Serial 2" : "Serial 1";
+    }
     dps::PowerSystem &power = sCtrl->power();
     sServer.send(200, "application/json",
                  dps::buildPowerJson(power.model(), power.policy(), power.manager(), links, millis()));
@@ -1617,23 +1650,15 @@ static void handleApiMonitorGet() {
     sServer.send(200, "application/json", json);
 }
 
-// True if a binary/packet-serial protocol (RoboClaw, Sabertooth, or
-// Roboteq-serial) currently occupies `port` -- reading or writing arbitrary
-// bytes on such a link races (RX) or corrupts (TX) the motor controller's
-// own traffic. Runtime check (issue #147): which port (if either) that is
-// now depends on domeSerialPort/driveSerialPort, not a fixed compile-time
-// port-to-role mapping.
+// True if a protocol -- a binary/packet-serial motor link (RoboClaw,
+// Sabertooth, Roboteq-serial) or a DroidPowerSense board -- currently
+// occupies `port`: reading or writing arbitrary bytes on it races (RX) or
+// corrupts (TX) that link's own traffic. Runtime check (issue #147): which
+// port that is depends on domeSerialPort/driveSerialPort/dpsPort, not a
+// fixed compile-time port-to-role mapping.
 static bool portCarriesBinaryProtocol(SerialPortId port) {
     if (!sCtrl) return false;
-#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW || DOME_DRIVE == DOME_DRIVE_SABER
-    if (sCtrl->params.domeSerialPort == port) return true;
-#endif
-#if DRIVE_SYSTEM == DRIVE_SYSTEM_SABER || \
-    DRIVE_SYSTEM == DRIVE_SYSTEM_ROBOTEQ_SERIAL || \
-    DRIVE_SYSTEM == DRIVE_SYSTEM_ROBOTEQ_PWM_SERIAL
-    if (sCtrl->params.driveSerialPort == port) return true;
-#endif
-    return false;
+    return portClaimed(AmidalaConfig::serialPortHolders(sCtrl->params), port);
 }
 
 static void handleApiMonitorPost() {
