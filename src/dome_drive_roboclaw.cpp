@@ -741,27 +741,14 @@ void DomeDriveRoboClaw::driveFromJoystick() {
     }
     fJoyWasConnected = true;
 
-    // Map the configured stick axis from raw [-128, 127] to [-1.0, 1.0].
+    // The configured stick axis, with L2/R2 boosting speed above the base
+    // maximum -- except a BT trigger that sends percent commands instead.
     int8_t rawX = useLeft ? stick->state.analog.stick.lx
                           : stick->state.analog.stick.rx;
-    float m = (float)(rawX + 128) / 127.5f - 1.0f;
-
-    // Deadband: ignore small deflections near centre.
-    if (fabsf(m) < 0.2f) {
-        m = 0.0f;
-    } else {
-        m = powf(fabsf(m) - 0.2f, 1.4f) * (m < 0.0f ? -1.0f : 1.0f);
-    }
-
-    // L2/R2 trigger boosts speed above the configured base maximum.
-    float triggerVal = useLeft
-                           ? (float)stick->state.analog.button.l2 / 255.0f
-                           : (float)stick->state.analog.button.r2 / 255.0f;
-    float speed = fMaxSpeed + triggerVal * (1.0f - fMaxSpeed);
-
-    // Negate to match hardware wiring (positive stick → motor drives dome CW as
-    // seen from above).  Flip sign if the dome direction is inverted in config.
-    m = fInverted ? (m * speed) : (-m * speed);
+    uint8_t trigger = useLeft ? stick->state.analog.button.l2
+                              : stick->state.analog.button.r2;
+    bool boost = stick != fAltDomeStick || !(useLeft ? fAltNoBoostL2 : fAltNoBoostR2);
+    float m = dome_stick_speed(rawX, trigger, boost, fMaxSpeed, fInverted);
 
     fMoving = (m != 0.0f);
     sendMotorCommand(m);

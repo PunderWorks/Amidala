@@ -1268,6 +1268,31 @@ void test_hall_trigger_without_pending_flag_returns_false() {
 
 // ---- main -------------------------------------------------------------------
 
+// ---- dome_stick_speed() ------------------------------------------------------
+
+void test_stick_speed_deadband_and_direction() {
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, dome_stick_speed(0, 0, true, 0.5f, false));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, dome_stick_speed(20, 0, true, 0.5f, false));   // inside the deadband
+    float right = dome_stick_speed(127, 0, true, 0.5f, false);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -0.5f * powf(0.8f, 1.4f), right);  // negated for wiring
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -right, dome_stick_speed(127, 0, true, 0.5f, true));
+    TEST_ASSERT_TRUE(dome_stick_speed(-128, 0, true, 0.5f, false) > 0);
+}
+
+void test_stick_speed_trigger_boosts_toward_full() {
+    float base = dome_stick_speed(127, 0, true, 0.5f, false);
+    float full = dome_stick_speed(127, 255, true, 0.5f, false);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, base * 2.0f, full);   // 0.5 -> 1.0
+}
+
+// Regression: a BT trigger set to send percent commands (DM:PIEPCT) also
+// sped up the dome while it was turned with the gamepad's right stick.
+void test_stick_speed_no_boost_from_a_percent_trigger() {
+    float base = dome_stick_speed(127, 0, true, 0.5f, false);
+    TEST_ASSERT_EQUAL_FLOAT(base, dome_stick_speed(127, 255, false, 0.5f, false));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, dome_stick_speed(0, 255, false, 0.5f, false));
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -1444,5 +1469,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_hall_trigger_uses_speed_at_trigger_not_current_speed);
     RUN_TEST(test_hall_trigger_without_pending_flag_returns_false);
 
+    RUN_TEST(test_stick_speed_deadband_and_direction);
+    RUN_TEST(test_stick_speed_trigger_boosts_toward_full);
+    RUN_TEST(test_stick_speed_no_boost_from_a_percent_trigger);
     return UNITY_END();
 }
