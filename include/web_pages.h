@@ -16308,7 +16308,7 @@ function readouts(c) {
   var d = [];
   if (f & (FLAG.CUTOFF | FLAG.HW_FAULT)) d.push('Cutoff reason: <b>'+esc(c.reason)+'</b>');
   if (c.rest_mv != null) d.push('Rest '+volts(c.rest_mv)+' V');
-  if (c.capacity_mah) d.push('Used '+ah(c.used_mah)+' / '+ah(c.capacity_mah)+' Ah');
+  if (c.capacity_mah) d.push('Used '+ah(c.used_mah)+' / '+(c.capacity_learned ? 'about '+ah(c.capacity_mah)+' Ah (learned)' : ah(c.capacity_mah)+' Ah'));
   if (c.r_mohm != null) d.push('Pack R '+c.r_mohm+' mΩ');
   if (c.temp_c != null) d.push('Board '+c.temp_c+' °C');
   if (d.length) h += '<div class="pw-detail">'+d.join(' · ')+'</div>';
@@ -16352,14 +16352,16 @@ function presetForm(c) {
     opts += '<option value="'+p.id+'"'+(p.id === c.preset_id ? ' selected' : '')+'>'
       + esc(p.name)+' — '+esc(p.chemistry)+' '+p.cells+'S, '+volts(p.empty_mv)+'–'+volts(p.full_mv)+' V</option>';
   });
-  var cap = c.capacity_mah == null ? '' : ah(c.capacity_mah);
+  // A learned capacity isn't a setting: offering it back would save it as one
+  // and stop the board learning.
+  var cap = c.capacity_mah == null || c.capacity_learned ? '' : ah(c.capacity_mah);
   var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
   return '<div class="pw-sec">Battery</div>' + loading
     + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
-    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = unknown"></div>'
-    + '<div class="hint">Optional. With a capacity, the board also counts the charge used, which steadies the reading while the motors draw. '
-    + 'Leave it at 0 if you swap packs of different sizes on this circuit: the board then reads the charge from the pack’s voltage alone, '
-    + 'and a wrong capacity is worse than none.</div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
+    + '<div class="hint">Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here. '
+    + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone. '
+    + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.</div>'
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
@@ -16397,7 +16399,7 @@ function powersForm(c) {
 }
 
 function controlsSignature(c) {
-  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete, c.params_complete]);
+  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.capacity_learned, c.presets, c.params, c.catalog_complete, c.params_complete]);
 }
 
 
@@ -17889,7 +17891,7 @@ function readouts(c) {
   var d = [];
   if (f & (FLAG.CUTOFF | FLAG.HW_FAULT)) d.push('Cutoff reason: <b>'+esc(c.reason)+'</b>');
   if (c.rest_mv != null) d.push('Rest '+volts(c.rest_mv)+' V');
-  if (c.capacity_mah) d.push('Used '+ah(c.used_mah)+' / '+ah(c.capacity_mah)+' Ah');
+  if (c.capacity_mah) d.push('Used '+ah(c.used_mah)+' / '+(c.capacity_learned ? 'about '+ah(c.capacity_mah)+' Ah (learned)' : ah(c.capacity_mah)+' Ah'));
   if (c.r_mohm != null) d.push('Pack R '+c.r_mohm+' mΩ');
   if (c.temp_c != null) d.push('Board '+c.temp_c+' °C');
   if (d.length) h += '<div class="pw-detail">'+d.join(' · ')+'</div>';
@@ -17933,14 +17935,16 @@ function presetForm(c) {
     opts += '<option value="'+p.id+'"'+(p.id === c.preset_id ? ' selected' : '')+'>'
       + esc(p.name)+' — '+esc(p.chemistry)+' '+p.cells+'S, '+volts(p.empty_mv)+'–'+volts(p.full_mv)+' V</option>';
   });
-  var cap = c.capacity_mah == null ? '' : ah(c.capacity_mah);
+  // A learned capacity isn't a setting: offering it back would save it as one
+  // and stop the board learning.
+  var cap = c.capacity_mah == null || c.capacity_learned ? '' : ah(c.capacity_mah);
   var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
   return '<div class="pw-sec">Battery</div>' + loading
     + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
-    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = unknown"></div>'
-    + '<div class="hint">Optional. With a capacity, the board also counts the charge used, which steadies the reading while the motors draw. '
-    + 'Leave it at 0 if you swap packs of different sizes on this circuit: the board then reads the charge from the pack’s voltage alone, '
-    + 'and a wrong capacity is worse than none.</div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
+    + '<div class="hint">Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here. '
+    + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone. '
+    + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.</div>'
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
@@ -17978,7 +17982,7 @@ function powersForm(c) {
 }
 
 function controlsSignature(c) {
-  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete, c.params_complete]);
+  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.capacity_learned, c.presets, c.params, c.catalog_complete, c.params_complete]);
 }
 
 

@@ -836,13 +836,16 @@ void test_power_page_warns_about_unconfigured_boards() {
 }
 
 // Droid packs are sold in Ah: the page shows and takes capacity in Ah and
-// converts to the board's mAh, and explains leaving it at 0 when packs swap.
+// converts to the board's mAh, and explains that 0 means the board learns it.
 void test_power_page_capacity_is_in_amp_hours() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Capacity (Ah)"));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER_CIRCUIT, "Capacity (mAh)"));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER_CIRCUIT, " mAh'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Math.round(v * 1000)"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Leave it at 0 if you swap packs"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Leave it at 0 and the board learns"));
+    // A learned capacity is shown as learned and never pre-filled as a setting.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "Ah (learned)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "c.capacity_mah == null || c.capacity_learned ? ''"));
 }
 
 // The shared power.js/power.css are inlined into both Power pages (the

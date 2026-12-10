@@ -519,7 +519,9 @@ def _dps_circuit(cid, can_node, serial_slot, preset_id, soc, flags):
         "vbat_mv": 19400 if preset_id else 24100, "vout_mv": 19350 if preset_id else 24050,
         "ma": 6200 if cid == 2 else 1800, "soc": soc if preset_id else None,
         "preset_id": preset_id, "preset_name": preset["name"] if preset else "",
-        "rest_mv": 19700 if preset_id else None, "capacity_mah": 5000 if preset_id else 0,
+        # Circuit 1 shows a capacity the board learned (CAPACITY_LEARNED, 0x0200).
+        "rest_mv": 19700 if preset_id else None, "capacity_mah": 9600 if preset_id else 0,
+        "capacity_learned": bool(flags & 0x0200),
         "used_mah": 1820 if preset_id else None, "r_mohm": 42, "temp_c": 37, "countdown_ms": None,
         "powers": 15, "alert": None,
         "events": [{"age_ms": 95000, "code": 1, "arg": 1, "name": "BOOT"}],
@@ -532,7 +534,7 @@ def _dps_circuit(cid, can_node, serial_slot, preset_id, soc, flags):
 
 _dps = {
     "powerstop": {"active": False, "trigger": "none", "circuit": 0, "drive_stopped": False, "dome": "running"},
-    "circuits": [_dps_circuit(1, 61, None, 1, 64, 0x0001), _dps_circuit(2, None, 1, 0, None, 0x0081)],
+    "circuits": [_dps_circuit(1, 61, None, 1, 64, 0x0201), _dps_circuit(2, None, 1, 0, None, 0x0081)],
 }
 
 
@@ -923,7 +925,10 @@ class _Handler(SimpleHTTPRequestHandler):
                 c["flags"] = (c["flags"] & ~0x80) | (0 if pid else 0x80)
                 c["soc"] = 71 if pid else None
                 if params.get("capacity", "") != "":
+                    # A set capacity wins; 0 goes back to learning (none learned yet).
                     c["capacity_mah"] = int(params["capacity"])
+                    c["capacity_learned"] = False
+                    c["flags"] &= ~0x0200
                 _dps_event(c, "PRESET_CHANGED", 11, pid)
                 c["op"] = {"kind": "save", "state": "running", "detail": "saved and confirmed"}
             elif op == "setparam":
@@ -952,6 +957,8 @@ class _Handler(SimpleHTTPRequestHandler):
                 for p in c["params"]:
                     p["value"] = p["def"]
                 c["preset_id"], c["preset_name"], c["capacity_mah"], c["soc"] = 0, "", 0, None
+                c["capacity_learned"] = False
+                c["flags"] &= ~0x0200
                 c["flags"] |= 0x80
                 c["op"] = {"kind": "defaults", "state": "running", "detail": "defaults restored"}
             elif op == "reboot":
