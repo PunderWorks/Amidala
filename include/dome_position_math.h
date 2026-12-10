@@ -40,6 +40,27 @@
  * @param maxMs       upper cap applied to both the default and explicit arg
  * @return            duration in milliseconds, clamped to [0, maxMs]
  */
+// Manual dome speed from a stick, -1..1 before inversion (see
+// DomeDriveRoboClaw::driveFromJoystick()): the X axis (-128..127) with a
+// 0.2 deadband and a 1.4 power curve, at up to maxSpeed. The stick's
+// trigger (0..255) raises that toward full speed, unless boostAllowed is
+// false -- a Bluetooth trigger set to send percent commands (params.btpct)
+// opens panels and must not also speed up the dome.
+static inline float dome_stick_speed(int8_t rawX, uint8_t trigger, bool boostAllowed,
+                                     float maxSpeed, bool inverted) {
+    float m = (float)(rawX + 128) / 127.5f - 1.0f;
+    if (fabsf(m) < 0.2f) {
+        m = 0.0f;
+    } else {
+        m = powf(fabsf(m) - 0.2f, 1.4f) * (m < 0.0f ? -1.0f : 1.0f);
+    }
+    float boost = boostAllowed ? (float)trigger / 255.0f : 0.0f;
+    float speed = maxSpeed + boost * (1.0f - maxSpeed);
+    // Negate to match hardware wiring (positive stick drives the dome CW as
+    // seen from above); flip if the dome direction is inverted in config.
+    return inverted ? (m * speed) : (-m * speed);
+}
+
 static inline uint32_t dome_sequence_pause_duration_ms(int      argSeconds,
                                                        uint32_t defaultMs,
                                                        uint32_t maxMs) {

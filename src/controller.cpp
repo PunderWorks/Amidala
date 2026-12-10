@@ -772,6 +772,8 @@ void AmidalaController::pollDpsCan(uint32_t nowMs) {
 
 void AmidalaController::animate() {
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+  // A BT trigger sending percent commands doesn't boost dome speed too.
+  fDomeDrive->setAltTriggerBoost(params.btpct[0][0] == '\0', params.btpct[1][0] == '\0');
   fDomeDrive->animate();
 #endif
   pollDpsSerial(millis());

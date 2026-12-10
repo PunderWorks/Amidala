@@ -112,6 +112,9 @@ public:
     // primary dome stick is not connected this stick is used instead.  The alt
     // stick always reads from the right analog axis regardless of fUseLeftStick.
     void setAltDomeStick(JoystickController* stick) { fAltDomeStick = stick; }
+    // The alt stick's (BT gamepad's) L2/R2 don't boost dome speed while they
+    // send percent commands (params.btpct). Set every loop, so it's live.
+    void setAltTriggerBoost(bool l2, bool r2) { fAltNoBoostL2 = !l2; fAltNoBoostR2 = !r2; }
     void setInverted(bool invert)  { fInverted = invert; }
     void setMaxSpeed(float m)      { fMaxSpeed = max(0.0f, min(m, 1.0f)); }
     float getMaxSpeed()      const { return fMaxSpeed; }
@@ -329,6 +332,8 @@ private:
 
     JoystickController& fDomeStick;
     JoystickController* fAltDomeStick = nullptr; ///< Optional BT gamepad right stick
+    bool fAltNoBoostL2 = false;  ///< see setAltTriggerBoost()
+    bool fAltNoBoostR2 = false;
     float    fMaxSpeed        = 1.0f;
     bool     fUseLeftStick    = false;
     bool     fInverted        = false;
