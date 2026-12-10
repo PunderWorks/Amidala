@@ -1473,6 +1473,14 @@ void test_controllers_page_has_an_analog_tab() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return t === CONTROLLER_TYPE_SNIPS || t === CONTROLLER_TYPE_BLUETOOTH;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (isSnips) h += renderAnalogButtonCards(showAlt, altbtn, mutebutton, names);"));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "if (isSnips) h += renderAnalogInputs("));
+    // Regression: switching a BT trigger to "Send percent" on the Analog tab
+    // drew the Buttons tab under it. Only render() may pick a tab's renderer.
+    const char *call = "renderButtons()";
+    int calls = 0;
+    for (const char *at = strstr(WEB_PAGE_CONTROLLERS, call); at; at = strstr(at + 1, call)) calls++;
+    TEST_ASSERT_EQUAL(2, calls);  // its definition, and render()'s call
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (_tab === 'btn') renderButtons();"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "_btPctPicked[n] = true;\n    render();"));
 }
 
 // Analog triggers can stream percent commands (analog_percent.h): a Snips

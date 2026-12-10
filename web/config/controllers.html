@@ -141,7 +141,7 @@ function btTriggerAnalog(n) {
 function setBtTriggerUse(n, use) {
   if (use === 'pct') {
     _btPctPicked[n] = true;
-    renderButtons();
+    render();  // the open tab, not always Buttons
     return;
   }
   delete _btPctPicked[n];
