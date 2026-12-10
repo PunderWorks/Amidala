@@ -198,6 +198,8 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"powerlog\":\""     + String(p.powerlog ? "y" : "n")   + "\",";
     json += "\"powerloginterval\":" + String(p.powerloginterval)      + ",";
     json += "\"powerlogmaxkb\":"  + String(p.powerlogmaxkb)           + ",";
+    json += "\"dpscan\":\""       + String(p.dpscan ? "y" : "n")     + "\",";
+    json += "\"dpscannode\":"     + String(p.dpscannode)              + ",";
     json += "\"dps2powers\":"     + String(p.dps2powers)              + ",";
     json += "\"volumeChA\":"      + String(p.volumeChA)               + ",";
     json += "\"volumeChB\":"      + String(p.volumeChB)               + ",";

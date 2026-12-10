@@ -31,3 +31,13 @@
 #else
 #error "AMIDALA_BOARD must be AMIDALA_BOARD_V1 (1) or AMIDALA_BOARD_V2 (2)"
 #endif
+
+// AMIDALA_HAS_CAN: the board has a CAN transceiver (V2 and later: a TCAN334
+// on GPIO48/GPIO38). Everything CAN (the DroidPowerSense CAN link, the TWAI
+// driver, libcanard) is compiled only when it's 1, and only env:esp32s3-v2
+// links the DroneCAN library, so a V1 image carries none of it.
+#if AMIDALA_BOARD >= AMIDALA_BOARD_V2
+#define AMIDALA_HAS_CAN 1
+#else
+#define AMIDALA_HAS_CAN 0
+#endif

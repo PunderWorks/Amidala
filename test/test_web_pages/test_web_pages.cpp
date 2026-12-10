@@ -879,6 +879,14 @@ void test_full_config_json_power_log_settings() {
     TEST_ASSERT_TRUE(contains(s.c_str(), "\"powerlog\":\"y\",\"powerloginterval\":30,\"powerlogmaxkb\":8192,"));
 }
 
+void test_full_config_json_dps_can_settings() {
+    AmidalaParameters p = makeParams();
+    p.dpscan = true;
+    p.dpscannode = 20;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpscan\":\"y\",\"dpscannode\":20,"));
+}
+
 void test_home_page_links_to_power() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/power\""));
 }
@@ -1502,6 +1510,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_power_page_links_each_circuit_and_has_the_log);
     RUN_TEST(test_power_circuit_page_has_graph_peaks_and_battery);
     RUN_TEST(test_full_config_json_power_log_settings);
+    RUN_TEST(test_full_config_json_dps_can_settings);
     RUN_TEST(test_serial_ports_page_has_power_board_rows);
     RUN_TEST(test_power_page_shows_the_serial_port_and_links_to_its_setting);
     RUN_TEST(test_info_json_power_defaults);

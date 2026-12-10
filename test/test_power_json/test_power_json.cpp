@@ -157,10 +157,15 @@ void test_full_json_shape() {
 
   PowerLinksInfo links;
   links.canAvailable = true;
+  links.canEnabled = true;
+  links.canNode = 10;
+  links.canState = "running";
+  links.canBoards = 1;
   links.serialPorts[1] = "Serial 2";
   String j = buildPowerJson(m, p, mgr, links, 1500);
   const char *expect[] = {
-    "{\"can_available\":true,\"serial_ports\":[null,\"Serial 2\"],",
+    "{\"can_available\":true,\"can\":{\"enabled\":true,\"node\":10,\"state\":\"running\",\"boards\":1},"
+    "\"serial_ports\":[null,\"Serial 2\"],",
     "\"powerstop\":{\"active\":false,\"trigger\":\"none\",\"circuit\":0,\"drive_stopped\":false,\"dome\":\"running\"}",
     "{\"id\":1,\"seen\":true,\"online\":true,\"can_node\":61,\"serial_slot\":null,\"conflict\":false,\"age_ms\":300,",
     "\"flags\":33,\"reason\":\"none\",\"vbat_mv\":24100,\"vout_mv\":23900,\"ma\":-800,\"peak_ma\":null,\"soc\":9,",
@@ -191,6 +196,8 @@ void test_unknown_soc_reads_null() {
   String j = buildPowerJson(m, p, mgr, PowerLinksInfo(), 0);
   TEST_ASSERT_TRUE(contains(j, "\"soc\":null"));
   TEST_ASSERT_TRUE(contains(j, "\"can_available\":false"));
+  // Without a transceiver there's no CAN state to report.
+  TEST_ASSERT_FALSE(contains(j, "\"can\":"));
 }
 
 void test_powerstop_and_countdown_and_op_in_json() {

@@ -72,6 +72,14 @@ static dps::DpsSerialLinks& allocDpsSerialInPSRAM(dps::PowerSystem& sys) {
   return *new (mem) dps::DpsSerialLinks(sys);
 }
 
+#if AMIDALA_HAS_CAN
+// And the CAN link, with libcanard's 4 KB pool.
+static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
+  void* mem = heap_caps_malloc(sizeof(dps::DpsCanLink), MALLOC_CAP_SPIRAM);
+  return *new (mem) dps::DpsCanLink(sys);
+}
+#endif
+
 AmidalaController::AmidalaController()
     : fConsole(),
       fHCR(&SERIAL, HCR_BAUD_RATE),
@@ -87,6 +95,9 @@ AmidalaController::AmidalaController()
       fPPMDecoder(PPMIN_PIN, params.getRadioChannelCount()),
       fPower(allocPowerInPSRAM()),
       fDpsSerial(allocDpsSerialInPSRAM(fPower)),
+#if AMIDALA_HAS_CAN
+      fDpsCan(allocDpsCanInPSRAM(fPower)),
+#endif
       fRecorder(allocRecorderInPSRAM(fPowerLogStore, fCommands, fMotion)) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
   // declaration in controller.h and the "new" calls in setup() below. This
@@ -293,6 +304,21 @@ void AmidalaController::setup() {
     AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
   // After auxserial3: a power board on Serial2 takes it over.
   fPower.manager().addLink(&fDpsSerial);
+#if AMIDALA_HAS_CAN
+  {
+    // What Amidala's DroneCAN node reports when asked (GetNodeInfo).
+    dps::CanNodeIdentity id;
+    unsigned swMajor = 0, swMinor = 0, hwMajor = 0, hwMinor = 0;
+    sscanf(FIRMWARE_VERSION, "%u.%u", &swMajor, &swMinor);
+    sscanf(BOARD_REV, "%u.%u", &hwMajor, &hwMinor);
+    id.swMajor = (uint8_t)swMajor;
+    id.swMinor = (uint8_t)swMinor;
+    id.hwMajor = (uint8_t)hwMajor;
+    id.hwMinor = (uint8_t)hwMinor;
+    fDpsCan.setIdentity(id);
+  }
+  fPower.manager().addLink(&fDpsCan);
+#endif
   fPower.setObserver(&fRecorder);
   applyDpsSerialPorts();
 
@@ -623,11 +649,44 @@ void AmidalaController::pollDpsSerial(uint32_t nowMs) {
   fDpsSerial.tick(nowMs);
 }
 
+#if AMIDALA_HAS_CAN
+void AmidalaController::pollDpsCan(uint32_t nowMs) {
+  if (!params.dpscan) {
+    if (fCanBus.state() != TwaiCanBus::State::kOff) {
+      fDpsCan.stop();
+      fCanBus.end();
+      fConsole.println(F("Power boards on CAN: off"));
+    }
+    return;
+  }
+  // A driver that failed to start stays failed until CAN is turned off and
+  // on again, rather than being retried every loop.
+  if (fCanBus.state() == TwaiCanBus::State::kFailed) return;
+  if (fCanBus.state() == TwaiCanBus::State::kOff) {
+    if (!fCanBus.begin()) {
+      fConsole.println(F("Power boards on CAN: the CAN driver failed to start"));
+      return;
+    }
+    fConsole.println(F("Power boards on CAN: on"));
+  }
+  if (!fDpsCan.running() || fDpsCan.nodeId() != params.dpscannode)
+    fDpsCan.start(params.dpscannode, &fCanBus, nowMs);
+  fCanBus.service();
+  CanardCANFrame frame;
+  // Bounded per loop, so a busy bus can't starve everything else.
+  for (int i = 0; i < 32 && fCanBus.receive(&frame); i++) fDpsCan.onFrame(frame, nowMs);
+  fDpsCan.tick(nowMs);
+}
+#endif
+
 void AmidalaController::animate() {
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   fDomeDrive->animate();
 #endif
   pollDpsSerial(millis());
+#if AMIDALA_HAS_CAN
+  pollDpsCan(millis());
+#endif
   animatePower();
   if (params.btcontrolleron) gBTGamepad.animate();
   fXBeeAT.checkTimeout(millis());

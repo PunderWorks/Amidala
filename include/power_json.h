@@ -137,6 +137,11 @@ inline const char *policyTriggerName(PolicyTrigger t) {
 // Link-level facts the page shows, filled in by the firmware.
 struct PowerLinksInfo {
   bool canAvailable = false;  // this board has a CAN transceiver
+  // The rest of the CAN facts mean something only when canAvailable.
+  bool canEnabled = false;           // params.dpscan
+  uint8_t canNode = 0;               // params.dpscannode
+  const char *canState = "off";      // the bus (TwaiCanBus::stateName)
+  uint8_t canBoards = 0;             // DPS boards heard from lately
   // The port each serial slot (power board 1/2) is set to, as printed on
   // the board (e.g. "Serial 2"), or nullptr when it has none.
   const char *serialPorts[2] = {nullptr, nullptr};
@@ -261,6 +266,17 @@ inline String buildPowerJson(const PowerModel &model, const PowerSafetyPolicy &p
   json.reserve(4096);
   json = "{\"can_available\":";
   json += links.canAvailable ? "true" : "false";
+  if (links.canAvailable) {
+    json += ",\"can\":{\"enabled\":";
+    json += links.canEnabled ? "true" : "false";
+    json += ",\"node\":";
+    json += String((unsigned)links.canNode);
+    json += ",\"state\":";
+    appendJsonString(json, links.canState ? links.canState : "off");
+    json += ",\"boards\":";
+    json += String((unsigned)links.canBoards);
+    json += "}";
+  }
   json += ",\"serial_ports\":[";
   for (uint8_t i = 0; i < 2; i++) {
     if (i) json += ",";

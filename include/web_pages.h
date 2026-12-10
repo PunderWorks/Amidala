@@ -15715,6 +15715,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div id="status">LOADING&#8230;</div>
   <div class="pw-grid" id="circuits"></div>
   <div class="links" id="links"></div>
+  <div id="can"></div>
   <div class="pw-sec">Power log</div>
   <div id="log"></div>
 </main>
@@ -16264,7 +16265,7 @@ function linksLine(d) {
   }).filter(Boolean);
   var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
     + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
-    + (d.can_available ? 'available' : 'not on this board') + '.';
+    + (!d.can_available ? 'not on this board' : d.can && d.can.enabled ? esc(d.can.state) : 'off') + '.';
   return t;
 }
 
@@ -16646,7 +16647,35 @@ function buildCard(c) {
 PW_RENDER = function(d) {
   d.circuits.forEach(buildCard);
   document.getElementById('links').innerHTML = linksLine(d);
+  renderCan(d);
 };
+
+// ---- CAN bus (V2 and later) ----------------------------------------------------
+
+function canHtml(can) {
+  var on = can.enabled;
+  var h = '<div class="pw-sec">CAN bus</div>'
+    + '<div class="react">Talks to the power boards over the CAN bus as well as serial. Commands go over CAN while a board is on it.</div>'
+    + '<div class="lg-row"><label for="can-on">Power boards on CAN</label><select id="can-on" onchange="saveSetting(\'dpscan\', this.value)">'
+    + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
+    + '<div class="lg-row"><label for="can-node">Amidala’s node ID</label><input id="can-node" type="number" min="1" max="125" value="'+can.node+'"'
+    + ' onchange="saveSetting(\'dpscannode\', this.value)"><span>1–125; the boards use 61 and 62</span></div>';
+  if (on) {
+    var boards = can.boards === 1 ? '1 board' : can.boards+' boards';
+    h += '<div class="lg-row"><label>Bus</label><span>'+esc(can.state)+(can.state === 'running' ? ' · '+boards : '')+'</span></div>';
+    if (can.state === 'failed to start') h += '<div class="alert warn">The CAN driver didn’t start. Turn CAN off and on again, or restart Amidala.</div>';
+  }
+  return h;
+}
+
+function renderCan(d) {
+  var el = document.getElementById('can');
+  if (!d.can_available || !d.can) { el.innerHTML = ''; return; }
+  // Not while a setting is being edited.
+  var a = document.activeElement;
+  if (a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') && el.contains(a)) return;
+  el.innerHTML = canHtml(d.can);
+}
 
 function loadSparks() {
   [1, 2].forEach(function(id) {
@@ -17784,7 +17813,7 @@ function linksLine(d) {
   }).filter(Boolean);
   var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
     + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
-    + (d.can_available ? 'available' : 'not on this board') + '.';
+    + (!d.can_available ? 'not on this board' : d.can && d.can.enabled ? esc(d.can.state) : 'off') + '.';
   return t;
 }
 

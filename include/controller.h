@@ -92,6 +92,11 @@ private:
 #include "power_system.h"
 #include "dps_serial_link.h"
 #include "power_recorder.h"
+#include "board.h"
+#if AMIDALA_HAS_CAN
+#include "can_twai.h"
+#include "dps_can_link.h"
+#endif
 #include "recent_commands.h"
 #include "snips_downlink.h"
 #include "snips_remote.h"
@@ -281,6 +286,11 @@ public:
   // links feed it; the web API reads it and starts operations through it.
   dps::PowerSystem &power() { return fPower; }
   const dps::DpsSerialLinks &dpsSerial() const { return fDpsSerial; }
+#if AMIDALA_HAS_CAN
+  // The power boards on CAN (V2 and later), and the bus they're on.
+  const dps::DpsCanLink &dpsCan() const { return fDpsCan; }
+  TwaiCanBus::State canState() const { return fCanBus.state(); }
+#endif
 
   // Opens, moves or releases the power boards' serial ports to match
   // params.dpsPort/dpsBaud. Called from setup() and whenever either changes.
@@ -574,6 +584,11 @@ public:
   // stops the drive, parks and stops the dome. Called every animate().
   void animatePower();
   void pollDpsSerial(uint32_t nowMs);
+#if AMIDALA_HAS_CAN
+  // Joins or leaves the CAN bus to match params.dpscan/dpscannode (read
+  // every loop, so a change applies live), then moves its frames.
+  void pollDpsCan(uint32_t nowMs);
+#endif
   dps::DomeParkStatus domeParkStatus() const;
 
   void setDigitalPin(int pin, bool state) {
@@ -664,6 +679,12 @@ private:
   UartTx fDpsTx[kDpsSerialSlots];
   OptionalSerialPort fDpsOpenPort[kDpsSerialSlots] = {};
   uint32_t fDpsOpenBaud[kDpsSerialSlots] = {};
+#if AMIDALA_HAS_CAN
+  // The power boards on CAN: the link (~5 KB with libcanard's pool, so in
+  // PSRAM) and the TWAI driver it sends through.
+  dps::DpsCanLink &fDpsCan;
+  TwaiCanBus fCanBus;
+#endif
   RecentCommands fCommands;
   // Whether the drive and dome are in use, for a power peak's context.
   class Motion : public dps::MotionSource {

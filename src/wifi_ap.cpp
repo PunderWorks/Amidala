@@ -1458,8 +1458,12 @@ static void handleApiReboot() {
 static void handleApiPowerGet() {
     if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
     dps::PowerLinksInfo links;
-#if AMIDALA_BOARD == AMIDALA_BOARD_V2
+#if AMIDALA_HAS_CAN
     links.canAvailable = true;
+    links.canEnabled = sCtrl->params.dpscan;
+    links.canNode = sCtrl->params.dpscannode;
+    links.canState = TwaiCanBus::stateName(sCtrl->canState());
+    links.canBoards = sCtrl->dpsCan().boardCount(millis());
 #endif
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
         OptionalSerialPort port = sCtrl->params.dpsPort[i];

@@ -401,6 +401,15 @@ void AmidalaConfig::showCurrentConfiguration() {
     } else {
       fOutput->println(F("Off"));
     }
+#if AMIDALA_HAS_CAN
+    fOutput->print(F("Power boards on CAN: "));
+    if (params.dpscan) {
+      fOutput->print(F("On, node "));
+      fOutput->println(params.dpscannode);
+    } else {
+      fOutput->println(F("Off"));
+    }
+#endif
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
       fOutput->print(F("Power board "));
       fOutput->print(i + 1);
@@ -1234,6 +1243,13 @@ bool AmidalaConfig::cfg_powerloginterval(const char *cmd) {
 bool AmidalaConfig::cfg_powerlogmaxkb(const char *cmd) {
   return intparam(cmd, "powerlogmaxkb=", fController->params.powerlogmaxkb, 256, 65535);
 }
+// Read every loop by AmidalaController::pollDpsCan(), so no setter.
+bool AmidalaConfig::cfg_dpscan(const char *cmd) {
+  return boolparam(cmd, "dpscan=", fController->params.dpscan);
+}
+bool AmidalaConfig::cfg_dpscannode(const char *cmd) {
+  return intparam(cmd, "dpscannode=", fController->params.dpscannode, 1, 125);
+}
 bool AmidalaConfig::cfg_wifion(const char *cmd) {
   return boolparam(cmd, "wifion=", fController->params.wifion);
 }
@@ -1679,6 +1695,8 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_powerlog,
     &AmidalaConfig::cfg_powerloginterval,
     &AmidalaConfig::cfg_powerlogmaxkb,
+    &AmidalaConfig::cfg_dpscan,
+    &AmidalaConfig::cfg_dpscannode,
     &AmidalaConfig::cfg_wifion,
     &AmidalaConfig::cfg_wifissid,
     &AmidalaConfig::cfg_wifipassword,

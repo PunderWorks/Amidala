@@ -134,6 +134,13 @@ void test_default_power_log_is_off() {
     TEST_ASSERT_EQUAL(4096, gDefaultParams.powerlogmaxkb);
 }
 
+void test_default_power_boards_on_can_are_off() {
+    // Off by default: Amidala stays off the CAN bus unless asked.
+    gDefaultParams.init();
+    TEST_ASSERT_FALSE(gDefaultParams.dpscan);
+    TEST_ASSERT_EQUAL(10, gDefaultParams.dpscannode);
+}
+
 void test_default_wifichannel() {
     gDefaultParams.init();
     TEST_ASSERT_EQUAL(1, gDefaultParams.wifichannel);
@@ -686,6 +693,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_default_dps_powers_is_everything);
     RUN_TEST(test_default_dps_serial_ports_are_off);
     RUN_TEST(test_default_power_log_is_off);
+    RUN_TEST(test_default_power_boards_on_can_are_off);
     RUN_TEST(test_default_wifichannel);
     RUN_TEST(test_default_mindelay);
     RUN_TEST(test_default_fst_in_valid_range);

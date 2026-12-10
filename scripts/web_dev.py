@@ -212,6 +212,8 @@ def parse_example_config(path):
         "powerlog":      "n",
         "powerloginterval": 10,
         "powerlogmaxkb": 4096,
+        "dpscan":        "n",
+        "dpscannode":    10,
         # Power boards on serial (serial_assignment.h). The firmware default
         # is none; the mock's circuit 2 board is on serial slot 1, so put it
         # on Serial 2 (the RoboClaw dome holds Serial 1).
@@ -246,12 +248,12 @@ def parse_example_config(path):
                   "snipsvolumestep", "snipsthrottlestep", "drivespeedpct",
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
                   "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
-                  "powerloginterval", "powerlogmaxkb"}
+                  "powerloginterval", "powerlogmaxkb", "dpscannode"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "wcbenable", "wcbpassword",
-                  "wcboct2", "wcboct3", "debugmode", "powerlog"}
+                  "wcboct2", "wcboct3", "debugmode", "powerlog", "dpscan"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -709,6 +711,11 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/power":
             snap = dict(_dps_snapshot())
             snap["can_available"] = _BOARD["board_rev"].startswith("2")
+            if snap["can_available"]:
+                on = _config.get("dpscan") == "y"
+                snap["can"] = {"enabled": on, "node": int(_config.get("dpscannode", 10)),
+                               "state": "running" if on else "off",
+                               "boards": sum(1 for c in snap["circuits"] if c.get("can_node") is not None) if on else 0}
             labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
             snap["serial_ports"] = [labels.get(_config["dpsport1"]), labels.get(_config["dpsport2"])]
             self._json(snap)
