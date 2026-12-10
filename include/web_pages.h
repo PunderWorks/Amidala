@@ -12481,13 +12481,16 @@ function renderBtTriggerCard(n) {
   h += '<div class="lyr-row"><div class="lyr-label">Command</div>';
   h += '<input type="text" name="btn-' + n + '-prefix" class="act-sel" maxlength="15" placeholder="DM:PIEPCT" value="' +
        escAttr(_cfg[BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,false)"></div>';
-  h += '<div class="lyr-row"><div class="lyr-label">Alt Command</div>';
-  h += '<input type="text" name="btn-' + n + '-altprefix" class="act-sel" maxlength="15" placeholder="same as Command" value="' +
-       escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
+  if (activeAltButton()) {  // hidden without one; a saved value is kept
+    h += '<div class="lyr-row"><div class="lyr-label">Alt Command</div>';
+    h += '<input type="text" name="btn-' + n + '-altprefix" class="act-sel" maxlength="15" placeholder="same as Command" value="' +
+         escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
+  }
   h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves, ' +
        'e.g. <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
-       'Letting go, or the gamepad dropping out, sends 0. The alt command, if set, is sent instead while the Alt button is held; ' +
-       'pressing or letting go of Alt mid-pull closes the one it leaves.</div>';
+       'Letting go, or the gamepad dropping out, sends 0.' +
+       (activeAltButton() ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
+                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : '') + '</div>';
   return h + '</div>';
 }
 
@@ -12542,7 +12545,7 @@ function renderAnalog(analog) {
   } else if (Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS) {
     h += renderAnalogInputs();
   } else {
-    h += '<div class="sec-hdr">Triggers</div>';
+    h += '<div class="sec-hdr">Triggers</div>' + altButtonNote();
     [11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });
   }
   document.getElementById('main').innerHTML = h + '</div>';
@@ -12678,6 +12681,35 @@ function saveBtn(n, lyr, sel) {
   else apiPost('btn_' + n + '_' + layerName, val);
 }
 
+// The Alt button for the current controller type, or 0 if none is set.
+// Guards against a stale altbtn left over from switching controllertype --
+// B[]/LB[]/AB[]/DB[] are shared storage (see params.h), so a button number
+// valid under one scheme may be out of range under the other -- and a BT
+// trigger that now sends percent commands isn't a button any more.
+function activeAltButton() {
+  var isSnips = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
+  var isBT    = Number(_cfg.controllertype) === CONTROLLER_TYPE_BLUETOOTH;
+  var all = isSnips ? SNIPS_RIGHT_BUTTONS.concat(SNIPS_LEFT_BUTTONS)
+          : isBT    ? BT_BUTTONS.filter(function(i) { return !btTriggerAnalog(i); })
+          : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  var a = _cfg.altbtn || 0;
+  return a > 0 && all.indexOf(a) >= 0 ? a : 0;
+}
+
+// The Analog tab's line about the Alt button: which one, or where to set it.
+function altButtonNote() {
+  var a = activeAltButton();
+  var text;
+  if (!a) {
+    text = 'No Alt Button is set. Set one on the Buttons tab to use alt commands and dome flicks.';
+  } else {
+    var isSnips = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
+    var name = isSnips ? (SNIPS_RIGHT_BUTTONS.indexOf(a) >= 0 ? 'Right' : 'Left') + ' — ' + SNIPS_BTN_NAMES[a] : BT_BTN_NAMES[a];
+    text = 'Alt Button = ' + name + ' (set on the Buttons tab): alt commands are sent and dome flicks work while it’s held.';
+  }
+  return '<div class="gest-note" style="font-size:.65rem;margin:0">' + text + '</div>';
+}
+
 function renderButtons() {
   var isSnips   = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
   var isBT      = Number(_cfg.controllertype) === CONTROLLER_TYPE_BLUETOOTH;
@@ -12692,10 +12724,7 @@ function renderButtons() {
   var altbtn    = _cfg.altbtn     || 0;
   var mutebutton= _cfg.mutebutton || 0;
   var ads       = _cfg.altdomestick || 0;
-  // Guard against a stale altbtn left over from switching controllertype --
-  // B[]/LB[]/AB[]/DB[] are shared storage (see params.h), so a button number
-  // valid under one scheme may be out of range under the other.
-  var showAlt   = altbtn > 0 && allBtns.indexOf(altbtn) >= 0;
+  var showAlt   = activeAltButton() !== 0;
   var h = '<div class="ctrl-section">';
 
   h += '<div class="sec-hdr">Controller Settings</div>';
@@ -12871,6 +12900,8 @@ function renderAnalogInputs() {
        'Its alt command, if set, is sent instead while the Alt button is held. ' +
        'Dome flick: hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
        'slowing to a stop over the glide time. Press Alt again to stop it, or move the dome stick to take over.</div>';
+  h += altButtonNote();
+  var alt = activeAltButton() !== 0;
   var any = false;
   list.forEach(function(b, i) {
     if (!b.u) return;
@@ -12892,12 +12923,14 @@ function renderAnalogInputs() {
     }
     if (t === BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
-      h += '<label>alt <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same" title="Sent instead while the Alt button is held" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
+      // Hidden without an Alt button; a saved one is kept for when it's set.
+      if (alt) h += '<label>Alt command <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same as command" title="Sent instead while the Alt button is held" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
     }
     if (t === BIND_TARGET_DOMEPOS && src <= 2) {
       h += '<label>± <input type="number" name="bind-' + i + '-arg" min="1" max="180" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)">°</label>';
     }
     if (t === BIND_TARGET_FLICK) {
+      h += '<span class="badge" title="Works while the Alt button is held">ALT</span>';
       h += '<label>starts at <input type="number" name="bind-' + i + '-min" min="1" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)">°/s</label>';
       h += '<label>full speed at <input type="number" name="bind-' + i + '-max" min="1" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">°/s</label>';
       h += '<label>glide <input type="number" name="bind-' + i + '-glide" min="0.1" max="10" step="0.1" value="' + (b.a / 10) + '" onchange="editBinding(' + i + ',\'glide\',this)">s</label>';
@@ -12909,7 +12942,7 @@ function renderAnalogInputs() {
     h += '<button class="gest-del" onclick="saveBinding(' + i + ', null)" title="Remove">&#10005;</button>';
     if (t === BIND_TARGET_BUTTON) h += '<div class="card-note">Its Press, Long Press and Alt actions are on the Buttons tab, as Analog ' + (i + 1) + '.</div>';
     if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
-    if (t === BIND_TARGET_FLICK && !_cfg.altbtn) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
+    if (t === BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
     h += '</div>';
   });
   if (!any) h += '<div class="empty-note">No analog inputs bound.</div>';
