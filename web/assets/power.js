@@ -43,6 +43,8 @@ function esc(s) {
 
 function volts(mv) { return mv == null ? '—' : (mv/1000).toFixed(2); }
 function amps(ma) { return ma == null ? '—' : (ma/1000).toFixed(1); }
+// Droid packs are sold in Ah; the board stores mAh. Up to two decimals, no trailing zeros.
+function ah(mah) { return mah == null ? '—' : String(+(mah/1000).toFixed(2)); }
 function ago(ms) {
   var s = Math.round(ms/1000);
   if (s < 60) return s+' s';
@@ -121,7 +123,7 @@ function readouts(c) {
   var d = [];
   if (f & (FLAG.CUTOFF | FLAG.HW_FAULT)) d.push('Cutoff reason: <b>'+esc(c.reason)+'</b>');
   if (c.rest_mv != null) d.push('Rest '+volts(c.rest_mv)+' V');
-  if (c.capacity_mah) d.push('Used '+(c.used_mah == null ? '—' : c.used_mah)+' / '+c.capacity_mah+' mAh');
+  if (c.capacity_mah) d.push('Used '+ah(c.used_mah)+' / '+ah(c.capacity_mah)+' Ah');
   if (c.r_mohm != null) d.push('Pack R '+c.r_mohm+' mΩ');
   if (c.temp_c != null) d.push('Board '+c.temp_c+' °C');
   if (d.length) h += '<div class="pw-detail">'+d.join(' · ')+'</div>';
@@ -165,11 +167,14 @@ function presetForm(c) {
     opts += '<option value="'+p.id+'"'+(p.id === c.preset_id ? ' selected' : '')+'>'
       + esc(p.name)+' — '+esc(p.chemistry)+' '+p.cells+'S, '+volts(p.empty_mv)+'–'+volts(p.full_mv)+' V</option>';
   });
-  var cap = c.capacity_mah == null ? '' : c.capacity_mah;
+  var cap = c.capacity_mah == null ? '' : ah(c.capacity_mah);
   var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
   return '<div class="pw-sec">Battery</div>' + loading
     + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
-    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (mAh)</label><input type="number" min="0" max="100000" step="1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = unknown"></div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = unknown"></div>'
+    + '<div class="hint">Optional. With a capacity, the board also counts the charge used, which steadies the reading while the motors draw. '
+    + 'Leave it at 0 if you swap packs of different sizes on this circuit: the board then reads the charge from the pack’s voltage alone, '
+    + 'and a wrong capacity is worse than none.</div>'
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
@@ -388,6 +393,11 @@ function post(params) {
 function savePreset(id) {
   var preset = document.getElementById('preset'+id).value;
   var cap = document.getElementById('cap'+id).value.trim();
+  if (cap !== '') {
+    var v = Number(cap);
+    if (!(v >= 0 && v <= 100)) { showToast('Capacity must be 0–100 Ah', true); return; }
+    cap = String(Math.round(v * 1000));
+  }
   post({circuit:id, op:'save', preset:preset, capacity:cap});
 }
 
