@@ -42,6 +42,7 @@ enum StatusFlag : uint16_t {
   kFlagLowBattCritical    = 1u << 6,
   kFlagUnconfigured       = 1u << 7,
   kFlagSensorFault        = 1u << 8,
+  kFlagCapacityLearned    = 1u << 9,  // the reported capacity was learned this boot
 };
 
 // Bits 12-15 of the status flags.
@@ -230,6 +231,13 @@ struct CircuitState {
 };
 
 inline bool hasFlag(const CircuitState &c, uint16_t flag) { return (c.flags & flag) != 0; }
+
+// With BATT_CAPACITY_MAH = 0 the board learns a capacity each boot and reports
+// it as the capacity in use, with CAPACITY_LEARNED set. Such a capacity isn't
+// the configured one, so the page must not offer it back as a setting.
+inline bool capacityLearned(const CircuitState &c) {
+  return hasFlag(c, kFlagCapacityLearned) && c.capacityMah > 0;
+}
 
 class PowerModel {
 public:

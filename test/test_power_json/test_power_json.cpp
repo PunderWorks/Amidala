@@ -185,6 +185,28 @@ void test_full_json_shape() {
   TEST_ASSERT_TRUE(j.endsWith("]}"));
 }
 
+// A learned capacity is marked, so the page shows it as learned and doesn't
+// offer it back as the configured capacity.
+void test_learned_capacity_is_marked() {
+  PowerModel m;
+  PowerSafetyPolicy p;
+  PowerManager mgr(m);
+  Reading r;
+  r.circuit = 1;
+  r.flags = kFlagLoadOn | kFlagCapacityLearned;
+  r.capacityMah = 9600;
+  m.apply(r, kCan61, 0);
+  String j = buildPowerJson(m, p, mgr, PowerLinksInfo(), 0);
+  TEST_ASSERT_TRUE(contains(j, "\"capacity_mah\":9600,\"capacity_learned\":true,"));
+
+  // A configured capacity: the flag is clear.
+  r.flags = kFlagLoadOn;
+  r.capacityMah = 5000;
+  m.apply(r, kCan61, 0);
+  j = buildPowerJson(m, p, mgr, PowerLinksInfo(), 0);
+  TEST_ASSERT_TRUE(contains(j, "\"capacity_mah\":5000,\"capacity_learned\":false,"));
+}
+
 void test_unknown_soc_reads_null() {
   PowerModel m;
   PowerSafetyPolicy p;
@@ -239,6 +261,7 @@ int main(int, char **) {
   RUN_TEST(test_conflict_alert);
   RUN_TEST(test_worst_alert_picks_most_serious_circuit);
   RUN_TEST(test_full_json_shape);
+  RUN_TEST(test_learned_capacity_is_marked);
   RUN_TEST(test_unknown_soc_reads_null);
   RUN_TEST(test_powerstop_and_countdown_and_op_in_json);
   RUN_TEST(test_name_helpers);

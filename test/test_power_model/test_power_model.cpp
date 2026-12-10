@@ -368,6 +368,22 @@ void test_has_flag() {
   TEST_ASSERT_EQUAL_STRING("unknown", chemistryName(Chemistry::kUnknown));
 }
 
+// CAPACITY_LEARNED is bit 9; it marks a capacity only when one is reported.
+void test_capacity_learned() {
+  CircuitState c;
+  TEST_ASSERT_EQUAL_HEX16(0x0200, kFlagCapacityLearned);
+  c.flags = kFlagCapacityLearned;
+  c.capacityMah = 9600;
+  TEST_ASSERT_TRUE(capacityLearned(c));
+  c.capacityMah = 0;
+  TEST_ASSERT_FALSE(capacityLearned(c));
+  c.capacityMah = kAbsent;
+  TEST_ASSERT_FALSE(capacityLearned(c));
+  c.flags = kFlagLoadOn;
+  c.capacityMah = 9600;
+  TEST_ASSERT_FALSE(capacityLearned(c));
+}
+
 
 static Param intParam(const char *name, double v) {
   Param p = {};
@@ -456,6 +472,7 @@ int main(int, char **) {
   RUN_TEST(test_params_cap_at_max);
   RUN_TEST(test_lowest_soc_across_online_boards);
   RUN_TEST(test_has_flag);
+  RUN_TEST(test_capacity_learned);
   RUN_TEST(test_board_node_id_from_parameter_or_default);
   RUN_TEST(test_node_id_clashes);
   RUN_TEST(test_begin_and_end_params);

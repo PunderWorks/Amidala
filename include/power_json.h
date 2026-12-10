@@ -188,6 +188,8 @@ inline void appendCircuitJson(String &json, const PowerModel &model, const Power
   appendJsonInt(json, "rest_mv", c.restMv);
   json += ",";
   appendJsonInt(json, "capacity_mah", c.capacityMah);
+  json += ",\"capacity_learned\":";
+  json += capacityLearned(c) ? "true" : "false";
   json += ",";
   appendJsonInt(json, "used_mah", c.usedMah);
   json += ",";
