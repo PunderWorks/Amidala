@@ -180,8 +180,7 @@ void BTGamepad::_streamTriggers(bool live)
     char cmd[AnalogPercent::kCommandLen];
     for (int i = 0; i < 2; i++) {
         // The alt command only applies to a trigger set to send percents.
-        const char *normal = fDriver->params.btpct[i];
-        const char *prefix = normal[0] ? AnalogPercent::choosePrefix(normal, fDriver->params.btaltpct[i], alt) : normal;
+        const char *prefix = AnalogPercent::commandFor(fDriver->params.btpct[i], fDriver->params.btaltpct[i], alt, true);
         if (fTriggerPct[i].step(prefix, live, raw[i] / 255.0f, now, cmd))
             fDriver->sendSerialString(cmd);
     }

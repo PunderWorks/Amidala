@@ -1100,6 +1100,19 @@ static void handleApiConfigPost() {
         sServer.send(400, "text/plain", "up to 15 characters, no spaces, commas, quotes or backslashes");
         return;
     }
+    // ...and L2 and R2 mustn't send the same command at the same moment.
+    if (key == "btl2pct" || key == "btr2pct" || key == "btl2altpct" || key == "btr2altpct") {
+        int i = key.startsWith("btl2") ? 0 : 1;
+        bool alt = key.indexOf("alt") >= 0;
+        const AmidalaParameters &p = sCtrl->params;
+        const char *normal = alt ? p.btpct[i] : value.c_str();
+        const char *altCmd = alt ? value.c_str() : p.btaltpct[i];
+        const char *clash = AnalogPercent::clashingCommand(normal, altCmd, p.btpct[1 - i], p.btaltpct[1 - i], true);
+        if (clash) {
+            sServer.send(409, "text/plain", String("The other trigger already sends ") + clash);
+            return;
+        }
+    }
 
     // sbind_N — Snips analog binding N (0-based); value
     // "side,source,target,arg,inMin,inMax,invert[,prefix]", or empty to
@@ -1112,6 +1125,11 @@ static void handleApiConfigPost() {
         SnipsBindings::Binding b;
         if (!value.isEmpty() && !SnipsBindings::parseBinding(value.c_str(), &b)) {
             sServer.send(400, "text/plain", "invalid binding"); return;
+        }
+        // Two inputs fighting over one output (snips_bindings.h).
+        char reason[96];
+        if (SnipsBindings::conflictReason(sCtrl->params.sbind, idx, b, reason, sizeof(reason))) {
+            sServer.send(409, "text/plain", reason); return;
         }
         sCtrl->snipsBindingChanging(idx);
         sCtrl->params.sbind[idx] = b;  // a default Binding is unused

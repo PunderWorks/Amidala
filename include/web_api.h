@@ -186,6 +186,11 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"btr2pct\":\"" + String(p.btpct[1]) + "\",";
     json += "\"btl2altpct\":\"" + String(p.btaltpct[0]) + "\",";
     json += "\"btr2altpct\":\"" + String(p.btaltpct[1]) + "\",";
+    // A command L2 and R2 would both send (config.txt edited by hand).
+    {
+        const char *clash = AnalogPercent::clashingCommand(p.btpct[0], p.btaltpct[0], p.btpct[1], p.btaltpct[1], true);
+        json += "\"btpctclash\":\"" + String(clash ? clash : "") + "\",";
+    }
 
     // WCB Client
     json += "\"wcbenable\":\"" + String(p.wcbenable ? "y" : "n") + "\",";
@@ -367,6 +372,13 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += ",\"inv\":"; json += b.invert ? "1" : "0";
         json += ",\"p\":\"";  json += b.prefix; json += "\"";
         json += ",\"ap\":\""; json += b.altPrefix; json += "\"";
+        // x: why it conflicts with another binding (one saved before the
+        // check existed, or by hand in config.txt), sh: its input drives
+        // another binding too. Neither needs escaping.
+        char reason[96] = "";
+        SnipsBindings::conflictReason(p.sbind, i, b, reason, sizeof(reason));
+        json += ",\"x\":\""; json += reason; json += "\"";
+        json += ",\"sh\":"; json += SnipsBindings::sharesInput(p.sbind, i) ? "1" : "0";
         json += "}";
     }
     json += "],";

@@ -608,6 +608,90 @@ void test_fastest_flick_wins() {
     TEST_ASSERT_FLOAT_WITHIN(0.02f, -1.0f, eval.flickSpeed(1020, bindings));
 }
 
+// ---- conflicts ---------------------------------------------------------------------
+
+static bool conflicts(const Binding *all, int index, const Binding &cand, const char *expect = nullptr) {
+    char buf[96] = "";
+    bool c = conflictReason(all, index, cand, buf, sizeof(buf));
+    if (expect) TEST_ASSERT_EQUAL_STRING(expect, buf);
+    return c;
+}
+
+void test_conflict_one_dome_position() {
+    Binding all[kMaxBindings] = {make(1, Source::kPitch, Target::kDomePosition, -45, 45, 90)};
+    TEST_ASSERT_TRUE(conflicts(all, 1, make(0, Source::kRoll, Target::kDomePosition, -45, 45, 90),
+                               "Dome position is already set on the left controller"));
+    TEST_ASSERT_FALSE(conflicts(all, 0, all[0]));   // itself, being edited
+}
+
+void test_conflict_dome_position_and_flick() {
+    Binding all[kMaxBindings] = {make(1, Source::kRateZ, Target::kDomeFlick, 120, 600, 15)};
+    TEST_ASSERT_TRUE(conflicts(all, 1, make(0, Source::kPitch, Target::kDomePosition, -45, 45, 90),
+                               "Dome position and Dome flick would fight over the dome"));
+    Binding pos[kMaxBindings] = {make(1, Source::kPitch, Target::kDomePosition, -45, 45, 90)};
+    TEST_ASSERT_TRUE(conflicts(pos, 1, all[0]));
+}
+
+void test_conflict_one_per_controller() {
+    Binding all[kMaxBindings] = {make(0, Source::kTrigger, Target::kDriveAccel, 0, 100),
+                                 make(1, Source::kRateZ, Target::kDomeFlick, 120, 600, 15),
+                                 make(0, Source::kTrigger, Target::kDomeSpeed, 0, 100)};
+    TEST_ASSERT_TRUE(conflicts(all, 3, make(0, Source::kPitch, Target::kDriveAccel, 0, 45),
+                               "The right controller already has a Drive accelerator"));
+    TEST_ASSERT_FALSE(conflicts(all, 3, make(1, Source::kTrigger, Target::kDriveAccel, 0, 100)));  // other side
+    TEST_ASSERT_TRUE(conflicts(all, 3, make(1, Source::kRateY, Target::kDomeFlick, 120, 600, 15),
+                               "The left controller already has a Dome flick"));
+    TEST_ASSERT_FALSE(conflicts(all, 3, make(0, Source::kRateZ, Target::kDomeFlick, 120, 600, 15)));
+    TEST_ASSERT_TRUE(conflicts(all, 3, make(0, Source::kRoll, Target::kDomeSpeed, 0, 45),
+                               "The right controller already has a Dome speed"));
+}
+
+void test_conflict_servo_channel() {
+    Binding all[kMaxBindings] = {make(0, Source::kTrigger, Target::kServo, 0, 100, 3)};
+    TEST_ASSERT_TRUE(conflicts(all, 1, make(1, Source::kPitch, Target::kServo, -45, 45, 3),
+                               "Servo channel 3 is already moved by another input"));
+    TEST_ASSERT_FALSE(conflicts(all, 1, make(1, Source::kPitch, Target::kServo, -45, 45, 4)));
+}
+
+void test_conflict_same_percent_command() {
+    Binding all[kMaxBindings] = {percentBinding(0, "DM:PIEPCT")};
+    strcpy(all[0].altPrefix, "DM:WAVEPCT");
+    TEST_ASSERT_TRUE(conflicts(all, 1, percentBinding(1, "DM:PIEPCT"), "Another input already sends DM:PIEPCT"));
+    // Alt held: the first sends DM:WAVEPCT, and this would too.
+    Binding altOnly = percentBinding(1, "");
+    strcpy(altOnly.altPrefix, "DM:WAVEPCT");
+    TEST_ASSERT_TRUE(conflicts(all, 1, altOnly, "Another input already sends DM:WAVEPCT"));
+    // Never at the same moment: fine.
+    Binding swapped = percentBinding(1, "DM:WAVEPCT");
+    strcpy(swapped.altPrefix, "DM:PIEPCT");
+    TEST_ASSERT_FALSE(conflicts(all, 1, swapped));
+    TEST_ASSERT_FALSE(conflicts(all, 1, percentBinding(1, "")));   // nothing sent yet
+}
+
+void test_no_conflict_for_buttons_none_or_unused() {
+    Binding all[kMaxBindings] = {make(0, Source::kTrigger, Target::kButton, 0, 100),
+                                 make(0, Source::kTrigger, Target::kNone, 0, 100)};
+    TEST_ASSERT_FALSE(conflicts(all, 2, make(0, Source::kTrigger, Target::kButton, 0, 100)));
+    TEST_ASSERT_FALSE(conflicts(all, 2, make(0, Source::kTrigger, Target::kNone, 0, 100)));
+    Binding unused;
+    TEST_ASSERT_FALSE(conflicts(all, 2, unused));
+    all[1].used = false;
+    all[1].target = Target::kDriveAccel;   // an unused slot never conflicts
+    TEST_ASSERT_FALSE(conflicts(all, 2, make(0, Source::kPitch, Target::kDriveAccel, 0, 45)));
+}
+
+void test_shares_input() {
+    Binding all[kMaxBindings] = {percentBinding(0, "DM:PIEPCT"),
+                                 make(0, Source::kTrigger, Target::kButton, 0, 100),
+                                 make(1, Source::kTrigger, Target::kButton, 0, 100),
+                                 make(0, Source::kPitch, Target::kNone, 0, 100)};
+    TEST_ASSERT_TRUE(sharesInput(all, 0));
+    TEST_ASSERT_TRUE(sharesInput(all, 1));
+    TEST_ASSERT_FALSE(sharesInput(all, 2));   // other controller
+    TEST_ASSERT_FALSE(sharesInput(all, 3));   // no target
+    TEST_ASSERT_FALSE(sharesInput(all, 4));   // unused
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -647,5 +731,12 @@ int main(int argc, char **argv) {
     RUN_TEST(test_flick_binding_ignores_non_rate_sources);
     RUN_TEST(test_flick_stops_on_request_disconnect_or_edit);
     RUN_TEST(test_fastest_flick_wins);
+    RUN_TEST(test_conflict_one_dome_position);
+    RUN_TEST(test_conflict_dome_position_and_flick);
+    RUN_TEST(test_conflict_one_per_controller);
+    RUN_TEST(test_conflict_servo_channel);
+    RUN_TEST(test_conflict_same_percent_command);
+    RUN_TEST(test_no_conflict_for_buttons_none_or_unused);
+    RUN_TEST(test_shares_input);
     return UNITY_END();
 }

@@ -140,6 +140,26 @@ inline const char *choosePrefix(const char *prefix, const char *altPrefix, bool 
   return prefix ? prefix : "";
 }
 
+// The command an input sends with Alt held or not ("" for none). A gamepad
+// trigger's alt command applies only once it has a normal one
+// (altNeedsNormal): without one, the trigger is a button.
+inline const char *commandFor(const char *normal, const char *alt, bool altHeld, bool altNeedsNormal) {
+  if (altNeedsNormal && !(normal && *normal)) return "";
+  return choosePrefix(normal, alt, altHeld);
+}
+
+// The command two inputs would both send at the same moment (Alt held, or
+// not), fighting over what it moves, or nullptr if they never do.
+inline const char *clashingCommand(const char *normal1, const char *alt1,
+                                   const char *normal2, const char *alt2, bool altNeedsNormal) {
+  for (int held = 0; held < 2; held++) {
+    const char *c1 = commandFor(normal1, alt1, held != 0, altNeedsNormal);
+    const char *c2 = commandFor(normal2, alt2, held != 0, altNeedsNormal);
+    if (*c1 && strcmp(c1, c2) == 0) return c1;
+  }
+  return nullptr;
+}
+
 // A Stream with its prefix taken from a setting that can change under it: a
 // setting edited live from the web UI, or the Alt button switching to the
 // alt command. A change first closes (sends 0 to) what the old command

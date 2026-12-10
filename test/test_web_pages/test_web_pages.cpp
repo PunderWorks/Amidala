@@ -1502,6 +1502,18 @@ void test_controllers_page_offers_percent_commands() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "escAttr(b.p || '')"));
 }
 
+// Conflicting analog settings: a refused save (409) shows the firmware's
+// reason and puts the control back; a new row starts with no target; rows
+// that clash or share an input, and BT triggers sending one command, are
+// flagged from the config JSON's x/sh/btpctclash.
+void test_controllers_page_shows_conflicts() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "showToast(r.status === 409 && t ? t : 'Save failed', true);"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "saveBinding(i, {s: 0, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0});"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (b.x) h += '<div class=\"card-note bind-warn\">&#9888; ' + escAttr(b.x)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (Number(b.sh) && !b.x)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (_cfg.btpctclash) h +="));
+}
+
 // Dome flick (dome_flick.h): an Analog Inputs target with start/full-speed
 // rates and a glide time, defaulting to Rotation Z and the firmware's
 // defaults, with hints when there's no rotation source or Alt button.
@@ -1715,6 +1727,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_diagnostics_page_rows_use_board_labels);
 
     RUN_TEST(test_controllers_page_offers_percent_commands);
+    RUN_TEST(test_controllers_page_shows_conflicts);
     RUN_TEST(test_controllers_page_has_an_analog_tab);
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);

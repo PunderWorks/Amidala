@@ -291,6 +291,18 @@ void test_prefixed_stream_tick_and_release() {
     TEST_ASSERT_FALSE(p.step("DM:PIEPCT", true, 0.0f, 2000, cmd));  // fresh, resting
 }
 
+void test_command_for_and_clashes() {
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT", commandFor("DM:PIEPCT", "DM:WAVEPCT", true, true));
+    TEST_ASSERT_EQUAL_STRING("", commandFor("", "DM:WAVEPCT", true, true));     // a button: no alt
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT", commandFor("", "DM:WAVEPCT", true, false));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", clashingCommand("DM:PIEPCT", "", "DM:PIEPCT", "", true));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", clashingCommand("DM:PIEPCT", "", "DM:WAVEPCT", "DM:PIEPCT", true));  // Alt held
+    TEST_ASSERT_NULL(clashingCommand("DM:PIEPCT", "DM:WAVEPCT", "DM:WAVEPCT", "DM:PIEPCT", true));
+    TEST_ASSERT_NULL(clashingCommand("", "", "", "", true));
+    TEST_ASSERT_NULL(clashingCommand("", "DM:PIEPCT", "DM:WAVEPCT", "DM:PIEPCT", true));  // a button's alt is unused
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", clashingCommand("", "DM:PIEPCT", "DM:WAVEPCT", "DM:PIEPCT", false));
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_resting_trigger_reads_zero);
@@ -319,5 +331,6 @@ int main(int, char **) {
     RUN_TEST(test_prefixed_stream_closes_the_old_command_on_a_change);
     RUN_TEST(test_choose_prefix);
     RUN_TEST(test_prefixed_stream_tick_and_release);
+    RUN_TEST(test_command_for_and_clashes);
     return UNITY_END();
 }

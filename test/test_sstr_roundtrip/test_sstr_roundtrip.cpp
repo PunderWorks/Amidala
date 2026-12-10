@@ -1168,12 +1168,32 @@ void test_buildFullConfigJson_percent_prefixes() {
     strcpy(p.btpct[1], "DM:WAVEPCT");
     strcpy(p.btaltpct[0], "DM:PIEPCT");
     std::string json(buildFullConfigJson(p).c_str());
-    TEST_ASSERT_TRUE(json.find("\"t\":6,\"a\":0,\"min\":0,\"max\":0,\"inv\":0,\"p\":\"DM:PIEPCT\",\"ap\":\"DM:WAVEPCT\"}") != std::string::npos);
-    TEST_ASSERT_TRUE(json.find("\"inv\":0,\"p\":\"\",\"ap\":\"\"}") != std::string::npos);  // an unused slot
+    TEST_ASSERT_TRUE(json.find("\"t\":6,\"a\":0,\"min\":0,\"max\":0,\"inv\":0,\"p\":\"DM:PIEPCT\",\"ap\":\"DM:WAVEPCT\",\"x\":\"\",\"sh\":0}") != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"inv\":0,\"p\":\"\",\"ap\":\"\",\"x\":\"\",\"sh\":0}") != std::string::npos);  // an unused slot
     TEST_ASSERT_TRUE(json.find("\"btl2pct\":\"\",") != std::string::npos);
     TEST_ASSERT_TRUE(json.find("\"btr2pct\":\"DM:WAVEPCT\",") != std::string::npos);
     TEST_ASSERT_TRUE(json.find("\"btl2altpct\":\"DM:PIEPCT\",") != std::string::npos);
     TEST_ASSERT_TRUE(json.find("\"btr2altpct\":\"\",") != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"btpctclash\":\"\",") != std::string::npos);
+}
+
+// Conflicts reach the browser: a binding's "x" carries why it clashes, "sh"
+// flags an input that drives another row, and btpctclash names a command both
+// BT triggers would send.
+void test_buildFullConfigJson_conflicts() {
+    AmidalaParameters p; memset(&p, 0, sizeof(p));
+    for (int i = 0; i < 2; i++) {
+        p.sbind[i].used = true;
+        p.sbind[i].side = 0;
+        p.sbind[i].source = SnipsBindings::Source::kTrigger;
+        p.sbind[i].target = SnipsBindings::Target::kPercent;
+        strcpy(p.sbind[i].prefix, "DM:PIEPCT");
+    }
+    strcpy(p.btpct[0], "DM:WAVEPCT");
+    strcpy(p.btpct[1], "DM:WAVEPCT");
+    std::string json(buildFullConfigJson(p).c_str());
+    TEST_ASSERT_TRUE(json.find("\"x\":\"Another input already sends DM:PIEPCT\",\"sh\":1}") != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"btpctclash\":\"DM:WAVEPCT\",") != std::string::npos);
 }
 
 int main(int argc, char** argv) {
@@ -1262,5 +1282,6 @@ int main(int argc, char** argv) {
     RUN_TEST(test_is_sstr_utility);
     RUN_TEST(test_buildFullConfigJson_sstr_util);
     RUN_TEST(test_buildFullConfigJson_percent_prefixes);
+    RUN_TEST(test_buildFullConfigJson_conflicts);
     return UNITY_END();
 }
