@@ -197,6 +197,13 @@ dps2powers=15
 # serial2 -- one board per port, and not a port the dome or drive link uses.
 # Its baud rate must match the board's SERIAL_BAUD (default 115200). Set on
 # the Serial Ports page; applies without a restart.
+# The power log on the SD card (/powerlog): y to record each circuit's
+# current every powerloginterval seconds (5-60) and every session peak, with
+# what was running. All the power logs together stay under powerlogmaxkb KB
+# (the oldest are deleted first). Off by default. Set on the Power page.
+powerlog=n
+powerloginterval=10
+powerlogmaxkb=4096
 dpsport1=none
 dpsport2=none
 dpsbaud1=115200

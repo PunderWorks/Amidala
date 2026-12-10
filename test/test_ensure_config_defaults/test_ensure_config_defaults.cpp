@@ -96,6 +96,7 @@ void test_no_change_when_all_keys_present() {
         "btcontrolleron=n\nbtaddr=\n"
         "wcbenable=n\nwcboct2=0\nwcboct3=0\nwcbpassword=\nwcbquantity=0\n"
         "wcbid=0\noutboundserial=0\nhcrlink=0\ndps1powers=15\ndps2powers=15\n"
+        "powerlog=n\npowerloginterval=10\npowerlogmaxkb=4096\n"
         "mutebutton=0\nb9=n\ndbtimeout=300\ngesturetimeout=900\n"
         "pin1role=servo\npin2role=dout\npin3role=analog\npin4role=analog\n"
         "pin5role=dout\npin6role=servo\npin39role=servo\npin40role=dout\n"

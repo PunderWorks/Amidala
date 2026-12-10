@@ -14,6 +14,13 @@
 
 namespace dps {
 
+// Told about every status reading the model accepts (power_recorder.h).
+class ReadingObserver {
+public:
+  virtual ~ReadingObserver() {}
+  virtual void onReading(const Reading &r, uint32_t nowMs) = 0;
+};
+
 class PowerSystem {
 public:
   PowerSystem() : fManager(fModel) {}
@@ -21,9 +28,12 @@ public:
   // A status message. Its flags (if it carries them) also go to the policy,
   // so a missed event still triggers the reaction.
   void ingest(const Reading &r, LinkRef link, uint32_t nowMs) {
-    if (fModel.apply(r, link, nowMs) && r.flags != kAbsent)
-      fPolicy.onFlags(r.circuit, (uint16_t)(r.flags & 0xFFFF), nowMs);
+    if (!fModel.apply(r, link, nowMs)) return;
+    if (r.flags != kAbsent) fPolicy.onFlags(r.circuit, (uint16_t)(r.flags & 0xFFFF), nowMs);
+    if (fObserver) fObserver->onReading(r, nowMs);
   }
+
+  void setObserver(ReadingObserver *o) { fObserver = o; }
 
   // An event. Returns false for a duplicate (the same event over the other
   // link) or an invalid circuit, which the policy doesn't see twice.
@@ -64,6 +74,7 @@ private:
   PowerModel fModel;
   PowerSafetyPolicy fPolicy;
   PowerManager fManager;
+  ReadingObserver *fObserver = nullptr;
 };
 
 }  // namespace dps

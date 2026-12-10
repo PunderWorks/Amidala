@@ -163,7 +163,7 @@ void test_full_json_shape() {
     "{\"can_available\":true,\"serial_ports\":[null,\"Serial 2\"],",
     "\"powerstop\":{\"active\":false,\"trigger\":\"none\",\"circuit\":0,\"drive_stopped\":false,\"dome\":\"running\"}",
     "{\"id\":1,\"seen\":true,\"online\":true,\"can_node\":61,\"serial_slot\":null,\"conflict\":false,\"age_ms\":300,",
-    "\"flags\":33,\"reason\":\"none\",\"vbat_mv\":24100,\"vout_mv\":23900,\"ma\":-800,\"soc\":9,",
+    "\"flags\":33,\"reason\":\"none\",\"vbat_mv\":24100,\"vout_mv\":23900,\"ma\":-800,\"peak_ma\":null,\"soc\":9,",
     "\"preset_id\":2,\"preset_name\":\"FLEX \\\"24V\\\" tool pack\"",
     "\"used_mah\":null,",
     "\"temp_c\":41,\"countdown_ms\":null,\"powers\":15,",

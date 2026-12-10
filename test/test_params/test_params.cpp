@@ -126,6 +126,14 @@ void test_default_dps_serial_ports_are_off() {
     }
 }
 
+void test_default_power_log_is_off() {
+    // Off by default: nothing is written to the SD card unless asked for.
+    gDefaultParams.init();
+    TEST_ASSERT_FALSE(gDefaultParams.powerlog);
+    TEST_ASSERT_EQUAL(10, gDefaultParams.powerloginterval);
+    TEST_ASSERT_EQUAL(4096, gDefaultParams.powerlogmaxkb);
+}
+
 void test_default_wifichannel() {
     gDefaultParams.init();
     TEST_ASSERT_EQUAL(1, gDefaultParams.wifichannel);
@@ -677,6 +685,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_default_hcrlink_is_serial);
     RUN_TEST(test_default_dps_powers_is_everything);
     RUN_TEST(test_default_dps_serial_ports_are_off);
+    RUN_TEST(test_default_power_log_is_off);
     RUN_TEST(test_default_wifichannel);
     RUN_TEST(test_default_mindelay);
     RUN_TEST(test_default_fst_in_valid_range);

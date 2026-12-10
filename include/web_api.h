@@ -195,6 +195,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"audiohw\":\""      + String(hw)                        + "\",";
     json += "\"hcrlink\":"        + String(p.hcrlink)                 + ",";
     json += "\"dps1powers\":"     + String(p.dps1powers)              + ",";
+    json += "\"powerlog\":\""     + String(p.powerlog ? "y" : "n")   + "\",";
+    json += "\"powerloginterval\":" + String(p.powerloginterval)      + ",";
+    json += "\"powerlogmaxkb\":"  + String(p.powerlogmaxkb)           + ",";
     json += "\"dps2powers\":"     + String(p.dps2powers)              + ",";
     json += "\"volumeChA\":"      + String(p.volumeChA)               + ",";
     json += "\"volumeChB\":"      + String(p.volumeChB)               + ",";

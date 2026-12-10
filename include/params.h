@@ -341,6 +341,13 @@ struct AmidalaParameters {
   // safe choice for an unconfigured droid. Applies live.
   uint8_t dps1powers;
   uint8_t dps2powers;
+  // powerlog: write the power log to the SD card (power_log.h), default off.
+  // powerloginterval: seconds per row, 5-60 (default 10). powerlogmaxkb: the
+  // most all the power logs together may take, 256-65535 KB (default 4096);
+  // the oldest are deleted first. All apply live.
+  bool powerlog;
+  uint8_t powerloginterval;
+  uint16_t powerlogmaxkb;
   uint8_t startupem;   // Startup emote emotion (HAPPY=0..OVERLOAD=4)
   uint8_t startuplvl;  // Startup emote level (EMOTE_MODERATE=0, EMOTE_STRONG=1)
   uint8_t ackem;       // Ack emote emotion
@@ -641,6 +648,9 @@ struct AmidalaParameters {
 #endif
       hcrlink = 0;
       dps1powers = 15;
+      powerlog = false;
+      powerloginterval = 10;
+      powerlogmaxkb = 4096;
       dps2powers = 15;
       startupem = HAPPY;
       startuplvl = EMOTE_MODERATE;

@@ -391,6 +391,16 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.dps1powers);
     fOutput->print(F("Power circuit 2 powers: "));
     fOutput->println(params.dps2powers);
+    fOutput->print(F("Power log: "));
+    if (params.powerlog) {
+      fOutput->print(F("On, every "));
+      fOutput->print(params.powerloginterval);
+      fOutput->print(F(" s, up to "));
+      fOutput->print(params.powerlogmaxkb);
+      fOutput->println(F(" KB"));
+    } else {
+      fOutput->println(F("Off"));
+    }
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
       fOutput->print(F("Power board "));
       fOutput->print(i + 1);
@@ -1214,6 +1224,16 @@ bool AmidalaConfig::cfg_dps1powers(const char *cmd) {
 bool AmidalaConfig::cfg_dps2powers(const char *cmd) {
   return intparam(cmd, "dps2powers=", fController->params.dps2powers, 0, 15);
 }
+// The power log settings are read every tick by animatePower(), so no setter.
+bool AmidalaConfig::cfg_powerlog(const char *cmd) {
+  return boolparam(cmd, "powerlog=", fController->params.powerlog);
+}
+bool AmidalaConfig::cfg_powerloginterval(const char *cmd) {
+  return intparam(cmd, "powerloginterval=", fController->params.powerloginterval, 5, 60);
+}
+bool AmidalaConfig::cfg_powerlogmaxkb(const char *cmd) {
+  return intparam(cmd, "powerlogmaxkb=", fController->params.powerlogmaxkb, 256, 65535);
+}
 bool AmidalaConfig::cfg_wifion(const char *cmd) {
   return boolparam(cmd, "wifion=", fController->params.wifion);
 }
@@ -1656,6 +1676,9 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_hcrlink,
     &AmidalaConfig::cfg_dps1powers,
     &AmidalaConfig::cfg_dps2powers,
+    &AmidalaConfig::cfg_powerlog,
+    &AmidalaConfig::cfg_powerloginterval,
+    &AmidalaConfig::cfg_powerlogmaxkb,
     &AmidalaConfig::cfg_wifion,
     &AmidalaConfig::cfg_wifissid,
     &AmidalaConfig::cfg_wifipassword,

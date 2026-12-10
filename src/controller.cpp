@@ -59,6 +59,13 @@ static dps::PowerSystem& allocPowerInPSRAM() {
   return *new (mem) dps::PowerSystem();
 }
 
+// The recorder's graph history (~20 KB).
+static dps::PowerRecorder& allocRecorderInPSRAM(dps::LogStore& store, const RecentCommands& cmds,
+                                                const dps::MotionSource& motion) {
+  void* mem = heap_caps_malloc(sizeof(dps::PowerRecorder), MALLOC_CAP_SPIRAM);
+  return *new (mem) dps::PowerRecorder(store, cmds, motion);
+}
+
 // And the serial links' line buffers (~400 bytes).
 static dps::DpsSerialLinks& allocDpsSerialInPSRAM(dps::PowerSystem& sys) {
   void* mem = heap_caps_malloc(sizeof(dps::DpsSerialLinks), MALLOC_CAP_SPIRAM);
@@ -79,7 +86,8 @@ AmidalaController::AmidalaController()
 #endif
       fPPMDecoder(PPMIN_PIN, params.getRadioChannelCount()),
       fPower(allocPowerInPSRAM()),
-      fDpsSerial(allocDpsSerialInPSRAM(fPower)) {
+      fDpsSerial(allocDpsSerialInPSRAM(fPower)),
+      fRecorder(allocRecorderInPSRAM(fPowerLogStore, fCommands, fMotion)) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
   // declaration in controller.h and the "new" calls in setup() below. This
   // constructor runs at C++ global static-init time (AmidalaController is a
@@ -285,6 +293,7 @@ void AmidalaController::setup() {
     AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
   // After auxserial3: a power board on Serial2 takes it over.
   fPower.manager().addLink(&fDpsSerial);
+  fPower.setObserver(&fRecorder);
   applyDpsSerialPorts();
 
   remote[0]->addr = params.xbr;
@@ -471,6 +480,7 @@ dps::DomeParkStatus AmidalaController::domeParkStatus() const {
 
 void AmidalaController::animatePower() {
   uint32_t now = millis();
+  fRecorder.tick(now, params.powerlog, params.powerloginterval, (uint32_t)params.powerlogmaxkb * 1024);
   dps::PolicyActions a = fPower.tick(now, params.dps1powers, params.dps2powers, domeParkStatus());
   if (!a.any()) return;
   const dps::PowerSafetyPolicy &policy = fPower.policy();
@@ -504,6 +514,58 @@ bool AmidalaController::UartTx::write(const char *line) {
   size_t n = strlen(line);
   if (!port || (size_t)port->availableForWrite() < n) return false;
   return port->write((const uint8_t *)line, n) == n;
+}
+
+// ---- Power recording -----------------------------------------------------------
+
+bool AmidalaController::Motion::driving() const {
+  if (!fCtrl.fTankDrive) return false;
+  JoystickController *stick = fCtrl.fTankDrive->getActiveStick();
+  if (!stick) return false;
+  const auto &s = stick->state.analog.stick;
+  return fCtrl.fTankDrive->useLeftStick() ? dps::stickDeflected(s.lx, s.ly) : dps::stickDeflected(s.rx, s.ry);
+}
+
+bool AmidalaController::Motion::domeMoving() const {
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+  if (fCtrl.fDomeDrive && fCtrl.fDomeDrive->isMoving()) return true;
+#endif
+  const DomeController &dome = fCtrl.fDomeStick;
+  if (!const_cast<DomeController &>(dome).isConnected()) return false;
+  const auto &s = dome.state.analog.stick;
+  return dps::stickDeflected(s.lx, 0) || dps::stickDeflected(s.rx, 0);
+}
+
+static String powerLogPath(const char *name) { return String(POWER_LOG_DIR "/") + name; }
+
+bool AmidalaController::SdLogStore::append(const char *name, const char *data, size_t len) {
+  SD.mkdir(POWER_LOG_DIR);
+  File f = SD.open(powerLogPath(name), FILE_APPEND);
+  if (!f) return false;
+  size_t n = f.write((const uint8_t *)data, len);
+  f.close();
+  return n == len;
+}
+
+bool AmidalaController::SdLogStore::remove(const char *name) { return SD.remove(powerLogPath(name)); }
+
+uint8_t AmidalaController::SdLogStore::list(dps::LogFileInfo *out, uint8_t max) {
+  File dir = SD.open(POWER_LOG_DIR);
+  if (!dir) return 0;
+  uint8_t n = 0;
+  for (File e = dir.openNextFile(); e && n < max; e = dir.openNextFile()) {
+    if (!e.isDirectory()) {
+      // Some cores give the full path.
+      const char *name = e.name();
+      const char *slash = strrchr(name, '/');
+      snprintf(out[n].name, sizeof(out[n].name), "%s", slash ? slash + 1 : name);
+      out[n].size = (uint32_t)e.size();
+      n++;
+    }
+    e.close();
+  }
+  dir.close();
+  return n;
 }
 
 void AmidalaController::applyDpsSerialPorts() {

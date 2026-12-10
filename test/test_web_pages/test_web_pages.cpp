@@ -835,15 +835,60 @@ void test_power_page_warns_about_unconfigured_boards() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "no low-battery protection"));
 }
 
+// The shared power.js/power.css are inlined into both Power pages (the
+// firmware serves no separate asset files).
+void test_power_pages_inline_the_shared_script_and_styles() {
+    const char *pages[] = {WEB_PAGE_POWER, WEB_PAGE_POWER_CIRCUIT};
+    for (const char *p : pages) {
+        TEST_ASSERT_FALSE(contains(p, "src=\"/assets/"));
+        TEST_ASSERT_FALSE(contains(p, "href=\"/assets/"));
+        TEST_ASSERT_TRUE(contains(p, "function chartSvg("));
+        TEST_ASSERT_TRUE(contains(p, ".ch-band{"));
+        TEST_ASSERT_TRUE(contains(p, "pwStart();"));
+    }
+}
+
+void test_power_page_links_each_circuit_and_has_the_log() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "href=\"/power/circuit?c='+c.id+'\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "fetchHistory(id, SPARK_S)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "fetch('/api/powerlog'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "saveSetting(\\'powerlog\\', this.value)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "/api/powerlog?file="));
+    // The browser's clock goes with every poll, for real times in the log.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "'/api/power?t='+Date.now()"));
+}
+
+void test_power_circuit_page_has_graph_peaks_and_battery() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "href=\"/power\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "chartSvg(_hist, _range*60000, false)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "peaksHtml(_hist)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "body:'op=resetpeaks'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "presetForm(c)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "powersForm(c)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "advanced(c)"));
+    // The page can't be the overview's: it must not be shadowed by window.history.
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER_CIRCUIT, "function history("));
+}
+
+void test_full_config_json_power_log_settings() {
+    AmidalaParameters p = makeParams();
+    p.powerlog = true;
+    p.powerloginterval = 30;
+    p.powerlogmaxkb = 8192;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"powerlog\":\"y\",\"powerloginterval\":30,\"powerlogmaxkb\":8192,"));
+}
+
 void test_home_page_links_to_power() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/power\""));
 }
 
 void test_power_banner_on_every_page_but_power() {
-    // embed_web.py injects it everywhere; it skips itself on /power.
+    // embed_web.py injects it everywhere; it skips itself on /power and
+    // /power/circuit.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "power-banner"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SAFETY, "power-banner"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "if(location.pathname==='/power')return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "if(location.pathname.indexOf('/power')===0)return;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "d.power_seen"));
 }
 
@@ -1453,6 +1498,10 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_hcrlink);
     RUN_TEST(test_full_config_json_dps_powers);
     RUN_TEST(test_full_config_json_dps_serial_ports);
+    RUN_TEST(test_power_pages_inline_the_shared_script_and_styles);
+    RUN_TEST(test_power_page_links_each_circuit_and_has_the_log);
+    RUN_TEST(test_power_circuit_page_has_graph_peaks_and_battery);
+    RUN_TEST(test_full_config_json_power_log_settings);
     RUN_TEST(test_serial_ports_page_has_power_board_rows);
     RUN_TEST(test_power_page_shows_the_serial_port_and_links_to_its_setting);
     RUN_TEST(test_info_json_power_defaults);

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Power Circuit — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/common.css">
+<link rel="stylesheet" href="/assets/power.css">
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/power">&#9664; POWER</a>
+  <div class="page-title"><span class="dot"></span><span class="label" id="title">Circuit</span><span class="dot"></span></div>
+</div>
+<main>
+  <div id="stop"></div>
+  <div id="status">LOADING&#8230;</div>
+  <div class="pw-card" id="card">
+    <div class="pw-head"><span class="pw-title" id="head"></span><span class="pw-link" id="link"></span></div>
+    <div id="live"></div>
+    <div id="cut"></div>
+    <div id="op"></div>
+
+    <div class="pw-sec sec-head"><span>Current over time</span>
+      <span class="ranges" id="ranges"></span></div>
+    <div id="chart"></div>
+    <div class="ch-legend"><span><i></i>Average current</span><span><i class="band"></i>Min to max</span>
+      <span><i class="volt"></i>Battery voltage</span><span><i class="peak"></i>Session peak (hover for what was running)</span></div>
+
+    <div class="pw-sec sec-head"><span>Session peaks</span>
+      <button class="btn" onclick="resetPeaks()">Reset peaks</button></div>
+    <div class="react">The highest draws since Amidala started, with the commands sent in the 10 s before each and what the motors were doing.
+      Amidala only knows when it sent a command, not when the sequence ends.</div>
+    <div id="peaks"></div>
+
+    <div id="ctl"></div>
+    <div id="pwr"></div>
+    <div class="pw-sec">Recent events</div>
+    <div id="ev"></div>
+    <div id="adv-wrap"></div>
+  </div>
+</main>
+<script src="/assets/edit.js"></script>
+<script src="/assets/power.js"></script>
+<script>
+// One circuit (?c=1 or 2): its live readings, the graph of the last 5, 15 or
+// 30 minutes, the session peaks, and its battery, powers and parameters.
+// The shared pieces are in power.js.
+
+var PW_DETAIL = true;
+var CIRCUIT = +(new URLSearchParams(location.search).get('c')) === 2 ? 2 : 1;
+var RANGES = [5, 15, 30];
+var _range = 15;
+var _hist = null;
+
+document.getElementById('title').textContent = 'Circuit ' + CIRCUIT;
+document.title = 'Power Circuit ' + CIRCUIT + ' — AMIDALA';
+document.getElementById('head').textContent = 'Circuit ' + CIRCUIT;
+document.getElementById('cut').innerHTML = cutButtonsHtml(CIRCUIT);
+
+function rangeButtons() {
+  document.getElementById('ranges').innerHTML = RANGES.map(function(m) {
+    return '<button class="btn'+(m === _range ? ' on' : '')+'" onclick="setRange('+m+')">'+m+' min</button>';
+  }).join('');
+}
+
+function setRange(m) {
+  _range = m;
+  rangeButtons();
+  drawChart();
+}
+
+function drawChart() {
+  if (!_hist) return;
+  document.getElementById('chart').innerHTML = chartSvg(_hist, _range*60000, false);
+  document.getElementById('peaks').innerHTML = peaksHtml(_hist);
+}
+
+function loadHistory() {
+  fetchHistory(CIRCUIT, 1800).then(function(h){ if (h) { _hist = h; drawChart(); } }).catch(function(){});
+}
+
+function resetPeaks() {
+  if (!confirm('Clear the session peaks for both circuits?')) return;
+  fetch('/api/powerlog', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'op=resetpeaks'})
+    .then(function(r){ showToast(r.ok ? 'Peaks cleared' : 'Failed', !r.ok); loadHistory(); })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+PW_RENDER = function(d) {
+  var c = d.circuits[CIRCUIT - 1];
+  var el = document.getElementById('card');
+  var lt = linkText(c);
+  var link = document.getElementById('link');
+  link.textContent = lt.t;
+  link.className = 'pw-link' + (lt.off ? ' off' : '');
+  el.classList.toggle('offline', c.seen && !c.online);
+  document.getElementById('live').innerHTML = liveHtml(c);
+  document.getElementById('ev').innerHTML = events(c);
+  document.getElementById('op').innerHTML = opLine(c);
+  updateCutButtons(c);
+
+  // Rebuild the inputs only when what they show changed and the user isn't
+  // in the middle of editing one.
+  var busy = c.op && c.op.state === 'running';
+  var editing = el.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+  var sig = controlsSignature(c);
+  if (_built[c.id] !== sig && !editing) {
+    var open = document.getElementById('adv'+c.id);
+    var wasOpen = open && open.open;
+    document.getElementById('ctl').innerHTML = c.online ? presetForm(c) : '';
+    document.getElementById('adv-wrap').innerHTML = c.online ? advanced(c) : '';
+    if (wasOpen && document.getElementById('adv'+c.id)) document.getElementById('adv'+c.id).open = true;
+    _built[c.id] = sig;
+  }
+  var save = document.getElementById('save'+c.id);
+  if (save) save.disabled = busy;
+  if (!_powersSaving[c.id] && !(editing && document.getElementById('pw'+c.id) && document.getElementById('pw'+c.id).contains(document.activeElement)))
+    document.getElementById('pwr').innerHTML = powersForm(c);
+};
+
+rangeButtons();
+pwStart();
+loadHistory();
+setInterval(loadHistory, 5000);
+</script>
+</body>
+</html>

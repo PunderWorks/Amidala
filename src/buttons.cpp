@@ -48,6 +48,7 @@ void AmidalaConsole::process(ButtonAction &button) {
       DEBUG_PRINT("SERIAL: ");
       DEBUG_PRINTLN(params.Str[idx].str);
       fController->sendSerialString(params.Str[idx].str);
+      fController->noteCommandSent(params.Str[idx].name);
       if (!params.isSstrUtility(idx + 1))
         fController->fSequences.start(params.Str[idx].name, millis());
     }
@@ -100,6 +101,7 @@ void AmidalaConsole::process(ButtonAction &button) {
       DEBUG_PRINT("SERIAL (side-effect): ");
       DEBUG_PRINTLN(params.Str[idx].str);
       fController->sendSerialString(params.Str[idx].str);
+      fController->noteCommandSent(params.Str[idx].name);
       if (!params.isSstrUtility(idx + 1))
         fController->fSequences.start(params.Str[idx].name, millis());
     }

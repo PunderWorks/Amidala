@@ -209,6 +209,9 @@ def parse_example_config(path):
         "hcrlink":       0,
         "dps1powers":    15,
         "dps2powers":    15,
+        "powerlog":      "n",
+        "powerloginterval": 10,
+        "powerlogmaxkb": 4096,
         # Power boards on serial (serial_assignment.h). The firmware default
         # is none; the mock's circuit 2 board is on serial slot 1, so put it
         # on Serial 2 (the RoboClaw dome holds Serial 1).
@@ -242,12 +245,13 @@ def parse_example_config(path):
                   "volumeChA", "volumeChB", "volumewheel", "altvolumewheel",
                   "snipsvolumestep", "snipsthrottlestep", "drivespeedpct",
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
-                  "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2"}
+                  "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
+                  "powerloginterval", "powerlogmaxkb"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "wcbenable", "wcbpassword",
-                  "wcboct2", "wcboct3", "debugmode"}
+                  "wcboct2", "wcboct3", "debugmode", "powerlog"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -530,6 +534,54 @@ _dps = {
 }
 
 
+# ---- Power history, peaks and log (power_recorder.h) ------------------------
+
+def _dps_history(cid, range_s):
+    """30 minutes of made-up 5 s points: a slow wander plus a few surges, with a
+    gap where the board was off for a minute."""
+    import math
+    pts = []
+    base = 1800 if cid == 1 else 5200
+    for i in range(360):
+        age = (359 - i) * 5000
+        if age > range_s * 1000:
+            continue
+        if 600000 <= age < 660000:
+            continue  # offline
+        t = i / 12.0
+        avg = int(base + 900 * math.sin(t / 3.0) + (250 * math.sin(t * 2.1)))
+        spike = 0
+        if i in (80, 200, 330) or (cid == 2 and i in (150, 290)):
+            spike = 11000 if cid == 2 else 4200
+        lo = avg - 500 - (i * 37 % 400)
+        hi = avg + 600 + (i * 53 % 700) + spike
+        vbat = (24100 if cid == 2 else 19700) - i * 2
+        pts.append([age, lo, avg, hi, vbat, None if cid == 2 else 64 - i // 60])
+    return {"circuit": cid, "bucket_ms": 5000, "points": pts, "peaks": _dps_peaks(cid)}
+
+
+def _dps_peaks(cid):
+    if cid == 1:
+        return [
+            {"age_ms": 145000, "ma": 9100, "mv": 19300, "mw": 175630,
+             "cmds": [{"name": "Leia message", "before_ms": 2300}], "driving": False, "dome_moving": False},
+            {"age_ms": 795000, "ma": 7300, "mv": 19500, "mw": 142350,
+             "cmds": [], "driving": False, "dome_moving": True},
+        ]
+    return [
+        {"age_ms": 345000, "ma": 18900, "mv": 24000, "mw": 453600,
+         "cmds": [{"name": "Dome spin", "before_ms": 1200}, {"name": "Scream", "before_ms": 4800}],
+         "driving": True, "dome_moving": True},
+        {"age_ms": 1045000, "ma": 17400, "mv": 24050, "mw": 418470,
+         "cmds": [{"name": "Wave", "before_ms": 3100}], "driving": True, "dome_moving": False},
+        {"age_ms": 1395000, "ma": 16200, "mv": 24080, "mw": 390096,
+         "cmds": [], "driving": True, "dome_moving": False},
+    ]
+
+
+_POWER_LOGS = {"power_00003.csv": 412000, "power_00004.csv": 96000}
+
+
 def _dps_alert(c):
     f = c["flags"]
     n = c["id"]
@@ -555,6 +607,8 @@ def _dps_snapshot():
         if c["countdown_ms"]:
             c["countdown_ms"] = max(0, c["countdown_ms"] - 1000)
         c["alert"] = _dps_alert(c)
+        peaks = _dps_peaks(c["id"])
+        c["peak_ma"] = peaks[0]["ma"] if peaks else None
         op = c["op"]
         if op["state"] == "running":
             op["state"] = "done"
@@ -658,6 +712,36 @@ class _Handler(SimpleHTTPRequestHandler):
             labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
             snap["serial_ports"] = [labels.get(_config["dpsport1"]), labels.get(_config["dpsport2"])]
             self._json(snap)
+            return
+        if path == "/api/power/history":
+            qs = parse_qs(urlparse(self.path).query)
+            cid = int(qs.get("c", ["1"])[0])
+            if cid not in (1, 2):
+                self._text("bad circuit", 400)
+                return
+            self._json(_dps_history(cid, int(qs.get("range_s", ["1800"])[0])))
+            return
+        if path == "/api/powerlog":
+            qs = parse_qs(urlparse(self.path).query)
+            if "file" in qs:
+                name = qs["file"][0]
+                if name not in _POWER_LOGS:
+                    self._text("not found", 404)
+                    return
+                self._text("kind,time,uptime_s,circuit,ma_min,ma_avg,ma_max,vbat_mv,soc_pct,mw,context\n"
+                           "s,2026-12-09T16:40:10Z,10.0,1,1200,1800,2600,19700,64,,\n")
+                return
+            on = _config.get("powerlog") == "y"
+            current = "power_00004.csv" if on else ""
+            self._json({"enabled": on, "interval_s": int(_config.get("powerloginterval", 10)),
+                        "capped": False, "clock": True, "current": current,
+                        "max_bytes": int(_config.get("powerlogmaxkb", 4096)) * 1024,
+                        "used_bytes": sum(_POWER_LOGS.values()),
+                        "files": [{"name": n, "size": s} for n, s in sorted(_POWER_LOGS.items(), reverse=True)]})
+            return
+        if path == "/power/circuit":
+            self.path = "/power-circuit.html" + ("?" + urlparse(self.path).query if urlparse(self.path).query else "")
+            super().do_GET()
             return
         if path == "/dev/power":
             scenario = parse_qs(urlparse(self.path).query).get("scenario", ["ok"])[0]
@@ -795,6 +879,19 @@ class _Handler(SimpleHTTPRequestHandler):
             for cmd in _config.get("estop_cmds", []):
                 _monitor["lines"].append({"t": cmd, "c": "tx"})
             _monitor["seq"] += 1
+            self._text("OK")
+            return
+        if path == "/api/powerlog":
+            op = params.get("op", "")
+            if op == "delete":
+                if _POWER_LOGS.pop(params.get("file", ""), None) is None:
+                    self._text("not found", 404)
+                    return
+            elif op == "deleteall":
+                _POWER_LOGS.clear()
+            elif op != "resetpeaks":
+                self._text("unknown op", 400)
+                return
             self._text("OK")
             return
         if path == "/api/power":
