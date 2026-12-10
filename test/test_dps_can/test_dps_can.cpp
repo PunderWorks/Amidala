@@ -731,8 +731,11 @@ void test_answers_get_node_info() {
              &client);
   canardSetLocalNodeID(&client.ins, 100);
   uint8_t tid = 0;
+  // An empty request, but not a null payload: libcanard memcpy()s it, and
+  // GCC's UBSan rejects a null source even for 0 bytes.
+  uint8_t empty[1] = {0};
   canardRequestOrRespond(&client.ins, 10, UAVCAN_PROTOCOL_GETNODEINFO_SIGNATURE, UAVCAN_PROTOCOL_GETNODEINFO_ID,
-                         &tid, CANARD_TRANSFER_PRIORITY_LOW, CanardRequest, nullptr, 0);
+                         &tid, CANARD_TRANSFER_PRIORITY_LOW, CanardRequest, empty, 0);
   for (const CanardCANFrame *f; (f = canardPeekTxQueue(&client.ins)) != nullptr;) {
     CanardCANFrame copy = *f;
     canardPopTxQueue(&client.ins);

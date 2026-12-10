@@ -328,8 +328,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install the generator's dependency
-        run: pip install empy==3.3.4
+      - name: Install the generator's dependencies
+        run: pip install empy==3.3.4 pexpect
 
       - name: Regenerate
         run: python3 scripts/gen_dronecan.py --cache "$RUNNER_TEMP/dronecan-gen"

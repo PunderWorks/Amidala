@@ -3,7 +3,7 @@
 gen_dronecan.py: regenerates third_party/dronecan/, the DroneCAN code the
 V2 firmware uses to talk to DroidPowerSense boards over CAN.
 
-    pip install empy==3.3.4
+    pip install empy==3.3.4 pexpect
     python3 scripts/gen_dronecan.py
 
 It fetches the pinned commits below, runs dronecan_dsdlc on the DPS vendor
@@ -99,8 +99,9 @@ def fetch(cache):
 def check_empy():
     try:
         import em  # noqa: F401
+        import pexpect  # noqa: F401  (dronecan_dsdlc imports it)
     except ImportError:
-        sys.exit("gen_dronecan.py needs empy 3.3.4: pip install empy==3.3.4")
+        sys.exit("gen_dronecan.py needs empy 3.3.4 and pexpect: pip install empy==3.3.4 pexpect")
     version = getattr(sys.modules["em"], "__version__", "?")
     if version != "3.3.4":
         sys.exit("gen_dronecan.py needs empy 3.3.4 (found %s): pip install empy==3.3.4" % version)
