@@ -274,6 +274,7 @@ fetch('/api/wcb/status').then(function(r) { return r.ok ? r.json() : null; }).th
 // A "roboclaw"/"sabertooth"/"roboteq-serial" role means that port carries a
 // binary packet-serial protocol -- writing/reading arbitrary text there
 // could corrupt or steal bytes from a motor command, so it stays hidden.
+// So does "power" (a DroidPowerSense board): its link reads every byte.
 // S1 has no "force on anyway" toggle, so "unused" is its only eligible
 // state; S2's "aux" role only appears when auxserial3 is on AND nothing
 // else has claimed it (see wifi_ap.cpp's handleApiInfo()).

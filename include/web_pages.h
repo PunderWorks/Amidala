@@ -11333,11 +11333,55 @@ function domeLabel(d) {
 // the port it holds swaps the two (the firmware gives it this row's old
 // port), so the option says so rather than being unavailable.
 function portOptions(otherKey, otherLabel, otherActive, d) {
-  return ['serial1', 'serial2'].map(function(v) {
+  // A power board's port isn't on offer (the firmware refuses it; it never
+  // swaps a power board off its port).
+  return ['serial1', 'serial2'].filter(function(v) {
+    return v === d[otherKey === 'driveserialport' ? 'domeserialport' : 'driveserialport'] ||
+           dpsSlotOn(d, v) === 0;
+  }).map(function(v) {
     var l = PORT_LABELS[v];
     if (otherActive && d[otherKey] === v) l += ' — swaps with ' + otherLabel;
     return {v: v, l: l};
   });
+}
+
+// ---- DroidPowerSense power boards (dpsport1/dpsport2) ----------------------
+// One board per port. A port the dome/drive link or the other board holds
+// isn't offered. Unlike the motor links these apply without a restart.
+
+// The power board (1 or 2) on port `v`, or 0.
+function dpsSlotOn(d, v) {
+  if (d.dpsport1 === v) return 1;
+  if (d.dpsport2 === v) return 2;
+  return 0;
+}
+
+function motorHolds(d, v) {
+  return (domeNeedsSerial(d) && d.domeserialport === v) || (driveNeedsSerial(d) && d.driveserialport === v);
+}
+
+function dpsOptions(slot, d) {
+  var opts = [{v: 'none', l: 'None'}];
+  ['serial1', 'serial2'].forEach(function(v) {
+    var holder = dpsSlotOn(d, v);
+    if (motorHolds(d, v) || (holder !== 0 && holder !== slot)) return;
+    opts.push({v: v, l: PORT_LABELS[v]});
+  });
+  return opts;
+}
+
+function dpsRows(d) {
+  var rows = '';
+  [1, 2].forEach(function(slot) {
+    var key = 'dpsport' + slot;
+    rows += buildRow({key: key, label: 'Power Board ' + slot + ' Serial Port', type: 'select',
+                      options: function(cd) { return dpsOptions(slot, cd); }}, d[key]);
+    if (d[key] !== 'none') {
+      rows += buildRow({key: 'dpsbaud' + slot, label: 'Power Board ' + slot + ' Baud Rate',
+                        type: 'number', min: 9600, max: 1000000}, d['dpsbaud' + slot]);
+    }
+  });
+  return rows;
 }
 
 function domeRow(d) {
@@ -11362,13 +11406,21 @@ function render() {
          + 'No reassignable serial ports on this build — neither the dome nor drive system uses a serial link.'
          + '</div></div>';
   }
+  var free = ['serial1', 'serial2'].filter(function(v) { return !motorHolds(d, v); }).length;
+  var dpsNote = free === 0
+    ? 'Both ports are used by the dome and drive links, so a power board can only connect over CAN on this build.'
+    : 'A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board (SERIAL_BAUD, 115200 by default). Changes apply at once.';
   document.querySelector('main').innerHTML =
     '<div class="section-label">Serial Ports</div>' + rows
+    + '<div class="section-label" style="margin-top:1.2rem">Power Boards</div>' + dpsRows(d)
+    + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
+    + dpsNote + ' See the <a href="/power">Power</a> page.</div></div>'
     + '<div class="section-label" style="margin-top:1.2rem">About</div>'
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + (d.mainSerialLabel || 'Serial 0') + ' (fixed) always carries the main serial-out / WCB mesh path — see Connectivity. '
     + 'Serial 1 and Serial 2 above are the two ports available to split between the dome and drive links; '
-    + 'each can only be claimed by one of them at a time, so choosing the port the other is using swaps the two.'
+    + 'each can only be claimed by one of them at a time, so choosing the port the other is using swaps the two. '
+    + 'A port a power board uses isn\'t available to them until the board is moved or set to None.'
     + '</div></div>';
 }
 
@@ -11376,7 +11428,7 @@ function render() {
 // server-side too, which this page can't tell from the one row it just saved,
 // and its "swaps with ..." labels depend on it. No full page reload needed.
 window._onConfigSaved = function(key) {
-  if (key !== 'domeserialport' && key !== 'driveserialport') return;
+  if (!/^(domeserialport|driveserialport|dpsport[12])$/.test(key)) return;
   fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     _configData = d;
     render();
@@ -15600,6 +15652,8 @@ main{max-width:980px;margin:0 auto}
 .ev.danger .n{color:var(--danger);font-weight:600}
 .ev.warn .n{color:#b7791f}
 .empty{font-size:.72rem;color:var(--muted);padding:.5rem 0}
+.links{font-size:.68rem;color:var(--muted);line-height:1.6;padding:1rem 0 .2rem}
+.links a{color:var(--accent)}
 details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem}
 .prm{display:grid;grid-template-columns:1fr 6rem auto;gap:6px 8px;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
 .prm .nm{font-family:ui-monospace,'SF Mono',Menlo,monospace}
@@ -15621,6 +15675,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div id="stop"></div>
   <div id="status">LOADING&#8230;</div>
   <div class="pw-grid" id="circuits"></div>
+  <div class="links" id="links"></div>
 </main>
 <script>
 /* Amidala web UI — edit-in-place widget + shared config page helpers.
@@ -16150,12 +16205,29 @@ var _built = {};        // per circuit: signature of the controls last built
 var _confirmCut = {};   // per circuit: confirm-cutoff deadline
 var _powersSaving = {}; // per circuit: a powers change in flight
 
+// The physical port a serial slot (power board 1/2) is on, e.g. "Serial 2".
+function serialPortLabel(slot) {
+  var p = _data && _data.serial_ports ? _data.serial_ports[slot-1] : null;
+  return p || 'serial '+slot;
+}
+
+// Where the boards are expected: which ports are set up, and CAN.
+function linksLine(d) {
+  var ports = (d.serial_ports || []).map(function(p, i) {
+    return p ? 'power board '+(i+1)+' on '+p : null;
+  }).filter(Boolean);
+  var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
+    + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
+    + (d.can_available ? 'available' : 'not on this board') + '.';
+  return t;
+}
+
 function linkText(c) {
   if (!c.seen) return {t:'not found', off:true};
   if (!c.online) return {t:'offline · last seen '+ago(c.age_ms)+' ago', off:true};
   var l = [];
   if (c.can_node != null) l.push('CAN node '+c.can_node);
-  if (c.serial_slot != null) l.push('serial '+c.serial_slot);
+  if (c.serial_slot != null) l.push(serialPortLabel(c.serial_slot));
   return {t:l.join(' + '), off:false};
 }
 
@@ -16286,7 +16358,7 @@ function buildCard(c) {
 
   document.getElementById('live'+c.id).innerHTML = c.seen
     ? alertBox(c) + badges(c) + readouts(c)
-    : '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial and it appears here.</div>';
+    : '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
   document.getElementById('ev'+c.id).innerHTML = events(c);
   document.getElementById('op'+c.id).innerHTML = opLine(c);
 
@@ -16338,6 +16410,7 @@ function render(d) {
     stop.innerHTML = '';
   }
   d.circuits.forEach(buildCard);
+  document.getElementById('links').innerHTML = linksLine(d);
 }
 
 function poll() {
@@ -17515,6 +17588,7 @@ fetch('/api/wcb/status').then(function(r) { return r.ok ? r.json() : null; }).th
 // A "roboclaw"/"sabertooth"/"roboteq-serial" role means that port carries a
 // binary packet-serial protocol -- writing/reading arbitrary text there
 // could corrupt or steal bytes from a motor command, so it stays hidden.
+// So does "power" (a DroidPowerSense board): its link reads every byte.
 // S1 has no "force on anyway" toggle, so "unused" is its only eligible
 // state; S2's "aux" role only appears when auxserial3 is on AND nothing
 // else has claimed it (see wifi_ap.cpp's handleApiInfo()).

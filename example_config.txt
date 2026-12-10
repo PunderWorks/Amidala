@@ -193,6 +193,14 @@ hcrlink=0
 # both). Default 15 (everything). Set on the Power page.
 dps1powers=15
 dps2powers=15
+# The serial port each power board is wired to: none (default), serial1 or
+# serial2 -- one board per port, and not a port the dome or drive link uses.
+# Its baud rate must match the board's SERIAL_BAUD (default 115200). Set on
+# the Serial Ports page; applies without a restart.
+dpsport1=none
+dpsport2=none
+dpsbaud1=115200
+dpsbaud2=115200
 
 # --- Gestures for Special Toggles ---
 # These set which stick gesture string toggles which mode (default values)

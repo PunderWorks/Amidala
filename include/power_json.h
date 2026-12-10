@@ -136,6 +136,9 @@ inline const char *policyTriggerName(PolicyTrigger t) {
 // Link-level facts the page shows, filled in by the firmware.
 struct PowerLinksInfo {
   bool canAvailable = false;  // this board has a CAN transceiver
+  // The port each serial slot (power board 1/2) is set to, as printed on
+  // the board (e.g. "Serial 2"), or nullptr when it has none.
+  const char *serialPorts[2] = {nullptr, nullptr};
 };
 
 inline void appendCircuitJson(String &json, const PowerModel &model, const PowerSafetyPolicy &policy,
@@ -252,7 +255,13 @@ inline String buildPowerJson(const PowerModel &model, const PowerSafetyPolicy &p
   json.reserve(4096);
   json = "{\"can_available\":";
   json += links.canAvailable ? "true" : "false";
-  json += ",\"powerstop\":{\"active\":";
+  json += ",\"serial_ports\":[";
+  for (uint8_t i = 0; i < 2; i++) {
+    if (i) json += ",";
+    if (links.serialPorts[i]) appendJsonString(json, links.serialPorts[i]);
+    else json += "null";
+  }
+  json += "],\"powerstop\":{\"active\":";
   json += policy.active() ? "true" : "false";
   json += ",\"trigger\":\"";
   json += policyTriggerName(policy.lastTrigger());

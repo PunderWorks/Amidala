@@ -446,6 +446,15 @@ struct AmidalaParameters {
   SerialPortId domeSerialPort;
   SerialPortId driveSerialPort;
 
+  // ---- DroidPowerSense power boards on serial (dps_serial_link.h) ----------
+  // dpsPort: the port each power board (config dpsport1/dpsport2) is wired
+  // to, or none (default). It can't be a port the dome/drive link or the
+  // other board holds (serial_assignment.h). dpsBaud: its baud rate
+  // (dpsbaud1/dpsbaud2, default 115200, the board's SERIAL_BAUD). Both
+  // apply live.
+  OptionalSerialPort dpsPort[kDpsSerialSlots];
+  uint32_t dpsBaud[kDpsSerialSlots];
+
   // ---- Serial string metadata (favorites, hidden, utility, categories) ------
   // Stored as separate config blocks; sstr= entries are unchanged.
   //   f=1,3,5          → sstr_favs / sstr_fav_cnt
@@ -615,6 +624,10 @@ struct AmidalaParameters {
       // Default dome/drive serial ports (issue #147) -- see
       // defaultSerialPorts() above.
       defaultSerialPorts(domeSerialPort, driveSerialPort);
+      for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+        dpsPort[i] = OptionalSerialPort::kNone;
+        dpsBaud[i] = kDpsDefaultBaud;
+      }
       myi2c = 0;
       serialbaud = 9600;
       serialdelim = ':';

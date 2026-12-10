@@ -136,6 +136,10 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"gesturetimeout=", String(params.gesturetimeout)},
         {"domeserialport=",  String(serialPortToString(params.domeSerialPort))},
         {"driveserialport=", String(serialPortToString(params.driveSerialPort))},
+        {"dpsport1=",        String(optionalSerialPortToString(params.dpsPort[0]))},
+        {"dpsport2=",        String(optionalSerialPortToString(params.dpsPort[1]))},
+        {"dpsbaud1=",        String(params.dpsBaud[0])},
+        {"dpsbaud2=",        String(params.dpsBaud[1])},
     };
     constexpr unsigned kNumKeys = sizeof(keys) / sizeof(keys[0]);
     // One pin<N>role= line per pin in this board's pool (pin_assignment.h).

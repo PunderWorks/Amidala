@@ -111,3 +111,126 @@ inline bool applySerialPortChange(SerialPortId &domePort, SerialPortId &drivePor
     mine = requested;
     return swapped;
 }
+
+// ---- DroidPowerSense boards (dpsport1/dpsport2) -------------------------------
+// A DroidPowerSense power board (dps_serial_link.h) can take either port too,
+// one board per port -- usually only on a build whose dome or drive needs no
+// serial link, since V1 has just these two. Unlike dome/drive these are
+// optional (none by default), apply live, and never swap: a port a motor
+// link or the other power board holds is simply unavailable. Motor links
+// win -- a dome/drive change onto a power board's port is refused, and a
+// conflict left by a hand-edited config.txt drops the power board, never
+// the motor link.
+
+enum class OptionalSerialPort : uint8_t { kNone, kSerial1, kSerial2 };
+
+constexpr uint8_t kDpsSerialSlots = 2;
+constexpr uint32_t kDpsDefaultBaud = 115200;
+constexpr uint32_t kDpsMinBaud = 9600;
+constexpr uint32_t kDpsMaxBaud = 1000000;
+
+inline const char *optionalSerialPortToString(OptionalSerialPort p) {
+    switch (p) {
+    case OptionalSerialPort::kSerial1: return "serial1";
+    case OptionalSerialPort::kSerial2: return "serial2";
+    default: return "none";
+    }
+}
+
+// "none", "serial1" or "serial2"; false (leaving *out untouched) otherwise.
+inline bool optionalSerialPortFromString(const char *s, OptionalSerialPort *out) {
+    if (strcmp(s, "none") == 0) { *out = OptionalSerialPort::kNone; return true; }
+    SerialPortId id;
+    if (!serialPortFromString(s, &id)) return false;
+    *out = (id == SerialPortId::kSerial2) ? OptionalSerialPort::kSerial2 : OptionalSerialPort::kSerial1;
+    return true;
+}
+
+inline bool optionalPortIs(OptionalSerialPort p, SerialPortId id) {
+    return (p == OptionalSerialPort::kSerial1 && id == SerialPortId::kSerial1) ||
+           (p == OptionalSerialPort::kSerial2 && id == SerialPortId::kSerial2);
+}
+
+// Who holds what. Inactive motor links (not in this build) hold nothing.
+struct SerialPortHolders {
+    bool domeActive;
+    SerialPortId domePort;
+    bool driveActive;
+    SerialPortId drivePort;
+    OptionalSerialPort dps[kDpsSerialSlots];
+};
+
+inline bool motorHoldsPort(const SerialPortHolders &h, SerialPortId id) {
+    return (h.domeActive && h.domePort == id) || (h.driveActive && h.drivePort == id);
+}
+
+// The power board slot (1 or 2) holding `id`, or 0.
+inline uint8_t dpsSlotHolding(const SerialPortHolders &h, SerialPortId id) {
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++)
+        if (optionalPortIs(h.dps[i], id)) return (uint8_t)(i + 1);
+    return 0;
+}
+
+// Whether any protocol (motor link or power board) owns `id`, so nothing
+// else (the Serial Monitor, the Commands page) may read or write it.
+inline bool portClaimed(const SerialPortHolders &h, SerialPortId id) {
+    return motorHoldsPort(h, id) || dpsSlotHolding(h, id) != 0;
+}
+
+// Moving power board `slot` (1 or 2) to `requested`.
+inline SerialPortValidationResult validateDpsPortChange(const SerialPortHolders &h, uint8_t slot,
+                                                        OptionalSerialPort requested) {
+    if (slot < 1 || slot > kDpsSerialSlots) return {false, "no such power board"};
+    if (requested == OptionalSerialPort::kNone) return {true, nullptr};
+    SerialPortId id = (requested == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
+                                                                  : SerialPortId::kSerial1;
+    if (motorHoldsPort(h, id)) return {false, "port already used by the dome or drive"};
+    uint8_t holder = dpsSlotHolding(h, id);
+    if (holder != 0 && holder != slot) return {false, "port already used by the other power board"};
+    return {true, nullptr};
+}
+
+// A live dome/drive change onto `requested` (checked before
+// applySerialPortChange(), whose swap only ever trades with the other motor
+// link).
+inline SerialPortValidationResult validateMotorPortAgainstDps(const SerialPortHolders &h,
+                                                              SerialPortId requested) {
+    if (dpsSlotHolding(h, requested) != 0) return {false, "port already used by a power board"};
+    return {true, nullptr};
+}
+
+// After config.txt is read: drops any power board whose port a motor link or
+// the earlier slot holds. Returns a mask of the slots reset (bit 0 = slot 1).
+inline uint8_t sanitizeDpsPorts(SerialPortHolders &h) {
+    uint8_t reset = 0;
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+        if (h.dps[i] == OptionalSerialPort::kNone) continue;
+        SerialPortId id = (h.dps[i] == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
+                                                                     : SerialPortId::kSerial1;
+        bool earlier = false;
+        for (uint8_t j = 0; j < i; j++) earlier = earlier || optionalPortIs(h.dps[j], id);
+        if (motorHoldsPort(h, id) || earlier) {
+            h.dps[i] = OptionalSerialPort::kNone;
+            reset |= (uint8_t)(1u << i);
+        }
+    }
+    return reset;
+}
+
+// Sets power board `slot` to `requested`. While config.txt loads it assigns
+// unconditionally (a dome/drive line later in the file may move off the
+// port), leaving conflicts to sanitizeDpsPorts(); a live change is checked
+// first. Either way `h` and `*port` (the stored setting) end up equal.
+inline SerialPortValidationResult applyDpsPortChange(SerialPortHolders &h, uint8_t slot,
+                                                     OptionalSerialPort requested,
+                                                     bool loadingConfigFile,
+                                                     OptionalSerialPort *port) {
+    if (slot < 1 || slot > kDpsSerialSlots) return {false, "no such power board"};
+    if (!loadingConfigFile) {
+        SerialPortValidationResult r = validateDpsPortChange(h, slot, requested);
+        if (!r.ok) return r;
+    }
+    h.dps[slot - 1] = requested;
+    *port = requested;
+    return {true, nullptr};
+}

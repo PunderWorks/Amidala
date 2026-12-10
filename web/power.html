@@ -56,6 +56,8 @@ main{max-width:980px;margin:0 auto}
 .ev.danger .n{color:var(--danger);font-weight:600}
 .ev.warn .n{color:#b7791f}
 .empty{font-size:.72rem;color:var(--muted);padding:.5rem 0}
+.links{font-size:.68rem;color:var(--muted);line-height:1.6;padding:1rem 0 .2rem}
+.links a{color:var(--accent)}
 details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem}
 .prm{display:grid;grid-template-columns:1fr 6rem auto;gap:6px 8px;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
 .prm .nm{font-family:ui-monospace,'SF Mono',Menlo,monospace}
@@ -77,6 +79,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div id="stop"></div>
   <div id="status">LOADING&#8230;</div>
   <div class="pw-grid" id="circuits"></div>
+  <div class="links" id="links"></div>
 </main>
 <script src="/assets/edit.js"></script>
 <script>
@@ -145,12 +148,29 @@ var _built = {};        // per circuit: signature of the controls last built
 var _confirmCut = {};   // per circuit: confirm-cutoff deadline
 var _powersSaving = {}; // per circuit: a powers change in flight
 
+// The physical port a serial slot (power board 1/2) is on, e.g. "Serial 2".
+function serialPortLabel(slot) {
+  var p = _data && _data.serial_ports ? _data.serial_ports[slot-1] : null;
+  return p || 'serial '+slot;
+}
+
+// Where the boards are expected: which ports are set up, and CAN.
+function linksLine(d) {
+  var ports = (d.serial_ports || []).map(function(p, i) {
+    return p ? 'power board '+(i+1)+' on '+p : null;
+  }).filter(Boolean);
+  var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
+    + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
+    + (d.can_available ? 'available' : 'not on this board') + '.';
+  return t;
+}
+
 function linkText(c) {
   if (!c.seen) return {t:'not found', off:true};
   if (!c.online) return {t:'offline · last seen '+ago(c.age_ms)+' ago', off:true};
   var l = [];
   if (c.can_node != null) l.push('CAN node '+c.can_node);
-  if (c.serial_slot != null) l.push('serial '+c.serial_slot);
+  if (c.serial_slot != null) l.push(serialPortLabel(c.serial_slot));
   return {t:l.join(' + '), off:false};
 }
 
@@ -281,7 +301,7 @@ function buildCard(c) {
 
   document.getElementById('live'+c.id).innerHTML = c.seen
     ? alertBox(c) + badges(c) + readouts(c)
-    : '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial and it appears here.</div>';
+    : '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
   document.getElementById('ev'+c.id).innerHTML = events(c);
   document.getElementById('op'+c.id).innerHTML = opLine(c);
 
@@ -333,6 +353,7 @@ function render(d) {
     stop.innerHTML = '';
   }
   d.circuits.forEach(buildCard);
+  document.getElementById('links').innerHTML = linksLine(d);
 }
 
 function poll() {

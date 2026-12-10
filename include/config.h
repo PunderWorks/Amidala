@@ -21,6 +21,7 @@
 
 class AmidalaController;
 class Print;
+struct AmidalaParameters;
 
 // ---- AmidalaConfig ----------------------------------------------------------
 
@@ -80,6 +81,10 @@ public:
   // caught. Resets dome's port back to its default on conflict and logs a
   // warning.
   void validateSerialPortAssignments();
+
+  // Which serial ports the dome/drive links (as compiled) and the power
+  // boards hold right now (serial_assignment.h).
+  static SerialPortHolders serialPortHolders(const AmidalaParameters &params);
 
 private:
   AmidalaController *fController = nullptr;
@@ -202,6 +207,8 @@ private:
 
   bool cfg_domeserialport(const char *cmd);
   bool cfg_driveserialport(const char *cmd);
+  bool cfg_dpsport(const char *cmd);
+  bool cfg_dpsbaud(const char *cmd);
 
   bool cfg_reboot(const char *cmd);
 

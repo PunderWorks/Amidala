@@ -90,6 +90,7 @@ private:
 #include "xbee_remote.h"
 #include "motor_lock.h"
 #include "power_system.h"
+#include "dps_serial_link.h"
 #include "snips_downlink.h"
 #include "snips_remote.h"
 #include "xbee_at_session.h"
@@ -277,6 +278,11 @@ public:
   // DroidPowerSense boards: what's known about each power circuit. The
   // links feed it; the web API reads it and starts operations through it.
   dps::PowerSystem &power() { return fPower; }
+  const dps::DpsSerialLinks &dpsSerial() const { return fDpsSerial; }
+
+  // Opens, moves or releases the power boards' serial ports to match
+  // params.dpsPort/dpsBaud. Called from setup() and whenever either changes.
+  void applyDpsSerialPorts();
 
   // Foot motors on/off (ButtonAction::kDriveMotorsToggle): stops and
   // disables the foot drive without an e-stop broadcast, and keeps it off
@@ -557,6 +563,7 @@ public:
   // Applies the DroidPowerSense safety reactions (power_safety_policy.h):
   // stops the drive, parks and stops the dome. Called every animate().
   void animatePower();
+  void pollDpsSerial(uint32_t nowMs);
   dps::DomeParkStatus domeParkStatus() const;
 
   void setDigitalPin(int pin, bool state) {
@@ -636,6 +643,17 @@ private:
   // in PSRAM like params rather than in scarce internal SRAM -- see
   // allocPowerInPSRAM() in src/controller.cpp.
   dps::PowerSystem &fPower;
+  // The power boards on serial (dps_serial_link.h), also in PSRAM. Each
+  // slot writes through a UartTx bound to the port it's on now.
+  dps::DpsSerialLinks &fDpsSerial;
+  class UartTx : public dps::SerialTx {
+  public:
+    HardwareSerial *port = nullptr;
+    bool write(const char *line) override;
+  };
+  UartTx fDpsTx[kDpsSerialSlots];
+  OptionalSerialPort fDpsOpenPort[kDpsSerialSlots] = {};
+  uint32_t fDpsOpenBaud[kDpsSerialSlots] = {};
   // Last failsafe state reported for each Snips controller (right, left);
   // starts true, like XBeePocketRemote::failsafeNotice.
   bool fSnipsFailsafeNotice[2] = {true, true};

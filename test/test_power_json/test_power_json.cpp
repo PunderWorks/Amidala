@@ -157,9 +157,10 @@ void test_full_json_shape() {
 
   PowerLinksInfo links;
   links.canAvailable = true;
+  links.serialPorts[1] = "Serial 2";
   String j = buildPowerJson(m, p, mgr, links, 1500);
   const char *expect[] = {
-    "{\"can_available\":true,",
+    "{\"can_available\":true,\"serial_ports\":[null,\"Serial 2\"],",
     "\"powerstop\":{\"active\":false,\"trigger\":\"none\",\"circuit\":0,\"drive_stopped\":false,\"dome\":\"running\"}",
     "{\"id\":1,\"seen\":true,\"online\":true,\"can_node\":61,\"serial_slot\":null,\"conflict\":false,\"age_ms\":300,",
     "\"flags\":33,\"reason\":\"none\",\"vbat_mv\":24100,\"vout_mv\":23900,\"ma\":-800,\"soc\":9,",
