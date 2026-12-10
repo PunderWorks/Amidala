@@ -488,8 +488,11 @@ function renderButtons() {
 // other. "Send percent" sends prefix + 0-100 as the input moves (e.g.
 // DM:PIEPCT42 holds the dome's pie panels 42% open; analog_percent.h).
 var BIND_SOURCES = ['Trigger', 'Tilt (pitch)', 'Tilt (roll)', 'Rotation X', 'Rotation Y', 'Rotation Z (turn)'];
-var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent'];
+var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick'];
 var BIND_TARGET_BUTTON = 5, BIND_TARGET_SERVO = 4, BIND_TARGET_DOMEPOS = 3, BIND_TARGET_PERCENT = 6;
+// Dome flick (include/dome_flick.h): a rotation source; min/max are the
+// start and full-speed rates, a the glide in tenths of a second.
+var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;
 var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
 
 function bindDefaultRange(src) {
@@ -526,8 +529,14 @@ function editBinding(i, field, el) {
       return;
     }
   }
+  if (field === 'glide') { field = 'a'; v = Math.max(1, Math.min(100, Math.round(v * 10))); }
   b[field] = v;
-  if (field === 'src') {
+  if (field === 't' && v === BIND_TARGET_FLICK) {
+    if (b.src < 3) b.src = BIND_SOURCE_RATE_Z;  // a flick is a rotation
+    b.min = 120; b.max = 600; b.a = 15;
+  } else if (field === 'src' && Number(b.t) === BIND_TARGET_FLICK) {
+    // keep the flick's rates
+  } else if (field === 'src') {
     var r = bindDefaultRange(v); b.min = r[0]; b.max = r[1];
   }
   if (field === 't' && v === BIND_TARGET_SERVO && !b.a) b.a = 1;
@@ -554,7 +563,9 @@ function renderAnalogInputs() {
        'Dome position needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns. ' +
        'Send percent sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
        'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
-       'Its alt command, if set, is sent instead while the Alt button is held.</div>';
+       'Its alt command, if set, is sent instead while the Alt button is held. ' +
+       'Dome flick: hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
+       'slowing to a stop over the glide time. Press Alt again to stop it, or move the dome stick to take over.</div>';
   var any = false;
   list.forEach(function(b, i) {
     if (!b.u) return;
@@ -581,13 +592,19 @@ function renderAnalogInputs() {
     if (t === BIND_TARGET_DOMEPOS && src <= 2) {
       h += '<label>± <input type="number" name="bind-' + i + '-arg" min="1" max="180" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)">°</label>';
     }
-    if (!(t === BIND_TARGET_DOMEPOS && src >= 3)) {
+    if (t === BIND_TARGET_FLICK) {
+      h += '<label>starts at <input type="number" name="bind-' + i + '-min" min="1" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)">°/s</label>';
+      h += '<label>full speed at <input type="number" name="bind-' + i + '-max" min="1" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">°/s</label>';
+      h += '<label>glide <input type="number" name="bind-' + i + '-glide" min="0.1" max="10" step="0.1" value="' + (b.a / 10) + '" onchange="editBinding(' + i + ',\'glide\',this)">s</label>';
+    } else if (!(t === BIND_TARGET_DOMEPOS && src >= 3)) {
       h += '<label>from <input type="number" name="bind-' + i + '-min" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)"></label>';
       h += '<label>to <input type="number" name="bind-' + i + '-max" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">' + BIND_UNITS[src] + '</label>';
     }
     h += '<label><input type="checkbox" name="bind-' + i + '-inv"' + (Number(b.inv) ? ' checked' : '') + ' onchange="editBinding(' + i + ',\'inv\',this)">Invert</label>';
     h += '<button class="gest-del" onclick="saveBinding(' + i + ', null)" title="Remove">&#10005;</button>';
     if (t === BIND_TARGET_BUTTON) h += '<div class="card-note">Its Press, Long Press and Alt actions are on the Buttons tab, as Analog ' + (i + 1) + '.</div>';
+    if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
+    if (t === BIND_TARGET_FLICK && !_cfg.altbtn) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
     h += '</div>';
   });
   if (!any) h += '<div class="empty-note">No analog inputs bound.</div>';
