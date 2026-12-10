@@ -28,6 +28,8 @@ public:
   bool command(uint8_t id, BoardCommand cmd) override {
     return log(cmd == BoardCommand::kCutoff ? "cutoff" : "restore", id);
   }
+  bool resetParams(uint8_t id) override { return log("defaults", id); }
+  bool restart(uint8_t id) override { return log("reboot", id); }
 
   std::vector<std::string> sent;
   uint8_t lastId = 0;
@@ -371,6 +373,63 @@ void test_names_and_invalid_circuit_op() {
   mgr.addLink(nullptr);
 }
 
+
+void test_reset_runs_and_rereads() {
+  PowerModel m;
+  PowerManager mgr(m);
+  FakeLink can(LinkType::kCan);
+  mgr.addLink(&can);
+  seeOn(m, 1, kCan61, 1000);
+  TEST_ASSERT_TRUE(mgr.startReset(1, 1000));
+  TEST_ASSERT_EQUAL_STRING("defaults", can.sent.back().c_str());
+  TEST_ASSERT_EQUAL((int)OpKind::kReset, (int)mgr.op(1).kind);
+  mgr.onSaveReply(1, true, nullptr, 1050);  // not what it's waiting for
+  TEST_ASSERT_TRUE(mgr.busy(1));
+  mgr.onResetReply(1, true, nullptr, 1100);
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)mgr.op(1).state);
+  TEST_ASSERT_EQUAL_STRING("defaults restored", mgr.op(1).detail);
+  TEST_ASSERT_EQUAL_STRING("params", can.sent.back().c_str());  // read back
+  mgr.onResetReply(1, true, nullptr, 1200);  // late: ignored
+  TEST_ASSERT_EQUAL_STRING("defaults", opKindName(OpKind::kReset));
+}
+
+void test_reset_and_restart_failures() {
+  PowerModel m;
+  PowerManager mgr(m);
+  FakeLink ser(LinkType::kSerial);
+  mgr.addLink(&ser);
+  seeOn(m, 1, kSerial2, 1000);
+  TEST_ASSERT_TRUE(mgr.startReset(1, 1000));
+  mgr.onResetReply(1, false, "FLASH", 1100);
+  TEST_ASSERT_EQUAL_STRING("defaults: FLASH", mgr.op(1).detail);
+  TEST_ASSERT_TRUE(mgr.startRestart(1, 1200));
+  TEST_ASSERT_EQUAL_STRING("reboot", ser.sent.back().c_str());
+  mgr.tick(1200 + PowerManager::kStepTimeoutMs);
+  TEST_ASSERT_EQUAL_STRING("restart: no reply", mgr.op(1).detail);
+  seeOn(m, 1, kSerial2, 5000);
+  TEST_ASSERT_TRUE(mgr.startRestart(1, 5000));
+  mgr.onRestartReply(1, false, nullptr);
+  TEST_ASSERT_EQUAL_STRING("restart: failed", mgr.op(1).detail);
+  ser.accept = false;
+  TEST_ASSERT_FALSE(mgr.startReset(1, 5100));
+  TEST_ASSERT_EQUAL_STRING("defaults: couldn't send", mgr.op(1).detail);
+}
+
+void test_restart() {
+  PowerModel m;
+  PowerManager mgr(m);
+  FakeLink can(LinkType::kCan);
+  mgr.addLink(&can);
+  seeOn(m, 2, {LinkType::kCan, 62}, 1000);
+  TEST_ASSERT_TRUE(mgr.startRestart(2, 1000));
+  TEST_ASSERT_EQUAL(62, can.lastId);
+  mgr.onResetReply(2, true, nullptr, 1050);  // not what it's waiting for
+  TEST_ASSERT_TRUE(mgr.busy(2));
+  mgr.onRestartReply(2, true, nullptr);
+  TEST_ASSERT_EQUAL_STRING("restarting", mgr.op(2).detail);
+  TEST_ASSERT_EQUAL_STRING("restart", opKindName(OpKind::kRestart));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_save_runs_preset_capacity_save_confirm);
@@ -393,5 +452,8 @@ int main(int, char **) {
   RUN_TEST(test_commands_prefer_can_over_serial);
   RUN_TEST(test_refresh_clears_and_requests_catalog_and_params);
   RUN_TEST(test_names_and_invalid_circuit_op);
+  RUN_TEST(test_reset_runs_and_rereads);
+  RUN_TEST(test_reset_and_restart_failures);
+  RUN_TEST(test_restart);
   return UNITY_END();
 }

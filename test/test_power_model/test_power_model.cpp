@@ -368,6 +368,66 @@ void test_has_flag() {
   TEST_ASSERT_EQUAL_STRING("unknown", chemistryName(Chemistry::kUnknown));
 }
 
+
+static Param intParam(const char *name, double v) {
+  Param p = {};
+  strcpy(p.name, name);
+  p.value = v;
+  return p;
+}
+
+void test_board_node_id_from_parameter_or_default() {
+  PowerModel m;
+  Reading r;
+  r.circuit = 2;
+  m.apply(r, kSerial1, 10);
+  TEST_ASSERT_EQUAL(62, m.boardNodeId(2));        // 60 + circuit
+  m.setParam(2, intParam("CAN_NODE_ID", 0));
+  TEST_ASSERT_EQUAL(62, m.boardNodeId(2));        // 0 means the default
+  m.setParam(2, intParam("CAN_NODE_ID", 40));
+  TEST_ASSERT_EQUAL(40, m.boardNodeId(2));
+  TEST_ASSERT_EQUAL(0, m.boardNodeId(3));
+  // Seen on the bus, with the parameter unknown: that node.
+  r.circuit = 1;
+  m.apply(r, {LinkType::kCan, 70}, 10);
+  TEST_ASSERT_EQUAL(70, m.boardNodeId(1));
+}
+
+void test_node_id_clashes() {
+  PowerModel m;
+  Reading r;
+  r.circuit = 1;
+  m.apply(r, kCan61, 10);
+  // Circuit 2 not seen yet: only Amidala's own ID can clash.
+  TEST_ASSERT_NULL(m.nodeIdClash(1, 62, 10));
+  TEST_ASSERT_EQUAL_STRING("Amidala uses that node ID", m.nodeIdClash(1, 10, 10));
+  TEST_ASSERT_NULL(m.nodeIdClash(1, 10, 0));      // Amidala not on the bus
+  r.circuit = 2;
+  m.apply(r, kCan62, 10);
+  TEST_ASSERT_EQUAL_STRING("the other power board uses that node ID", m.nodeIdClash(1, 62, 10));
+  TEST_ASSERT_EQUAL_STRING("the other power board uses that node ID", m.nodeIdClash(2, 61, 10));
+  TEST_ASSERT_NULL(m.nodeIdClash(1, 0, 10));      // back to its own default, 61
+  TEST_ASSERT_NULL(m.nodeIdClash(1, 61, 10));
+  TEST_ASSERT_NULL(m.nodeIdClash(1, 126, 10));    // out of range: the board refuses it
+  TEST_ASSERT_NULL(m.nodeIdClash(3, 5, 10));
+  // Amidala's own ID against the boards.
+  TEST_ASSERT_EQUAL(1, m.circuitUsingNode(61));
+  TEST_ASSERT_EQUAL(2, m.circuitUsingNode(62));
+  TEST_ASSERT_EQUAL(0, m.circuitUsingNode(10));
+}
+
+void test_begin_and_end_params() {
+  PowerModel m;
+  m.setParam(1, intParam("OC_LIMIT_A", 40));
+  m.endParams(1);
+  TEST_ASSERT_TRUE(m.circuit(1)->paramsComplete);
+  m.beginParams(1);
+  TEST_ASSERT_FALSE(m.circuit(1)->paramsComplete);
+  TEST_ASSERT_EQUAL(0, m.circuit(1)->paramCount);
+  m.beginParams(9);  // ignored
+  m.endParams(9);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_flag_helpers_decode_cutoff_reason);
@@ -396,5 +456,8 @@ int main(int, char **) {
   RUN_TEST(test_params_cap_at_max);
   RUN_TEST(test_lowest_soc_across_online_boards);
   RUN_TEST(test_has_flag);
+  RUN_TEST(test_board_node_id_from_parameter_or_default);
+  RUN_TEST(test_node_id_clashes);
+  RUN_TEST(test_begin_and_end_params);
   return UNITY_END();
 }

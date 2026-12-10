@@ -971,6 +971,17 @@ static void handleApiConfigPost() {
         // Falls through to the generic processConfig() + save below.
     }
 
+    // Amidala's own DroneCAN node ID can't be a power board's.
+    if (key == "dpscannode") {
+        uint8_t used = sCtrl->power().model().circuitUsingNode((uint8_t)value.toInt());
+        if (used) {
+            String why = "power board " + String(used) + " uses that node ID";
+            sServer.send(409, "text/plain", why);
+            return;
+        }
+        // Falls through to the generic processConfig() + save below.
+    }
+
     // sstr_del_N — delete serial string at index N, shift remainder down
     if (key.startsWith("sstr_del_")) {
         int idx = key.substring(9).toInt();
@@ -1553,7 +1564,13 @@ static void handleApiPowerPost() {
     dps::PowerApiResult r = dps::handlePowerRequest(
         sCtrl->power(), circuit.c_str(), op.c_str(), sServer.arg("preset").c_str(),
         sServer.arg("capacity").c_str(), sServer.arg("name").c_str(), sServer.arg("value").c_str(),
-        millis());
+        millis(),
+#if AMIDALA_HAS_CAN
+        sCtrl->params.dpscan ? sCtrl->params.dpscannode : 0
+#else
+        0
+#endif
+        );
     if (r.status == 200 && op != "refresh") {
         String log = "power circuit " + circuit + ": " + op;
         monAppend(log.c_str(), 'i');

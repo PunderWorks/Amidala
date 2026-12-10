@@ -16337,7 +16337,8 @@ function events(c) {
 function opLine(c) {
   var op = c.op;
   if (!op || op.state === 'idle') return '';
-  var what = {save:'Save', setparam:'Set parameter', cutoff:'Cut off', restore:'Restore'}[op.kind] || op.kind;
+  var what = {save:'Save', setparam:'Set parameter', cutoff:'Cut off', restore:'Restore',
+              defaults:'Restore defaults', restart:'Restart board'}[op.kind] || op.kind;
   var txt = op.state === 'running' ? what+'…' : what+': '+op.detail;
   return '<div class="op '+op.state+'">'+esc(txt)+'</div>';
 }
@@ -16356,16 +16357,27 @@ function presetForm(c) {
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
+// What a parameter does beyond the board's own description, when it isn't
+// immediate: the board applies everything at once except these.
+var PARAM_NOTES = {
+  CAN_NODE_ID: 'Applies after the board restarts.',
+  SERIAL_BAUD: 'The board switches as soon as it replies; Amidala switches its port with it.'
+};
+
 function advanced(c) {
   var rows = c.params.filter(function(p){ return !PRESET_PARAMS[p.name]; }).map(function(p) {
     var step = p.real ? 'any' : '1';
+    var note = PARAM_NOTES[p.name] ? ' · '+PARAM_NOTES[p.name] : '';
     return '<div class="prm"><span class="nm">'+esc(p.name)+'</span>'
       + '<input type="number" step="'+step+'" min="'+p.min+'" max="'+p.max+'" value="'+p.value+'" data-name="'+esc(p.name)+'">'
       + '<button class="btn" onclick="setParam('+c.id+',this)">Set</button>'
-      + '<span class="rng">Default '+p.def+' · range '+p.min+'–'+p.max+'</span></div>';
+      + '<span class="rng">Default '+p.def+' · range '+p.min+'–'+p.max+esc(note)+'</span></div>';
   }).join('');
-  if (!rows) rows = '<div class="empty">No parameters read yet. <button class="btn" onclick="refresh('+c.id+')">Read from board</button></div>';
-  return '<details id="adv'+c.id+'"><summary>Advanced</summary>'+rows+'</details>';
+  var reading = c.params_complete ? '' : '<div class="empty">Reading the board’s parameters… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
+  if (!rows && c.params_complete) rows = '<div class="empty">The board has no other parameters.</div>';
+  var maint = '<div class="pw-btns"><button class="btn" onclick="restartBoard('+c.id+')">Restart board</button>'
+    + '<button class="btn danger" onclick="restoreDefaults('+c.id+')">Restore defaults</button></div>';
+  return '<details id="adv'+c.id+'"><summary>Advanced</summary>'+reading+rows+maint+'</details>';
 }
 
 function powersForm(c) {
@@ -16379,7 +16391,7 @@ function powersForm(c) {
 }
 
 function controlsSignature(c) {
-  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete]);
+  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete, c.params_complete]);
 }
 
 
@@ -16569,6 +16581,16 @@ function setParam(id, btn) {
 }
 
 function refresh(id) { post({circuit:id, op:'refresh'}); }
+
+function restartBoard(id) {
+  if (confirm('Restart this power board? It goes offline for a moment; the load stays on while it restarts.'))
+    post({circuit:id, op:'reboot'});
+}
+
+function restoreDefaults(id) {
+  if (confirm('Restore this power board to its factory defaults? Every parameter resets, including the battery preset and capacity, so the board will be unconfigured (no battery protection) until you set them again.'))
+    post({circuit:id, op:'defaults'});
+}
 
 function cutoff(id) {
   if (_confirmCut[id] && Date.now() < _confirmCut[id]) {
@@ -17885,7 +17907,8 @@ function events(c) {
 function opLine(c) {
   var op = c.op;
   if (!op || op.state === 'idle') return '';
-  var what = {save:'Save', setparam:'Set parameter', cutoff:'Cut off', restore:'Restore'}[op.kind] || op.kind;
+  var what = {save:'Save', setparam:'Set parameter', cutoff:'Cut off', restore:'Restore',
+              defaults:'Restore defaults', restart:'Restart board'}[op.kind] || op.kind;
   var txt = op.state === 'running' ? what+'…' : what+': '+op.detail;
   return '<div class="op '+op.state+'">'+esc(txt)+'</div>';
 }
@@ -17904,16 +17927,27 @@ function presetForm(c) {
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
+// What a parameter does beyond the board's own description, when it isn't
+// immediate: the board applies everything at once except these.
+var PARAM_NOTES = {
+  CAN_NODE_ID: 'Applies after the board restarts.',
+  SERIAL_BAUD: 'The board switches as soon as it replies; Amidala switches its port with it.'
+};
+
 function advanced(c) {
   var rows = c.params.filter(function(p){ return !PRESET_PARAMS[p.name]; }).map(function(p) {
     var step = p.real ? 'any' : '1';
+    var note = PARAM_NOTES[p.name] ? ' · '+PARAM_NOTES[p.name] : '';
     return '<div class="prm"><span class="nm">'+esc(p.name)+'</span>'
       + '<input type="number" step="'+step+'" min="'+p.min+'" max="'+p.max+'" value="'+p.value+'" data-name="'+esc(p.name)+'">'
       + '<button class="btn" onclick="setParam('+c.id+',this)">Set</button>'
-      + '<span class="rng">Default '+p.def+' · range '+p.min+'–'+p.max+'</span></div>';
+      + '<span class="rng">Default '+p.def+' · range '+p.min+'–'+p.max+esc(note)+'</span></div>';
   }).join('');
-  if (!rows) rows = '<div class="empty">No parameters read yet. <button class="btn" onclick="refresh('+c.id+')">Read from board</button></div>';
-  return '<details id="adv'+c.id+'"><summary>Advanced</summary>'+rows+'</details>';
+  var reading = c.params_complete ? '' : '<div class="empty">Reading the board’s parameters… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
+  if (!rows && c.params_complete) rows = '<div class="empty">The board has no other parameters.</div>';
+  var maint = '<div class="pw-btns"><button class="btn" onclick="restartBoard('+c.id+')">Restart board</button>'
+    + '<button class="btn danger" onclick="restoreDefaults('+c.id+')">Restore defaults</button></div>';
+  return '<details id="adv'+c.id+'"><summary>Advanced</summary>'+reading+rows+maint+'</details>';
 }
 
 function powersForm(c) {
@@ -17927,7 +17961,7 @@ function powersForm(c) {
 }
 
 function controlsSignature(c) {
-  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete]);
+  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete, c.params_complete]);
 }
 
 
@@ -18117,6 +18151,16 @@ function setParam(id, btn) {
 }
 
 function refresh(id) { post({circuit:id, op:'refresh'}); }
+
+function restartBoard(id) {
+  if (confirm('Restart this power board? It goes offline for a moment; the load stays on while it restarts.'))
+    post({circuit:id, op:'reboot'});
+}
+
+function restoreDefaults(id) {
+  if (confirm('Restore this power board to its factory defaults? Every parameter resets, including the battery preset and capacity, so the board will be unconfigured (no battery protection) until you set them again.'))
+    post({circuit:id, op:'defaults'});
+}
 
 function cutoff(id) {
   if (_confirmCut[id] && Date.now() < _confirmCut[id]) {

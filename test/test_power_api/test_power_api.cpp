@@ -28,6 +28,8 @@ public:
     sent.push_back(cmd == BoardCommand::kCutoff ? "cutoff" : "restore");
     return true;
   }
+  bool resetParams(uint8_t) override { sent.push_back("defaults"); return true; }
+  bool restart(uint8_t) override { sent.push_back("reboot"); return true; }
   std::vector<std::string> sent;
 };
 
@@ -129,6 +131,32 @@ void test_offline_board_reports_why() {
   TEST_ASSERT_EQUAL(503, f.req("2", "refresh").status);
 }
 
+
+void test_defaults_and_reboot_ops() {
+  Fixture f;
+  TEST_ASSERT_EQUAL(200, f.req("1", "defaults").status);
+  TEST_ASSERT_EQUAL_STRING("defaults", f.link.sent.back().c_str());
+  f.sys.manager().onResetReply(1, true, nullptr, 0);
+  TEST_ASSERT_EQUAL(200, f.req("1", "reboot").status);
+  TEST_ASSERT_EQUAL_STRING("reboot", f.link.sent.back().c_str());
+  TEST_ASSERT_EQUAL(409, f.req("1", "defaults").status);  // still busy
+}
+
+void test_can_node_id_clash_is_refused() {
+  Fixture f;
+  Reading r;
+  r.circuit = 2;
+  f.sys.ingest(r, {LinkType::kSerial, 2}, 0);
+  PowerApiResult res = handlePowerRequest(f.sys, "1", "setparam", "", "", "CAN_NODE_ID", "62", 0, 10);
+  TEST_ASSERT_EQUAL(409, res.status);
+  TEST_ASSERT_EQUAL_STRING("the other power board uses that node ID", res.text);
+  res = handlePowerRequest(f.sys, "1", "setparam", "", "", "CAN_NODE_ID", "10", 0, 10);
+  TEST_ASSERT_EQUAL_STRING("Amidala uses that node ID", res.text);
+  res = handlePowerRequest(f.sys, "1", "setparam", "", "", "CAN_NODE_ID", "20", 0, 10);
+  TEST_ASSERT_EQUAL(200, res.status);
+  TEST_ASSERT_EQUAL_STRING("set CAN_NODE_ID=20", f.link.sent.back().c_str());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_parse_helpers);
@@ -138,5 +166,7 @@ int main(int, char **) {
   RUN_TEST(test_setparam);
   RUN_TEST(test_cutoff_restore_refresh);
   RUN_TEST(test_offline_board_reports_why);
+  RUN_TEST(test_defaults_and_reboot_ops);
+  RUN_TEST(test_can_node_id_clash_is_refused);
   return UNITY_END();
 }

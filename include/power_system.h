@@ -21,6 +21,16 @@ public:
   virtual void onReading(const Reading &r, uint32_t nowMs) = 0;
 };
 
+// Told when a board's serial baud rate changes (or is learned), from a
+// SERIAL_BAUD parameter over either link or a return to the defaults. The
+// serial link follows it: the board switches at once, so a port left at the
+// old rate would lose it (dps_serial_link.h).
+class BoardBaudObserver {
+public:
+  virtual ~BoardBaudObserver() {}
+  virtual void onBoardBaud(uint8_t circuit, uint32_t baud, uint32_t nowMs) = 0;
+};
+
 class PowerSystem {
 public:
   PowerSystem() : fManager(fModel) {}
@@ -34,6 +44,7 @@ public:
   }
 
   void setObserver(ReadingObserver *o) { fObserver = o; }
+  void setBaudObserver(BoardBaudObserver *o) { fBaudObserver = o; }
 
   // An event. Returns false for a duplicate (the same event over the other
   // link) or an invalid circuit, which the policy doesn't see twice.
@@ -45,10 +56,24 @@ public:
 
   // A parameter, from GetSet or a serial PARAM line. LOWBATT_COUNTDOWN_S also
   // tells the policy how long a countdown seen without its event runs.
-  void ingestParam(uint8_t circuit, const Param &p) {
+  void ingestParam(uint8_t circuit, const Param &p, uint32_t nowMs = 0) {
     if (!fModel.setParam(circuit, p)) return;
     if (strcmp(p.name, "LOWBATT_COUNTDOWN_S") == 0 && p.value > 0 && p.value < 65536)
       fPolicy.setCountdownHint(circuit, (uint16_t)p.value);
+    if (strcmp(p.name, "SERIAL_BAUD") == 0 && p.value >= 1 && p.value <= 4000000)
+      boardBaudChanged(circuit, (uint32_t)p.value, nowMs);
+  }
+
+  // The board's parameters went back to their defaults (DEFAULTS or
+  // ERASE): its serial port is at the default rate now.
+  void paramsReset(uint8_t circuit, uint32_t nowMs) {
+    const Param *p = fModel.param(circuit, "SERIAL_BAUD");
+    uint32_t baud = p && p->def >= 1 && p->def <= 4000000 ? (uint32_t)p->def : kDefaultSerialBaud;
+    boardBaudChanged(circuit, baud, nowMs);
+  }
+
+  void boardBaudChanged(uint8_t circuit, uint32_t baud, uint32_t nowMs) {
+    if (fBaudObserver) fBaudObserver->onBoardBaud(circuit, baud, nowMs);
   }
 
   void ingestPreset(uint8_t circuit, uint8_t count, const Preset &p) { fModel.setPreset(circuit, count, p); }
@@ -75,6 +100,7 @@ private:
   PowerSafetyPolicy fPolicy;
   PowerManager fManager;
   ReadingObserver *fObserver = nullptr;
+  BoardBaudObserver *fBaudObserver = nullptr;
 };
 
 }  // namespace dps

@@ -8,6 +8,7 @@
 #include "uavcan.protocol.GetNodeInfo.h"
 #include "uavcan.protocol.HardwareVersion.h"
 #include "uavcan.protocol.NodeStatus.h"
+#include "uavcan.protocol.RestartNode.h"
 #include "uavcan.protocol.SoftwareVersion.h"
 #include "uavcan.protocol.param.Empty.h"
 #include "uavcan.protocol.param.ExecuteOpcode.h"

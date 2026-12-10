@@ -20,6 +20,7 @@ Types (plus the types they contain):
 - `uavcan.protocol.GetNodeInfo`
 - `uavcan.protocol.param.GetSet`
 - `uavcan.protocol.param.ExecuteOpcode`
+- `uavcan.protocol.RestartNode`
 - `uavcan.equipment.power.BatteryInfo`
 - `uavcan.equipment.power.CircuitStatus`
 - `punderworks.power.Event`

@@ -16,7 +16,14 @@ void tearDown(void) {}
 
 struct FakeTx : SerialTx {
   std::vector<std::string> sent;
+  std::vector<uint32_t> bauds;  // every setBaud()
   bool fail = false;
+  bool baudFails = false;
+  bool setBaud(uint32_t baud) override {
+    if (baudFails) return false;
+    bauds.push_back(baud);
+    return true;
+  }
   bool write(const char *line) override {
     if (fail) return false;
     sent.push_back(line);
@@ -50,7 +57,7 @@ struct Rig {
   FakeTx tx1, tx2;
   Rig() {
     sys.manager().addLink(&links);
-    links.attach(1, &tx1);
+    links.attach(1, &tx1, 115200);
   }
   void rx(uint8_t slot, const char *body, uint32_t now) {
     std::string s = frame(body);
@@ -345,6 +352,163 @@ void test_detach_forgets_the_board() {
   r.links.tick(200);  // nothing to write to
 }
 
+// ---- Baud rate, defaults, restart, end of the parameter list ----------------------
+
+// The board on slot 1 as circuit 1, with its SERIAL_BAUD known.
+static void seeBoard(Rig &r, uint32_t now) {
+  r.rx(1, "S,1,5000,24100,23950,-850,64,0001", now);
+  r.rx(1, "PARAM,SERIAL_BAUD,115200,115200,9600,1000000", now);
+}
+
+void test_serial_baud_change_is_followed_before_the_save() {
+  Rig r;
+  seeBoard(r, 100);
+  TEST_ASSERT_TRUE(r.tx1.bauds.empty());  // already at 115200
+  TEST_ASSERT_TRUE(r.sys.manager().startSetParam(1, "SERIAL_BAUD", 230400, 200));
+  TEST_ASSERT_TRUE(r.tx1.has("SET SERIAL_BAUD 230400\n"));
+  // The reply comes at the old rate; the board switches right after it.
+  r.rx(1, "PARAM,SERIAL_BAUD,230400,115200,9600,1000000", 250);
+  TEST_ASSERT_EQUAL(1, (int)r.tx1.bauds.size());
+  TEST_ASSERT_EQUAL_UINT32(230400, r.tx1.bauds[0]);
+  TEST_ASSERT_EQUAL_UINT32(230400, r.links.baud(1));
+  // SAVE waits while the board reconfigures.
+  TEST_ASSERT_FALSE(r.tx1.has("SAVE\n"));
+  r.links.tick(250 + DpsSerialLinks::kBaudSettleMs - 1);
+  TEST_ASSERT_FALSE(r.tx1.has("SAVE\n"));
+  r.links.tick(250 + DpsSerialLinks::kBaudSettleMs);
+  TEST_ASSERT_TRUE(r.tx1.has("SAVE\n"));
+  r.rx(1, "OK,SAVE", 400);
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)r.sys.manager().op(1).state);
+}
+
+void test_refused_serial_baud_keeps_the_port() {
+  Rig r;
+  seeBoard(r, 100);
+  TEST_ASSERT_TRUE(r.sys.manager().startSetParam(1, "SERIAL_BAUD", 5, 200));
+  r.rx(1, "ERR,SET,RANGE", 250);
+  TEST_ASSERT_TRUE(r.tx1.bauds.empty());
+  TEST_ASSERT_EQUAL_UINT32(115200, r.links.baud(1));
+  TEST_ASSERT_EQUAL((int)OpState::kFailed, (int)r.sys.manager().op(1).state);
+}
+
+void test_serial_baud_set_over_can_is_followed_too() {
+  Rig r;
+  seeBoard(r, 100);
+  Param p = {};
+  strcpy(p.name, "SERIAL_BAUD");
+  p.value = 460800;
+  p.def = 115200;
+  r.sys.ingestParam(1, p, 300);  // as the CAN link would, from GetSet
+  TEST_ASSERT_EQUAL(1, (int)r.tx1.bauds.size());
+  TEST_ASSERT_EQUAL_UINT32(460800, r.links.baud(1));
+  // Another circuit's board doesn't move this port.
+  r.sys.ingestParam(2, p, 300);
+  p.value = 9600;
+  r.sys.ingestParam(2, p, 300);
+  TEST_ASSERT_EQUAL(1, (int)r.tx1.bauds.size());
+}
+
+void test_a_port_that_cannot_change_baud_stays_put() {
+  Rig r;
+  seeBoard(r, 100);
+  r.tx1.baudFails = true;
+  r.rx(1, "PARAM,SERIAL_BAUD,230400,115200,9600,1000000", 200);
+  TEST_ASSERT_EQUAL_UINT32(115200, r.links.baud(1));
+  r.links.tick(201);
+  TEST_ASSERT_TRUE(r.links.requestParams(1));
+  TEST_ASSERT_TRUE(r.tx1.has("PARAMS\n"));  // not held
+}
+
+void test_lines_queue_while_settling_and_overflow_fails() {
+  Rig r;
+  seeBoard(r, 100);
+  r.rx(1, "PARAM,SERIAL_BAUD,230400,115200,9600,1000000", 200);
+  for (uint8_t i = 0; i < DpsSerialLinks::kQueueLines; i++) TEST_ASSERT_TRUE(r.links.command(1, BoardCommand::kRestore));
+  TEST_ASSERT_FALSE(r.links.command(1, BoardCommand::kRestore));
+  TEST_ASSERT_FALSE(r.tx1.has("RESTORE\n"));
+  r.links.tick(300);
+  TEST_ASSERT_EQUAL(DpsSerialLinks::kQueueLines, (int)r.tx1.count("RESTORE\n"));
+}
+
+void test_defaults_follow_the_default_baud_then_save_and_reread() {
+  Rig r;
+  r.links.attach(1, &r.tx1, 230400);
+  r.rx(1, "S,1,5000,24100,23950,-850,64,0001", 100);
+  r.rx(1, "PARAM,SERIAL_BAUD,230400,115200,9600,1000000", 100);
+  r.links.tick(101);
+  r.tx1.sent.clear();
+  TEST_ASSERT_TRUE(r.sys.manager().startReset(1, 200));
+  TEST_ASSERT_TRUE(r.tx1.has("DEFAULTS\n"));
+  r.rx(1, "OK,DEFAULTS", 250);
+  TEST_ASSERT_EQUAL(1, (int)r.tx1.bauds.size());
+  TEST_ASSERT_EQUAL_UINT32(115200, r.tx1.bauds[0]);  // the parameter's default
+  TEST_ASSERT_FALSE(r.tx1.has("SAVE\n"));
+  r.links.tick(300);
+  TEST_ASSERT_TRUE(r.tx1.has("SAVE\n"));
+  TEST_ASSERT_EQUAL((int)OpState::kRunning, (int)r.sys.manager().op(1).state);
+  r.rx(1, "OK,SAVE", 350);
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)r.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("defaults restored", r.sys.manager().op(1).detail);
+  TEST_ASSERT_TRUE(r.tx1.has("PRESETS\n"));
+  TEST_ASSERT_TRUE(r.tx1.has("PARAMS\n"));
+}
+
+void test_defaults_without_a_known_baud_use_115200() {
+  Rig r;
+  r.links.attach(1, &r.tx1, 57600);
+  r.rx(1, "S,1,5000,24100,23950,-850,64,0001", 100);
+  TEST_ASSERT_TRUE(r.sys.manager().startReset(1, 200));
+  r.rx(1, "OK,DEFAULTS", 250);
+  TEST_ASSERT_EQUAL_UINT32(115200, r.links.baud(1));
+}
+
+void test_defaults_failures() {
+  Rig r;
+  seeBoard(r, 100);
+  TEST_ASSERT_TRUE(r.sys.manager().startReset(1, 200));
+  r.rx(1, "ERR,DEFAULTS,FLASH", 250);
+  TEST_ASSERT_EQUAL((int)OpState::kFailed, (int)r.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("defaults: FLASH", r.sys.manager().op(1).detail);
+  TEST_ASSERT_FALSE(r.tx1.has("SAVE\n"));
+  // A stray OK,DEFAULTS with nothing waiting changes nothing.
+  r.rx(1, "OK,DEFAULTS", 260);
+  TEST_ASSERT_FALSE(r.tx1.has("SAVE\n"));
+
+  TEST_ASSERT_TRUE(r.sys.manager().startReset(1, 300));
+  r.rx(1, "OK,DEFAULTS", 350);
+  r.rx(1, "ERR,SAVE,FLASH", 400);
+  TEST_ASSERT_EQUAL((int)OpState::kFailed, (int)r.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("defaults: FLASH", r.sys.manager().op(1).detail);
+}
+
+void test_reboot() {
+  Rig r;
+  seeBoard(r, 100);
+  TEST_ASSERT_TRUE(r.sys.manager().startRestart(1, 200));
+  TEST_ASSERT_TRUE(r.tx1.has("REBOOT\n"));
+  r.rx(1, "OK,REBOOT", 250);
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)r.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("restarting", r.sys.manager().op(1).detail);
+}
+
+void test_ok_params_marks_the_list_complete() {
+  Rig r;
+  seeBoard(r, 100);
+  TEST_ASSERT_TRUE(r.links.requestParams(1));
+  const CircuitState *c = r.sys.model().circuit(1);
+  TEST_ASSERT_EQUAL(0, c->paramCount);  // the old list is gone
+  TEST_ASSERT_FALSE(c->paramsComplete);
+  r.rx(1, "PARAM,OC_LIMIT_A,40.0,40.0,5.0,60.0", 200);
+  TEST_ASSERT_FALSE(c->paramsComplete);
+  r.rx(1, "OK,PARAMS", 210);
+  TEST_ASSERT_TRUE(c->paramsComplete);
+  TEST_ASSERT_EQUAL(1, c->paramCount);
+  // A new read starts over.
+  TEST_ASSERT_TRUE(r.sys.manager().refresh(1, 300));
+  TEST_ASSERT_FALSE(c->paramsComplete);
+  TEST_ASSERT_EQUAL(0, c->paramCount);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_attached_slot_asks_for_info_until_answered);
@@ -367,6 +531,16 @@ int main(int, char **) {
   RUN_TEST(test_refresh_goes_out_over_serial);
   RUN_TEST(test_send_failures_are_reported);
   RUN_TEST(test_two_boards_on_two_slots);
+  RUN_TEST(test_serial_baud_change_is_followed_before_the_save);
+  RUN_TEST(test_refused_serial_baud_keeps_the_port);
+  RUN_TEST(test_serial_baud_set_over_can_is_followed_too);
+  RUN_TEST(test_a_port_that_cannot_change_baud_stays_put);
+  RUN_TEST(test_lines_queue_while_settling_and_overflow_fails);
+  RUN_TEST(test_defaults_follow_the_default_baud_then_save_and_reread);
+  RUN_TEST(test_defaults_without_a_known_baud_use_115200);
+  RUN_TEST(test_defaults_failures);
+  RUN_TEST(test_reboot);
+  RUN_TEST(test_ok_params_marks_the_list_complete);
   RUN_TEST(test_detach_forgets_the_board);
   return UNITY_END();
 }

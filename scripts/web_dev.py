@@ -523,7 +523,7 @@ def _dps_circuit(cid, can_node, serial_slot, preset_id, soc, flags):
         "used_mah": 1820 if preset_id else None, "r_mohm": 42, "temp_c": 37, "countdown_ms": None,
         "powers": 15, "alert": None,
         "events": [{"age_ms": 95000, "code": 1, "arg": 1, "name": "BOOT"}],
-        "catalog_complete": True, "presets": list(_DPS_PRESETS),
+        "catalog_complete": True, "presets": list(_DPS_PRESETS), "params_complete": True,
         "params": [{"name": n, "real": r, "value": (preset_id if n == "BATT_PRESET" else v),
                     "def": d, "min": lo, "max": hi} for (n, r, v, d, lo, hi) in _DPS_PARAMS],
         "op": {"kind": "none", "state": "idle", "detail": ""},
@@ -927,6 +927,17 @@ class _Handler(SimpleHTTPRequestHandler):
                 _dps_event(c, "PRESET_CHANGED", 11, pid)
                 c["op"] = {"kind": "save", "state": "running", "detail": "saved and confirmed"}
             elif op == "setparam":
+                if params.get("name") == "CAN_NODE_ID":
+                    # power_model.h's nodeIdClash(): 0 means the default, 60 + circuit.
+                    v = int(float(params.get("value", "0")))
+                    v = v or 60 + cid
+                    if _config.get("dpscan") == "y" and v == int(_config.get("dpscannode", 0)):
+                        self._text("Amidala uses that node ID", 409)
+                        return
+                    other = next((x for x in _dps["circuits"] if x["id"] != cid), None)
+                    if other and other.get("can_node") == v:
+                        self._text("the other power board uses that node ID", 409)
+                        return
                 for p in c["params"]:
                     if p["name"] == params.get("name"):
                         p["value"] = float(params.get("value", "0"))
@@ -937,6 +948,15 @@ class _Handler(SimpleHTTPRequestHandler):
                 _dps_event(c, "COMMAND_CUTOFF", 7, 0)
                 _dps_stop("cutoff", cid)
                 c["op"] = {"kind": "cutoff", "state": "running", "detail": "ok"}
+            elif op == "defaults":
+                for p in c["params"]:
+                    p["value"] = p["def"]
+                c["preset_id"], c["preset_name"], c["capacity_mah"], c["soc"] = 0, "", 0, None
+                c["flags"] |= 0x80
+                c["op"] = {"kind": "defaults", "state": "running", "detail": "defaults restored"}
+            elif op == "reboot":
+                _dps_event(c, "BOOT", 1, 1)
+                c["op"] = {"kind": "restart", "state": "running", "detail": "restarting"}
             elif op == "restore":
                 c["flags"] = (c["flags"] & ~0xF006) | 0x0001
                 _dps_event(c, "RESTORED", 10, 3)

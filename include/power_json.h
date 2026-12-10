@@ -234,6 +234,8 @@ inline void appendCircuitJson(String &json, const PowerModel &model, const Power
   }
   json += "]";
 
+  json += ",\"params_complete\":";
+  json += c.paramsComplete ? "true" : "false";
   json += ",\"params\":[";
   for (uint8_t i = 0; i < c.paramCount; i++) {
     const Param &p = c.params[i];
