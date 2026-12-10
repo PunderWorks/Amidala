@@ -1515,6 +1515,18 @@ void test_controllers_page_offers_dome_flick() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "a flick only counts while it’s held"));
 }
 
+// The Analog tab names the Alt button like the Buttons tab does, and hides
+// the alt command fields when there isn't one (a saved value is kept).
+void test_controllers_page_analog_tab_follows_the_alt_button() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "function activeAltButton() {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var showAlt   = activeAltButton() !== 0;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Alt Button = ' + name + ' (set on the Buttons tab)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "No Alt Button is set. Set one on the Buttons tab"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (alt) h += '<label>Alt command <input"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (activeAltButton()) {  // hidden without one"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "<span class=\"badge\" title=\"Works while the Alt button is held\">ALT</span>"));
+}
+
 int main(int /*argc*/, char** /*argv*/) {
     UNITY_BEGIN();
 
@@ -1705,5 +1717,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_offers_percent_commands);
     RUN_TEST(test_controllers_page_has_an_analog_tab);
     RUN_TEST(test_controllers_page_offers_dome_flick);
+    RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
     return UNITY_END();
 }
