@@ -1,7 +1,8 @@
 // snips_bindings.h
 // Configurable analog inputs for Snips controllers: each binding maps one
 // controller's trigger, tilt or rotation rate to something on the droid --
-// a drive accelerator, dome speed, dome position, a servo, or a button.
+// a drive accelerator, dome speed, dome position, a servo, a button, or
+// "<prefix><percent>" serial commands (analog_percent.h).
 // Set on the Controllers page and stored as sbind= lines in config.txt.
 //
 // Pure: parsing, formatting and evaluation live here so they're
@@ -18,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "analog_percent.h"
 #include "button_dispatch.h"
 #include "snips_packet.h"
 
@@ -40,6 +42,7 @@ enum class Target : uint8_t {
   kDomePosition,  // tilt: +/- arg degrees around front; rate: follows the turn
   kServo,         // servo channel `arg` (1-based) across its travel
   kButton,        // virtual button buttonFor(index), with press/long/alt/double
+  kPercent,       // sends prefix + 0..100 (e.g. DM:PIEPCT42), see analog_percent.h
   kCount
 };
 
@@ -68,6 +71,7 @@ struct Binding {
   int16_t inMin = 0;   // source units, mapped to 0
   int16_t inMax = 100; // source units, mapped to 1
   bool invert = false;
+  char prefix[AnalogPercent::kPrefixLen] = {};  // kPercent: e.g. "DM:PIEPCT"
 };
 
 // Default input range for a source, used when the UI adds a binding.
@@ -120,15 +124,18 @@ inline float normalize(const Binding &b, float raw) {
 }
 
 // ---- config line ------------------------------------------------------------
-// sbind=N,side,source,target,arg,inMin,inMax,invert  (N 1-based). The part
-// after "sbind=" is also the value POSTed as /api/config key sbind_<N-1>.
+// sbind=N,side,source,target,arg,inMin,inMax,invert[,prefix]  (N 1-based).
+// The part after "sbind=" is also the value POSTed as /api/config key
+// sbind_<N-1>. prefix is the kPercent command prefix; empty if left off.
 
-// Parses "side,source,target,arg,inMin,inMax,invert" into `out`. Returns
-// false (leaving `out` untouched) on a short or out-of-range line.
+// Parses "side,source,target,arg,inMin,inMax,invert[,prefix]" into `out`.
+// Returns false (leaving `out` untouched) on a short or out-of-range line or
+// a prefix that isn't AnalogPercent::validPrefix().
 inline bool parseBinding(const char *csv, Binding *out) {
   long v[7];
   int n = 0;
   const char *p = csv;
+  const char *prefix = "";
   while (n < 7) {
     char *end = nullptr;
     v[n] = strtol(p, &end, 10);
@@ -136,6 +143,7 @@ inline bool parseBinding(const char *csv, Binding *out) {
     n++;
     if (*end != ',') break;
     p = end + 1;
+    if (n == 7) prefix = p;
   }
   if (n < 7) return false;
   if (v[0] < 0 || v[0] > 1) return false;
@@ -152,15 +160,17 @@ inline bool parseBinding(const char *csv, Binding *out) {
   b.inMin = (int16_t)v[4];
   b.inMax = (int16_t)v[5];
   b.invert = v[6] != 0;
+  if (!AnalogPercent::setPrefix(b.prefix, prefix)) return false;
   *out = b;
   return true;
 }
 
 // Writes the parseBinding() form into `buf`. Returns the length written.
 inline int formatBinding(const Binding &b, char *buf, size_t size) {
-  return snprintf(buf, size, "%u,%u,%u,%u,%d,%d,%u", (unsigned)b.side,
+  return snprintf(buf, size, "%u,%u,%u,%u,%d,%d,%u%s%s", (unsigned)b.side,
                   (unsigned)b.source, (unsigned)b.target, (unsigned)b.arg,
-                  (int)b.inMin, (int)b.inMax, b.invert ? 1u : 0u);
+                  (int)b.inMin, (int)b.inMax, b.invert ? 1u : 0u,
+                  b.prefix[0] ? "," : "", b.prefix);
 }
 
 // ---- evaluation ---------------------------------------------------------------
@@ -176,6 +186,12 @@ struct ButtonEvent {
   bool longUp;
 };
 
+// A kPercent binding's command to send: bindings[index].prefix + percent.
+struct PercentSend {
+  uint8_t index;
+  uint8_t percent;
+};
+
 // What one uplink asks for. A scale of -1 means "this side has no binding
 // for it".
 struct Outputs {
@@ -188,6 +204,8 @@ struct Outputs {
   int servoCount = 0;
   ButtonEvent buttons[kMaxBindings];
   int buttonCount = 0;
+  PercentSend percents[kMaxBindings];
+  int percentCount = 0;
 };
 
 class Evaluator {
@@ -222,18 +240,43 @@ public:
         case Target::kButton:
           pressButton(i, v, nowMs, out);
           break;
+        case Target::kPercent:
+          if (b.prefix[0]) addPercent(i, fPercent[i].update(AnalogPercent::toPercent(v), nowMs), out);
+          break;
         default:
           break;
       }
     }
   }
 
+  // Call every loop, uplink or not: sends a kPercent binding's latest value
+  // once its rate-limit window has passed (analog_percent.h).
+  void tick(uint32_t nowMs, const Binding *bindings, Outputs *out) {
+    for (int i = 0; i < kMaxBindings; i++) {
+      const Binding &b = bindings[i];
+      if (!b.used || b.target != Target::kPercent || !b.prefix[0]) continue;
+      addPercent(i, fPercent[i].tick(nowMs), out);
+    }
+  }
+
+  // Binding `i` is about to be edited or removed: a percent binding left
+  // above 0 sends 0 first, and its stream starts over.
+  void releasePercent(int i, const Binding &old, Outputs *out) {
+    if (i < 0 || i >= kMaxBindings) return;
+    int pct = fPercent[i].release();
+    if (old.used && old.target == Target::kPercent && old.prefix[0]) addPercent(i, pct, out);
+  }
+
   // Forgets held buttons and integration state for `side`'s bindings, so a
   // reconnect starts clean and a held binding doesn't fire on its first
-  // uplink back.
-  void reset(uint8_t side, const Binding *bindings) {
+  // uplink back. With `out`, a kPercent binding left above 0 sends 0, so
+  // the panels don't stay open with no one holding them.
+  void reset(uint8_t side, const Binding *bindings, Outputs *out = nullptr) {
     for (int i = 0; i < kMaxBindings; i++) {
       if (bindings[i].side != side) continue;
+      int pct = fPercent[i].release();
+      const Binding &b = bindings[i];
+      if (out && b.used && b.target == Target::kPercent && b.prefix[0]) addPercent(i, pct, out);
       fPressed[i] = false;
       fLongPress[i] = ButtonLongPress();
       fLastMs[i] = 0;
@@ -242,6 +285,10 @@ public:
   }
 
 private:
+  void addPercent(int i, int pct, Outputs *out) {
+    if (pct >= 0) out->percents[out->percentCount++] = {(uint8_t)i, (uint8_t)pct};
+  }
+
   float integrate(int i, float rateDps, uint32_t nowMs) {
     float turned = 0;
     if (fHaveLast[i] && nowMs - fLastMs[i] <= kMaxIntegrateGapMs) {
@@ -266,6 +313,7 @@ private:
   ButtonLongPress fLongPress[kMaxBindings];
   uint32_t fLastMs[kMaxBindings] = {};
   bool fHaveLast[kMaxBindings] = {};
+  AnalogPercent::Stream fPercent[kMaxBindings];
 };
 
 }  // namespace SnipsBindings

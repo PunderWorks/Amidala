@@ -779,6 +779,7 @@ void AmidalaController::animate() {
   pollDpsCan(millis());
 #endif
   animatePower();
+  tickSnipsBindings();
   if (params.btcontrolleron) gBTGamepad.animate();
   fXBeeAT.checkTimeout(millis());
   fWCB.poll(params);

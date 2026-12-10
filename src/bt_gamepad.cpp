@@ -140,10 +140,12 @@ void BTGamepad::disable()
     fDoConnect  = false;
     fScanPolicy.reset();
     onDisconnect(); // clears fConnected so isConnected() is false immediately
+    _streamTriggers(false);  // animate() stops running: close what's open now
 }
 
 void BTGamepad::animate()
 {
+    _streamTriggers(fConnected);
     if (fConnected) return;
     uint32_t now = millis();
 
@@ -164,6 +166,21 @@ void BTGamepad::animate()
 
     _attemptConnect();
     if (!fConnected) fScanPolicy.onReconnectFailed();
+}
+
+// Triggers set up as percent commands (params.btpct): stream their travel,
+// and send 0 for any left open once the gamepad drops out (live false).
+// Runs on the main loop, so the streams are never touched from the BLE task.
+void BTGamepad::_streamTriggers(bool live)
+{
+    if (!fDriver) return;
+    const uint8_t raw[2] = {state.analog.button.l2, state.analog.button.r2};
+    uint32_t now = millis();
+    char cmd[AnalogPercent::kCommandLen];
+    for (int i = 0; i < 2; i++) {
+        if (fTriggerPct[i].step(fDriver->params.btpct[i], live, raw[i] / 255.0f, now, cmd))
+            fDriver->sendSerialString(cmd);
+    }
 }
 
 void BTGamepad::_attemptConnect()
@@ -415,10 +432,13 @@ void BTGamepad::_dispatchButtons(const State& prev)
     bool up_r1       = prev.button.r1       && !state.button.r1;
     bool up_r3       = prev.button.r3       && !state.button.r3;
 
-    bool heldL2 = state.analog.button.l2 >= kTriggerPressThreshold;
-    bool heldR2 = state.analog.button.r2 >= kTriggerPressThreshold;
-    bool prevHeldL2 = prev.analog.button.l2 >= kTriggerPressThreshold;
-    bool prevHeldR2 = prev.analog.button.r2 >= kTriggerPressThreshold;
+    // A trigger streaming percent commands (params.btpct) isn't a button.
+    bool l2Button = fDriver->params.btpct[0][0] == '\0';
+    bool r2Button = fDriver->params.btpct[1][0] == '\0';
+    bool heldL2 = l2Button && state.analog.button.l2 >= kTriggerPressThreshold;
+    bool heldR2 = r2Button && state.analog.button.r2 >= kTriggerPressThreshold;
+    bool prevHeldL2 = l2Button && prev.analog.button.l2 >= kTriggerPressThreshold;
+    bool prevHeldR2 = r2Button && prev.analog.button.r2 >= kTriggerPressThreshold;
     bool down_l2 = !prevHeldL2 && heldL2;
     bool down_r2 = !prevHeldR2 && heldR2;
     bool up_l2   = prevHeldL2 && !heldL2;

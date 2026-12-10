@@ -120,6 +120,8 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"debugmode=",      fmtBool(params.debugmode)},
         {"btcontrolleron=", fmtBool(params.btcontrolleron)},
         {"btaddr=",         String(params.btaddr)},
+        {"btl2pct=",        String(params.btpct[0])},
+        {"btr2pct=",        String(params.btpct[1])},
         {"wcbenable=",      fmtBool(params.wcbenable)},
         {"wcboct2=",        fmtHex2(params.wcboct2)},
         {"wcboct3=",        fmtHex2(params.wcboct3)},

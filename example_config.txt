@@ -158,6 +158,12 @@ btcontrolleron=n
 # MAC address of a paired BLE HID gamepad (AA:BB:CC:DD:EE:FF format).
 # Leave blank/omitted to connect to any BLE HID device found during scan.
 # btaddr=AA:BB:CC:DD:EE:FF
+# Use a trigger (L2 / R2) as an analog control instead of a button: while
+# it's pulled, send this command followed by 0-100, e.g. DM:PIEPCT42 to hold
+# the dome's pie panels 42% open (DM:WAVEPCT for the wave panel). Letting go
+# or the gamepad dropping out sends 0. Empty (default) keeps it a button.
+btl2pct=
+btr2pct=
 
 # --- WCB Client (ESP-NOW mesh) ---
 # Join the WCB mesh network at runtime (default n — opt-in; requires the

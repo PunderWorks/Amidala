@@ -4,6 +4,7 @@
 #include "core/SetupEvent.h"
 #include "core/AnimatedEvent.h"
 #include "JoystickController.h"
+#include "analog_percent.h"
 #include "bt_scan_policy.h"
 #include "button_dispatch.h"
 
@@ -56,6 +57,10 @@ class AmidalaController;
 //
 // D-pad, Start/Select/PS, and R3's regular macro use remain unwired (issue
 // #203 follow-up).
+//
+// A trigger with a percent command set (params.btpct, btl2pct/btr2pct) is
+// an analog control instead of a button: animate() streams its travel as
+// <prefix><0-100> (analog_percent.h), and it's left out of button dispatch.
 class BTGamepad : public JoystickController, public SetupEvent, public AnimatedEvent
 {
 public:
@@ -145,6 +150,10 @@ private:
     // existing digital press bit or threshold convention anywhere in this
     // codebase or the vendored Reeltwo library to reuse.
     static constexpr uint8_t kTriggerPressThreshold = 128;
+
+    // L2, R2 as percent commands (params.btpct).
+    AnalogPercent::PrefixedStream fTriggerPct[2];
+    void _streamTriggers(bool live);
 
     void _attemptConnect();
     void _parseReport(const uint8_t* data, size_t len);

@@ -1157,6 +1157,21 @@ void test_buildFullConfigJson_sstr_util() {
 
 // ---- main ------------------------------------------------------------------
 
+// Percent-command prefixes (analog_percent.h) reach the browser: a Snips
+// binding's "p" and the BT triggers' btl2pct/btr2pct.
+void test_buildFullConfigJson_percent_prefixes() {
+    AmidalaParameters p; memset(&p, 0, sizeof(p));
+    p.sbind[0].used = true;
+    p.sbind[0].target = SnipsBindings::Target::kPercent;
+    strcpy(p.sbind[0].prefix, "DM:PIEPCT");
+    strcpy(p.btpct[1], "DM:WAVEPCT");
+    std::string json(buildFullConfigJson(p).c_str());
+    TEST_ASSERT_TRUE(json.find("\"t\":6,\"a\":0,\"min\":0,\"max\":0,\"inv\":0,\"p\":\"DM:PIEPCT\"}") != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"inv\":0,\"p\":\"\"}") != std::string::npos);  // an unused slot
+    TEST_ASSERT_TRUE(json.find("\"btl2pct\":\"\",") != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"btr2pct\":\"DM:WAVEPCT\",") != std::string::npos);
+}
+
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -1242,5 +1257,6 @@ int main(int argc, char** argv) {
     RUN_TEST(test_parse_sstr_index_list_treats_any_non_digit_as_separator);
     RUN_TEST(test_is_sstr_utility);
     RUN_TEST(test_buildFullConfigJson_sstr_util);
+    RUN_TEST(test_buildFullConfigJson_percent_prefixes);
     return UNITY_END();
 }

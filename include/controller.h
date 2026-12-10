@@ -343,6 +343,12 @@ public:
   // src/snips_bindings_apply.cpp.
   void applySnipsBindings(uint8_t side, const Snips::UplinkPacket &pkt);
   void snipsSideDisconnected(uint8_t side);
+  // Before binding `index` changes: closes what a percent binding opened.
+  void snipsBindingChanging(int index);
+  // Sends kPercent bindings' rate-limited values; every loop.
+  void tickSnipsBindings();
+  // "<prefix><pct>" (analog_percent.h), sent like any serial string.
+  void sendPercentCommand(const char *prefix, int pct);
   // Back to the unscaled speed cap and dome speed, e.g. after switching
   // away from Snips controllers.
   void clearSnipsBindingScales();

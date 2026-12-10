@@ -1,0 +1,170 @@
+// analog_percent.h
+// Streams an analog input (a trigger) as "<prefix><percent>" serial
+// commands, e.g. DM:PIEPCT42 to hold the dome's pie panels 42% open
+// (AstroPixelsPlus PRs #7/#8). Used by Snips analog bindings
+// (snips_bindings.h, target kPercent) and the Bluetooth gamepad's L2/R2
+// (params.btpct, bt_gamepad.cpp, through PrefixedStream).
+//
+// The dome moves its panels to the newest value it gets, so:
+//   - a resting trigger reads exactly 0 (dead zone) and full travel reads
+//     exactly 100 (snap), so the panels can close and open all the way;
+//   - a value is sent only when it moves by kDeadband or more (or reaches
+//     0 or 100), and at most once per kMinIntervalMs per stream, with the
+//     latest value sent at the end of each window so the final position
+//     isn't lost (call tick() every loop);
+//   - returning to rest sends 0 at once, rate limit or not;
+//   - release() (controller disconnect) sends 0 if the panels were open;
+//   - nothing is resent while the trigger is still, so a dome sequence can
+//     take the panels back until the trigger moves again.
+//
+// Pure: no Arduino dependency, unit-tested natively.
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace AnalogPercent {
+
+constexpr float kDeadZone = 0.05f;  // at or below: 0
+constexpr float kFullAt = 0.95f;    // at or above: 100
+constexpr int kDeadband = 2;
+constexpr uint32_t kMinIntervalMs = 50;  // ~20 Hz per stream
+
+// Prefix storage, NUL included: "DM:WAVEPCT" is 10.
+constexpr size_t kPrefixLen = 16;
+// Longest command: prefix + "100" + NUL.
+constexpr size_t kCommandLen = kPrefixLen + 3;
+
+// 0..1 (trigger travel) to 0..100 with the dead zone and the snap.
+inline int toPercent(float v) {
+  if (!(v > kDeadZone)) return 0;  // also catches NaN
+  if (v >= kFullAt) return 100;
+  int pct = (int)((v - kDeadZone) / (kFullAt - kDeadZone) * 100.0f + 0.5f);
+  if (pct < 0) pct = 0;
+  if (pct > 100) pct = 100;
+  return pct;
+}
+
+// A prefix is 1-15 printable characters with no space, comma (config
+// separator), quote or backslash (JSON), so it can be stored and shown as is.
+inline bool isPrefixChar(char c) {
+  return c > ' ' && c <= '~' && c != ',' && c != '"' && c != '\\';
+}
+
+inline bool validPrefix(const char *s) {
+  if (!s || !*s) return false;
+  size_t n = 0;
+  for (; s[n]; n++) {
+    if (n >= kPrefixLen - 1 || !isPrefixChar(s[n])) return false;
+  }
+  return true;
+}
+
+// Copies `s` into `out` (kPrefixLen) if it's empty or valid. Returns false,
+// leaving `out` untouched, otherwise.
+inline bool setPrefix(char *out, const char *s) {
+  if (!s) s = "";
+  if (*s && !validPrefix(s)) return false;
+  strncpy(out, s, kPrefixLen - 1);
+  out[kPrefixLen - 1] = '\0';
+  return true;
+}
+
+// "<prefix><pct>" into `buf`. Returns the length written.
+inline int formatCommand(char *buf, size_t size, const char *prefix, int pct) {
+  return snprintf(buf, size, "%s%d", prefix, pct);
+}
+
+class Stream {
+public:
+  // Feed the current percent. Returns the percent to send now, or -1.
+  int update(int pct, uint32_t nowMs) {
+    fLatest = pct;
+    if (!wants(pct)) {
+      fPending = false;
+      return -1;
+    }
+    if (pct == 0) return send(0, nowMs);  // back at rest: always, at once
+    if (fSent >= 0 && nowMs - fSentMs < kMinIntervalMs) {
+      fPending = true;
+      return -1;
+    }
+    return send(pct, nowMs);
+  }
+
+  // Call every loop: sends the latest value once its window has passed.
+  int tick(uint32_t nowMs) {
+    if (!fPending || nowMs - fSentMs < kMinIntervalMs) return -1;
+    fPending = false;
+    return wants(fLatest) ? send(fLatest, nowMs) : -1;
+  }
+
+  // The controller went away: 0 if the panels were left open, else -1.
+  // Starts over, so a resting trigger on reconnect sends nothing.
+  int release() {
+    int r = fSent > 0 ? 0 : -1;
+    *this = Stream();
+    return r;
+  }
+
+  int lastSent() const { return fSent; }
+
+private:
+  bool wants(int pct) const {
+    if (fSent < 0) return pct > 0;  // nothing sent yet: rest isn't news
+    if (pct == fSent) return false;
+    if (pct == 0 || pct == 100) return true;
+    int d = pct - fSent;
+    return d >= kDeadband || d <= -kDeadband;
+  }
+
+  int send(int pct, uint32_t nowMs) {
+    fSent = pct;
+    fSentMs = nowMs;
+    fPending = false;
+    return pct;
+  }
+
+  int fSent = -1;  // last percent sent, -1 for none yet
+  int fLatest = 0;
+  uint32_t fSentMs = 0;
+  bool fPending = false;
+};
+
+// A Stream with its prefix taken from a setting that can change under it
+// (the BT gamepad's btl2pct/btr2pct, edited live from the web UI). An empty
+// prefix means the input isn't streamed.
+class PrefixedStream {
+public:
+  // Call every loop. prefix: the setting now. live: the controller is
+  // connected. v: the input's travel, 0..1. Writes a command to send into
+  // `cmd` (kCommandLen) and returns true, or returns false.
+  bool step(const char *prefix, bool live, float v, uint32_t nowMs, char *cmd) {
+    if (!prefix) prefix = "";
+    if (strcmp(prefix, fPrefix) != 0) {
+      // Changed or cleared: close what the old command opened first.
+      int pct = fStream.release();
+      char old[kPrefixLen];
+      memcpy(old, fPrefix, sizeof(old));
+      if (!setPrefix(fPrefix, prefix)) fPrefix[0] = '\0';
+      if (pct >= 0) {
+        formatCommand(cmd, kCommandLen, old, pct);
+        return true;
+      }
+    }
+    if (!fPrefix[0]) return false;
+    int pct = live ? fStream.update(toPercent(v), nowMs) : fStream.release();
+    if (pct < 0 && live) pct = fStream.tick(nowMs);
+    if (pct < 0) return false;
+    formatCommand(cmd, kCommandLen, fPrefix, pct);
+    return true;
+  }
+
+private:
+  char fPrefix[kPrefixLen] = {};
+  Stream fStream;
+};
+
+}  // namespace AnalogPercent
