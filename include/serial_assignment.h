@@ -121,8 +121,12 @@ inline bool applySerialPortChange(SerialPortId &domePort, SerialPortId &drivePor
 // win -- a dome/drive change onto a power board's port is refused, and a
 // conflict left by a hand-edited config.txt drops the power board, never
 // the motor link.
+//
+// "wcb" puts a board behind a WCB instead (dps_wcb_route.h): its lines come
+// in on Serial 0, which the WCB link already uses, so it holds no port and
+// both boards can be there at once.
 
-enum class OptionalSerialPort : uint8_t { kNone, kSerial1, kSerial2 };
+enum class OptionalSerialPort : uint8_t { kNone, kSerial1, kSerial2, kWcb };
 
 constexpr uint8_t kDpsSerialSlots = 2;
 constexpr uint32_t kDpsDefaultBaud = 115200;
@@ -133,13 +137,16 @@ inline const char *optionalSerialPortToString(OptionalSerialPort p) {
     switch (p) {
     case OptionalSerialPort::kSerial1: return "serial1";
     case OptionalSerialPort::kSerial2: return "serial2";
+    case OptionalSerialPort::kWcb: return "wcb";
     default: return "none";
     }
 }
 
-// "none", "serial1" or "serial2"; false (leaving *out untouched) otherwise.
+// "none", "serial1", "serial2" or "wcb"; false (leaving *out untouched)
+// otherwise.
 inline bool optionalSerialPortFromString(const char *s, OptionalSerialPort *out) {
     if (strcmp(s, "none") == 0) { *out = OptionalSerialPort::kNone; return true; }
+    if (strcmp(s, "wcb") == 0) { *out = OptionalSerialPort::kWcb; return true; }
     SerialPortId id;
     if (!serialPortFromString(s, &id)) return false;
     *out = (id == SerialPortId::kSerial2) ? OptionalSerialPort::kSerial2 : OptionalSerialPort::kSerial1;
@@ -181,7 +188,8 @@ inline bool portClaimed(const SerialPortHolders &h, SerialPortId id) {
 inline SerialPortValidationResult validateDpsPortChange(const SerialPortHolders &h, uint8_t slot,
                                                         OptionalSerialPort requested) {
     if (slot < 1 || slot > kDpsSerialSlots) return {false, "no such power board"};
-    if (requested == OptionalSerialPort::kNone) return {true, nullptr};
+    if (requested == OptionalSerialPort::kNone || requested == OptionalSerialPort::kWcb)
+        return {true, nullptr};
     SerialPortId id = (requested == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
                                                                   : SerialPortId::kSerial1;
     if (motorHoldsPort(h, id)) return {false, "port already used by the dome or drive"};
@@ -204,7 +212,7 @@ inline SerialPortValidationResult validateMotorPortAgainstDps(const SerialPortHo
 inline uint8_t sanitizeDpsPorts(SerialPortHolders &h) {
     uint8_t reset = 0;
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
-        if (h.dps[i] == OptionalSerialPort::kNone) continue;
+        if (h.dps[i] == OptionalSerialPort::kNone || h.dps[i] == OptionalSerialPort::kWcb) continue;
         SerialPortId id = (h.dps[i] == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
                                                                      : SerialPortId::kSerial1;
         bool earlier = false;

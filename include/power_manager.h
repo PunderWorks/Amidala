@@ -39,6 +39,14 @@ public:
   virtual bool resetParams(uint8_t linkId) = 0;
   // Reboots the board (REBOOT, RestartNode). Answered with onRestartReply().
   virtual bool restart(uint8_t linkId) = 0;
+  // Why this link can't let `circuit`'s parameter `name` change, or nullptr.
+  // Asked of every link, not just the one the write would use: the board
+  // applies a parameter whichever link sets it.
+  virtual const char *paramRefusal(uint8_t circuit, const char *name) const {
+    (void)circuit;
+    (void)name;
+    return nullptr;
+  }
 };
 
 enum class OpKind : uint8_t { kNone, kSave, kSetParam, kCutoff, kRestore, kReset, kRestart };
@@ -128,6 +136,15 @@ public:
     if (!s) return false;
     s->step = Step::kRestart;
     return send(circuit, *s, nowMs);
+  }
+
+  // Why `circuit`'s parameter `name` can't be set, or nullptr.
+  const char *paramRefusal(uint8_t circuit, const char *name) const {
+    for (uint8_t i = 0; i < fLinkCount; i++) {
+      const char *why = fLinks[i]->paramRefusal(circuit, name);
+      if (why) return why;
+    }
+    return nullptr;
   }
 
   // Asks the board for its catalog and parameters. Not tracked as an

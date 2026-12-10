@@ -415,8 +415,13 @@ void AmidalaConfig::showCurrentConfiguration() {
       fOutput->print(i + 1);
       fOutput->print(F(" serial: "));
       fOutput->print(optionalSerialPortToString(params.dpsPort[i]));
-      fOutput->print(F(" @ "));
-      fOutput->println(params.dpsBaud[i]);
+      if (params.dpsPort[i] == OptionalSerialPort::kWcb) {
+        fOutput->print(F(" "));
+        fOutput->println(params.dpsWcb[i][0] ? params.dpsWcb[i] : "(no WCB port set)");
+      } else {
+        fOutput->print(F(" @ "));
+        fOutput->println(params.dpsBaud[i]);
+      }
     }
     fOutput->print(F("WiFi AP: "));
     fOutput->println(params.wifion ? F("On") : F("Off"));
@@ -1336,6 +1341,27 @@ bool AmidalaConfig::cfg_dpsport(const char *cmd) {
   return false;
 }
 
+// The WCB port a power board behind a WCB is on: "S3", "W2S3", or empty.
+bool AmidalaConfig::cfg_dpswcb(const char *cmd) {
+  static const char *const kKeys[kDpsSerialSlots] = {"dpswcb1=", "dpswcb2="};
+  for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
+    if (!startswith(cmd, kKeys[i])) continue;
+    char route[dps::kWcbRouteLen] = "";
+    if (*cmd) {
+      dps::WcbRoute r;
+      if (!dps::parseWcbRoute(cmd, &r)) {
+        if (fOutput) fOutput->println(F("power board WCB port rejected: use S1-S5, or W2S3 for another WCB"));
+        return false;
+      }
+      dps::formatWcbRoute(route, sizeof(route), r);
+    }
+    memcpy(fController->params.dpsWcb[i], route, sizeof(route));
+    if (!fLoadingConfigFile) fController->applyDpsSerialPorts();
+    return true;
+  }
+  return false;
+}
+
 bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
   static const char *const kKeys[kDpsSerialSlots] = {"dpsbaud1=", "dpsbaud2="};
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
@@ -1707,6 +1733,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_driveserialport,
     &AmidalaConfig::cfg_dpsport,
     &AmidalaConfig::cfg_dpsbaud,
+    &AmidalaConfig::cfg_dpswcb,
     &AmidalaConfig::cfg_reboot,
 };
 

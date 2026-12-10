@@ -26,15 +26,19 @@ constexpr uint8_t kMaxFields = 12;
 
 // ---- Line assembly ----------------------------------------------------------
 
-// Collects bytes into lines. '\r' is ignored; '\n' ends a line. A line too
-// long to be valid is dropped whole (through its '\n'), so its tail can't be
-// mistaken for a line of its own.
+// Collects bytes into lines. '\r' or '\n' ends a line, and the empty line
+// between a "\r\n" pair is skipped: the board ends its lines with '\n', and
+// a WCB forwarding them (?MAP,SERIAL) ends each with '\r' alone. A line too
+// long to be valid is dropped whole (through its line end), so its tail can't
+// be mistaken for a line of its own.
 class LineBuffer {
 public:
   // Returns true when `c` completed a non-empty line, now in line().
   bool feed(char c) {
-    if (c == '\r') return false;
-    if (c == '\n') {
+    if (c == '\r' || c == '\n') {
+      // Nothing since the last line end (the '\n' of a "\r\n"): leave the
+      // line just completed in place.
+      if (fLen == 0 && !fOverflow) return false;
       bool complete = !fOverflow && fLen > 0;
       fBuf[fLen] = '\0';
       fLen = 0;

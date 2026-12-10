@@ -517,6 +517,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += ",\"dpsport" + String(i + 1) + "\":\"";
         json += optionalSerialPortToString(p.dpsPort[i]);
         json += "\",\"dpsbaud" + String(i + 1) + "\":" + String(p.dpsBaud[i]);
+        json += ",\"dpswcb" + String(i + 1) + "\":\"";
+        json += p.dpsWcb[i];  // only ever a parsed route: nothing to escape
+        json += "\"";
     }
     // Silkscreen name of the fixed UART0 header (WCB / main serial out).
     json += ",\"mainSerialLabel\":\"" MAIN_SERIAL_LABEL "\"";

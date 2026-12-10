@@ -221,6 +221,9 @@ def parse_example_config(path):
         "dpsport2":      "none",
         "dpsbaud1":      115200,
         "dpsbaud2":      115200,
+        # With dpsportN "wcb": the WCB port the board is on (S3, or W2S3).
+        "dpswcb1":       "",
+        "dpswcb2":       "",
         "debugmode":     "n",
         # MAX_BUTTONS (issue #204): storage is always sized for Snips's 24
         # buttons (12 per controller, including the 4 stateful step
@@ -253,7 +256,8 @@ def parse_example_config(path):
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "wcbenable", "wcbpassword",
-                  "wcboct2", "wcboct3", "debugmode", "powerlog", "dpscan"}
+                  "wcboct2", "wcboct3", "debugmode", "powerlog", "dpscan",
+                  "dpswcb1", "dpswcb2"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -719,7 +723,15 @@ class _Handler(SimpleHTTPRequestHandler):
                                "state": "running" if on else "off",
                                "boards": sum(1 for c in snap["circuits"] if c.get("can_node") is not None) if on else 0}
             labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
-            snap["serial_ports"] = [labels.get(_config["dpsport1"]), labels.get(_config["dpsport2"])]
+            ports = [_config["dpsport1"], _config["dpsport2"]]
+            snap["serial_ports"] = [
+                ("WCB " + (_config["dpswcb" + str(i + 1)] or "(port not set)")) if p == "wcb" else labels.get(p)
+                for i, p in enumerate(ports)]
+            snap["serial_wcb"] = [p == "wcb" for p in ports]
+            # Behind a WCB, power board N is circuit N (dps_serial_link.h).
+            snap["circuits"] = [dict(c, serial_slot=c["id"]) if ports[c["id"] - 1] == "wcb" else c
+                                for c in snap["circuits"]]
+            snap["serial_problems"] = [None, None]
             self._json(snap)
             return
         if path == "/api/power/history":
@@ -932,6 +944,10 @@ class _Handler(SimpleHTTPRequestHandler):
                 _dps_event(c, "PRESET_CHANGED", 11, pid)
                 c["op"] = {"kind": "save", "state": "running", "detail": "saved and confirmed"}
             elif op == "setparam":
+                # dps_serial_link.h's paramRefusal(): a WCB port's baud is the WCB's.
+                if params.get("name", "").upper() == "SERIAL_BAUD" and _config.get("dpsport%d" % cid) == "wcb":
+                    self._text("this board is behind a WCB, whose port Amidala can't move to a new baud", 409)
+                    return
                 if params.get("name") == "CAN_NODE_ID":
                     # power_model.h's nodeIdClash(): 0 means the default, 60 + circuit.
                     v = int(float(params.get("value", "0")))
@@ -1236,10 +1252,11 @@ class _Handler(SimpleHTTPRequestHandler):
         # dpsport1 / dpsport2 — mirrors serial_assignment.h's
         # validateDpsPortChange(): no swapping, a held port is unavailable.
         if key in ("dpsport1", "dpsport2"):
-            if value not in ("none", "serial1", "serial2"):
+            if value not in ("none", "serial1", "serial2", "wcb"):
                 self._text("unrecognized port", 400)
                 return
-            if value != "none":
+            # Behind a WCB the board holds no port of its own.
+            if value not in ("none", "wcb"):
                 dome_active = _config.get("domehw") in ("roboclaw", "saber")
                 drive_active = _config.get("drivehw") in ("sabertooth", "roboteq-serial", "roboteq-pwm-serial")
                 if (dome_active and _config["domeserialport"] == value) or \
@@ -1251,6 +1268,17 @@ class _Handler(SimpleHTTPRequestHandler):
                     self._text("port already used by the other power board", 400)
                     return
             _config[key] = value
+            self._text("OK")
+            return
+
+        # dpswcb1 / dpswcb2 — dps_wcb_route.h's parseWcbRoute(): S1-S5, or
+        # W<1-20>S<1-5>, either case; empty clears it.
+        if key in ("dpswcb1", "dpswcb2"):
+            m = re.fullmatch(r"(?:[Ww](\d{1,3}))?[Ss]([1-5])", value)
+            if value and (not m or (m.group(1) and not 1 <= int(m.group(1)) <= 20)):
+                self._text("rejected", 400)
+                return
+            _config[key] = value.upper()
             self._text("OK")
             return
 

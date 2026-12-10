@@ -273,7 +273,7 @@ static int feedAll(LineBuffer &b, const char *s, const char **lastLine = nullptr
   return lines;
 }
 
-void test_line_buffer_splits_on_newline_and_ignores_cr() {
+void test_line_buffer_splits_on_cr_or_newline() {
   LineBuffer b;
   const char *last = nullptr;
   TEST_ASSERT_EQUAL(0, feedAll(b, "$DPS,OK,SA"));
@@ -281,6 +281,10 @@ void test_line_buffer_splits_on_newline_and_ignores_cr() {
   TEST_ASSERT_EQUAL_STRING("$DPS,OK,SAVE*42", last);
   TEST_ASSERT_EQUAL(2, feedAll(b, "a\nb\n", &last));
   TEST_ASSERT_EQUAL_STRING("b", last);
+  // A WCB forwarding the board's lines (?MAP,SERIAL) ends each with '\r' alone.
+  TEST_ASSERT_EQUAL(2, feedAll(b, "$DPS,OK,SAVE*42\r$DPS,OK,PARAMS*1C\r", &last));
+  TEST_ASSERT_EQUAL_STRING("$DPS,OK,PARAMS*1C", last);
+  TEST_ASSERT_EQUAL(0u, b.dropped());
 }
 
 void test_line_buffer_skips_empty_lines() {
@@ -298,6 +302,10 @@ void test_line_buffer_drops_overlong_line_whole() {
   const char *last = nullptr;
   TEST_ASSERT_EQUAL(1, feedAll(b, "$DPS,OK,SAVE*42\n", &last));
   TEST_ASSERT_EQUAL_STRING("$DPS,OK,SAVE*42", last);
+  // Ended by "\r\n", an overlong line still counts once.
+  for (size_t i = 0; i < kMaxLine + 5; i++) b.feed('x');
+  TEST_ASSERT_EQUAL(0, feedAll(b, "\r\n"));
+  TEST_ASSERT_EQUAL(2u, b.dropped());
 }
 
 void test_line_buffer_accepts_exactly_max_length() {
@@ -353,7 +361,7 @@ int main(int, char **) {
   RUN_TEST(test_ok_and_err_lines);
   RUN_TEST(test_bad_fields_in_each_type);
   RUN_TEST(test_uptime_takes_the_full_32_bits);
-  RUN_TEST(test_line_buffer_splits_on_newline_and_ignores_cr);
+  RUN_TEST(test_line_buffer_splits_on_cr_or_newline);
   RUN_TEST(test_line_buffer_skips_empty_lines);
   RUN_TEST(test_line_buffer_drops_overlong_line_whole);
   RUN_TEST(test_line_buffer_accepts_exactly_max_length);

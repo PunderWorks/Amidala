@@ -74,6 +74,8 @@ inline PowerApiResult handlePowerRequest(PowerSystem &sys, const char *circuitAr
     double v = 0;
     if (!name || !*name || strlen(name) >= kParamNameLen) return {400, "bad name"};
     if (!parseNumber(value, &v)) return {400, "bad value"};
+    const char *refused = mgr.paramRefusal(c, name);
+    if (refused) return {409, refused};
     if (strcmp(name, "CAN_NODE_ID") == 0) {
       const char *clash = sys.model().nodeIdClash(c, v, amidalaNode);
       if (clash) return {409, clash};

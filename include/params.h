@@ -35,6 +35,7 @@
 #include "snips_bindings.h"
 #include "pin_assignment.h"
 #include "serial_assignment.h"
+#include "dps_wcb_route.h"
 
 // ---- Audio hardware selection -----------------------------------------------
 
@@ -464,10 +465,13 @@ struct AmidalaParameters {
   // dpsPort: the port each power board (config dpsport1/dpsport2) is wired
   // to, or none (default). It can't be a port the dome/drive link or the
   // other board holds (serial_assignment.h). dpsBaud: its baud rate
-  // (dpsbaud1/dpsbaud2, default 115200, the board's SERIAL_BAUD). Both
-  // apply live.
+  // (dpsbaud1/dpsbaud2, default 115200, the board's SERIAL_BAUD). dpsWcb:
+  // with dpsPort "wcb", the WCB port the board is on (dpswcb1/dpswcb2, "S3"
+  // on the WCB wired to Serial 0 or "W2S3" on another; dps_wcb_route.h),
+  // default empty. All apply live.
   OptionalSerialPort dpsPort[kDpsSerialSlots];
   uint32_t dpsBaud[kDpsSerialSlots];
+  char dpsWcb[kDpsSerialSlots][dps::kWcbRouteLen];
 
   // ---- Serial string metadata (favorites, hidden, utility, categories) ------
   // Stored as separate config blocks; sstr= entries are unchanged.
@@ -641,6 +645,7 @@ struct AmidalaParameters {
       for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
         dpsPort[i] = OptionalSerialPort::kNone;
         dpsBaud[i] = kDpsDefaultBaud;
+        dpsWcb[i][0] = '\0';
       }
       myi2c = 0;
       serialbaud = 9600;
