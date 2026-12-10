@@ -724,8 +724,16 @@ class _Handler(SimpleHTTPRequestHandler):
                                "boards": sum(1 for c in snap["circuits"] if c.get("can_node") is not None) if on else 0}
             labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
             ports = [_config["dpsport1"], _config["dpsport2"]]
+            # A board on another WCB ("W2S3") goes over the mesh while WCB
+            # Client runs (dps_serial_link.h's viaMesh()).
+            mesh = _config.get("wcbenable") == "y" and 1 <= _config.get("wcbid", 0) <= 20
+
+            def wcb_label(route):
+                if not route:
+                    return "WCB (port not set)"
+                return "WCB " + route + (" over the mesh" if mesh and route.upper().startswith("W") else "")
             snap["serial_ports"] = [
-                ("WCB " + (_config["dpswcb" + str(i + 1)] or "(port not set)")) if p == "wcb" else labels.get(p)
+                wcb_label(_config["dpswcb" + str(i + 1)]) if p == "wcb" else labels.get(p)
                 for i, p in enumerate(ports)]
             snap["serial_wcb"] = [p == "wcb" for p in ports]
             # Behind a WCB, power board N is circuit N (dps_serial_link.h).

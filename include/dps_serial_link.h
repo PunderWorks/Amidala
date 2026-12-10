@@ -38,6 +38,13 @@
 //   board to a new SERIAL_BAUD, and setting one is refused (paramRefusal()).
 // Lines on Serial 0 that aren't the board's ($DPS) are other WCB traffic and
 // are ignored.
+//
+// Over the WCB mesh (setMesh(), Amidala a WCB Client): a board on another
+// WCB ("W2S3") gets its commands sent straight to that WCB while the mesh is
+// up, and through the WCB on Serial 0 otherwise. Its lines may come either
+// way, and join the same stream (feedWcbMesh()). A mesh message says which
+// WCB sent it, so a reply over the mesh is only the asked board's if it
+// came from that board's WCB.
 #pragma once
 
 #include <stdint.h>
@@ -56,6 +63,15 @@ public:
   virtual bool write(const char *line) = 0;
   // Moves the port to a new baud rate, keeping it open. False if it can't.
   virtual bool setBaud(uint32_t baud) = 0;
+};
+
+// Sends a command to a WCB over the mesh, when Amidala is on it.
+class WcbMeshTx {
+public:
+  virtual ~WcbMeshTx() {}
+  // Whether the mesh connection is up.
+  virtual bool live() const = 0;
+  virtual bool send(uint8_t wcb, const char *command) = 0;
 };
 
 class DpsSerialLinks : public PowerLink, public BoardBaudObserver {
@@ -102,6 +118,24 @@ public:
 
   bool viaWcb(uint8_t slot) const {
     return slot >= 1 && slot <= kSlots && fSlots[slot - 1].wcb;
+  }
+
+  // The mesh connection, or nullptr for none.
+  void setMesh(WcbMeshTx *mesh) { fMesh = mesh; }
+
+  // Whether a slot's commands go over the mesh now (not through Serial 0).
+  bool viaMesh(uint8_t slot) const {
+    return slot >= 1 && slot <= kSlots && fSlots[slot - 1].wcb && meshFor(fSlots[slot - 1]);
+  }
+
+  // A command from WCB `sender` over the mesh. True if it was a board's
+  // line (taken here); false for anything else.
+  bool feedWcbMesh(uint8_t sender, const char *command, uint32_t nowMs) {
+    const char *line = wcbMeshPayload(command);
+    if (!line) return false;
+    fNowMs = nowMs;
+    handleWcbLine(line, nowMs, sender);
+    return true;
   }
 
   // The circuit the board at a WCB slot's route says it is, when that isn't
@@ -322,6 +356,10 @@ private:
     return true;
   }
 
+  // Whether to send to this slot's WCB over the mesh: it's another WCB, and
+  // the mesh is up.
+  bool meshFor(const Slot &s) const { return fMesh && s.route.wcb && fMesh->live(); }
+
   // Sends the next waiting request once the last one is answered.
   void pumpWcb() {
     while (!fWcbOwner && fWcbQueued) {
@@ -330,9 +368,12 @@ private:
       fWcbQueued--;
       Slot *s = slotFor(r.slot);
       char wrapped[sizeof(r.line) + 16];
-      if (!s || !s->tx || !s->wcb || !wrapForWcb(wrapped, sizeof(wrapped), s->route, r.line) ||
-          !s->tx->write(wrapped))
-        continue;
+      if (!s || !s->tx || !s->wcb) continue;
+      bool sent = meshFor(*s)
+                      ? wrapForWcbMesh(wrapped, sizeof(wrapped), s->route, r.line) &&
+                            fMesh->send(s->route.wcb, wrapped)
+                      : wrapForWcb(wrapped, sizeof(wrapped), s->route, r.line) && s->tx->write(wrapped);
+      if (!sent) continue;
       commandWords(r.line, fWcbCmd, sizeof(fWcbCmd), fWcbSetName, sizeof(fWcbSetName));
       fWcbOwner = r.slot;
       fWcbSentMs = fNowMs;
@@ -373,7 +414,8 @@ private:
     }
   }
 
-  void handleWcbLine(const char *text, uint32_t nowMs) {
+  // sender: the WCB a mesh message came from, or 0 (Serial 0: unknown).
+  void handleWcbLine(const char *text, uint32_t nowMs, uint8_t sender = 0) {
     if (strncmp(text, "$DPS,", 5) != 0) return;  // other WCB traffic
     serial::ParsedLine p;
     if (!serial::parseLine(text, &p)) {
@@ -405,6 +447,9 @@ private:
         break;
       default: break;
       }
+      // Over the mesh, a reply comes from the asked board's WCB.
+      uint8_t from = fSlots[owner - 1].route.wcb;
+      if (sender && from && sender != from) fits = ends = false;
     }
     if (ends && p.type == serial::LineType::kInfo) {
       Slot &o = fSlots[owner - 1];
@@ -564,6 +609,7 @@ private:
   PowerSystem &fSys;
   Slot fSlots[kSlots];
   uint32_t fNowMs = 0;
+  WcbMeshTx *fMesh = nullptr;
   // The shared stream behind a WCB.
   serial::LineBuffer fWcbLines;
   uint32_t fWcbBadLines = 0;

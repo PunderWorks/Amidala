@@ -210,7 +210,11 @@ dpsbaud2=115200
 # ?MAP,SERIAL,S3,W<n>S<port>), so both boards can share it and Serial 1/2
 # stay free. Power board N behind a WCB must be circuit N (the board's IO7
 # jumper), the WCB port's baud must match the board's SERIAL_BAUD, and
-# Amidala can't change that baud from the Power page. Empty by default.
+# Amidala can't change that baud from the Power page. With WCB Client on
+# (wcbenable=y), a board on another WCB (W2S3) skips the wired WCB: on WCB 2
+# enter ?MAP,SERIAL,S3,W<wcbid>S1 and its lines reach Amidala over the mesh,
+# and Amidala sends its commands to WCB 2 the same way. Set the board's
+# SERIAL_RATE_HZ to 1 or 2 to keep the mesh quiet. Empty by default.
 dpswcb1=
 dpswcb2=
 # Power boards on CAN (V2 and later; ignored on V1): dpscan=y to talk to them

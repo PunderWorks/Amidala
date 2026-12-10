@@ -9,6 +9,11 @@
 // ";W2,;S3,<cmd>" for a port on another WCB. ';' is the WCB's default
 // command character (?CMDCHAR).
 //
+// Over the WCB mesh instead (Amidala on it as a WCB Client): a WCB whose
+// ?MAP sends the board's port to Amidala's WCB number delivers each line as
+// ";S<n>" (the port it names on Amidala) and the line; Amidala sends the
+// WCB ";S3,<cmd>" itself.
+//
 // Deliberately free of any Arduino dependency so it's unit-testable natively.
 #pragma once
 
@@ -68,6 +73,28 @@ inline bool wrapForWcb(char *out, size_t n, WcbRoute r, const char *line) {
   int w = r.wcb ? snprintf(out, n, ";W%u,;S%u,%.*s\n", (unsigned)r.wcb, (unsigned)r.port, (int)len, line)
                 : snprintf(out, n, ";S%u,%.*s\n", (unsigned)r.port, (int)len, line);
   return w > 0 && (size_t)w < n;
+}
+
+// Wraps one board command for a WCB reached over the mesh: ";S3,SAVE", the
+// command it runs on its own port (no line end: the mesh carries whole
+// commands). False if it doesn't fit or the port isn't set.
+inline bool wrapForWcbMesh(char *out, size_t n, WcbRoute r, const char *line) {
+  WcbRoute local;
+  local.port = r.port;
+  if (!wrapForWcb(out, n, local, line)) return false;
+  out[strlen(out) - 1] = '\0';  // the '\n' wrapForWcb ends with
+  return true;
+}
+
+// The board's line in a command a WCB sent over the mesh (";S1$DPS,...", or
+// ";S1,$DPS,..."), or nullptr if it isn't one.
+inline const char *wcbMeshPayload(const char *command) {
+  if (!command || command[0] != ';' || (command[1] != 'S' && command[1] != 's') ||
+      command[2] < '0' || command[2] > '9')
+    return nullptr;
+  const char *p = command + 3;
+  if (*p == ',') p++;
+  return strncmp(p, "$DPS,", 5) == 0 ? p : nullptr;
 }
 
 }  // namespace dps

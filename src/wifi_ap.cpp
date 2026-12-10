@@ -1476,12 +1476,13 @@ static void handleApiPowerGet() {
     links.canState = TwaiCanBus::stateName(sCtrl->canState());
     links.canBoards = sCtrl->dpsCan().boardCount(millis());
 #endif
-    static char wcbLabel[kDpsSerialSlots][24];  // "WCB W20S5", or "WCB (port not set)"
+    static char wcbLabel[kDpsSerialSlots][32];  // "WCB W20S5 over the mesh", or "WCB (port not set)"
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
         OptionalSerialPort port = sCtrl->params.dpsPort[i];
         if (port == OptionalSerialPort::kWcb) {
-            snprintf(wcbLabel[i], sizeof(wcbLabel[i]), "WCB %s",
-                     sCtrl->params.dpsWcb[i][0] ? sCtrl->params.dpsWcb[i] : "(port not set)");
+            snprintf(wcbLabel[i], sizeof(wcbLabel[i]), "WCB %s%s",
+                     sCtrl->params.dpsWcb[i][0] ? sCtrl->params.dpsWcb[i] : "(port not set)",
+                     sCtrl->dpsSerial().viaMesh(i + 1) ? " over the mesh" : "");
             links.serialPorts[i] = wcbLabel[i];
             links.serialWcb[i] = true;
             links.wcbWrongCircuit[i] = sCtrl->dpsSerial().wcbWrongCircuit(i + 1);

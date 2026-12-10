@@ -64,6 +64,7 @@ void WCBClientController::poll(const AmidalaParameters &params) {
     // the ring buffer while the feature itself is off.
     WCBRxMessage msg;
     while (fRxQueue.pop(&msg)) {
+        if (fSink) fSink(fSinkCtx, msg.senderID, msg.command);
         if (params.wcbenable) {
             char line[WCB_RX_CMD_LEN + 16];
             snprintf(line, sizeof(line), "MESH: [%u] %s", msg.senderID, msg.command);
@@ -73,6 +74,10 @@ void WCBClientController::poll(const AmidalaParameters &params) {
 
     if (!fClient) return;
     fClient->update(); // required every loop iteration per the library's own contract
+}
+
+bool WCBClientController::sendTo(uint8_t wcb, const char *cmd) {
+    return fClient && cmd && fClient->send(wcb, cmd);
 }
 
 bool WCBClientController::routeOutbound(const char *cmd, bool wantMesh, uint8_t delim) {

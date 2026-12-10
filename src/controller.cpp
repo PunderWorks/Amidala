@@ -321,6 +321,13 @@ void AmidalaController::setup() {
   fPower.manager().addLink(&fDpsCan);
 #endif
   fPower.setObserver(&fRecorder);
+  // Power boards behind a WCB on another WCB: commands straight to it over
+  // the mesh when Amidala is on it, and their lines from it.
+  fDpsWcbMesh.ctrl = this;
+  fDpsSerial.setMesh(&fDpsWcbMesh);
+  fWCB.setLineSink([](void *ctx, uint8_t sender, const char *command) {
+    static_cast<AmidalaController *>(ctx)->fDpsSerial.feedWcbMesh(sender, command, millis());
+  }, this);
   applyDpsSerialPorts();
 
   remote[0]->addr = params.xbr;
@@ -617,6 +624,12 @@ bool AmidalaController::WcbTx::write(const char *line) {
   size_t n = strlen(line);
   if ((size_t)SERIAL.availableForWrite() < n) return false;
   return SERIAL.write((const uint8_t *)line, n) == n;
+}
+
+bool AmidalaController::WcbMesh::live() const { return ctrl && ctrl->fWCB.isRunning(); }
+
+bool AmidalaController::WcbMesh::send(uint8_t wcb, const char *command) {
+  return ctrl && ctrl->fWCB.sendTo(wcb, command);
 }
 
 void AmidalaController::applyDpsSerialPorts() {
