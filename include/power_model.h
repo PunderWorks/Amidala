@@ -25,6 +25,10 @@ constexpr uint8_t kParamNameLen = 24;  // longest spec name is 19 chars
 // A board is offline after this long without status. Matches DroneCAN's
 // NodeStatus offline timeout.
 constexpr uint32_t kOfflineMs = 3000;
+// A board's default DroneCAN node ID is this + its circuit (61 or 62).
+constexpr uint8_t kDefaultNodeBase = 60;
+// SERIAL_BAUD's default, for when the board hasn't reported its own.
+constexpr uint32_t kDefaultSerialBaud = 115200;
 
 // ---- Status flags (16-bit, the same on CAN and serial) ----------------------
 
@@ -220,6 +224,9 @@ struct CircuitState {
 
   Param params[kMaxParams] = {};
   uint8_t paramCount = 0;
+  // Every parameter has arrived since the last read began: the board sent
+  // its end-of-list marker (serial OK,PARAMS; the empty GetSet reply on CAN).
+  bool paramsComplete = false;
 };
 
 inline bool hasFlag(const CircuitState &c, uint16_t flag) { return (c.flags & flag) != 0; }
@@ -310,6 +317,53 @@ public:
   void clearCatalog(uint8_t circuitId) {
     CircuitState *c = circuit(circuitId);
     if (c) { c->presetCount = 0; c->presetExpected = 0; }
+  }
+
+  // A full parameter read is starting: forget the old list, so one the
+  // board no longer has doesn't linger.
+  void beginParams(uint8_t circuitId) {
+    CircuitState *c = circuit(circuitId);
+    if (c) { c->paramCount = 0; c->paramsComplete = false; }
+  }
+
+  void endParams(uint8_t circuitId) {
+    CircuitState *c = circuit(circuitId);
+    if (c) c->paramsComplete = true;
+  }
+
+  // The DroneCAN node ID the circuit's board uses, or will after its next
+  // boot: its CAN_NODE_ID parameter when that's set (1-125), else 60 +
+  // circuit (the spec's default). The node seen on the bus wins while the
+  // parameter isn't known.
+  uint8_t boardNodeId(uint8_t circuitId) const {
+    const CircuitState *c = circuit(circuitId);
+    if (!c) return 0;
+    const Param *p = param(circuitId, "CAN_NODE_ID");
+    if (p && p->value >= 1 && p->value <= 125) return (uint8_t)p->value;
+    if (!p && c->canNode) return c->canNode;
+    return (uint8_t)(kDefaultNodeBase + circuitId);
+  }
+
+  // Why giving circuit `circuitId`'s board CAN_NODE_ID = `value` would make
+  // two nodes share an ID, or nullptr if it wouldn't. amidalaNode: Amidala's
+  // own node ID, or 0 when it isn't on the bus.
+  const char *nodeIdClash(uint8_t circuitId, double value, uint8_t amidalaNode) const {
+    if (!circuit(circuitId) || value < 0 || value > 125) return nullptr;
+    uint8_t id = value >= 1 ? (uint8_t)value : (uint8_t)(kDefaultNodeBase + circuitId);
+    if (amidalaNode && id == amidalaNode) return "Amidala uses that node ID";
+    for (uint8_t other = 1; other <= kCircuitCount; other++) {
+      if (other == circuitId || !circuit(other)->everSeen) continue;
+      if (boardNodeId(other) == id) return "the other power board uses that node ID";
+    }
+    return nullptr;
+  }
+
+  // Which board, if any, uses node `id` (for Amidala's own node ID).
+  uint8_t circuitUsingNode(uint8_t id) const {
+    for (uint8_t c = 1; c <= kCircuitCount; c++) {
+      if (circuit(c)->everSeen && boardNodeId(c) == id) return c;
+    }
+    return 0;
   }
 
   // Adds or replaces a parameter by name.

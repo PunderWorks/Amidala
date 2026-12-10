@@ -36,6 +36,7 @@
 #include <uavcan.equipment.power.CircuitStatus.h>
 #include <uavcan.protocol.GetNodeInfo.h>
 #include <uavcan.protocol.NodeStatus.h>
+#include <uavcan.protocol.RestartNode.h>
 #include <uavcan.protocol.param.ExecuteOpcode.h>
 #include <uavcan.protocol.param.GetSet.h>
 
@@ -151,6 +152,7 @@ public:
   bool requestParams(uint8_t node) override {
     Node *n = board(node);
     if (!n) return false;
+    if (n->circuit) fSys.model().beginParams(n->circuit);
     n->paramIndex = 0;
     return sendParamRead(*n, true);
   }
@@ -187,14 +189,24 @@ public:
 
   bool saveParams(uint8_t node) override {
     Node *n = board(node);
+    return n && opcode(*n, n->save, UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_OPCODE_SAVE);
+  }
+
+  // ERASE: the board goes back to its defaults and drops its saved ones.
+  bool resetParams(uint8_t node) override {
+    Node *n = board(node);
+    return n && opcode(*n, n->erase, UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_OPCODE_ERASE);
+  }
+
+  bool restart(uint8_t node) override {
+    Node *n = board(node);
     if (!n) return false;
-    uavcan_protocol_param_ExecuteOpcodeRequest req;
-    memset(&req, 0, sizeof(req));
-    req.opcode = UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_OPCODE_SAVE;
-    uint8_t buf[UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_MAX_SIZE];
-    uint32_t size = uavcan_protocol_param_ExecuteOpcodeRequest_encode(&req, buf);
-    return request(*n, n->save, Svc::kExecuteOpcode, UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_SIGNATURE,
-                   UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_ID, buf, size);
+    uavcan_protocol_RestartNodeRequest req;
+    req.magic_number = UAVCAN_PROTOCOL_RESTARTNODE_REQUEST_MAGIC_NUMBER;
+    uint8_t buf[UAVCAN_PROTOCOL_RESTARTNODE_REQUEST_MAX_SIZE];
+    uint32_t size = uavcan_protocol_RestartNodeRequest_encode(&req, buf);
+    return request(*n, n->restart, Svc::kRestartNode, UAVCAN_PROTOCOL_RESTARTNODE_REQUEST_SIGNATURE,
+                   UAVCAN_PROTOCOL_RESTARTNODE_REQUEST_ID, buf, size);
   }
 
   bool command(uint8_t node, BoardCommand cmd) override {
@@ -212,7 +224,7 @@ public:
 private:
   enum class Kind : uint8_t { kUnknown, kDps, kOther };
   // Services Amidala calls; each has its own transfer ID per board.
-  enum Svc : uint8_t { kGetNodeInfo, kGetSet, kExecuteOpcode, kCommand, kGetBatteryPreset, kSvcCount };
+  enum Svc : uint8_t { kGetNodeInfo, kGetSet, kExecuteOpcode, kCommand, kGetBatteryPreset, kRestartNode, kSvcCount };
 
   // A request waiting for its reply.
   struct Pending {
@@ -230,7 +242,7 @@ private:
     uint32_t uptimeS = 0;
     bool needRefresh = false;
     uint8_t tid[kSvcCount] = {0};
-    Pending info, preset, param, set, save, command;
+    Pending info, preset, param, set, save, erase, command, restart;
     int16_t presetIndex = -1;  // the catalog entry being read, or -1
     int16_t paramIndex = -1;   // the parameter being read, or -1
     char setName[kParamNameLen] = {0};
@@ -305,6 +317,7 @@ private:
       fSys.model().clearCatalog(n.circuit);
       n.presetIndex = 0;
       n.paramIndex = 0;
+      fSys.model().beginParams(n.circuit);
       sendPreset(n, true);
       sendParamRead(n, true);
     }
@@ -317,7 +330,7 @@ private:
       else sendParamRead(n, false);
     }
     // Operations time out in PowerManager; just stop waiting here.
-    Pending *ops[] = {&n.set, &n.save, &n.command};
+    Pending *ops[] = {&n.set, &n.save, &n.erase, &n.command, &n.restart};
     for (Pending *p : ops) {
       if (p->active && PowerModel::age(nowMs, p->sentMs) >= PowerManager::kStepTimeoutMs) *p = Pending();
     }
@@ -355,6 +368,16 @@ private:
     uint32_t size = punderworks_power_GetBatteryPresetRequest_encode(&req, buf);
     return request(n, n.preset, Svc::kGetBatteryPreset, PUNDERWORKS_POWER_GETBATTERYPRESET_REQUEST_SIGNATURE,
                    PUNDERWORKS_POWER_GETBATTERYPRESET_REQUEST_ID, buf, size);
+  }
+
+  bool opcode(Node &n, Pending &p, uint8_t code) {
+    uavcan_protocol_param_ExecuteOpcodeRequest req;
+    memset(&req, 0, sizeof(req));
+    req.opcode = code;
+    uint8_t buf[UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_MAX_SIZE];
+    uint32_t size = uavcan_protocol_param_ExecuteOpcodeRequest_encode(&req, buf);
+    return request(n, p, Svc::kExecuteOpcode, UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_SIGNATURE,
+                   UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_ID, buf, size);
   }
 
   bool sendParamRead(Node &n, bool first) {
@@ -452,6 +475,7 @@ private:
     case UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_ID: *signature = UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_SIGNATURE; return true;
     case PUNDERWORKS_POWER_COMMAND_ID: *signature = PUNDERWORKS_POWER_COMMAND_SIGNATURE; return true;
     case PUNDERWORKS_POWER_GETBATTERYPRESET_ID: *signature = PUNDERWORKS_POWER_GETBATTERYPRESET_SIGNATURE; return true;
+    case UAVCAN_PROTOCOL_RESTARTNODE_ID: *signature = UAVCAN_PROTOCOL_RESTARTNODE_SIGNATURE; return true;
     default: return false;
     }
   }
@@ -602,7 +626,7 @@ private:
       bool bad = uavcan_protocol_param_GetSetResponse_decode(t, &m);
       Param p;
       bool named = !bad && toParam(m, &p);
-      if (named && n.circuit) fSys.ingestParam(n.circuit, p);
+      if (named && n.circuit) fSys.ingestParam(n.circuit, p, now);
       if (isSet) {
         n.set = Pending();
         if (!n.circuit) return;
@@ -615,16 +639,32 @@ private:
           n.paramIndex++;
           sendParamRead(n, true);
         } else {
-          n.paramIndex = -1;  // an empty reply: past the last one
+          // An empty reply: past the last one.
+          if (!named && n.paramIndex >= 0 && n.circuit) fSys.model().endParams(n.circuit);
+          n.paramIndex = -1;
         }
       }
       return;
     }
     case UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_ID: {
-      if (!answers(n.save, t) || !n.circuit) return;
+      bool save = answers(n.save, t);
+      bool erase = !save && answers(n.erase, t);
+      if ((!save && !erase) || !n.circuit) return;
       uavcan_protocol_param_ExecuteOpcodeResponse m;
       bool ok = !uavcan_protocol_param_ExecuteOpcodeResponse_decode(t, &m) && m.ok;
-      mgr.onSaveReply(n.circuit, ok, ok ? nullptr : "not saved", now);
+      if (save) {
+        mgr.onSaveReply(n.circuit, ok, ok ? nullptr : "not saved", now);
+      } else {
+        if (ok) fSys.paramsReset(n.circuit, now);  // its serial port too
+        mgr.onResetReply(n.circuit, ok, ok ? nullptr : "not erased", now);
+      }
+      return;
+    }
+    case UAVCAN_PROTOCOL_RESTARTNODE_ID: {
+      if (!answers(n.restart, t) || !n.circuit) return;
+      uavcan_protocol_RestartNodeResponse m;
+      bool ok = !uavcan_protocol_RestartNodeResponse_decode(t, &m) && m.ok;
+      mgr.onRestartReply(n.circuit, ok, ok ? nullptr : "refused");
       return;
     }
     case PUNDERWORKS_POWER_COMMAND_ID: {

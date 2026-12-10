@@ -674,7 +674,11 @@ private:
   class UartTx : public dps::SerialTx {
   public:
     HardwareSerial *port = nullptr;
+    AmidalaController *ctrl = nullptr;
+    uint8_t slot = 0;  // 0 or 1
     bool write(const char *line) override;
+    // Follows the board to a new baud rate, and saves it as dpsbaud1/2.
+    bool setBaud(uint32_t baud) override;
   };
   UartTx fDpsTx[kDpsSerialSlots];
   OptionalSerialPort fDpsOpenPort[kDpsSerialSlots] = {};

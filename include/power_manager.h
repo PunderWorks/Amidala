@@ -34,9 +34,14 @@ public:
   virtual bool setParam(uint8_t linkId, const char *name, double value) = 0;
   virtual bool saveParams(uint8_t linkId) = 0;
   virtual bool command(uint8_t linkId, BoardCommand cmd) = 0;
+  // Back to the default parameters, kept across reboots: DEFAULTS then SAVE
+  // on serial, ExecuteOpcode ERASE on CAN. Answered with onResetReply().
+  virtual bool resetParams(uint8_t linkId) = 0;
+  // Reboots the board (REBOOT, RestartNode). Answered with onRestartReply().
+  virtual bool restart(uint8_t linkId) = 0;
 };
 
-enum class OpKind : uint8_t { kNone, kSave, kSetParam, kCutoff, kRestore };
+enum class OpKind : uint8_t { kNone, kSave, kSetParam, kCutoff, kRestore, kReset, kRestart };
 enum class OpState : uint8_t { kIdle, kRunning, kDone, kFailed };
 
 inline const char *opKindName(OpKind k) {
@@ -45,6 +50,8 @@ inline const char *opKindName(OpKind k) {
   case OpKind::kSetParam: return "setparam";
   case OpKind::kCutoff: return "cutoff";
   case OpKind::kRestore: return "restore";
+  case OpKind::kReset: return "defaults";
+  case OpKind::kRestart: return "restart";
   default: return "none";
   }
 }
@@ -106,6 +113,23 @@ public:
     return send(circuit, *s, nowMs);
   }
 
+  // Restores the board's default parameters (and keeps them), then reads
+  // them back.
+  bool startReset(uint8_t circuit, uint32_t nowMs) {
+    Slot *s = begin(circuit, OpKind::kReset, nowMs);
+    if (!s) return false;
+    s->step = Step::kReset;
+    return send(circuit, *s, nowMs);
+  }
+
+  // Reboots the board. The links read it again when it's back.
+  bool startRestart(uint8_t circuit, uint32_t nowMs) {
+    Slot *s = begin(circuit, OpKind::kRestart, nowMs);
+    if (!s) return false;
+    s->step = Step::kRestart;
+    return send(circuit, *s, nowMs);
+  }
+
   // Asks the board for its catalog and parameters. Not tracked as an
   // operation: the replies just fill in the model.
   bool refresh(uint8_t circuit, uint32_t nowMs) {
@@ -154,6 +178,21 @@ public:
     done(*s, pendingRegen ? "waiting for regen to end" : "ok");
   }
 
+  void onResetReply(uint8_t circuit, bool ok, const char *detail, uint32_t nowMs) {
+    Slot *s = running(circuit);
+    if (!s || s->step != Step::kReset) return;
+    if (!ok) { fail(*s, "defaults", detail); return; }
+    done(*s, "defaults restored");
+    refresh(circuit, nowMs);
+  }
+
+  void onRestartReply(uint8_t circuit, bool ok, const char *detail) {
+    Slot *s = running(circuit);
+    if (!s || s->step != Step::kRestart) return;
+    if (!ok) { fail(*s, "restart", detail); return; }
+    done(*s, "restarting");
+  }
+
   // Timeouts and the save confirmation. Call every loop.
   void tick(uint32_t nowMs) {
     for (uint8_t i = 0; i < kCircuitCount; i++) {
@@ -174,7 +213,7 @@ public:
   bool busy(uint8_t circuit) const { return op(circuit).state == OpState::kRunning; }
 
 private:
-  enum class Step : uint8_t { kNone, kSetPreset, kSetCapacity, kSetParam, kSave, kConfirm, kCommand };
+  enum class Step : uint8_t { kNone, kSetPreset, kSetCapacity, kSetParam, kSave, kConfirm, kCommand, kReset, kRestart };
 
   struct Slot {
     Operation op;
@@ -195,6 +234,8 @@ private:
     case Step::kSave: return "save";
     case Step::kConfirm: return "confirm";
     case Step::kCommand: return "command";
+    case Step::kReset: return "defaults";
+    case Step::kRestart: return "restart";
     default: return "operation";
     }
   }
@@ -247,6 +288,8 @@ private:
     case Step::kSetParam: sent = link->setParam(id, s.paramName, s.paramValue); break;
     case Step::kSave: sent = link->saveParams(id); break;
     case Step::kCommand: sent = link->command(id, s.command); break;
+    case Step::kReset: sent = link->resetParams(id); break;
+    case Step::kRestart: sent = link->restart(id); break;
     default: break;
     }
     if (!sent) fail(s, stepName(s.step), "couldn't send");

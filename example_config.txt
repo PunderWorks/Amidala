@@ -196,7 +196,9 @@ dps2powers=15
 # The serial port each power board is wired to: none (default), serial1 or
 # serial2 -- one board per port, and not a port the dome or drive link uses.
 # Its baud rate must match the board's SERIAL_BAUD (default 115200). Set on
-# the Serial Ports page; applies without a restart.
+# the Serial Ports page; applies without a restart. When the board's
+# SERIAL_BAUD changes (set from the Power page, or restored to its default),
+# Amidala switches the port with it and writes the new dpsbaudN here itself.
 dpsport1=none
 dpsport2=none
 dpsbaud1=115200

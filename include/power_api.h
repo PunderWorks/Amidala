@@ -8,6 +8,11 @@
 //   op=save      preset (id), capacity (mAh, optional; blank = leave as is)
 //   op=setparam  name, value
 //   op=cutoff / op=restore / op=refresh
+//   op=defaults  the board's default parameters, kept
+//   op=reboot    restarts the board (CAN_NODE_ID takes effect then)
+//
+// amidalaNode: Amidala's own DroneCAN node ID while it's on the bus, else 0.
+// A CAN_NODE_ID that two nodes would share is refused.
 #pragma once
 
 #include <stdint.h>
@@ -42,7 +47,7 @@ inline bool parseNumber(const char *s, double *out) {
 
 inline PowerApiResult handlePowerRequest(PowerSystem &sys, const char *circuitArg, const char *op,
                                          const char *preset, const char *capacity, const char *name,
-                                         const char *value, uint32_t nowMs) {
+                                         const char *value, uint32_t nowMs, uint8_t amidalaNode = 0) {
   uint32_t circuit = 0;
   if (!parseUint(circuitArg, kCircuitCount, &circuit) || circuit < 1) return {400, "bad circuit"};
   if (!op || !*op) return {400, "missing op"};
@@ -69,11 +74,19 @@ inline PowerApiResult handlePowerRequest(PowerSystem &sys, const char *circuitAr
     double v = 0;
     if (!name || !*name || strlen(name) >= kParamNameLen) return {400, "bad name"};
     if (!parseNumber(value, &v)) return {400, "bad value"};
+    if (strcmp(name, "CAN_NODE_ID") == 0) {
+      const char *clash = sys.model().nodeIdClash(c, v, amidalaNode);
+      if (clash) return {409, clash};
+    }
     started = mgr.startSetParam(c, name, v, nowMs);
   } else if (strcmp(op, "cutoff") == 0) {
     started = mgr.startCommand(c, BoardCommand::kCutoff, nowMs);
   } else if (strcmp(op, "restore") == 0) {
     started = mgr.startCommand(c, BoardCommand::kRestore, nowMs);
+  } else if (strcmp(op, "defaults") == 0) {
+    started = mgr.startReset(c, nowMs);
+  } else if (strcmp(op, "reboot") == 0) {
+    started = mgr.startRestart(c, nowMs);
   } else {
     return {400, "unknown op"};
   }

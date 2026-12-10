@@ -542,6 +542,22 @@ bool AmidalaController::UartTx::write(const char *line) {
   return port->write((const uint8_t *)line, n) == n;
 }
 
+bool AmidalaController::UartTx::setBaud(uint32_t baud) {
+  if (!port || !ctrl) return false;
+  port->updateBaudRate(baud);
+  // Kept open at the new rate: applyDpsSerialPorts() sees nothing to change.
+  ctrl->params.dpsBaud[slot] = baud;
+  ctrl->fDpsOpenBaud[slot] = baud;
+  char key[] = "dpsbaud1";
+  key[7] = (char)('1' + slot);
+  updateConfigFile(key, String(baud).c_str());
+  ctrl->fConsole.print(F("Power board "));
+  ctrl->fConsole.print(slot + 1);
+  ctrl->fConsole.print(F(" changed baud: now "));
+  ctrl->fConsole.println(baud);
+  return true;
+}
+
 // ---- Power recording -----------------------------------------------------------
 
 bool AmidalaController::Motion::driving() const {
@@ -623,7 +639,9 @@ void AmidalaController::applyDpsSerialPorts() {
     port.setTxBufferSize(256);
     beginSerialPort(id, baud);
     fDpsTx[i].port = &port;
-    fDpsSerial.attach(i + 1, &fDpsTx[i]);
+    fDpsTx[i].ctrl = this;
+    fDpsTx[i].slot = i;
+    fDpsSerial.attach(i + 1, &fDpsTx[i], baud);
     fConsole.print(F("Power board "));
     fConsole.print(i + 1);
     fConsole.print(F(" on "));

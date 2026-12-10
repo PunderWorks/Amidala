@@ -48,12 +48,15 @@ struct FakeBoard {
   uint16_t flags = 0;
   uint32_t uptime = 5;
   uint8_t tid[8] = {0};
-  int presetRequests = 0, paramReads = 0, saves = 0, commands = 0, infoRequests = 0;
+  int presetRequests = 0, paramReads = 0, saves = 0, erases = 0, commands = 0, infoRequests = 0, restarts = 0;
+  bool restartOk = true;
   uint8_t lastCommand = 0;
-  FakeParam params[3] = {
+  static constexpr int kParams = 4;
+  FakeParam params[kParams] = {
     {"BATT_PRESET", false, 0, 0, 0, 5},
     {"BATT_CAPACITY_MAH", false, 0, 0, 0, 100000},
     {"OC_LIMIT_A", true, 40, 40, 5, 60},
+    {"SERIAL_BAUD", false, 115200, 115200, 9600, 1000000},
   };
 
   FakeBoard(uint8_t nodeId, uint8_t circuitId) : node(nodeId), circuit(circuitId) {
@@ -69,6 +72,7 @@ struct FakeBoard {
     case UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_ID: *sig = UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_SIGNATURE; return true;
     case PUNDERWORKS_POWER_COMMAND_ID: *sig = PUNDERWORKS_POWER_COMMAND_SIGNATURE; return true;
     case PUNDERWORKS_POWER_GETBATTERYPRESET_ID: *sig = PUNDERWORKS_POWER_GETBATTERYPRESET_SIGNATURE; return true;
+    case UAVCAN_PROTOCOL_RESTARTNODE_ID: *sig = UAVCAN_PROTOCOL_RESTARTNODE_SIGNATURE; return true;
     default: return false;
     }
   }
@@ -84,7 +88,7 @@ struct FakeBoard {
   }
 
   int findParam(const char *n, size_t len) {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < kParams; i++) {
       if (strlen(params[i].name) == len && memcmp(params[i].name, n, len) == 0) return i;
     }
     return -1;
@@ -133,7 +137,7 @@ struct FakeBoard {
     case UAVCAN_PROTOCOL_PARAM_GETSET_ID: {
       uavcan_protocol_param_GetSetRequest q;
       uavcan_protocol_param_GetSetRequest_decode(t, &q);
-      int i = q.name.len ? findParam((const char *)q.name.data, q.name.len) : (q.index < 3 ? q.index : -1);
+      int i = q.name.len ? findParam((const char *)q.name.data, q.name.len) : (q.index < kParams ? q.index : -1);
       if (!q.name.len) paramReads++;
       uavcan_protocol_param_GetSetResponse r;
       memset(&r, 0, sizeof(r));
@@ -172,8 +176,25 @@ struct FakeBoard {
       respond(t, UAVCAN_PROTOCOL_PARAM_GETSET_SIGNATURE, buf, uavcan_protocol_param_GetSetResponse_encode(&r, buf));
       return;
     }
+    case UAVCAN_PROTOCOL_RESTARTNODE_ID: {
+      restarts++;
+      uavcan_protocol_RestartNodeRequest q;
+      uavcan_protocol_RestartNodeRequest_decode(t, &q);
+      uavcan_protocol_RestartNodeResponse r;
+      r.ok = restartOk && q.magic_number == UAVCAN_PROTOCOL_RESTARTNODE_REQUEST_MAGIC_NUMBER;
+      uint8_t buf[UAVCAN_PROTOCOL_RESTARTNODE_RESPONSE_MAX_SIZE];
+      respond(t, UAVCAN_PROTOCOL_RESTARTNODE_SIGNATURE, buf, uavcan_protocol_RestartNodeResponse_encode(&r, buf));
+      return;
+    }
     case UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_ID: {
-      saves++;
+      uavcan_protocol_param_ExecuteOpcodeRequest q;
+      uavcan_protocol_param_ExecuteOpcodeRequest_decode(t, &q);
+      if (q.opcode == UAVCAN_PROTOCOL_PARAM_EXECUTEOPCODE_REQUEST_OPCODE_ERASE) {
+        erases++;
+        for (FakeParam &p : params) p.value = p.def;
+      } else {
+        saves++;
+      }
       uavcan_protocol_param_ExecuteOpcodeResponse r;
       memset(&r, 0, sizeof(r));
       r.ok = saveOk;
@@ -390,15 +411,16 @@ void test_discovers_a_board_and_reads_its_catalog_and_parameters() {
   TEST_ASSERT_INT_WITHIN(16, 25200, c->presets[0].fullMv);  // float16 on the wire
   TEST_ASSERT_INT_WITHIN(16, 19800, c->presets[0].emptyMv);
   TEST_ASSERT_EQUAL((int)Chemistry::kLiIon, (int)c->presets[0].chemistry);
-  TEST_ASSERT_EQUAL(3, c->paramCount);
+  TEST_ASSERT_EQUAL(4, c->paramCount);
+  TEST_ASSERT_TRUE(c->paramsComplete);
   const Param *oc = rig.sys.model().param(1, "OC_LIMIT_A");
   TEST_ASSERT_NOT_NULL(oc);
   TEST_ASSERT_TRUE(oc->isReal);
   TEST_ASSERT_TRUE(fabs((oc->value) - (40)) < 1e-3);
   TEST_ASSERT_TRUE(fabs((oc->min) - (5)) < 1e-3);
   TEST_ASSERT_TRUE(fabs((oc->max) - (60)) < 1e-3);
-  // An index past the end ends the read: 3 parameters, then one empty reply.
-  TEST_ASSERT_EQUAL(4, b.paramReads);
+  // An index past the end ends the read: 4 parameters, then one empty reply.
+  TEST_ASSERT_EQUAL(5, b.paramReads);
   TEST_ASSERT_EQUAL(61, c->canNode);
   TEST_ASSERT_TRUE(rig.sys.model().onlineVia(1, LinkType::kCan, rig.now));
 }
@@ -801,7 +823,7 @@ void test_refresh_rereads_over_can() {
   TEST_ASSERT_TRUE(rig.sys.manager().refresh(1, rig.now));
   rig.pump();
   TEST_ASSERT_EQUAL(4, b.presetRequests);
-  TEST_ASSERT_EQUAL(8, b.paramReads);
+  TEST_ASSERT_EQUAL(10, b.paramReads);
   TEST_ASSERT_TRUE(rig.sys.model().catalogComplete(1));
 }
 
@@ -844,6 +866,89 @@ void test_millis_wrap_keeps_transfers_working() {
   TEST_ASSERT_INT_WITHIN(16, 24000, rig.sys.model().circuit(1)->vbatMv);
 }
 
+// Records what the serial link would be told about a board's baud rate.
+struct BaudLog : BoardBaudObserver {
+  std::vector<std::pair<uint8_t, uint32_t>> seen;
+  void onBoardBaud(uint8_t circuit, uint32_t baud, uint32_t) override { seen.push_back({circuit, baud}); }
+};
+
+void test_erase_restores_defaults_and_rereads() {
+  Rig rig;
+  BaudLog bauds;
+  rig.sys.setBaudObserver(&bauds);
+  FakeBoard b(61, 1);
+  b.params[3].value = 230400;
+  rig.discover(b);
+  TEST_ASSERT_EQUAL(1, (int)bauds.seen.size());  // read in: 230400
+  TEST_ASSERT_EQUAL_UINT32(230400, bauds.seen[0].second);
+  int presetsBefore = b.presetRequests;
+  TEST_ASSERT_TRUE(rig.sys.manager().startReset(1, rig.now));
+  rig.pump();
+  TEST_ASSERT_EQUAL(1, b.erases);
+  TEST_ASSERT_EQUAL(0, b.saves);  // ERASE keeps the defaults by itself
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)rig.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("defaults restored", rig.sys.manager().op(1).detail);
+  // Its serial port went back to the default rate...
+  TEST_ASSERT_TRUE(bauds.seen.size() >= 2);
+  TEST_ASSERT_EQUAL(1, bauds.seen[1].first);
+  TEST_ASSERT_EQUAL_UINT32(115200, bauds.seen[1].second);
+  // ...and it was read again.
+  TEST_ASSERT_TRUE(b.presetRequests > presetsBefore);
+  TEST_ASSERT_TRUE(rig.sys.model().circuit(1)->paramsComplete);
+  TEST_ASSERT_TRUE(fabs(rig.sys.model().param(1, "SERIAL_BAUD")->value - 115200) < 1e-3);
+}
+
+void test_failed_erase_fails() {
+  Rig rig;
+  FakeBoard b(61, 1);
+  b.saveOk = false;
+  rig.discover(b);
+  TEST_ASSERT_TRUE(rig.sys.manager().startReset(1, rig.now));
+  rig.pump();
+  TEST_ASSERT_EQUAL((int)OpState::kFailed, (int)rig.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("defaults: not erased", rig.sys.manager().op(1).detail);
+}
+
+void test_restart_node() {
+  Rig rig;
+  FakeBoard b(61, 1);
+  rig.discover(b);
+  TEST_ASSERT_TRUE(rig.sys.manager().startRestart(1, rig.now));
+  rig.pump();
+  TEST_ASSERT_EQUAL(1, b.restarts);  // and with the magic number, or it says no
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)rig.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL_STRING("restarting", rig.sys.manager().op(1).detail);
+  b.restartOk = false;
+  TEST_ASSERT_TRUE(rig.sys.manager().startRestart(1, rig.now));
+  rig.pump();
+  TEST_ASSERT_EQUAL_STRING("restart: refused", rig.sys.manager().op(1).detail);
+}
+
+void test_serial_baud_set_over_can_is_announced() {
+  Rig rig;
+  BaudLog bauds;
+  rig.sys.setBaudObserver(&bauds);
+  FakeBoard b(61, 1);
+  rig.discover(b);
+  bauds.seen.clear();
+  TEST_ASSERT_TRUE(rig.sys.manager().startSetParam(1, "SERIAL_BAUD", 460800, rig.now));
+  rig.pump();
+  TEST_ASSERT_EQUAL(1, (int)bauds.seen.size());
+  TEST_ASSERT_EQUAL_UINT32(460800, bauds.seen[0].second);
+}
+
+void test_a_refresh_starts_the_parameter_list_over() {
+  Rig rig;
+  FakeBoard b(61, 1);
+  rig.discover(b);
+  b.answer = false;
+  TEST_ASSERT_TRUE(rig.sys.manager().refresh(1, rig.now));
+  rig.pump();
+  const CircuitState *c = rig.sys.model().circuit(1);
+  TEST_ASSERT_FALSE(c->paramsComplete);
+  TEST_ASSERT_EQUAL(0, c->paramCount);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_vendor_signatures_match_the_spec);
@@ -877,5 +982,10 @@ int main() {
   RUN_TEST(test_refresh_rereads_over_can);
   RUN_TEST(test_a_full_node_table_reuses_the_quietest_slot);
   RUN_TEST(test_millis_wrap_keeps_transfers_working);
+  RUN_TEST(test_erase_restores_defaults_and_rereads);
+  RUN_TEST(test_failed_erase_fails);
+  RUN_TEST(test_restart_node);
+  RUN_TEST(test_serial_baud_set_over_can_is_announced);
+  RUN_TEST(test_a_refresh_starts_the_parameter_list_over);
   return UNITY_END();
 }

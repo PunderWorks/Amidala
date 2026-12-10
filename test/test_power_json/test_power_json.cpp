@@ -175,11 +175,11 @@ void test_full_json_shape() {
     "\"alert\":{\"level\":\"warn\",\"circuit\":1,\"text\":\"Circuit 1: battery low\"}",
     "\"events\":[{\"age_ms\":300,\"code\":42,\"arg\":7,\"name\":null},{\"age_ms\":500,\"code\":3,\"arg\":9,\"name\":\"LOW_BATT_WARNING\"}]",
     "\"catalog_complete\":true,\"presets\":[{\"id\":2,\"cells\":6,\"full_mv\":24600,\"empty_mv\":19200,\"chemistry\":\"Li-ion\",\"name\":\"FLEX 24V tool pack\"}]",
-    "\"params\":[{\"name\":\"OC_LIMIT_A\",\"real\":true,\"value\":40,\"def\":40,\"min\":5,\"max\":60}]",
+    "\"params_complete\":false,\"params\":[{\"name\":\"OC_LIMIT_A\",\"real\":true,\"value\":40,\"def\":40,\"min\":5,\"max\":60}]",
     "\"op\":{\"kind\":\"none\",\"state\":\"idle\",\"detail\":\"\"}}",
     "{\"id\":2,\"seen\":false,\"online\":false,\"can_node\":null,",
     "\"age_ms\":null,",
-    "\"powers\":6,\"alert\":null,\"events\":[],\"catalog_complete\":false,\"presets\":[],\"params\":[]",
+    "\"powers\":6,\"alert\":null,\"events\":[],\"catalog_complete\":false,\"presets\":[],\"params_complete\":false,\"params\":[]",
   };
   for (const char *e : expect) TEST_ASSERT_TRUE_MESSAGE(contains(j, e), e);
   TEST_ASSERT_TRUE(j.endsWith("]}"));
