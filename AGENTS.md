@@ -37,7 +37,7 @@ This firmware is intended to run on many different R2 builds with varying hardwa
 
 ## Generated DroneCAN code (V2 CAN)
 
-`third_party/dronecan/` (libcanard plus the DroneCAN types the DroidPowerSense CAN link uses) is generated: **never edit it by hand.** Change the pins or the type list in `scripts/gen_dronecan.py` and rerun it (`pip install empy==3.3.4`, then `python3 scripts/gen_dronecan.py`). CI's `dronecan` job regenerates it and fails if the result differs from what's committed. The DPS vendor types come from the DroidPowerSense repo at a pinned commit; bump its `DroidPowerSense` pin when its `dsdl/` changes.
+`third_party/dronecan/` (libcanard plus the DroneCAN types the DroidPowerSense CAN link uses) is generated: **never edit it by hand.** Change the pins or the type list in `scripts/gen_dronecan.py` and rerun it (`pip install empy==3.3.4 pexpect`, then `python3 scripts/gen_dronecan.py`). CI's `dronecan` job regenerates it and fails if the result differs from what's committed. The DPS vendor types come from the DroidPowerSense repo at a pinned commit; bump its `DroidPowerSense` pin when its `dsdl/` changes.
 
 CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Only `env:esp32s3-v2` and the native test envs list the library in `lib_deps`, and every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the V1 image carries no CAN code. Keep it that way: check `xtensa-esp32s3-elf-nm` on the V1 `firmware.elf` shows no `canard`/`twai_` symbols after touching CAN code.
 
