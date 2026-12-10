@@ -184,6 +184,8 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     // Safe unescaped: AnalogPercent::validPrefix() allows no quote or backslash.
     json += "\"btl2pct\":\"" + String(p.btpct[0]) + "\",";
     json += "\"btr2pct\":\"" + String(p.btpct[1]) + "\",";
+    json += "\"btl2altpct\":\"" + String(p.btaltpct[0]) + "\",";
+    json += "\"btr2altpct\":\"" + String(p.btaltpct[1]) + "\",";
 
     // WCB Client
     json += "\"wcbenable\":\"" + String(p.wcbenable ? "y" : "n") + "\",";
@@ -347,9 +349,10 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "],";
 
     // Categories — [{name, idx:[...]}]
-    // Snips analog bindings -- [{u, s, src, t, a, min, max, inv, p}], one
-    // per slot (see snips_bindings.h). u=0 marks an empty slot. p, the
-    // percent-command prefix, needs no escaping (AnalogPercent::validPrefix).
+    // Snips analog bindings -- [{u, s, src, t, a, min, max, inv, p, ap}],
+    // one per slot (see snips_bindings.h). u=0 marks an empty slot. p and
+    // ap, the percent commands (normal, Alt held), need no escaping
+    // (AnalogPercent::validPrefix).
     json += "\"snips_bindings\":[";
     for (int i = 0; i < SnipsBindings::kMaxBindings; i++) {
         const SnipsBindings::Binding& b = p.sbind[i];
@@ -363,6 +366,7 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += ",\"max\":"; json += String(b.inMax);
         json += ",\"inv\":"; json += b.invert ? "1" : "0";
         json += ",\"p\":\"";  json += b.prefix; json += "\"";
+        json += ",\"ap\":\""; json += b.altPrefix; json += "\"";
         json += "}";
     }
     json += "],";

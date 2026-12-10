@@ -410,7 +410,7 @@ static bool rewriteSnipsBindings() {
     }
 
     String lines;
-    char buf[48];
+    char buf[SnipsBindings::kLineLen];
     for (int i = 0; i < SnipsBindings::kMaxBindings; i++) {
         const SnipsBindings::Binding& b = sCtrl->params.sbind[i];
         if (!b.used) continue;
@@ -1091,9 +1091,11 @@ static void handleApiConfigPost() {
     }
 
     // btl2pct / btr2pct — a BT trigger's percent-command prefix
-    // (analog_percent.h); empty keeps it a button. Applied live by
+    // (analog_percent.h); empty keeps it a button. btl2altpct / btr2altpct —
+    // the one with Alt held; empty for the same. Applied live by
     // BTGamepad::animate(), saved by the generic path below.
-    if ((key == "btl2pct" || key == "btr2pct") && !value.isEmpty() &&
+    if ((key == "btl2pct" || key == "btr2pct" || key == "btl2altpct" || key == "btr2altpct") &&
+        !value.isEmpty() &&
         !AnalogPercent::validPrefix(value.c_str())) {
         sServer.send(400, "text/plain", "up to 15 characters, no spaces, commas, quotes or backslashes");
         return;

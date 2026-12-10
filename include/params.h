@@ -527,6 +527,8 @@ struct AmidalaParameters {
   // <prefix><0-100> while it's pulled, e.g. DM:PIEPCT (analog_percent.h).
   // Empty (the default) keeps the trigger a button (11 / 13).
   char btpct[2][AnalogPercent::kPrefixLen];
+  // btaltpct: the command while the Alt button is held; empty = btpct.
+  char btaltpct[2][AnalogPercent::kPrefixLen];
 
   // ---- WCB Client (ESP-NOW mesh) --------------------------------------------
   // wcbenable: join the WCB mesh network at runtime (default false — opt-in,
@@ -739,6 +741,8 @@ struct AmidalaParameters {
       btcontrolleron = false;
       btpct[0][0] = '\0';
       btpct[1][0] = '\0';
+      btaltpct[0][0] = '\0';
+      btaltpct[1][0] = '\0';
       wcbenable = false;
       wcboct2 = 0;
       wcboct3 = 0;

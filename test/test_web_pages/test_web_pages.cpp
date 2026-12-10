@@ -1463,16 +1463,31 @@ void test_buttonActionJson_wraps_in_braces() {
 // Runner
 // ---------------------------------------------------------------------------
 
+// Buttons, Analog, Gestures: analog set-up has its own tab, shown only for
+// controllers that have analog inputs; press actions stay on Buttons.
+void test_controllers_page_has_an_analog_tab() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "data-tab=\"btn\"    onclick=\"showHashTab('btn')\">Buttons</button>\n"
+                                                    "  <button class=\"tab\" data-tab=\"analog\" onclick=\"showHashTab('analog')\">Analog</button>\n"
+                                                    "  <button class=\"tab\" data-tab=\"gest\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "else if (_tab === 'analog') renderAnalog(analog);"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return t === CONTROLLER_TYPE_SNIPS || t === CONTROLLER_TYPE_BLUETOOTH;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (isSnips) h += renderAnalogButtonCards(showAlt, altbtn, mutebutton, names);"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "if (isSnips) h += renderAnalogInputs("));
+}
+
 // Analog triggers can stream percent commands (analog_percent.h): a Snips
 // Analog Input target with its command, and a "Use as" choice on the BT
 // gamepad's L2/R2 that keeps them buttons by default.
 void test_controllers_page_offers_percent_commands() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Button', 'Send percent']"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "BIND_TARGET_PERCENT = 6"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return b.p ? csv + ',' + b.p : csv;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-altprefix\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"btn-' + n + '-altprefix\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-prefix\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_KEYS = {11: 'btl2pct', 13: 'btr2pct'};"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "renderBtTriggerCard(i, showAlt, altbtn, mutebutton, names)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "[11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return !(isBT && btTriggerAnalog(i));"));
     // Same rule as AnalogPercent::validPrefix(), and the prefix is escaped.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "/^[!#-+\\--\\[\\]-~]{1,15}$/"));
@@ -1667,5 +1682,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_diagnostics_page_rows_use_board_labels);
 
     RUN_TEST(test_controllers_page_offers_percent_commands);
+    RUN_TEST(test_controllers_page_has_an_analog_tab);
     return UNITY_END();
 }

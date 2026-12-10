@@ -267,6 +267,30 @@ void test_prefixed_stream_closes_the_old_command_on_a_change() {
     TEST_ASSERT_EQUAL_STRING("DM:PIEPCT94", cmd);
 }
 
+void test_choose_prefix() {
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", choosePrefix("DM:PIEPCT", "DM:WAVEPCT", false));
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT", choosePrefix("DM:PIEPCT", "DM:WAVEPCT", true));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", choosePrefix("DM:PIEPCT", "", true));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", choosePrefix("DM:PIEPCT", nullptr, true));
+    TEST_ASSERT_EQUAL_STRING("", choosePrefix(nullptr, nullptr, false));
+}
+
+void test_prefixed_stream_tick_and_release() {
+    PrefixedStream p;
+    char cmd[kCommandLen];
+    TEST_ASSERT_FALSE(p.tick(0, cmd));       // nothing set up
+    TEST_ASSERT_FALSE(p.release(cmd));
+    p.step("DM:PIEPCT", true, 0.3f, 1000, cmd);
+    p.step("DM:PIEPCT", true, 0.6f, 1010, cmd);   // inside the window
+    TEST_ASSERT_FALSE(p.tick(1040, cmd));
+    TEST_ASSERT_TRUE(p.tick(1050, cmd));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT61", cmd);
+    TEST_ASSERT_TRUE(p.release(cmd));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT0", cmd);
+    TEST_ASSERT_FALSE(p.release(cmd));
+    TEST_ASSERT_FALSE(p.step("DM:PIEPCT", true, 0.0f, 2000, cmd));  // fresh, resting
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_resting_trigger_reads_zero);
@@ -293,5 +317,7 @@ int main(int, char **) {
     RUN_TEST(test_prefixed_stream_sends_and_flushes);
     RUN_TEST(test_prefixed_stream_closes_on_disconnect);
     RUN_TEST(test_prefixed_stream_closes_the_old_command_on_a_change);
+    RUN_TEST(test_choose_prefix);
+    RUN_TEST(test_prefixed_stream_tick_and_release);
     return UNITY_END();
 }

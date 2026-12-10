@@ -122,6 +122,8 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"btaddr=",         String(params.btaddr)},
         {"btl2pct=",        String(params.btpct[0])},
         {"btr2pct=",        String(params.btpct[1])},
+        {"btl2altpct=",     String(params.btaltpct[0])},
+        {"btr2altpct=",     String(params.btaltpct[1])},
         {"wcbenable=",      fmtBool(params.wcbenable)},
         {"wcboct2=",        fmtHex2(params.wcboct2)},
         {"wcboct3=",        fmtHex2(params.wcboct3)},

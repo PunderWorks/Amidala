@@ -74,22 +74,29 @@ def _parse_action(parts, offset=0):
 
 
 def _unused_binding():
-    return {"u": 0, "s": 0, "src": 0, "t": 0, "a": 0, "min": 0, "max": 100, "inv": 0, "p": ""}
+    return {"u": 0, "s": 0, "src": 0, "t": 0, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "", "ap": ""}
 
 
 def _parse_binding(csv):
-    """Parse "side,source,target,arg,min,max,invert[,prefix]" like SnipsBindings::parseBinding()."""
+    """Parse "side,source,target,arg,min,max,invert[,prefix[,altPrefix]]" like SnipsBindings::parseBinding()."""
     parts = csv.split(",")
     try:
         s, src, t, a, lo, hi, inv = [int(x) for x in parts[:7]]
     except ValueError:
         return None
-    prefix = ",".join(parts[7:])
-    # AnalogPercent::validPrefix(): 1-15 printable, no space/comma/quote/backslash.
-    if prefix and not (len(prefix) <= 15 and all('!' <= c <= '~' and c not in ',"\\' for c in prefix)):
+    if len(parts) > 9:
+        return None
+    prefix = parts[7] if len(parts) > 7 else ""
+    alt = parts[8] if len(parts) > 8 else ""
+    if not (_valid_prefix(prefix) and _valid_prefix(alt)):
         return None
     return {"u": 1, "s": s, "src": src, "t": t, "a": a, "min": lo, "max": hi,
-            "inv": 1 if inv else 0, "p": prefix}
+            "inv": 1 if inv else 0, "p": prefix, "ap": alt}
+
+
+def _valid_prefix(p):
+    """AnalogPercent::validPrefix(), or empty: 1-15 printable, no space/comma/quote/backslash."""
+    return not p or (len(p) <= 15 and all('!' <= c <= '~' and c not in ',"\\' for c in p))
 
 
 def _make_button():
@@ -208,6 +215,8 @@ def parse_example_config(path):
         # A BT trigger's percent-command prefix (bt_gamepad.cpp); "" = button.
         "btl2pct":     "",
         "btr2pct":     "",
+        "btl2altpct":  "",
+        "btr2altpct":  "",
         "wcbenable":     "n",
         "wcboct2":       "00",
         "wcboct3":       "00",
@@ -264,7 +273,7 @@ def parse_example_config(path):
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
-                  "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "wcbenable", "wcbpassword",
+                  "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "dpscan",
                   "dpswcb1", "dpswcb2"}
 
@@ -1289,8 +1298,8 @@ class _Handler(SimpleHTTPRequestHandler):
             return
 
         # btl2pct / btr2pct — AnalogPercent::validPrefix(), or empty.
-        if key in ("btl2pct", "btr2pct"):
-            if value and not (len(value) <= 15 and all('!' <= c <= '~' and c not in ',"\\' for c in value)):
+        if key in ("btl2pct", "btr2pct", "btl2altpct", "btr2altpct"):
+            if not _valid_prefix(value):
                 self._text("up to 15 characters, no spaces, commas, quotes or backslashes", 400)
                 return
             _config[key] = value

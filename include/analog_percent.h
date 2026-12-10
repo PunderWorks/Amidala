@@ -133,9 +133,17 @@ private:
   bool fPending = false;
 };
 
-// A Stream with its prefix taken from a setting that can change under it
-// (the BT gamepad's btl2pct/btr2pct, edited live from the web UI). An empty
-// prefix means the input isn't streamed.
+// The command an input streams: its alt command while the Alt button is
+// held, if it has one, else its normal one.
+inline const char *choosePrefix(const char *prefix, const char *altPrefix, bool altHeld) {
+  if (altHeld && altPrefix && *altPrefix) return altPrefix;
+  return prefix ? prefix : "";
+}
+
+// A Stream with its prefix taken from a setting that can change under it: a
+// setting edited live from the web UI, or the Alt button switching to the
+// alt command. A change first closes (sends 0 to) what the old command
+// opened. An empty prefix means the input isn't streamed.
 class PrefixedStream {
 public:
   // Call every loop. prefix: the setting now. live: the controller is
@@ -160,6 +168,25 @@ public:
     if (pct < 0) return false;
     formatCommand(cmd, kCommandLen, fPrefix, pct);
     return true;
+  }
+
+  // Between new values: sends the latest one once its window has passed.
+  bool tick(uint32_t nowMs, char *cmd) {
+    if (!fPrefix[0]) return false;
+    int pct = fStream.tick(nowMs);
+    if (pct < 0) return false;
+    formatCommand(cmd, kCommandLen, fPrefix, pct);
+    return true;
+  }
+
+  // Disconnect or a removed binding: sends 0 for what's open, then forgets
+  // the command, so the next step() starts fresh.
+  bool release(char *cmd) {
+    int pct = fStream.release();
+    bool r = pct >= 0 && fPrefix[0];
+    if (r) formatCommand(cmd, kCommandLen, fPrefix, pct);
+    fPrefix[0] = '\0';
+    return r;
   }
 
 private:

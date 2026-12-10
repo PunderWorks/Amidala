@@ -11885,6 +11885,7 @@ footer a:hover { opacity: 1; }
 .bind-row select,.bind-row input[type=number],.bind-row input[type=text]{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
 .bind-row input[type=number]{width:4.2rem}
 .bind-row input[type=text]{width:7.5rem;font-family:var(--mono,monospace)}
+.card-note{font-size:.65rem;color:var(--muted);margin:.3rem 0;flex-basis:100%}
 .bind-row label{font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:.25rem}
 .capture-status{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.7rem 0;gap:.6rem;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--text)}
 .capture-status .cap-seq{font-family:ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.12em;min-width:1.5rem}
@@ -11907,8 +11908,9 @@ footer a:hover { opacity: 1; }
 </div>
 <div id="ctrl-type-note" class="ctrl-type-note" style="display:none"></div>
 <div class="tabs">
-  <button class="tab" data-tab="btn"  onclick="showHashTab('btn')">Buttons</button>
-  <button class="tab" data-tab="gest" onclick="showHashTab('gest')">Gestures</button>
+  <button class="tab" data-tab="btn"    onclick="showHashTab('btn')">Buttons</button>
+  <button class="tab" data-tab="analog" onclick="showHashTab('analog')">Analog</button>
+  <button class="tab" data-tab="gest"   onclick="showHashTab('gest')">Gestures</button>
 </div>
 <div id="main"><div id="status">LOADING&#8230;</div></div>
 <script>
@@ -12431,6 +12433,8 @@ var BT_BUTTONS = [10, 11, 12, 13, 1, 2, 3, 4, 5];
 // A BT trigger can stream percent commands instead of being a button
 // (params.btpct, bt_gamepad.cpp): button number -> its config key.
 var BT_TRIGGER_KEYS = {11: 'btl2pct', 13: 'btr2pct'};
+// ...and the command while the Alt button is held ("" = the same).
+var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};
 // Triggers switched to "Send percent" whose command isn't typed yet.
 var _btPctPicked = {};
 
@@ -12449,38 +12453,47 @@ function setBtTriggerUse(n, use) {
   apiPost(BT_TRIGGER_KEYS[n], '');
 }
 
-function saveBtTriggerPrefix(n, el) {
+function saveBtTriggerPrefix(n, el, alt) {
   var v = el.value.trim();
   if (v && !validPercentPrefix(v)) {
     showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
     return;
   }
+  if (alt) { apiPost(BT_TRIGGER_ALT_KEYS[n], v); return; }
   if (!v) delete _btPctPicked[n];
   apiPost(BT_TRIGGER_KEYS[n], v);
 }
 
-// L2/R2's card: a button (the usual press layers), or a percent command.
-function renderBtTriggerCard(n, showAlt, altbtn, mutebutton, names) {
+// L2/R2 on the Analog tab: a button (its press actions on the Buttons tab),
+// or a percent command.
+function renderBtTriggerCard(n) {
   var analog = btTriggerAnalog(n);
-  var use = '<div class="lyr-row"><div class="lyr-label">Use as</div>' +
+  var h = '<div class="btn-card">';
+  h += '<div class="btn-title">' + BT_BTN_NAMES[n] + '</div>';
+  h += '<div class="lyr-row"><div class="lyr-label">Use as</div>' +
        '<select name="btn-' + n + '-use" class="act-sel" onchange="setBtTriggerUse(' + n + ',this.value)">' +
        opt('button', 'Button (pressed past half way)', analog ? 'pct' : 'button') +
        opt('pct', 'Send percent (how far it’s pulled)', analog ? 'pct' : 'button') + '</select></div>';
-  if (!analog) return renderBtnCard(n, showAlt, altbtn, mutebutton, names, use);
-  var h = '<div class="btn-card">';
-  h += '<div class="btn-title">' + names[n] + '</div>' + use;
+  if (!analog) {
+    h += '<div class="card-note">Its Press and Long Press actions are on the Buttons tab.</div>';
+    return h + '</div>';
+  }
   h += '<div class="lyr-row"><div class="lyr-label">Command</div>';
   h += '<input type="text" name="btn-' + n + '-prefix" class="act-sel" maxlength="15" placeholder="DM:PIEPCT" value="' +
-       escAttr(_cfg[BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this)"></div>';
-  h += '<div style="font-size:.65rem;color:var(--muted);margin:.3rem 0">Sends the command followed by 0–100 as the trigger moves, ' +
+       escAttr(_cfg[BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,false)"></div>';
+  h += '<div class="lyr-row"><div class="lyr-label">Alt Command</div>';
+  h += '<input type="text" name="btn-' + n + '-altprefix" class="act-sel" maxlength="15" placeholder="same as Command" value="' +
+       escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
+  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves, ' +
        'e.g. <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
-       'Letting go, or the gamepad dropping out, sends 0.</div>';
+       'Letting go, or the gamepad dropping out, sends 0. The alt command, if set, is sent instead while the Alt button is held; ' +
+       'pressing or letting go of Alt mid-pull closes the one it leaves.</div>';
   return h + '</div>';
 }
 
 var CTRL_TYPE_NOTES = {
-  '1': 'The right controller’s stick drives and the left controller’s stick turns the dome. The left controller’s stick click starts/ends gesture drawing (see the Gestures tab) and isn’t configurable here. Triggers, tilt and rotation are set under Analog Inputs below.',
-  '2': 'Right stick click starts/ends gesture drawing exactly like the dome remote’s own stick click (see the Gestures tab) and isn’t configurable here. D-pad, Start/Select/PS, and a few reserved slots aren’t configurable yet.'
+  '1': 'The right controller’s stick drives and the left controller’s stick turns the dome. The left controller’s stick click starts/ends gesture drawing (see the Gestures tab) and isn’t configurable here. Triggers, tilt and rotation are set on the Analog tab.',
+  '2': 'Right stick click starts/ends gesture drawing exactly like the dome remote’s own stick click (see the Gestures tab) and isn’t configurable here. D-pad, Start/Select/PS, and a few reserved slots aren’t configurable yet. The triggers can be buttons or analog controls (Analog tab).'
 };
 
 function renderControlTypeNote() {
@@ -12508,7 +12521,31 @@ function render() {
   if (!_cfg) return;
   document.getElementById('ctrl-type-sel').value = String(_cfg.controllertype || 0);
   renderControlTypeNote();
-  _tab === 'btn' ? renderButtons() : renderGestures();
+  var analog = hasAnalogTab();
+  document.querySelector('.tab[data-tab="analog"]').style.display = analog ? '' : 'none';
+  if (_tab === 'btn') renderButtons();
+  else if (_tab === 'analog') renderAnalog(analog);
+  else renderGestures();
+}
+
+// Only Snips controllers (analog inputs) and the BT gamepad (L2/R2) have
+// anything analog to set up.
+function hasAnalogTab() {
+  var t = Number(_cfg.controllertype);
+  return t === CONTROLLER_TYPE_SNIPS || t === CONTROLLER_TYPE_BLUETOOTH;
+}
+
+function renderAnalog(analog) {
+  var h = '<div class="ctrl-section">';
+  if (!analog) {
+    h += '<div class="empty-note">This controller type has no analog inputs.</div>';
+  } else if (Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS) {
+    h += renderAnalogInputs();
+  } else {
+    h += '<div class="sec-hdr">Triggers</div>';
+    [11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });
+  }
+  document.getElementById('main').innerHTML = h + '</div>';
 }
 
 function opt(v, label, sel) {
@@ -12723,9 +12760,14 @@ function renderButtons() {
 
   if (isBT) {
     // Single physical gamepad -- no Right/Left split, no sub-headers.
+    // A trigger streaming percent commands has no press actions.
     rightBtns.forEach(function(i) {
-      h += BT_TRIGGER_KEYS[i] ? renderBtTriggerCard(i, showAlt, altbtn, mutebutton, names)
-                              : renderBtnCard(i, showAlt, altbtn, mutebutton, names);
+      if (btTriggerAnalog(i)) {
+        h += '<div class="btn-card"><div class="btn-title">' + names[i] + '</div>' +
+             '<div class="card-note">Sends percent commands (<code>' + escAttr(_cfg[BT_TRIGGER_KEYS[i]] || '') + '</code>): see the Analog tab.</div></div>';
+      } else {
+        h += renderBtnCard(i, showAlt, altbtn, mutebutton, names);
+      }
     });
   } else {
     h += '<div class="sub-hdr">' + rightHdr + '</div>';
@@ -12736,7 +12778,7 @@ function renderButtons() {
 
   if (!isSnips && !isBT) h += '<div class="gest-note" style="font-size:.65rem;margin:0">Left Stick Press (button 10) initiates gesture sequences and is not configurable here.</div>';
   if (isSnips) h += '<div class="gest-note" style="font-size:.65rem;margin:0">The left Snips controller’s stick click starts and ends gestures; draw them with the left stick.</div>';
-  if (isSnips) h += renderAnalogInputs(showAlt, altbtn, mutebutton, names);
+  if (isSnips) h += renderAnalogButtonCards(showAlt, altbtn, mutebutton, names);
 
   h += '</div>';
   document.getElementById('main').innerHTML = h;
@@ -12745,7 +12787,8 @@ function renderButtons() {
 // ---- Snips analog inputs (include/snips_bindings.h) -------------------------
 // Each slot maps one controller's trigger, tilt or rotation rate to a droid
 // output. Saved one slot at a time as key sbind_<i>, value
-// "side,source,target,arg,min,max,invert[,prefix]" (empty removes it). A
+// "side,source,target,arg,min,max,invert[,prefix[,altPrefix]]" (empty
+// removes it); altPrefix is the command while the Alt button is held. A
 // slot used as a button presses virtual button 25 + i, configured like any
 // other. "Send percent" sends prefix + 0-100 as the input moves (e.g.
 // DM:PIEPCT42 holds the dome's pie panels 42% open; analog_percent.h).
@@ -12764,6 +12807,7 @@ function bindings() { return _cfg.snips_bindings || []; }
 
 function bindCsv(b) {
   var csv = [b.s, b.src, b.t, b.a, b.min, b.max, b.inv].join(',');
+  if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;
   return b.p ? csv + ',' + b.p : csv;
 }
 
@@ -12780,7 +12824,7 @@ function saveBinding(i, b) { apiPost('sbind_' + i, b ? bindCsv(b) : ''); }
 function editBinding(i, field, el) {
   var b = Object.assign({}, bindings()[i]);
   var v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value);
-  if (field === 'p') {
+  if (field === 'p' || field === 'ap') {
     v = el.value.trim();
     if (v && !validPercentPrefix(v)) {
       showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
@@ -12807,14 +12851,15 @@ function addBinding() {
   showToast('All analog input slots are in use', true);
 }
 
-function renderAnalogInputs(showAlt, altbtn, mutebutton, names) {
+function renderAnalogInputs() {
   var list = bindings();
   var h = '<div class="sec-hdr">Analog Inputs</div>';
   h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid. ' +
        'Range sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support. ' +
        'Dome position needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns. ' +
        'Send percent sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
-       'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0.</div>';
+       'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
+       'Its alt command, if set, is sent instead while the Alt button is held.</div>';
   var any = false;
   list.forEach(function(b, i) {
     if (!b.u) return;
@@ -12836,6 +12881,7 @@ function renderAnalogInputs(showAlt, altbtn, mutebutton, names) {
     }
     if (t === BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
+      h += '<label>alt <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same" title="Sent instead while the Alt button is held" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
     }
     if (t === BIND_TARGET_DOMEPOS && src <= 2) {
       h += '<label>± <input type="number" name="bind-' + i + '-arg" min="1" max="180" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)">°</label>';
@@ -12846,22 +12892,29 @@ function renderAnalogInputs(showAlt, altbtn, mutebutton, names) {
     }
     h += '<label><input type="checkbox" name="bind-' + i + '-inv"' + (Number(b.inv) ? ' checked' : '') + ' onchange="editBinding(' + i + ',\'inv\',this)">Invert</label>';
     h += '<button class="gest-del" onclick="saveBinding(' + i + ', null)" title="Remove">&#10005;</button>';
+    if (t === BIND_TARGET_BUTTON) h += '<div class="card-note">Its Press, Long Press and Alt actions are on the Buttons tab, as Analog ' + (i + 1) + '.</div>';
     h += '</div>';
   });
   if (!any) h += '<div class="empty-note">No analog inputs bound.</div>';
   h += '<div class="add-form"><button class="add-btn" onclick="addBinding()">+ Add Analog Input</button></div>';
+  return h;
+}
 
+// On the Buttons tab: the press actions of analog inputs used as buttons.
+function renderAnalogButtonCards(showAlt, altbtn, mutebutton, names) {
+  var list = bindings();
+  var h = '';
   var buttonSlots = [];
   list.forEach(function(b, i) { if (b.u && Number(b.t) === BIND_TARGET_BUTTON) buttonSlots.push(25 + i); });
   if (buttonSlots.length) {
     h += '<div class="sub-hdr">Analog Inputs Used as Buttons</div>';
+    h += '<div class="gest-note" style="font-size:.65rem;margin:0">Set up on the Analog tab.</div>';
     buttonSlots.forEach(function(n) { h += renderBtnCard(n, showAlt, altbtn, mutebutton, names); });
   }
   return h;
 }
 
-// lead: optional rows shown above the press layers (a BT trigger's "Use as").
-function renderBtnCard(n, showAlt, altbtn, mutebutton, names, lead) {
+function renderBtnCard(n, showAlt, altbtn, mutebutton, names) {
   var isAlt  = (altbtn    === n);
   var isMute = (mutebutton === n);
   var showDbl = (_cfg.dbtimeout !== undefined && _cfg.dbtimeout > 0);
@@ -12869,7 +12922,7 @@ function renderBtnCard(n, showAlt, altbtn, mutebutton, names, lead) {
   if (isAlt)  title += '<span class="badge">ALT</span>';
   if (isMute) title += '<span class="badge">MUTE</span>';
   var h = '<div class="btn-card">';
-  h += '<div class="btn-title">' + title + '</div>' + (lead || '');
+  h += '<div class="btn-title">' + title + '</div>';
   h += '<div class="lyr-row"><div class="lyr-label">Press</div>';
   h += '<select name="btn-' + n + '-press" class="act-sel" onchange="saveBtn(' + n + ',\'p\',this)">' + actionOptions(getBtnValue(n, 'p')) + '</select></div>';
   h += '<div class="lyr-row"><div class="lyr-label">Long Press</div>';
