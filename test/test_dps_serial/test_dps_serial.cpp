@@ -124,6 +124,18 @@ void test_battery_line_unconfigured_with_empty_name_and_negative_temp() {
   TEST_ASSERT_EQUAL(-5, p.reading.boardTempC);
 }
 
+// Regression: the spec has an unconfigured board send "-" as the preset
+// name; it was kept as the name and shown under Charge instead of "no preset".
+void test_battery_line_unconfigured_dash_name_means_no_name() {
+  ParsedLine p = parse("$DPS,B,1,0,-,-,24100,0,0,40,-5*2F");
+  TEST_ASSERT_EQUAL((int)LineType::kBattery, (int)p.type);
+  TEST_ASSERT_EQUAL(0, p.reading.presetId);
+  TEST_ASSERT_EQUAL_STRING("", p.reading.presetName);
+  PowerModel m;
+  m.apply(p.reading, {LinkType::kSerial, 1}, 100);
+  TEST_ASSERT_EQUAL_STRING("", m.circuit(1)->presetName);
+}
+
 void test_event_line() {
   ParsedLine p = parse("$DPS,E,1,600000,LOW_BATT_CRITICAL,30*46");
   TEST_ASSERT_EQUAL((int)LineType::kEvent, (int)p.type);
@@ -332,6 +344,7 @@ int main(int, char **) {
   RUN_TEST(test_status_line_unconfigured_soc);
   RUN_TEST(test_battery_line);
   RUN_TEST(test_battery_line_unconfigured_with_empty_name_and_negative_temp);
+  RUN_TEST(test_battery_line_unconfigured_dash_name_means_no_name);
   RUN_TEST(test_event_line);
   RUN_TEST(test_event_line_with_unknown_name_still_parses);
   RUN_TEST(test_preset_lines);

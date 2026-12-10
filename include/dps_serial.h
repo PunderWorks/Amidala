@@ -235,6 +235,8 @@ inline bool parseBattery(char **f, uint8_t n, ParsedLine *out) {
   Reading &rd = out->reading;
   rd.circuit = (uint8_t)circuit;
   rd.presetId = (int32_t)preset;
+  // An unconfigured board sends "-" for the name (it has no preset).
+  if (strcmp(out->name, "-") == 0) out->name[0] = '\0';
   rd.presetName = out->name;
   rd.socPct = soc;
   rd.restMv = (int32_t)rest;
