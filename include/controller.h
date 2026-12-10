@@ -91,6 +91,8 @@ private:
 #include "motor_lock.h"
 #include "power_system.h"
 #include "dps_serial_link.h"
+#include "power_recorder.h"
+#include "recent_commands.h"
 #include "snips_downlink.h"
 #include "snips_remote.h"
 #include "xbee_at_session.h"
@@ -344,6 +346,14 @@ public:
   // it's marked as a utility command (utility=, the Serial Commands page's
   // "Utility" checkbox).
   SnipsDownlink::SequenceTracker fSequences;
+
+  // Every named command sent out (buttons, gestures, the web pages, utility
+  // ones included), so a power peak can say what was running.
+  void noteCommandSent(const char *name) { fCommands.note(name, millis()); }
+
+  // The power graph history, session peaks and SD log (power_recorder.h).
+  dps::PowerRecorder &recorder() { return fRecorder; }
+  dps::LogStore &powerLogStore() { return fPowerLogStore; }
 
   // Maximum gap between two button-up events to count as a double-press.
   static const uint32_t DOUBLE_PRESS_MS = 400;
@@ -654,6 +664,27 @@ private:
   UartTx fDpsTx[kDpsSerialSlots];
   OptionalSerialPort fDpsOpenPort[kDpsSerialSlots] = {};
   uint32_t fDpsOpenBaud[kDpsSerialSlots] = {};
+  RecentCommands fCommands;
+  // Whether the drive and dome are in use, for a power peak's context.
+  class Motion : public dps::MotionSource {
+  public:
+    explicit Motion(AmidalaController &c) : fCtrl(c) {}
+    bool driving() const override;
+    bool domeMoving() const override;
+  private:
+    AmidalaController &fCtrl;
+  };
+  Motion fMotion{*this};
+  // The power log's files, in POWER_LOG_DIR on the SD card.
+  class SdLogStore : public dps::LogStore {
+  public:
+    bool append(const char *name, const char *data, size_t len) override;
+    bool remove(const char *name) override;
+    uint8_t list(dps::LogFileInfo *out, uint8_t max) override;
+  };
+  SdLogStore fPowerLogStore;
+  // ~20 KB of graph history, so in PSRAM too.
+  dps::PowerRecorder &fRecorder;
   // Last failsafe state reported for each Snips controller (right, left);
   // starts true, like XBeePocketRemote::failsafeNotice.
   bool fSnipsFailsafeNotice[2] = {true, true};

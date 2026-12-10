@@ -32,6 +32,7 @@ PAGES = [
     ("droid-control.html",             "WEB_PAGE_DROID_CONTROL"),
     ("safety.html",                 "WEB_PAGE_SAFETY"),
     ("power.html",                  "WEB_PAGE_POWER"),
+    ("power-circuit.html",          "WEB_PAGE_POWER_CIRCUIT"),
     ("monitor.html",                "WEB_PAGE_MONITOR"),
     ("update.html",                 "WEB_PAGE_UPDATE"),
     ("config/coming-soon.html",     "WEB_PAGE_COMING_SOON"),
@@ -39,8 +40,11 @@ PAGES = [
     ("debugging.html",              "WEB_PAGE_DEBUGGING"),
 ]
 
-_LINK_RE   = re.compile(r'[ \t]*<link rel="stylesheet" href="/assets/common\.css">\n?')
-_SCRIPT_RE = re.compile(r'[ \t]*<script src="/assets/edit\.js"></script>\n?')
+# Any /assets/ stylesheet or script a page links is inlined (the firmware
+# serves no separate asset files): common.css and edit.js on every page,
+# power.css and power.js on the two Power pages.
+_LINK_RE   = re.compile(r'[ \t]*<link rel="stylesheet" href="/assets/([\w.-]+\.css)">\n?')
+_SCRIPT_RE = re.compile(r'[ \t]*<script src="/assets/([\w.-]+\.js)"></script>\n?')
 
 # Content-Security-Policy injected into every page.
 # 'unsafe-inline' is required for <script> blocks and onclick= handlers.
@@ -88,7 +92,7 @@ _DEBUG_BANNER_TAG = """<script>
 # page shows all of this itself, so it's skipped there.
 _POWER_BANNER_TAG = """<script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -127,10 +131,9 @@ def run(project_dir: str) -> None:
     web_dir  = os.path.join(project_dir, "web")
     out_path = os.path.join(project_dir, "include", "web_pages.h")
 
-    with open(os.path.join(web_dir, "assets", "common.css")) as f:
-        css = f.read().strip()
-    with open(os.path.join(web_dir, "assets", "edit.js")) as f:
-        js = f.read().strip()
+    def asset(name):
+        with open(os.path.join(web_dir, "assets", name)) as f:
+            return f.read().strip()
 
     out = [
         "// web_pages.h — GENERATED.  Edit sources in web/ then run scripts/embed_web.py.",
@@ -143,8 +146,8 @@ def run(project_dir: str) -> None:
         with open(os.path.join(web_dir, rel_path)) as f:
             html = f.read()
 
-        html = _LINK_RE.sub(f"<style>\n{css}\n</style>\n", html)
-        html = _SCRIPT_RE.sub(f"<script>\n{js}\n</script>\n", html)
+        html = _LINK_RE.sub(lambda m: f"<style>\n{asset(m.group(1))}\n</style>\n", html)
+        html = _SCRIPT_RE.sub(lambda m: f"<script>\n{asset(m.group(1))}\n</script>\n", html)
         html = html.replace("<head>\n", f"<head>\n{_CSP_TAG}{_DEBUG_BANNER_TAG}{_POWER_BANNER_TAG}", 1)
 
         if ')html"' in html:

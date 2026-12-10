@@ -1466,9 +1466,80 @@ static void handleApiPowerGet() {
         if (port != OptionalSerialPort::kNone)
             links.serialPorts[i] = port == OptionalSerialPort::kSerial2 ? "Serial 2" : "Serial 1";
     }
+    // The page sends the browser's clock, so the power log can carry real
+    // times (Amidala has no clock of its own).
+    uint64_t epochMs;
+    if (dps::parseEpochMs(sServer.arg("t").c_str(), &epochMs))
+        sCtrl->recorder().log().setClock(epochMs, millis());
     dps::PowerSystem &power = sCtrl->power();
     sServer.send(200, "application/json",
-                 dps::buildPowerJson(power.model(), power.policy(), power.manager(), links, millis()));
+                 dps::buildPowerJson(power.model(), power.policy(), power.manager(), links, millis(),
+                                     &sCtrl->recorder().peaks()));
+}
+
+// GET /api/power/history?c=N&range_s=S -- the graph and session peaks.
+static void handleApiPowerHistory() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    long c = sServer.arg("c").toInt();
+    long range = sServer.arg("range_s").toInt();
+    if (c < 1 || c > dps::kCircuitCount) { sServer.send(400, "text/plain", "bad circuit"); return; }
+    if (range <= 0 || range > 1800) range = 1800;
+    sServer.send(200, "application/json",
+                 dps::buildHistoryJson(sCtrl->recorder(), (uint8_t)c, (uint32_t)range, millis()));
+}
+
+// GET /api/powerlog            -> the log's state and files
+// GET /api/powerlog?file=NAME  -> that file (CSV)
+static void handleApiPowerLogGet() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    String file = sServer.arg("file");
+    if (!file.isEmpty()) {
+        // Only our own file names (power_NNNNN.csv): nothing with a path in it.
+        if (!dps::powerLogIndex(file.c_str())) { sServer.send(400, "text/plain", "invalid filename"); return; }
+        sCtrl->recorder().log().flush(millis());  // include what's not written yet
+        File f = SD.open(String(POWER_LOG_DIR "/") + file, "r");
+        if (!f) { sServer.send(404, "text/plain", "not found"); return; }
+        sServer.sendHeader("Content-Disposition", "attachment; filename=\"" + file + "\"");
+        sServer.streamFile(f, "text/csv");
+        f.close();
+        return;
+    }
+    sServer.send(200, "application/json",
+                 dps::buildPowerLogJson(sCtrl->recorder().log(), sCtrl->powerLogStore(),
+                                        sCtrl->params.powerlog, sCtrl->params.powerloginterval,
+                                        (uint32_t)sCtrl->params.powerlogmaxkb * 1024));
+}
+
+// POST /api/powerlog op=delete&file=NAME | op=deleteall | op=resetpeaks
+static void handleApiPowerLogPost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    String op = sServer.arg("op");
+    dps::PowerLog &log = sCtrl->recorder().log();
+    if (op == "resetpeaks") {
+        sCtrl->recorder().resetPeaks();
+        sServer.send(200, "text/plain", "OK");
+        return;
+    }
+    if (op == "delete") {
+        String file = sServer.arg("file");
+        if (!dps::powerLogIndex(file.c_str())) { sServer.send(400, "text/plain", "invalid filename"); return; }
+        if (!sCtrl->powerLogStore().remove(file.c_str())) { sServer.send(404, "text/plain", "not found"); return; }
+        log.removed(file.c_str());
+        sServer.send(200, "text/plain", "OK");
+        return;
+    }
+    if (op == "deleteall") {
+        dps::LogFileInfo files[dps::PowerLog::kMaxFiles];
+        uint8_t n = sCtrl->powerLogStore().list(files, dps::PowerLog::kMaxFiles);
+        for (uint8_t i = 0; i < n; i++) {
+            if (!dps::powerLogIndex(files[i].name)) continue;
+            sCtrl->powerLogStore().remove(files[i].name);
+            log.removed(files[i].name);
+        }
+        sServer.send(200, "text/plain", "OK");
+        return;
+    }
+    sServer.send(400, "text/plain", "unknown op");
 }
 
 static void handleApiPowerPost() {
@@ -1501,6 +1572,7 @@ static void handleApiGadgetCmd() {
     String cmd = sServer.arg("cmd");
     if (cmd.length() == 0) { sServer.send(400, "text/plain", "cmd required"); return; }
     sCtrl->sendSerialString(cmd.c_str());
+    sCtrl->noteCommandSent(cmd.c_str());
     sServer.send(200, "text/plain", "OK");
 }
 
@@ -1513,6 +1585,7 @@ static void handleApiSerial() {
         return;
     }
     sCtrl->sendSerialString(sCtrl->params.Str[idx - 1].str);
+    sCtrl->noteCommandSent(sCtrl->params.Str[idx - 1].name);
     sServer.send(200, "text/plain", "OK");
 }
 
@@ -1785,6 +1858,7 @@ static void handleDroidControl()        { sServer.send_P(200, "text/html", WEB_P
 static void handleConfigGadgets()       { sServer.send_P(200, "text/html", WEB_PAGE_GADGETS);         }
 static void handleSafety()             { sServer.send_P(200, "text/html", WEB_PAGE_SAFETY);           }
 static void handlePower()              { sServer.send_P(200, "text/html", WEB_PAGE_POWER);            }
+static void handlePowerCircuit()       { sServer.send_P(200, "text/html", WEB_PAGE_POWER_CIRCUIT);    }
 static void handleComingSoon()          { sServer.send_P(200, "text/html", WEB_PAGE_COMING_SOON);     }
 static void handleDiagnostics()         { sServer.send_P(200, "text/html", WEB_PAGE_DIAGNOSTICS);      }
 static void handleDebugging()           { sServer.send_P(200, "text/html", WEB_PAGE_DEBUGGING);        }
@@ -2187,6 +2261,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/droid-control",        HTTP_GET, handleDroidControl);
     sServer.on("/safety",               HTTP_GET,  handleSafety);
     sServer.on("/power",                HTTP_GET,  handlePower);
+    sServer.on("/power/circuit",        HTTP_GET,  handlePowerCircuit);
     sServer.on("/monitor",              HTTP_GET,  handleMonitor);
     sServer.on("/api/monitor",          HTTP_GET,  handleApiMonitorGet);
     sServer.on("/api/monitor",          HTTP_POST, handleApiMonitorPost);
@@ -2202,6 +2277,9 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
     sServer.on("/api/power",  HTTP_POST, handleApiPowerPost);
+    sServer.on("/api/power/history", HTTP_GET, handleApiPowerHistory);
+    sServer.on("/api/powerlog",  HTTP_GET,  handleApiPowerLogGet);
+    sServer.on("/api/powerlog",  HTTP_POST, handleApiPowerLogPost);
     sServer.on("/api/gadget-cmd", HTTP_POST, handleApiGadgetCmd);
     sServer.on("/api/serial",     HTTP_POST, handleApiSerial);
     sServer.on("/api/hcr",        HTTP_POST, handleApiHCR);

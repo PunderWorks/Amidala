@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include "power_model.h"
 #include "power_manager.h"
+#include "power_peaks.h"
 #include "power_safety_policy.h"
 
 namespace dps {
@@ -142,7 +143,8 @@ struct PowerLinksInfo {
 };
 
 inline void appendCircuitJson(String &json, const PowerModel &model, const PowerSafetyPolicy &policy,
-                              const PowerManager &mgr, uint8_t id, uint32_t nowMs) {
+                              const PowerManager &mgr, uint8_t id, uint32_t nowMs,
+                              const PeakTracker *peaks = nullptr) {
   const CircuitState &c = *model.circuit(id);
   char buf[64];
   snprintf(buf, sizeof(buf), "{\"id\":%u,\"seen\":%s,\"online\":%s,", id,
@@ -168,6 +170,9 @@ inline void appendCircuitJson(String &json, const PowerModel &model, const Power
   appendJsonInt(json, "vout_mv", c.voutMv);
   json += ",";
   appendJsonInt(json, "ma", c.currentMa);
+  // This session's highest draw (power_peaks.h), or null.
+  json += ",";
+  appendJsonInt(json, "peak_ma", (peaks && peaks->count(id)) ? peaks->at(id, 0)->ma : kAbsent);
   json += ",";
   appendJsonInt(json, "soc", c.socPct == kSocUnknown ? kAbsent : c.socPct);
   json += ",";
@@ -250,7 +255,8 @@ inline void appendCircuitJson(String &json, const PowerModel &model, const Power
 }
 
 inline String buildPowerJson(const PowerModel &model, const PowerSafetyPolicy &policy,
-                             const PowerManager &mgr, const PowerLinksInfo &links, uint32_t nowMs) {
+                             const PowerManager &mgr, const PowerLinksInfo &links, uint32_t nowMs,
+                             const PeakTracker *peaks = nullptr) {
   String json;
   json.reserve(4096);
   json = "{\"can_available\":";
@@ -274,7 +280,7 @@ inline String buildPowerJson(const PowerModel &model, const PowerSafetyPolicy &p
   json += "\"},\"circuits\":[";
   for (uint8_t id = 1; id <= kCircuitCount; id++) {
     if (id > 1) json += ",";
-    appendCircuitJson(json, model, policy, mgr, id, nowMs);
+    appendCircuitJson(json, model, policy, mgr, id, nowMs, peaks);
   }
   json += "]}";
   return json;

@@ -1050,6 +1050,22 @@ void test_dps_powers_intparam_parses_and_clamps() {
     TEST_ASSERT_FALSE(intparam("dps2powers=6", "dps1powers=", p.dps1powers, 0, 15));
 }
 
+// The power log settings, with the ranges config.cpp's handlers use.
+void test_power_log_params_parse_and_clamp() {
+    AmidalaParameters p;
+    memset(&p, 0, sizeof(p));
+    TEST_ASSERT_TRUE(boolparam("powerlog=y", "powerlog=", p.powerlog));
+    TEST_ASSERT_TRUE(p.powerlog);
+    TEST_ASSERT_TRUE(intparam("powerloginterval=2", "powerloginterval=", p.powerloginterval, 5, 60));
+    TEST_ASSERT_EQUAL(5, p.powerloginterval);
+    intparam("powerloginterval=600", "powerloginterval=", p.powerloginterval, 5, 60);
+    TEST_ASSERT_EQUAL(60, p.powerloginterval);
+    TEST_ASSERT_TRUE(intparam("powerlogmaxkb=100", "powerlogmaxkb=", p.powerlogmaxkb, 256, 65535));
+    TEST_ASSERT_EQUAL(256, p.powerlogmaxkb);
+    intparam("powerlogmaxkb=8192", "powerlogmaxkb=", p.powerlogmaxkb, 256, 65535);
+    TEST_ASSERT_EQUAL(8192, p.powerlogmaxkb);
+}
+
 void test_hcrlink_defaults_to_serial() {
     AmidalaParameters p;
     memset(&p, 0, sizeof(p));
@@ -1303,6 +1319,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_hcrlink_intparam_clamps_above_max_to_wcb_native);
     RUN_TEST(test_hcrlink_defaults_to_serial);
     RUN_TEST(test_dps_powers_intparam_parses_and_clamps);
+    RUN_TEST(test_power_log_params_parse_and_clamp);
     RUN_TEST(test_wifichannel_intparam_parses);
     RUN_TEST(test_wifichannel_clamps_below_minimum);
     RUN_TEST(test_wifichannel_clamps_above_maximum);

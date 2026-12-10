@@ -29,7 +29,7 @@ static const char WEB_PAGE_HOME[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -380,7 +380,7 @@ static const char WEB_PAGE_GENERAL[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -1246,7 +1246,7 @@ static const char WEB_PAGE_CONFIG_CONNECTIVITY[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -2683,7 +2683,7 @@ static const char WEB_PAGE_WIFI[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -3539,7 +3539,7 @@ static const char WEB_PAGE_AUDIO[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -4514,7 +4514,7 @@ static const char WEB_PAGE_RC_RADIO[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -5392,7 +5392,7 @@ static const char WEB_PAGE_DOME[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -6272,7 +6272,7 @@ static const char WEB_PAGE_SERIAL_STRINGS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -7479,7 +7479,7 @@ static const char WEB_PAGE_GADGETS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -8576,7 +8576,7 @@ static const char WEB_PAGE_SERVOS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -9525,7 +9525,7 @@ static const char WEB_PAGE_PINS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -10483,7 +10483,7 @@ static const char WEB_PAGE_SERIAL_PORTS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -11473,7 +11473,7 @@ static const char WEB_PAGE_CONTROLLERS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -12958,7 +12958,7 @@ static const char WEB_PAGE_DROID_CONTROL[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -14237,7 +14237,7 @@ static const char WEB_PAGE_SAFETY[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -15262,7 +15262,7 @@ static const char WEB_PAGE_POWER[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -15605,6 +15605,7 @@ footer a:hover { opacity: 1; }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
 </style>
 <style>
+/* Shared by the Power page and its per-circuit detail page. */
 main{max-width:980px;margin:0 auto}
 .pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin-top:14px}
 .pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
@@ -15663,6 +15664,44 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .stopcard .txt{font-size:.78rem;line-height:1.5;color:var(--danger)}
 .stopcard .txt b{display:block;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem}
 .offline .pw-stats,.offline .badges{opacity:.45}
+.pw-title a{color:inherit;text-decoration:none}
+.pw-title a:hover{color:var(--accent)}
+.pw-more{display:inline-block;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);text-decoration:none;margin-top:.5rem}
+.chart{display:block;width:100%;height:auto;margin:.4rem 0}
+.chart.compact{margin:.5rem 0 .2rem;border-bottom:1px solid var(--border)}
+.ch-grid{stroke:var(--border);stroke-width:1}
+.ch-zero{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.ch-ax{fill:var(--muted);font-size:10px;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.ch-band{fill:var(--accent);opacity:.18}
+.ch-avg{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round}
+.ch-volt{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3}
+.ch-peak{fill:var(--danger);stroke:var(--surface);stroke-width:1.2;cursor:help}
+.ch-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.62rem;color:var(--muted)}
+.ch-legend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:5px}
+.ch-legend i.band{height:8px;border:0;background:var(--accent);opacity:.25}
+.ch-legend i.volt{border-top:2px dashed var(--muted)}
+.ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
+.ranges{display:flex;gap:6px}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem}
+.ranges .btn.on{border-color:var(--accent);color:var(--accent)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.pk .r{color:var(--muted)}
+.pk .a{font-weight:600;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pk .w,.pk .t{color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pk .what{line-height:1.4}
+.peakline{font-size:.7rem;color:var(--muted);margin-top:.1rem}
+.peakline b{color:var(--text)}
+.lg-row{display:flex;align-items:center;gap:10px;padding:.5rem 0;border-bottom:1px solid var(--border);font-size:.76rem}
+.lg-row label{flex:0 0 9rem;color:var(--muted);font-size:.7rem}
+.lg-row select,.lg-row input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem}
+.lg-bar{flex:1;height:6px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.lg-bar div{height:100%;background:var(--accent)}
+.lg-file{display:flex;align-items:center;gap:10px;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.lg-file .n{flex:1;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.lg-file .s{color:var(--muted)}
+.lg-file a{color:var(--accent)}
+@media (max-width:520px){.pk{grid-template-columns:1.6rem 3.6rem 3rem 1fr}.pk .what{grid-column:1/-1}.pk .t{display:none}}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -15676,6 +15715,8 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div id="status">LOADING&#8230;</div>
   <div class="pw-grid" id="circuits"></div>
   <div class="links" id="links"></div>
+  <div class="pw-sec">Power log</div>
+  <div id="log"></div>
 </main>
 <script>
 /* Amidala web UI — edit-in-place widget + shared config page helpers.
@@ -16140,10 +16181,15 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
-// DroidPowerSense boards, one per droid power circuit. GET /api/power every
-// second; operations go to POST /api/power and their progress comes back in
-// each circuit's "op". The board owns its preset catalog and parameters, so
-// nothing here hard-codes them. See include/power_json.h for the JSON.
+// Shared by the Power page (power.html) and each circuit's detail page
+// (power-circuit.html). DroidPowerSense boards, one per droid power circuit:
+// GET /api/power every second; operations go to POST /api/power and their
+// progress comes back in each circuit's "op". The board owns its preset
+// catalog and parameters, so nothing here hard-codes them. See
+// include/power_json.h and include/power_recorder.h for the JSON.
+//
+// A page sets PW_RENDER (called with each /api/power reply) and calls
+// pwStart().
 
 var FLAG = {LOAD_ON:1, CUTOFF:2, HW_FAULT:4, REGEN:8, PENDING_REGEN:16,
             LOW_WARN:32, LOW_CRIT:64, UNCONFIGURED:128, SENSOR_FAULT:256};
@@ -16271,7 +16317,9 @@ function alertBox(c) {
   // The unconfigured warning stays even under a more serious alert: with no
   // preset there's no low-battery protection at all.
   if (c.online && (f & FLAG.UNCONFIGURED) && !(c.alert && c.alert.text.indexOf('no battery') >= 0))
-    h += '<div class="alert warn">No battery preset chosen: this circuit has <b>no low-battery protection</b>. Pick the battery below.</div>';
+    h += '<div class="alert warn">No battery preset chosen: this circuit has <b>no low-battery protection</b>. '
+      + (typeof PW_DETAIL !== 'undefined' ? 'Pick the battery below.' : 'Pick the battery on <a href="/power/circuit?c='+c.id+'">its page</a>.')
+      + '</div>';
   return h;
 }
 
@@ -16333,35 +16381,57 @@ function controlsSignature(c) {
   return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete]);
 }
 
-function buildCard(c) {
-  var el = document.getElementById('card'+c.id);
-  if (!el) {
-    el = document.createElement('div');
-    el.className = 'pw-card';
-    el.id = 'card'+c.id;
-    el.innerHTML = '<div class="pw-head"><span class="pw-title">Circuit '+c.id+'</span><span class="pw-link" id="link'+c.id+'"></span></div>'
-      + '<div id="live'+c.id+'"></div><div id="ctl'+c.id+'"></div>'
-      + '<div class="pw-btns"><button class="btn danger" id="cut'+c.id+'" onclick="cutoff('+c.id+')">Cut off load</button>'
-      + '<button class="btn hidden" id="cancel'+c.id+'" onclick="cancelCut('+c.id+')">Cancel</button>'
-      + '<button class="btn" id="restore'+c.id+'" onclick="restore('+c.id+')">Restore load</button></div>'
-      + '<div id="op'+c.id+'"></div>'
-      + '<div id="pwr'+c.id+'"></div>'
-      + '<div class="pw-sec">Recent events</div><div id="ev'+c.id+'"></div>'
-      + '<div id="adv-wrap'+c.id+'"></div>';
-    document.getElementById('circuits').appendChild(el);
-  }
-  var lt = linkText(c);
-  var link = document.getElementById('link'+c.id);
-  link.textContent = lt.t;
-  link.className = 'pw-link' + (lt.off ? ' off' : '');
-  el.classList.toggle('offline', c.seen && !c.online);
 
-  document.getElementById('live'+c.id).innerHTML = c.seen
-    ? alertBox(c) + badges(c) + readouts(c)
-    : '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
-  document.getElementById('ev'+c.id).innerHTML = events(c);
-  document.getElementById('op'+c.id).innerHTML = opLine(c);
+var PW_RENDER = null;
 
+// The browser's clock goes along (t=), so the power log can carry real times.
+function poll() {
+  fetch('/api/power?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.json(); })
+    .then(function(d) {
+      _data = d;
+      document.getElementById('status').classList.add('hidden');
+      document.getElementById('stop').innerHTML = stopCard(d);
+      if (PW_RENDER) PW_RENDER(d);
+    })
+    .catch(function() {
+      var s = document.getElementById('status');
+      s.textContent = 'Lost contact with Amidala.';
+      s.classList.remove('hidden');
+    });
+}
+
+function pwStart() {
+  poll();
+  setInterval(poll, 1000);
+}
+
+function stopCard(d) {
+  var ps = d.powerstop;
+  if (!ps.active) return '';
+  var why = ps.trigger === 'cutoff' ? 'a cutoff on circuit '+ps.circuit : 'critical low battery on circuit '+ps.circuit;
+  var what = [];
+  if (ps.drive_stopped) what.push('drive stopped');
+  if (ps.dome === 'parking') what.push('dome parking');
+  if (ps.dome === 'stopped') what.push('dome stopped');
+  return '<div class="stopcard"><div class="txt"><b>Motors stopped</b>Because of '+esc(why)
+    + (what.length ? ': '+esc(what.join(', ')) : '')+'. They stay off until you resume.</div>'
+    + '<button class="btn danger" onclick="resumeMotors(this)">Resume motors</button></div>';
+}
+
+// Live readouts and alerts for a circuit, or the not-found note.
+function liveHtml(c) {
+  if (!c.seen) return '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  return alertBox(c) + badges(c) + readouts(c);
+}
+
+// The cut off / restore buttons (ids cut<N>, cancel<N>, restore<N>).
+function cutButtonsHtml(id) {
+  return '<div class="pw-btns"><button class="btn danger" id="cut'+id+'" onclick="cutoff('+id+')">Cut off load</button>'
+    + '<button class="btn hidden" id="cancel'+id+'" onclick="cancelCut('+id+')">Cancel</button>'
+    + '<button class="btn" id="restore'+id+'" onclick="restore('+id+')">Restore load</button></div>';
+}
+
+function updateCutButtons(c) {
   var busy = c.op && c.op.state === 'running';
   var f = c.flags || 0;
   var cut = document.getElementById('cut'+c.id);
@@ -16371,57 +16441,108 @@ function buildCard(c) {
   cut.classList.toggle('confirm', !!confirming);
   document.getElementById('cancel'+c.id).classList.toggle('hidden', !confirming);
   document.getElementById('restore'+c.id).disabled = !c.online || busy || !(f & (FLAG.CUTOFF | FLAG.HW_FAULT));
-
-  // Rebuild the inputs only when what they show changed and the user isn't
-  // in the middle of editing one.
-  var ctl = document.getElementById('ctl'+c.id);
-  var adv = document.getElementById('adv-wrap'+c.id);
-  var editing = el.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
-  var sig = controlsSignature(c);
-  if (_built[c.id] !== sig && !editing) {
-    var open = document.getElementById('adv'+c.id);
-    var wasOpen = open && open.open;
-    ctl.innerHTML = c.online ? presetForm(c) : '';
-    adv.innerHTML = c.online ? advanced(c) : '';
-    if (wasOpen && document.getElementById('adv'+c.id)) document.getElementById('adv'+c.id).open = true;
-    _built[c.id] = sig;
-  }
-  var save = document.getElementById('save'+c.id);
-  if (save) save.disabled = busy;
-  if (!_powersSaving[c.id] && !(editing && document.getElementById('pw'+c.id) && document.getElementById('pw'+c.id).contains(document.activeElement)))
-    document.getElementById('pwr'+c.id).innerHTML = powersForm(c);
 }
 
-function render(d) {
-  _data = d;
-  document.getElementById('status').classList.add('hidden');
-  var stop = document.getElementById('stop');
-  var ps = d.powerstop;
-  if (ps.active) {
-    var why = ps.trigger === 'cutoff' ? 'a cutoff on circuit '+ps.circuit : 'critical low battery on circuit '+ps.circuit;
-    var what = [];
-    if (ps.drive_stopped) what.push('drive stopped');
-    if (ps.dome === 'parking') what.push('dome parking');
-    if (ps.dome === 'stopped') what.push('dome stopped');
-    stop.innerHTML = '<div class="stopcard"><div class="txt"><b>Motors stopped</b>Because of '+esc(why)
-      + (what.length ? ': '+esc(what.join(', ')) : '')+'. They stay off until you resume.</div>'
-      + '<button class="btn danger" onclick="resumeMotors(this)">Resume motors</button></div>';
-  } else {
-    stop.innerHTML = '';
-  }
-  d.circuits.forEach(buildCard);
-  document.getElementById('links').innerHTML = linksLine(d);
+function rerender() { if (_data && PW_RENDER) PW_RENDER(_data); }
+
+// ---- Graph -------------------------------------------------------------------
+
+function fmtAgo(ms) {
+  var s = Math.round(ms/1000);
+  if (s < 60) return s+' s ago';
+  return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)+' ago';
 }
 
-function poll() {
-  fetch('/api/power', {cache:'no-store'}).then(function(r){ return r.json(); })
-    .then(render)
-    .catch(function() {
-      var s = document.getElementById('status');
-      s.textContent = 'Lost contact with Amidala.';
-      s.classList.remove('hidden');
+// What was going on at a peak, in words.
+function peakWhat(p) {
+  var cmds = p.cmds.map(function(k){ return k.name+' ('+(k.before_ms/1000).toFixed(1)+' s before)'; });
+  var t = cmds.length ? cmds.join(', ') : 'no command in the 10 s before';
+  var m = [];
+  if (p.driving) m.push('drive stick in use');
+  if (p.dome_moving) m.push('dome moving');
+  return t + (m.length ? ' · '+m.join(', ') : ' · motors idle');
+}
+
+// An SVG graph of /api/power/history points ([age_ms, min, avg, max, vbat,
+// soc], oldest first) over the last rangeMs: the min-max band shaded behind
+// the average current, the battery voltage dashed on its own scale (unless
+// compact), and the session peaks marked. Gaps (the board offline) stay gaps.
+function chartSvg(h, rangeMs, compact) {
+  var W = 600, H = compact ? 70 : 230;
+  var L = compact ? 0 : 44, R = compact ? 0 : 46, T = compact ? 4 : 10, B = compact ? 4 : 24;
+  var pts = h.points.filter(function(p){ return p[0] <= rangeMs; });
+  var maxMa = 1000, minMa = 0;
+  pts.forEach(function(p){ maxMa = Math.max(maxMa, p[3]); minMa = Math.min(minMa, p[1]); });
+  h.peaks.forEach(function(p){ if (p.age_ms <= rangeMs) maxMa = Math.max(maxMa, p.ma); });
+  // A round top: 1, 2, 5 x 10^n amps.
+  var step = Math.pow(10, Math.floor(Math.log10(maxMa)));
+  var top = [1,2,5,10].map(function(k){ return k*step; }).find(function(v){ return v >= maxMa; });
+  var bottom = minMa < 0 ? -Math.ceil(-minMa/step)*step : 0;
+  var x = function(age){ return L + (W-L-R) * (1 - age/rangeMs); };
+  var y = function(ma){ return T + (H-T-B) * (top - ma)/(top - bottom); };
+  var vs = pts.map(function(p){ return p[4]; }).filter(function(v){ return v != null; });
+  var vMin = Math.min.apply(null, vs), vMax = Math.max.apply(null, vs);
+  if (vs.length && vMax - vMin < 1000) { var mid = (vMax+vMin)/2; vMin = mid-500; vMax = mid+500; }
+  var yv = function(mv){ return T + (H-T-B) * (vMax - mv)/(vMax - vMin); };
+
+  // Split into runs where the board kept reporting.
+  var runs = [], run = [];
+  pts.forEach(function(p, i) {
+    if (i && pts[i-1][0] - p[0] > 2.5*h.bucket_ms) { runs.push(run); run = []; }
+    run.push(p);
+  });
+  if (run.length) runs.push(run);
+
+  var g = '';
+  if (!compact) {
+    for (var k = 0; k <= 4; k++) {
+      var v = bottom + (top-bottom)*k/4, yy = y(v);
+      g += '<line class="ch-grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'"/>'
+        + '<text class="ch-ax" x="'+(L-6)+'" y="'+(yy+3)+'" text-anchor="end">'+(v/1000).toFixed(v % 1000 ? 1 : 0)+' A</text>';
+      if (vs.length) g += '<text class="ch-ax" x="'+(W-R+6)+'" y="'+(yy+3)+'">'+((vMin+(vMax-vMin)*k/4)/1000).toFixed(1)+' V</text>';
+    }
+    var mins = rangeMs/60000;
+    [mins, mins/2, 0].forEach(function(m) {
+      g += '<text class="ch-ax" x="'+x(m*60000)+'" y="'+(H-6)+'" text-anchor="'+(m === mins ? 'start' : m === 0 ? 'end' : 'middle')+'">'
+        + (m ? '−'+m+' min' : 'now')+'</text>';
     });
+    if (bottom < 0) g += '<line class="ch-zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+  }
+  runs.forEach(function(r) {
+    var band = r.map(function(p){ return x(p[0])+','+y(p[3]); })
+      .concat(r.slice().reverse().map(function(p){ return x(p[0])+','+y(p[1]); }));
+    if (r.length === 1) band = [x(r[0][0])-1+','+y(r[0][3]), x(r[0][0])+1+','+y(r[0][3]), x(r[0][0])+1+','+y(r[0][1]), x(r[0][0])-1+','+y(r[0][1])];
+    g += '<polygon class="ch-band" points="'+band.join(' ')+'"/>';
+    g += '<polyline class="ch-avg" points="'+r.map(function(p){ return x(p[0])+','+y(p[2]); }).join(' ')+'"/>';
+    if (!compact && vs.length) {
+      var vr = r.filter(function(p){ return p[4] != null; });
+      if (vr.length > 1) g += '<polyline class="ch-volt" points="'+vr.map(function(p){ return x(p[0])+','+yv(p[4]); }).join(' ')+'"/>';
+    }
+  });
+  h.peaks.forEach(function(p, i) {
+    if (p.age_ms > rangeMs) return;
+    g += '<circle class="ch-peak" cx="'+x(p.age_ms)+'" cy="'+y(p.ma)+'" r="'+(compact ? 2.5 : 4)+'">'
+      + '<title>'+esc('#'+(i+1)+': '+amps(p.ma)+' A, '+fmtAgo(p.age_ms)+' — '+peakWhat(p))+'</title></circle>';
+  });
+  if (!pts.length) g += '<text class="ch-ax" x="'+(W/2)+'" y="'+(H/2)+'" text-anchor="middle">No readings in this range yet</text>';
+  return '<svg class="chart'+(compact ? ' compact' : '')+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Current over time">'+g+'</svg>';
 }
+
+function peaksHtml(h) {
+  if (!h.peaks.length) return '<div class="empty">No draw recorded yet this session.</div>';
+  return h.peaks.map(function(p, i) {
+    return '<div class="pk"><span class="r">#'+(i+1)+'</span><span class="a">'+amps(p.ma)+' A</span>'
+      + '<span class="w">'+(p.mw/1000).toFixed(0)+' W</span><span class="t">'+fmtAgo(p.age_ms)+'</span>'
+      + '<span class="what">'+esc(peakWhat(p))+'</span></div>';
+  }).join('');
+}
+
+function fetchHistory(id, rangeS) {
+  return fetch('/api/power/history?c='+id+'&range_s='+rangeS, {cache:'no-store'})
+    .then(function(r){ return r.ok ? r.json() : null; });
+}
+
+// ---- Operations ---------------------------------------------------------------
 
 function post(params) {
   var body = Object.keys(params).map(function(k){ return k+'='+encodeURIComponent(params[k]); }).join('&');
@@ -16454,13 +16575,13 @@ function cutoff(id) {
     post({circuit:id, op:'cutoff'});
   } else {
     _confirmCut[id] = Date.now() + 5000;
-    if (_data) render(_data);
+    rerender();
   }
 }
 
 function cancelCut(id) {
   _confirmCut[id] = 0;
-  if (_data) render(_data);
+  rerender();
 }
 
 function restore(id) { post({circuit:id, op:'restore'}); }
@@ -16484,9 +16605,1608 @@ function resumeMotors(btn) {
   btn.disabled = true;
   fetch('/api/resume', {method:'POST'}).then(poll).catch(function(){ btn.disabled = false; });
 }
+</script>
+<script>
+// The overview: one card per circuit with its live readings, the last five
+// minutes of draw and the cut off / restore buttons; everything else is on
+// the circuit's own page (power-circuit.html). Below, the SD power log.
 
-poll();
-setInterval(poll, 1000);
+var SPARK_S = 300;
+var _hist = {};  // per circuit: the last /api/power/history reply
+
+function buildCard(c) {
+  var el = document.getElementById('card'+c.id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'pw-card';
+    el.id = 'card'+c.id;
+    el.innerHTML = '<div class="pw-head"><span class="pw-title"><a href="/power/circuit?c='+c.id+'">Circuit '+c.id+'</a></span>'
+      + '<span class="pw-link" id="link'+c.id+'"></span></div>'
+      + '<div id="live'+c.id+'"></div><div class="peakline" id="peak'+c.id+'"></div>'
+      + '<div id="spark'+c.id+'"></div>'
+      + cutButtonsHtml(c.id)
+      + '<div id="op'+c.id+'"></div>'
+      + '<a class="pw-more" href="/power/circuit?c='+c.id+'">Graph, peaks, battery and settings &#8250;</a>';
+    document.getElementById('circuits').appendChild(el);
+  }
+  var lt = linkText(c);
+  var link = document.getElementById('link'+c.id);
+  link.textContent = lt.t;
+  link.className = 'pw-link' + (lt.off ? ' off' : '');
+  el.classList.toggle('offline', c.seen && !c.online);
+  document.getElementById('live'+c.id).innerHTML = liveHtml(c);
+  document.getElementById('peak'+c.id).innerHTML = c.peak_ma != null
+    ? 'Session peak <b>'+amps(c.peak_ma)+' A</b>' : '';
+  document.getElementById('op'+c.id).innerHTML = opLine(c);
+  updateCutButtons(c);
+  var h = _hist[c.id];
+  document.getElementById('spark'+c.id).innerHTML = c.seen && h ? chartSvg(h, SPARK_S*1000, true) : '';
+}
+
+PW_RENDER = function(d) {
+  d.circuits.forEach(buildCard);
+  document.getElementById('links').innerHTML = linksLine(d);
+};
+
+function loadSparks() {
+  [1, 2].forEach(function(id) {
+    fetchHistory(id, SPARK_S).then(function(h){ if (h) { _hist[id] = h; rerender(); } }).catch(function(){});
+  });
+}
+
+// ---- Power log ------------------------------------------------------------------
+
+function kb(bytes) {
+  return bytes >= 1048576 ? (bytes/1048576).toFixed(1)+' MB' : Math.ceil(bytes/1024)+' KB';
+}
+
+function saveSetting(key, value) {
+  fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+                        body:'key='+key+'&value='+encodeURIComponent(value)})
+    .then(function(r){ showToast(r.ok ? 'Saved' : 'Couldn’t save', !r.ok); loadLog(); })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+function logAction(params, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  var body = Object.keys(params).map(function(k){ return k+'='+encodeURIComponent(params[k]); }).join('&');
+  fetch('/api/powerlog', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body})
+    .then(function(r){ if (!r.ok) showToast('Failed', true); loadLog(); })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+var LOG_SIZES = [1024, 2048, 4096, 8192, 16384, 32768];
+
+function choices(list, current, label) {
+  // A value set in config.txt that isn't one of the choices still shows.
+  if (list.indexOf(current) < 0) list = [current].concat(list);
+  return list.map(function(v) {
+    return '<option value="'+v+'"'+(v === current ? ' selected' : '')+'>'+label(v)+'</option>';
+  }).join('');
+}
+
+function logHtml(l) {
+  var on = l.enabled;
+  var maxKb = Math.round(l.max_bytes/1024);
+  var intervals = choices([5, 10, 15, 30, 60], l.interval_s, function(s){ return 'every '+s+' s'; });
+  var sizes = choices(LOG_SIZES, maxKb, function(k){ return kb(k*1024); });
+  var pct = Math.min(100, l.max_bytes ? 100*l.used_bytes/l.max_bytes : 0);
+  var h = '<div class="react">Records each circuit’s current to the SD card (min, average and max per row) and every session peak with what was running, '
+    + 'written once a minute. The oldest logs are deleted to stay under the size limit.</div>'
+    + '<div class="lg-row"><label for="lg-on">Log to SD card</label><select id="lg-on" onchange="saveSetting(\'powerlog\', this.value)">'
+    + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
+    + '<div class="lg-row"><label for="lg-int">Row interval</label><select id="lg-int" onchange="saveSetting(\'powerloginterval\', this.value)">'+intervals+'</select></div>'
+    + '<div class="lg-row"><label for="lg-max">Size limit</label><select id="lg-max" onchange="saveSetting(\'powerlogmaxkb\', this.value)">'+sizes+'</select></div>'
+    + '<div class="lg-row"><label>Used</label><div class="lg-bar"><div style="width:'+pct.toFixed(1)+'%"></div></div><span>'+kb(l.used_bytes)+' of '+kb(l.max_bytes)+'</span></div>';
+  if (l.capped) h += '<div class="alert warn">This session’s log has reached the size limit, so new rows are being dropped. Raise the limit or delete files.</div>';
+  if (on && !l.clock) h += '<div class="react">Rows carry the time since Amidala started until a page like this one is opened (it tells Amidala the time).</div>';
+  if (!l.files.length) {
+    h += '<div class="empty">No power logs on the SD card.</div>';
+  } else {
+    h += l.files.map(function(f) {
+      return '<div class="lg-file"><span class="n">'+esc(f.name)+(f.name === l.current ? ' · this session' : '')+'</span>'
+        + '<span class="s">'+kb(f.size)+'</span>'
+        + '<a href="/api/powerlog?file='+encodeURIComponent(f.name)+'" download>Download</a>'
+        + '<button class="btn" onclick="logAction({op:\'delete\', file:\''+esc(f.name)+'\'}, \'Delete '+esc(f.name)+'?\')">Delete</button></div>';
+    }).join('')
+      + '<div class="pw-btns"><button class="btn danger" onclick="logAction({op:\'deleteall\'}, \'Delete all power logs?\')">Delete all</button></div>';
+  }
+  return h;
+}
+
+function loadLog() {
+  fetch('/api/powerlog', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(l) {
+    // Not while a setting is being picked.
+    var a = document.activeElement;
+    if (a && a.tagName === 'SELECT' && document.getElementById('log').contains(a)) return;
+    document.getElementById('log').innerHTML = logHtml(l);
+  }).catch(function() {
+    document.getElementById('log').innerHTML = '<div class="empty">Couldn’t read the power log.</div>';
+  });
+}
+
+pwStart();
+loadSparks();
+setInterval(loadSparks, 5000);
+loadLog();
+setInterval(loadLog, 15000);
+</script>
+</body>
+</html>
+)html";
+
+static const char WEB_PAGE_POWER_CIRCUIT[] = R"html(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<script>
+(function(){
+  function show(){
+    if(document.getElementById('debugmode-badge'))return;
+    var b=document.createElement('div');
+    b.id='debugmode-badge';
+    b.style.cssText='position:fixed;bottom:14px;right:14px;z-index:9999;'
+      +'background:#8f2d3b;color:#fff;padding:.5rem .9rem;border-radius:6px;'
+      +'font:600 10px/1.3 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;'
+      +'box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none';
+    b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
+    document.body.appendChild(b);
+  }
+  function check(){
+    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
+  else check();
+})();
+</script>
+<script>
+(function(){
+  if(location.pathname.indexOf('/power')===0)return;
+  var timer=null;
+  function show(d){
+    var a=d.poweralert,b=document.getElementById('power-banner');
+    if(!a&&!d.powerstop){if(b)b.remove();return;}
+    if(!b){
+      b=document.createElement('a');
+      b.id='power-banner';
+      b.href='/power';
+      document.body.insertBefore(b,document.body.firstChild);
+    }
+    var danger=d.powerstop||(a&&a.level==='danger');
+    b.style.cssText='display:block;position:sticky;top:0;z-index:9998;margin:-24px -22px 16px;'
+      +'padding:.6rem 1rem;font:600 12px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;'
+      +'letter-spacing:.03em;text-decoration:none;color:#fff;'
+      +'background:'+(danger?'#a8323a':'#b7791f')+';box-shadow:0 2px 8px rgba(0,0,0,.25)';
+    var t=(a?a.text:'Power');
+    if(d.powerstop)t+=' — motors stopped until you resume';
+    b.textContent='⚡ '+t+'  › Power';
+  }
+  function check(){
+    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        if(!d||!d.power_seen)return;
+        show(d);
+        if(!timer)timer=setInterval(check,3000);
+      }).catch(function(){});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
+  else check();
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Power Circuit — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Amidala web UI — shared styles.
+   Embed script inlines this into every page's <style> block.
+   In dev mode (scripts/web_dev.py) it's served as a real file from /assets/common.css. */
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+
+:root {
+  --accent:      #8f2d3b;
+  --bg:          #e9edf1;
+  --surface:     #ffffff;
+  --surface2:    #f4f7f9;
+  --border:      #dce3e9;
+  --text:        #2b333b;
+  --muted:       #707b85;
+  --danger:      #a8323a;
+  --danger-soft: rgba(168,50,58,.08);
+  --tex:         rgba(43,51,59,.07);
+  --glow:        rgba(143,45,59,.10);
+  /* legacy aliases — pages referencing --gold / --dim / --fg still work */
+  --gold: var(--accent);
+  --dim:  var(--muted);
+  --fg:   var(--text);
+}
+
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(120% 62% at 50% -12%, var(--glow), transparent 58%),
+    radial-gradient(var(--tex) .9px, transparent 1.2px),
+    radial-gradient(var(--tex) .9px, transparent 1.2px);
+  background-size: auto, 14px 14px, 23px 23px;
+  background-position: center top, 0 0, 7px 11px;
+  color: var(--text);
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  min-height: 100vh;
+  padding: 24px 22px 80px;
+}
+
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; font-family: inherit; }
+.hidden { display: none !important; }
+[hidden] { display: none !important; }
+
+/* ---- page shell ---- */
+
+.page-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 4px 0 18px; border-bottom: 1px solid var(--border);
+  max-width: 820px; margin: 0 auto;
+}
+
+.back {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .18em; color: var(--muted); transition: color .15s;
+  flex-shrink: 0; white-space: nowrap;
+}
+.back:hover { color: var(--accent); }
+
+.page-title {
+  display: flex; align-items: center; gap: 13px;
+}
+.page-title .dot {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+  display: inline-block; flex-shrink: 0;
+}
+.page-title .label {
+  font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+main {
+  max-width: 820px; margin: 0 auto; padding-top: 28px;
+}
+
+#status {
+  text-align: center; padding: 2rem; color: var(--muted);
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .2em;
+}
+
+/* ---- section labels ---- */
+
+.section-label {
+  margin: 26px 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
+}
+
+/* ---- settings rows ---- */
+
+.row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--border);
+}
+.row-label {
+  font: 400 15px/1.3 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: var(--text); flex: 1;
+}
+.rv {
+  font: 500 14px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--accent);
+}
+.ri { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Helper text for a setting (SCHEMA `note:`), shown under the row while it's
+   being edited. It's its own full-width line rather than part of .ri: inline
+   next to the input, a long note made .ri (flex-shrink:0) as wide as the
+   text and squeezed the label down to a sliver. */
+.row.has-note { flex-wrap: wrap; row-gap: 6px; }
+.edit-note {
+  flex: 0 0 100%; font-size: .72rem; line-height: 1.4; color: var(--muted);
+  text-align: right;
+}
+.ri input, .ri select {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: .3rem .5rem; border-radius: 4px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .82rem;
+  min-width: 80px;
+}
+.ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
+
+/* edit / save / cancel */
+.be {
+  background: none; border: none; padding: 4px; color: var(--muted);
+  cursor: pointer; display: flex; align-items: center;
+  opacity: .7; transition: opacity .15s, color .15s; flex-shrink: 0;
+}
+.be:hover { opacity: 1; color: var(--accent); }
+.bs {
+  background: var(--accent); border: none; border-radius: 4px;
+  padding: 5px 12px; font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .1em; color: #fff; cursor: pointer;
+  flex-shrink: 0; transition: opacity .15s;
+}
+.bs:hover { opacity: .85; }
+.bc {
+  background: none; border: 1px solid var(--border); border-radius: 4px;
+  padding: 4px 10px; font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; flex-shrink: 0; transition: border-color .15s;
+}
+.bc:hover { border-color: var(--muted); }
+
+/* action-type row button */
+.be-action {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 16px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .1em; color: var(--text); cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.be-action:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---- tabs (used on controllers + droid-control) ---- */
+
+.tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+  max-width: 820px; margin: 0 auto;
+}
+.tab {
+  flex: 1; background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted); font-family: inherit; font-size: .72rem;
+  letter-spacing: .1em; text-transform: uppercase; padding: .85rem 1rem; cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ---- toast ---- */
+
+.toast {
+  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: .55rem 1.4rem;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .08em;
+  pointer-events: none; white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(30,45,55,.12);
+  animation: _tfi .15s ease, _tfo .3s 1.9s ease forwards; z-index: 9999;
+}
+.toast-err { border-color: var(--danger); color: var(--danger); }
+@keyframes _tfi {
+  from { opacity:0; transform:translateX(-50%) translateY(6px) }
+  to   { opacity:1; transform:translateX(-50%) translateY(0) }
+}
+@keyframes _tfo { from{opacity:1} to{opacity:0} }
+
+/* ---- E-Stop (injected into page-header by edit.js) ---- */
+
+#estop {
+  display: inline-flex; align-items: center; gap: 9px;
+  background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 6px;
+  padding: 8px 14px; font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .2em; color: var(--danger); cursor: pointer;
+  transition: background .15s, color .15s; flex-shrink: 0;
+}
+#estop:hover { background: var(--danger); color: #fff; }
+#estop .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+/* ---- shared page utilities ---- */
+
+.info-banner {
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
+  line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
+}
+
+.restart-banner {
+  max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
+  background: var(--glow); color: var(--text); padding: .7rem 1rem;
+  font-size: .78rem; line-height: 1.5; border-radius: 4px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+}
+.restart-banner button {
+  background: var(--accent); color: #fff; border: none; border-radius: 4px;
+  padding: .4rem .8rem; font-size: .72rem; font-weight: 600;
+  letter-spacing: .04em; white-space: nowrap; flex-shrink: 0;
+  transition: opacity .15s;
+}
+.restart-banner button:hover { opacity: .85; }
+.restart-banner button:disabled { opacity: .5; cursor: default; }
+
+/* sub-section heading used in droid-control + controllers */
+.sec-hdr {
+  font-size: .58rem; letter-spacing: .22em; text-transform: uppercase;
+  color: var(--muted); padding: .55rem 0 .35rem;
+  border-bottom: 1px solid var(--border); margin: .6rem 0 0;
+}
+.sub-hdr {
+  font-size: .65rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--accent); padding: .4rem 0 .25rem;
+  border-bottom: 1px solid var(--border); margin: .6rem 0 0;
+}
+
+/* touch-control buttons */
+.dc-btn, .angle-btn, .grid-btn {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: .85rem .5rem; border-radius: 4px;
+  cursor: pointer; font-size: .88rem; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .12s, border-color .12s;
+}
+.dc-btn:hover, .dc-btn:active,
+.angle-btn:hover, .angle-btn:active,
+.grid-btn:hover, .grid-btn:active { background: var(--surface2); border-color: var(--accent); }
+.grid-btn { line-height: 1.3; min-height: 3.5rem; }
+.grid-btn.full { grid-column: 1/-1; }
+
+/* ---- footer (injected by edit.js on sub-pages) ---- */
+
+footer {
+  max-width: 820px; margin: 48px auto 0; padding-bottom: 32px;
+  text-align: center;
+  font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .24em; color: var(--muted); opacity: .7;
+}
+footer a {
+  color: inherit; text-decoration: none;
+  border-bottom: 1px solid currentColor; padding-bottom: 1px;
+  transition: opacity .15s;
+}
+footer a:hover { opacity: 1; }
+
+/* ---- dark mode (colors from design system renderVals()) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent:      #cf6470;
+    --bg:          #0f1216;
+    --surface:     #161b21;
+    --surface2:    #1c232a;
+    --border:      #283139;
+    --text:        #e7ecf0;
+    --muted:       #828e98;
+    --danger:      #d05b63;
+    --danger-soft: rgba(208,91,99,.14);
+    --tex:         rgba(231,236,240,.06);
+    --glow:        rgba(207,100,112,.17);
+  }
+}
+:root[data-theme="dark"] {
+  --accent:      #cf6470;
+  --bg:          #0f1216;
+  --surface:     #161b21;
+  --surface2:    #1c232a;
+  --border:      #283139;
+  --text:        #e7ecf0;
+  --muted:       #828e98;
+  --danger:      #d05b63;
+  --danger-soft: rgba(208,91,99,.14);
+  --tex:         rgba(231,236,240,.06);
+  --glow:        rgba(207,100,112,.17);
+}
+
+/* ---- right header group (theme toggle + e-stop, injected by edit.js) ---- */
+.hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* ---- theme toggle button ---- */
+#theme-toggle {
+  background: none; border: 1px solid var(--border); border-radius: 4px;
+  padding: 5px 9px; color: var(--muted); cursor: pointer; flex-shrink: 0;
+  font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
+}
+#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+<style>
+/* Shared by the Power page and its per-circuit detail page. */
+main{max-width:980px;margin:0 auto}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin-top:14px}
+.pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
+.pw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
+.pw-title{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
+.pw-link{font-size:.68rem;letter-spacing:.06em;color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pw-link.off{color:var(--danger)}
+.pw-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:.8rem 0 .4rem}
+.pw-stat{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:.5rem .55rem}
+.pw-stat .l{font-size:.55rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.pw-stat .v{font-size:1.05rem;font-weight:600;margin-top:.15rem;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pw-stat .s{font-size:.6rem;color:var(--muted);margin-top:.1rem}
+.pw-detail{font-size:.7rem;color:var(--muted);line-height:1.6;margin:.2rem 0 .4rem}
+.pw-detail b{color:var(--text);font-weight:600}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin:.35rem 0}
+.badge{font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:.2rem .45rem;border-radius:3px;border:1px solid var(--border);color:var(--muted)}
+.badge.warn{border-color:#b7791f;color:#b7791f;background:rgba(183,121,31,.08)}
+.badge.danger{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+.badge.ok{border-color:#2f7d4f;color:#2f7d4f;background:rgba(47,125,79,.08)}
+.alert{border-radius:4px;padding:.55rem .75rem;font-size:.74rem;line-height:1.5;margin:.5rem 0}
+.alert.warn{border:1px solid #b7791f;background:rgba(183,121,31,.10)}
+.alert.danger{border:1px solid var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:600}
+.pw-sec{font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem;border-bottom:1px solid var(--border)}
+.pw-row{display:flex;align-items:center;gap:8px;padding:.45rem 0;border-bottom:1px solid var(--border);font-size:.76rem}
+.pw-row label{flex:0 0 7.5rem;color:var(--muted);font-size:.7rem}
+.pw-row select,.pw-row input[type=number]{flex:1;min-width:0;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem}
+.pw-btns{display:flex;gap:8px;flex-wrap:wrap;padding:.6rem 0 .2rem}
+.btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
+.btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover:not(:disabled){opacity:.88;color:#fff}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn.danger.confirm{background:var(--danger);color:#fff}
+.op{font-size:.66rem;color:var(--muted);min-height:1em;padding-top:.2rem}
+.op.failed{color:var(--danger)}
+.op.done{color:#2f7d4f}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;padding:.45rem 0;font-size:.74rem}
+.chk label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.react{font-size:.68rem;color:var(--muted);line-height:1.5;padding:.1rem 0 .3rem}
+.react.warn{color:#b7791f}
+.ev{font-size:.7rem;display:flex;gap:10px;padding:.28rem 0;border-bottom:1px solid var(--border)}
+.ev .t{flex:0 0 4.2rem;color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.ev .n{flex:1}
+.ev.danger .n{color:var(--danger);font-weight:600}
+.ev.warn .n{color:#b7791f}
+.empty{font-size:.72rem;color:var(--muted);padding:.5rem 0}
+.links{font-size:.68rem;color:var(--muted);line-height:1.6;padding:1rem 0 .2rem}
+.links a{color:var(--accent)}
+details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem}
+.prm{display:grid;grid-template-columns:1fr 6rem auto;gap:6px 8px;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.prm .nm{font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.prm .rng{grid-column:1/-1;font-size:.62rem;color:var(--muted);margin-top:-.2rem}
+.prm input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;border-radius:4px;font-size:.72rem}
+.stopcard{border:1px solid var(--danger);background:var(--danger-soft);border-radius:6px;padding:.8rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.stopcard .txt{font-size:.78rem;line-height:1.5;color:var(--danger)}
+.stopcard .txt b{display:block;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem}
+.offline .pw-stats,.offline .badges{opacity:.45}
+.pw-title a{color:inherit;text-decoration:none}
+.pw-title a:hover{color:var(--accent)}
+.pw-more{display:inline-block;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);text-decoration:none;margin-top:.5rem}
+.chart{display:block;width:100%;height:auto;margin:.4rem 0}
+.chart.compact{margin:.5rem 0 .2rem;border-bottom:1px solid var(--border)}
+.ch-grid{stroke:var(--border);stroke-width:1}
+.ch-zero{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.ch-ax{fill:var(--muted);font-size:10px;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.ch-band{fill:var(--accent);opacity:.18}
+.ch-avg{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round}
+.ch-volt{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3}
+.ch-peak{fill:var(--danger);stroke:var(--surface);stroke-width:1.2;cursor:help}
+.ch-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.62rem;color:var(--muted)}
+.ch-legend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:5px}
+.ch-legend i.band{height:8px;border:0;background:var(--accent);opacity:.25}
+.ch-legend i.volt{border-top:2px dashed var(--muted)}
+.ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
+.ranges{display:flex;gap:6px}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem}
+.ranges .btn.on{border-color:var(--accent);color:var(--accent)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.pk .r{color:var(--muted)}
+.pk .a{font-weight:600;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pk .w,.pk .t{color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pk .what{line-height:1.4}
+.peakline{font-size:.7rem;color:var(--muted);margin-top:.1rem}
+.peakline b{color:var(--text)}
+.lg-row{display:flex;align-items:center;gap:10px;padding:.5rem 0;border-bottom:1px solid var(--border);font-size:.76rem}
+.lg-row label{flex:0 0 9rem;color:var(--muted);font-size:.7rem}
+.lg-row select,.lg-row input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem}
+.lg-bar{flex:1;height:6px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.lg-bar div{height:100%;background:var(--accent)}
+.lg-file{display:flex;align-items:center;gap:10px;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.lg-file .n{flex:1;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.lg-file .s{color:var(--muted)}
+.lg-file a{color:var(--accent)}
+@media (max-width:520px){.pk{grid-template-columns:1.6rem 3.6rem 3rem 1fr}.pk .what{grid-column:1/-1}.pk .t{display:none}}
+</style>
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/power">&#9664; POWER</a>
+  <div class="page-title"><span class="dot"></span><span class="label" id="title">Circuit</span><span class="dot"></span></div>
+</div>
+<main>
+  <div id="stop"></div>
+  <div id="status">LOADING&#8230;</div>
+  <div class="pw-card" id="card">
+    <div class="pw-head"><span class="pw-title" id="head"></span><span class="pw-link" id="link"></span></div>
+    <div id="live"></div>
+    <div id="cut"></div>
+    <div id="op"></div>
+
+    <div class="pw-sec sec-head"><span>Current over time</span>
+      <span class="ranges" id="ranges"></span></div>
+    <div id="chart"></div>
+    <div class="ch-legend"><span><i></i>Average current</span><span><i class="band"></i>Min to max</span>
+      <span><i class="volt"></i>Battery voltage</span><span><i class="peak"></i>Session peak (hover for what was running)</span></div>
+
+    <div class="pw-sec sec-head"><span>Session peaks</span>
+      <button class="btn" onclick="resetPeaks()">Reset peaks</button></div>
+    <div class="react">The highest draws since Amidala started, with the commands sent in the 10 s before each and what the motors were doing.
+      Amidala only knows when it sent a command, not when the sequence ends.</div>
+    <div id="peaks"></div>
+
+    <div id="ctl"></div>
+    <div id="pwr"></div>
+    <div class="pw-sec">Recent events</div>
+    <div id="ev"></div>
+    <div id="adv-wrap"></div>
+  </div>
+</main>
+<script>
+/* Amidala web UI — edit-in-place widget + shared config page helpers.
+   Embed script inlines this into every config sub-page.
+   In dev mode (scripts/web_dev.py) it's served as /assets/edit.js. */
+
+// ----------------------------------------------------------------- theme ----
+
+function _toggleTheme() {
+  var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('amidala-theme', t);
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
+}
+
+// ------------------------------------------------------------------ toast ---
+
+function showToast(msg, isErr) {
+  var t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' toast-err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+}
+
+// ------------------------------------------------------- board pin labels ----
+
+// What's printed on the board next to each reassignable header. The firmware
+// sends these with /api/config (pinLabels, in assignablePins order), since
+// they differ between boards (V1: "Analog A1", "Digital D1", ...; V2:
+// "Servo 1", "GP 1", "Hall", ...). The pins themselves are the firmware's
+// internal pin ids, which mean nothing to someone holding the board -- so
+// never show those to the user; always go through pinLabel(), after
+// setPinLabels() has loaded the config.
+var _pinLabels = {};
+
+function setPinLabels(cfg) {
+  _pinLabels = {};
+  var pins = (cfg && cfg.assignablePins) || [];
+  var labels = (cfg && cfg.pinLabels) || [];
+  pins.forEach(function(pin, i) { if (labels[i]) _pinLabels[pin] = labels[i]; });
+}
+
+function pinLabel(pin) {
+  return _pinLabels[pin] || 'Unlabeled pin';
+}
+
+// -------------------------------------------------------- edit-in-place -----
+
+function startEdit(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input,select');
+  inp.dataset.orig = inp.value;
+  row.querySelector('.rv').hidden = true;
+  row.querySelector('.ri').hidden = false;
+  var note = row.querySelector('.edit-note');
+  if (note) note.hidden = false;
+  btn.hidden = true;
+  row.querySelector('.bs').hidden = false;
+  row.querySelector('.bc').hidden = false;
+}
+
+// Hides the edit controls and shows the read-only display again. Does NOT
+// touch the input's value -- callers decide separately whether to revert it
+// (doCancel) or leave it as-is (doSave, after a successful save).
+function _closeEditUI(row) {
+  row.querySelector('.rv').hidden = false;
+  row.querySelector('.ri').hidden = true;
+  var note = row.querySelector('.edit-note');
+  if (note) note.hidden = true;
+  row.querySelector('.be').hidden = false;
+  row.querySelector('.bs').hidden = true;
+  row.querySelector('.bc').hidden = true;
+}
+
+function doCancel(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input,select');
+  if (inp && inp.dataset.orig !== undefined) inp.value = inp.dataset.orig;
+  _closeEditUI(row);
+}
+
+async function doSave(btn) {
+  var row = btn.closest('.row');
+  var key = row.dataset.key;
+  var rt  = row.dataset.type;
+  var inp = row.querySelector('input,select');
+  var val = inp.value;
+  var prev = btn.textContent;
+  btn.textContent = '…';
+  btn.disabled = true;
+  if (rt === 'ascii-char') {
+    val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
+  }
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      var dv = row.querySelector('.rv');
+      if (rt === 'bool' || rt === 'select') {
+        var sel = row.querySelector('select');
+        dv.textContent = sel.options[sel.selectedIndex].text;
+      } else if (rt === 'ascii-char') {
+        dv.textContent = _asciiDisp(val);
+      } else if (rt === 'password') {
+        dv.textContent = '••••••••';
+      } else {
+        var fmtFn = row.dataset.fmt;
+        dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
+      }
+      // Keep the tracked config snapshot in sync and re-evaluate any other
+      // rows whose when: predicate depends on this key, so toggling e.g. a
+      // bool field immediately shows/hides its dependent fields without a
+      // full page reload.
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      // Optional page-defined hook for keys whose "needs restart" status is
+      // stateful rather than a fixed schema property (e.g. WCB identity
+      // fields only need a restart if the mesh client is already running --
+      // see connectivity.html's refreshWCBStatus()). A plain restart:true
+      // flag can't express that, so the page re-checks its own server-side
+      // status endpoint here instead of waiting for the next full page load.
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      // The saved value must stick: update dataset.orig to it (so a future
+      // Cancel reverts to this, not the pre-edit value) and close the edit
+      // UI directly -- NOT via doCancel(), which would revert inp.value
+      // back to the old dataset.orig and silently desync the control from
+      // what was actually just saved.
+      inp.dataset.orig = val;
+      _closeEditUI(row);
+      showToast('Saved');
+    } else {
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    showToast('Network error', true);
+  }
+  btn.textContent = prev;
+  btn.disabled = false;
+}
+
+// ------------------------------------------------ schema-driven row builder --
+
+// Display helper for ascii-char type: number → printable char or named label.
+function _asciiDisp(val) {
+  var n = parseInt(val, 10);
+  if (isNaN(n)) return String(val);
+  var names = {0:'NUL', 9:'TAB', 10:'LF', 13:'CR', 27:'ESC', 32:'SP'};
+  if (names[n] !== undefined) return names[n];
+  if (n > 32 && n < 127) return String.fromCharCode(n);
+  return String(n);
+}
+
+// s.options may be a static array (most schema rows) or a function(d) that
+// computes the option list against the live _configData snapshot -- same
+// pattern as s.when(d). Used by pin-picker rows (see pins.html) so their
+// choices reflect the server-supplied assignable pool and exclude whatever
+// pin every other role currently holds, without duplicating that logic here.
+function _resolveOptions(s) {
+  if (typeof s.options === 'function') return s.options(_configData) || [];
+  return s.options || [];
+}
+
+function dispValue(s, val) {
+  if (s.type === 'bool') return val === 'y' ? 'On' : 'Off';
+  if (s.type === 'select') {
+    var found = _resolveOptions(s).find(function(op) { return op.v === String(val); });
+    return found ? found.l : val;
+  }
+  if (s.type === 'password') return '••••••••';
+  if (s.type === 'ascii-char') return _asciiDisp(val);
+  if (s.fmtFn && window[s.fmtFn]) return window[s.fmtFn](val);
+  return String(val);
+}
+
+function buildInput(s, val) {
+  if (s.type === 'bool') {
+    return '<select>'
+      + '<option value="y"' + (val === 'y' ? ' selected' : '') + '>On</option>'
+      + '<option value="n"' + (val === 'n' ? ' selected' : '') + '>Off</option>'
+      + '</select>';
+  }
+  if (s.type === 'select') {
+    var opts = _resolveOptions(s).map(function(op) {
+      return '<option value="' + op.v + '"' + (String(val) === op.v ? ' selected' : '') + '>' + op.l + '</option>';
+    }).join('');
+    return '<select>' + opts + '</select>';
+  }
+  if (s.type === 'ascii-char') {
+    var n = parseInt(val, 10);
+    var ch = (!isNaN(n) && n > 32 && n < 127) ? String.fromCharCode(n) : '';
+    return '<input type="text" maxlength="1" value="' + ch + '" style="width:3rem;text-align:center">';
+  }
+  if (s.type === 'number') {
+    return '<input type="number" value="' + val + '" min="' + (s.min || 0) + '" max="' + (s.max || 9999) + '">';
+  }
+  if (s.type === 'password') {
+    return '<input type="password" value="' + val + '" maxlength="' + (s.maxlength || 64) + '">';
+  }
+  return '<input type="text" value="' + val + '"' + (s.maxlength ? ' maxlength="' + s.maxlength + '"' : '') + '>';
+}
+
+async function doAction(btn) {
+  var cmd      = btn.dataset.cmd;
+  var endpoint = btn.dataset.endpoint || '/api/monitor';
+  var prev = btn.textContent;
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    var r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'cmd=' + encodeURIComponent(cmd)
+    });
+    showToast(r.ok ? 'Sent' : 'Failed', !r.ok);
+  } catch(e) {
+    showToast('Network error', true);
+  }
+  btn.textContent = prev;
+  btn.disabled = false;
+}
+
+var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
+
+function buildRow(s, val, hidden) {
+  var hiddenAttr = hidden ? ' hidden' : '';
+  if (s.type === 'action') {
+    return '<div class="row"' + hiddenAttr + '>'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
+      + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  var disp = dispValue(s, val);
+  var note = s.note ? '<div class="edit-note" hidden>' + s.note + '</div>' : '';
+  if (s.readOnly) {
+    return '<div class="row"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="' + (s.type || 'text') + '" data-fmt="' + (s.fmtFn || '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rv">' + disp + '</div>'
+      + '</div>';
+  }
+  return '<div class="row' + (s.note ? ' has-note' : '') + '"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="' + (s.type || 'text') + '" data-fmt="' + (s.fmtFn || '') + '" data-restart="' + (s.restart ? '1' : '') + '">'
+    + '<div class="row-label">' + s.label + '</div>'
+    + '<div class="rv">' + disp + '</div>'
+    + '<div class="ri" hidden><div style="display:flex;align-items:center">' + buildInput(s, val) + '</div></div>'
+    + '<button class="be" onclick="startEdit(this)" title="Edit">' + _pencil + '</button>'
+    + '<button class="bs" hidden onclick="doSave(this)">SAVE</button>'
+    + '<button class="bc" hidden onclick="doCancel(this)">&#10005;</button>'
+    + note
+    + '</div>';
+}
+
+// --------------------------------------------------- emergency stop button ---
+
+(function() {
+  var hdr = document.querySelector('.page-header');
+
+  // right-side group keeps the header at 3 flex children: [BACK] [TITLE] [GROUP]
+  var rg = document.createElement('div');
+  rg.className = 'hdr-right';
+
+  // theme toggle
+  var tt = document.createElement('button');
+  tt.id = 'theme-toggle';
+  tt.title = 'Toggle dark / light mode';
+  tt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
+  tt.onclick = _toggleTheme;
+  rg.appendChild(tt);
+
+  // e-stop
+  var b = document.createElement('button');
+  b.id = 'estop';
+  b.title = 'Emergency Stop — halts all motors';
+  b.innerHTML = '<span class="dot"></span>E-STOP';
+  b.onclick = function() {
+    fetch('/api/estop', { method: 'POST' })
+      .then(function(r) { showToast(r.ok ? 'Emergency stop sent' : 'Stop failed', !r.ok); })
+      .catch(function() { showToast('Stop failed', true); });
+  };
+  rg.appendChild(b);
+
+  if (hdr) hdr.appendChild(rg);
+  else document.body.appendChild(rg);
+})();
+
+// ------------------------------------------------------ restart banner -------
+
+// Sticky, browser-scoped "a setting needs a reboot to apply" flag -- same
+// mechanism already used for the theme preference (localStorage, not a
+// server round-trip). Set by doSave() whenever a saved row has
+// data-restart="1" (schema rows opt in via `restart:true`), and by any page
+// with its own stateful reboot-required logic (e.g. connectivity.html's WCB
+// panel). Cleared only once a real restart is confirmed (see _pollForRestart).
+function _flagRestartRequired() {
+  localStorage.setItem('amidala-restart-required', '1');
+  _showRestartBanner();
+}
+
+function _showRestartBanner() {
+  if (document.getElementById('restart-banner')) return;
+  var main = document.querySelector('main');
+  var b = document.createElement('div');
+  b.id = 'restart-banner';
+  b.className = 'restart-banner';
+  b.innerHTML = '<span>A restart is required for setting changes to apply.</span>'
+    + '<button onclick="_doRestart(this)">Restart Now</button>';
+  // Inserted as <main>'s previous sibling, not inside it -- buildPage()
+  // fully replaces main's innerHTML once its fetch resolves, which would
+  // otherwise wipe out a banner injected before that completes.
+  if (main) document.body.insertBefore(b, main);
+  else document.body.appendChild(b);
+}
+
+// Shared by the auto-shown restart-required banner AND any standalone
+// "Restart" button elsewhere in the UI (e.g. the Droid Status page) -- btn
+// is required, the banner/span are optional and only used when present.
+function _doRestart(btn) {
+  if (!confirm('Restart the droid now?')) return;
+  var banner = document.getElementById('restart-banner');
+  var span = banner ? banner.querySelector('span') : null;
+  btn.disabled = true;
+  btn.textContent = 'Restarting…';
+  if (span) span.textContent = 'Restarting…';
+  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  // Fixed grace delay before polling starts -- mirrors update.html's OTA
+  // restart flow, giving the device a moment to actually begin rebooting
+  // before we start treating a fetch rejection as "still down" evidence.
+  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+}
+
+function _pollForRestart(btn, span) {
+  var attempts = 0;
+  var timer = setInterval(function() {
+    attempts++;
+    if (attempts > 30) {
+      clearInterval(timer);
+      var msg = 'Still restarting — check the board, or reload manually.';
+      if (span) span.textContent = msg;
+      else if (btn) btn.textContent = 'Still restarting…';
+      return;
+    }
+    fetch('/api/info', { cache: 'no-store' })
+      .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function() {
+        clearInterval(timer);
+        localStorage.removeItem('amidala-restart-required');
+        location.reload();
+      })
+      .catch(function() { /* still restarting -- wait for the next tick */ });
+  }, 2000);
+}
+
+(function() {
+  // update.html already has its own, more detailed restart-polling flow --
+  // a second generic banner there mid-flash would be confusing.
+  if (location.pathname.indexOf('update') !== -1) return;
+  if (localStorage.getItem('amidala-restart-required') === '1') _showRestartBanner();
+})();
+
+// --------------------------------------------------------------- footer -------
+
+(function() {
+  if (location.pathname.indexOf('monitor') !== -1) return;
+  var f = document.createElement('footer');
+  f.innerHTML = '<a href="https://github.com/PunderWorks/Amidala/wiki" target="_blank" rel="noopener">DOCUMENTATION</a>';
+  document.body.appendChild(f);
+})();
+
+// ------------------------------------------------- hash-based tab nav --------
+
+function initHashTabs(defaultTab, onSwitch) {
+  function activate(raw) {
+    var requested = ((raw || '').replace(/^#/, ''));
+    var tabs = document.querySelectorAll('.tab');
+    var matched = false;
+    tabs.forEach(function(el) { if (el.dataset.tab === requested) matched = true; });
+    var t = matched ? requested : defaultTab;
+    tabs.forEach(function(el) { el.classList.toggle('active', el.dataset.tab === t); });
+    if (onSwitch) onSwitch(t);
+  }
+  window.addEventListener('hashchange', function() { activate(location.hash); });
+  activate(location.hash);
+}
+
+function showHashTab(t) {
+  location.hash = '#' + t;
+}
+
+// Tracks the current page's schema + last-known config snapshot so a saved
+// edit can re-evaluate other rows' when: predicates without a full reload.
+var _schema = null;
+var _configData = null;
+
+function buildPage(SCHEMA, endpoint, callback) {
+  fetch(endpoint)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      _schema = SCHEMA;
+      _configData = d;
+      var html = '';
+      var sectionSkip = false;
+      SCHEMA.forEach(function(s) {
+        if (s.section) {
+          // Section-level when: (e.g. hardware-type gating) is still
+          // evaluated once at load -- unlike row-level when:, nothing in
+          // this codebase edits the gating key inline from the same page,
+          // so there's no live case to react to yet.
+          sectionSkip = s.when ? !s.when(d) : false;
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          return;
+        }
+        if (sectionSkip) return;
+        // Row-level when: rows are still rendered (just hidden), so they
+        // can be shown live via _applyWhenVisibility() after a save.
+        var rowHidden = !!(s.when && !s.when(d));
+        if (s.type === 'action') { html += buildRow(s, '', rowHidden); return; }
+        var val = (d[s.key] !== undefined) ? String(d[s.key]) : '?';
+        html += buildRow(s, val, rowHidden);
+      });
+      document.querySelector('main').innerHTML = html;
+      if (callback) callback(d);
+    })
+    .catch(function() {
+      var el = document.getElementById('status');
+      if (el) el.textContent = 'Failed to load settings.';
+    });
+}
+
+// Re-hides/shows every row-level when:-gated row against the current
+// _configData snapshot. Called after doSave() so toggling a gating field
+// (e.g. a bool) immediately shows/hides its dependent rows in place.
+function _applyWhenVisibility() {
+  if (!_schema || !_configData) return;
+  _schema.forEach(function(s) {
+    if (s.section || !s.when) return;
+    var row = document.querySelector('[data-key="' + s.key + '"]');
+    if (row) row.hidden = !s.when(_configData);
+  });
+}
+
+// Rebuilds the <select> for every row whose schema uses a function-based
+// options (see _resolveOptions / pins.html) against the live _configData
+// snapshot. Each row's <select> is only ever built once at page load
+// (buildRow()), so without this, saving e.g. dout1pin=40 wouldn't stop
+// servo1pin's dropdown from still offering 40 until a full page reload.
+function _refreshDynamicOptions() {
+  if (!_schema || !_configData) return;
+  _schema.forEach(function(s) {
+    if (s.section || typeof s.options !== 'function') return;
+    var row = document.querySelector('[data-key="' + s.key + '"]');
+    var sel = row && row.querySelector('select');
+    if (!sel) return;
+    var val = (_configData[s.key] !== undefined) ? String(_configData[s.key]) : sel.value;
+    sel.outerHTML = buildInput(s, val);
+  });
+}
+</script>
+<script>
+// Shared by the Power page (power.html) and each circuit's detail page
+// (power-circuit.html). DroidPowerSense boards, one per droid power circuit:
+// GET /api/power every second; operations go to POST /api/power and their
+// progress comes back in each circuit's "op". The board owns its preset
+// catalog and parameters, so nothing here hard-codes them. See
+// include/power_json.h and include/power_recorder.h for the JSON.
+//
+// A page sets PW_RENDER (called with each /api/power reply) and calls
+// pwStart().
+
+var FLAG = {LOAD_ON:1, CUTOFF:2, HW_FAULT:4, REGEN:8, PENDING_REGEN:16,
+            LOW_WARN:32, LOW_CRIT:64, UNCONFIGURED:128, SENSOR_FAULT:256};
+var POWERS = [
+  {bit:1, label:'Amidala itself'},
+  {bit:2, label:'Foot motors'},
+  {bit:4, label:'Dome motor'},
+  {bit:8, label:'Other electronics'}
+];
+// Shown on the preset form, not in Advanced.
+var PRESET_PARAMS = {BATT_PRESET:1, BATT_CAPACITY_MAH:1};
+
+var EVENTS = {
+  BOOT:               {t:'Board started', lvl:'', a:function(v){return 'reset reason '+v;}},
+  OVERCURRENT_CUTOFF: {t:'Overcurrent cutoff', lvl:'danger', a:function(v){return 'peak '+v+' A';}},
+  LOW_BATT_WARNING:   {t:'Battery low', lvl:'warn', a:function(v){return v+'%';}},
+  LOW_BATT_CRITICAL:  {t:'Battery critical', lvl:'danger', a:function(v){return 'cutoff in '+v+' s';}},
+  LOW_BATT_RECOVERED: {t:'Battery recovered', lvl:'', a:function(v){return v+'%';}},
+  LOW_BATT_CUTOFF:    {t:'Low-battery cutoff', lvl:'danger', a:function(v){return v+'%';}},
+  COMMAND_CUTOFF:     {t:'Cut off by command', lvl:'warn'},
+  CUTOFF_HELD_REGEN:  {t:'Cutoff waiting for regen', lvl:'warn', a:function(v){return reasonName(v);}},
+  HW_FAULT:           {t:'LM5060 fault', lvl:'danger'},
+  RESTORED:           {t:'Load restored', lvl:'', a:function(v){return 'was '+reasonName(v);}},
+  PRESET_CHANGED:     {t:'Battery preset changed', lvl:'', a:function(v){return 'preset '+v;}}
+};
+
+function reasonName(code) {
+  return ['none','overcurrent','low battery','command','LM5060 fault'][code] || ('reason '+code);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function volts(mv) { return mv == null ? '—' : (mv/1000).toFixed(2); }
+function amps(ma) { return ma == null ? '—' : (ma/1000).toFixed(1); }
+function ago(ms) {
+  var s = Math.round(ms/1000);
+  if (s < 60) return s+' s';
+  if (s < 3600) return Math.floor(s/60)+' min';
+  return Math.floor(s/3600)+' h';
+}
+
+// What a low battery or cutoff on a circuit does, from its powers mask (the
+// same rule as include/power_safety_policy.h).
+function reaction(mask) {
+  var drive = (mask & 3) !== 0, dome = (mask & 5) !== 0;
+  if (!drive && !dome) return {warn:true, t:'A low battery or cutoff here won’t stop the motors (alerts only).'};
+  var parts = [];
+  if (drive) parts.push('stops the drive');
+  if (dome) parts.push('parks and stops the dome');
+  var t = 'A low battery or cutoff here ' + parts.join(' and ') + '.';
+  if (mask & 1) t += ' Amidala is on this circuit, so it stops the motors before it loses power.';
+  return {warn:false, t:t};
+}
+
+var _data = null;
+var _built = {};        // per circuit: signature of the controls last built
+var _confirmCut = {};   // per circuit: confirm-cutoff deadline
+var _powersSaving = {}; // per circuit: a powers change in flight
+
+// The physical port a serial slot (power board 1/2) is on, e.g. "Serial 2".
+function serialPortLabel(slot) {
+  var p = _data && _data.serial_ports ? _data.serial_ports[slot-1] : null;
+  return p || 'serial '+slot;
+}
+
+// Where the boards are expected: which ports are set up, and CAN.
+function linksLine(d) {
+  var ports = (d.serial_ports || []).map(function(p, i) {
+    return p ? 'power board '+(i+1)+' on '+p : null;
+  }).filter(Boolean);
+  var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
+    + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
+    + (d.can_available ? 'available' : 'not on this board') + '.';
+  return t;
+}
+
+function linkText(c) {
+  if (!c.seen) return {t:'not found', off:true};
+  if (!c.online) return {t:'offline · last seen '+ago(c.age_ms)+' ago', off:true};
+  var l = [];
+  if (c.can_node != null) l.push('CAN node '+c.can_node);
+  if (c.serial_slot != null) l.push(serialPortLabel(c.serial_slot));
+  return {t:l.join(' + '), off:false};
+}
+
+function badges(c) {
+  var f = c.flags || 0, b = [];
+  if (!c.seen) return '';
+  b.push((f & FLAG.LOAD_ON) ? '<span class="badge ok">Load on</span>' : '<span class="badge danger">Load off</span>');
+  if (f & FLAG.REGEN) b.push('<span class="badge">Regen</span>');
+  if (f & FLAG.PENDING_REGEN) b.push('<span class="badge danger">Cutoff pending regen</span>');
+  if (f & FLAG.LOW_CRIT) b.push('<span class="badge danger">Critical'+(c.countdown_ms != null ? ' · '+Math.ceil(c.countdown_ms/1000)+' s' : '')+'</span>');
+  else if (f & FLAG.LOW_WARN) b.push('<span class="badge warn">Low battery</span>');
+  if (f & FLAG.HW_FAULT) b.push('<span class="badge danger">LM5060 fault</span>');
+  if (f & FLAG.SENSOR_FAULT) b.push('<span class="badge danger">Sensor fault</span>');
+  if (f & FLAG.UNCONFIGURED) b.push('<span class="badge warn">Unconfigured</span>');
+  if (c.conflict) b.push('<span class="badge warn">Two boards on this circuit</span>');
+  return '<div class="badges">'+b.join('')+'</div>';
+}
+
+function readouts(c) {
+  var f = c.flags || 0;
+  var soc = (f & FLAG.UNCONFIGURED) ? 'unconf.' : (c.soc == null ? '—' : c.soc+'%');
+  var h = '<div class="pw-stats">'
+    + '<div class="pw-stat"><div class="l">Battery</div><div class="v">'+volts(c.vbat_mv)+'</div><div class="s">volts</div></div>'
+    + '<div class="pw-stat"><div class="l">Output</div><div class="v">'+volts(c.vout_mv)+'</div><div class="s">volts</div></div>'
+    + '<div class="pw-stat"><div class="l">Current</div><div class="v">'+amps(c.ma)+'</div><div class="s">amps</div></div>'
+    + '<div class="pw-stat"><div class="l">Charge</div><div class="v">'+soc+'</div><div class="s">'+(c.preset_name ? esc(c.preset_name) : 'no preset')+'</div></div>'
+    + '</div>';
+  var d = [];
+  if (f & (FLAG.CUTOFF | FLAG.HW_FAULT)) d.push('Cutoff reason: <b>'+esc(c.reason)+'</b>');
+  if (c.rest_mv != null) d.push('Rest '+volts(c.rest_mv)+' V');
+  if (c.capacity_mah) d.push('Used '+(c.used_mah == null ? '—' : c.used_mah)+' / '+c.capacity_mah+' mAh');
+  if (c.r_mohm != null) d.push('Pack R '+c.r_mohm+' mΩ');
+  if (c.temp_c != null) d.push('Board '+c.temp_c+' °C');
+  if (d.length) h += '<div class="pw-detail">'+d.join(' · ')+'</div>';
+  return h;
+}
+
+function alertBox(c) {
+  var f = c.flags || 0, h = '';
+  if (c.alert) h += '<div class="alert '+c.alert.level+'">'+esc(c.alert.text)+'</div>';
+  // The unconfigured warning stays even under a more serious alert: with no
+  // preset there's no low-battery protection at all.
+  if (c.online && (f & FLAG.UNCONFIGURED) && !(c.alert && c.alert.text.indexOf('no battery') >= 0))
+    h += '<div class="alert warn">No battery preset chosen: this circuit has <b>no low-battery protection</b>. '
+      + (typeof PW_DETAIL !== 'undefined' ? 'Pick the battery below.' : 'Pick the battery on <a href="/power/circuit?c='+c.id+'">its page</a>.')
+      + '</div>';
+  return h;
+}
+
+function events(c) {
+  if (!c.events.length) return '<div class="empty">No events yet.</div>';
+  return c.events.map(function(e) {
+    var info = EVENTS[e.name] || {t:(e.name || 'Event '+e.code), lvl:''};
+    var arg = info.a ? info.a(e.arg) : (e.arg ? String(e.arg) : '');
+    return '<div class="ev '+info.lvl+'"><span class="t">'+ago(e.age_ms)+' ago</span><span class="n">'
+      + esc(info.t)+(arg ? ' · '+esc(arg) : '')+'</span></div>';
+  }).join('');
+}
+
+function opLine(c) {
+  var op = c.op;
+  if (!op || op.state === 'idle') return '';
+  var what = {save:'Save', setparam:'Set parameter', cutoff:'Cut off', restore:'Restore'}[op.kind] || op.kind;
+  var txt = op.state === 'running' ? what+'…' : what+': '+op.detail;
+  return '<div class="op '+op.state+'">'+esc(txt)+'</div>';
+}
+
+function presetForm(c) {
+  var opts = '<option value="0">Unconfigured (no protection)</option>';
+  c.presets.forEach(function(p) {
+    opts += '<option value="'+p.id+'"'+(p.id === c.preset_id ? ' selected' : '')+'>'
+      + esc(p.name)+' — '+esc(p.chemistry)+' '+p.cells+'S, '+volts(p.empty_mv)+'–'+volts(p.full_mv)+' V</option>';
+  });
+  var cap = c.capacity_mah == null ? '' : c.capacity_mah;
+  var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
+  return '<div class="pw-sec">Battery</div>' + loading
+    + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (mAh)</label><input type="number" min="0" max="100000" step="1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = unknown"></div>'
+    + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
+}
+
+function advanced(c) {
+  var rows = c.params.filter(function(p){ return !PRESET_PARAMS[p.name]; }).map(function(p) {
+    var step = p.real ? 'any' : '1';
+    return '<div class="prm"><span class="nm">'+esc(p.name)+'</span>'
+      + '<input type="number" step="'+step+'" min="'+p.min+'" max="'+p.max+'" value="'+p.value+'" data-name="'+esc(p.name)+'">'
+      + '<button class="btn" onclick="setParam('+c.id+',this)">Set</button>'
+      + '<span class="rng">Default '+p.def+' · range '+p.min+'–'+p.max+'</span></div>';
+  }).join('');
+  if (!rows) rows = '<div class="empty">No parameters read yet. <button class="btn" onclick="refresh('+c.id+')">Read from board</button></div>';
+  return '<details id="adv'+c.id+'"><summary>Advanced</summary>'+rows+'</details>';
+}
+
+function powersForm(c) {
+  var chk = POWERS.map(function(p) {
+    return '<label><input type="checkbox" data-bit="'+p.bit+'"'+((c.powers & p.bit) ? ' checked' : '')
+      + ' onchange="savePowers('+c.id+')">'+p.label+'</label>';
+  }).join('');
+  var r = reaction(c.powers);
+  return '<div class="pw-sec">This circuit powers</div><div class="chk" id="pw'+c.id+'">'+chk+'</div>'
+    + '<div class="react'+(r.warn ? ' warn' : '')+'" id="react'+c.id+'">'+esc(r.t)+'</div>';
+}
+
+function controlsSignature(c) {
+  return JSON.stringify([c.online, c.preset_id, c.capacity_mah, c.presets, c.params, c.catalog_complete]);
+}
+
+
+var PW_RENDER = null;
+
+// The browser's clock goes along (t=), so the power log can carry real times.
+function poll() {
+  fetch('/api/power?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.json(); })
+    .then(function(d) {
+      _data = d;
+      document.getElementById('status').classList.add('hidden');
+      document.getElementById('stop').innerHTML = stopCard(d);
+      if (PW_RENDER) PW_RENDER(d);
+    })
+    .catch(function() {
+      var s = document.getElementById('status');
+      s.textContent = 'Lost contact with Amidala.';
+      s.classList.remove('hidden');
+    });
+}
+
+function pwStart() {
+  poll();
+  setInterval(poll, 1000);
+}
+
+function stopCard(d) {
+  var ps = d.powerstop;
+  if (!ps.active) return '';
+  var why = ps.trigger === 'cutoff' ? 'a cutoff on circuit '+ps.circuit : 'critical low battery on circuit '+ps.circuit;
+  var what = [];
+  if (ps.drive_stopped) what.push('drive stopped');
+  if (ps.dome === 'parking') what.push('dome parking');
+  if (ps.dome === 'stopped') what.push('dome stopped');
+  return '<div class="stopcard"><div class="txt"><b>Motors stopped</b>Because of '+esc(why)
+    + (what.length ? ': '+esc(what.join(', ')) : '')+'. They stay off until you resume.</div>'
+    + '<button class="btn danger" onclick="resumeMotors(this)">Resume motors</button></div>';
+}
+
+// Live readouts and alerts for a circuit, or the not-found note.
+function liveHtml(c) {
+  if (!c.seen) return '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  return alertBox(c) + badges(c) + readouts(c);
+}
+
+// The cut off / restore buttons (ids cut<N>, cancel<N>, restore<N>).
+function cutButtonsHtml(id) {
+  return '<div class="pw-btns"><button class="btn danger" id="cut'+id+'" onclick="cutoff('+id+')">Cut off load</button>'
+    + '<button class="btn hidden" id="cancel'+id+'" onclick="cancelCut('+id+')">Cancel</button>'
+    + '<button class="btn" id="restore'+id+'" onclick="restore('+id+')">Restore load</button></div>';
+}
+
+function updateCutButtons(c) {
+  var busy = c.op && c.op.state === 'running';
+  var f = c.flags || 0;
+  var cut = document.getElementById('cut'+c.id);
+  var confirming = _confirmCut[c.id] && Date.now() < _confirmCut[c.id];
+  cut.disabled = !c.online || busy || (f & FLAG.CUTOFF) !== 0;
+  cut.textContent = confirming ? 'Confirm: cut off circuit '+c.id : 'Cut off load';
+  cut.classList.toggle('confirm', !!confirming);
+  document.getElementById('cancel'+c.id).classList.toggle('hidden', !confirming);
+  document.getElementById('restore'+c.id).disabled = !c.online || busy || !(f & (FLAG.CUTOFF | FLAG.HW_FAULT));
+}
+
+function rerender() { if (_data && PW_RENDER) PW_RENDER(_data); }
+
+// ---- Graph -------------------------------------------------------------------
+
+function fmtAgo(ms) {
+  var s = Math.round(ms/1000);
+  if (s < 60) return s+' s ago';
+  return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)+' ago';
+}
+
+// What was going on at a peak, in words.
+function peakWhat(p) {
+  var cmds = p.cmds.map(function(k){ return k.name+' ('+(k.before_ms/1000).toFixed(1)+' s before)'; });
+  var t = cmds.length ? cmds.join(', ') : 'no command in the 10 s before';
+  var m = [];
+  if (p.driving) m.push('drive stick in use');
+  if (p.dome_moving) m.push('dome moving');
+  return t + (m.length ? ' · '+m.join(', ') : ' · motors idle');
+}
+
+// An SVG graph of /api/power/history points ([age_ms, min, avg, max, vbat,
+// soc], oldest first) over the last rangeMs: the min-max band shaded behind
+// the average current, the battery voltage dashed on its own scale (unless
+// compact), and the session peaks marked. Gaps (the board offline) stay gaps.
+function chartSvg(h, rangeMs, compact) {
+  var W = 600, H = compact ? 70 : 230;
+  var L = compact ? 0 : 44, R = compact ? 0 : 46, T = compact ? 4 : 10, B = compact ? 4 : 24;
+  var pts = h.points.filter(function(p){ return p[0] <= rangeMs; });
+  var maxMa = 1000, minMa = 0;
+  pts.forEach(function(p){ maxMa = Math.max(maxMa, p[3]); minMa = Math.min(minMa, p[1]); });
+  h.peaks.forEach(function(p){ if (p.age_ms <= rangeMs) maxMa = Math.max(maxMa, p.ma); });
+  // A round top: 1, 2, 5 x 10^n amps.
+  var step = Math.pow(10, Math.floor(Math.log10(maxMa)));
+  var top = [1,2,5,10].map(function(k){ return k*step; }).find(function(v){ return v >= maxMa; });
+  var bottom = minMa < 0 ? -Math.ceil(-minMa/step)*step : 0;
+  var x = function(age){ return L + (W-L-R) * (1 - age/rangeMs); };
+  var y = function(ma){ return T + (H-T-B) * (top - ma)/(top - bottom); };
+  var vs = pts.map(function(p){ return p[4]; }).filter(function(v){ return v != null; });
+  var vMin = Math.min.apply(null, vs), vMax = Math.max.apply(null, vs);
+  if (vs.length && vMax - vMin < 1000) { var mid = (vMax+vMin)/2; vMin = mid-500; vMax = mid+500; }
+  var yv = function(mv){ return T + (H-T-B) * (vMax - mv)/(vMax - vMin); };
+
+  // Split into runs where the board kept reporting.
+  var runs = [], run = [];
+  pts.forEach(function(p, i) {
+    if (i && pts[i-1][0] - p[0] > 2.5*h.bucket_ms) { runs.push(run); run = []; }
+    run.push(p);
+  });
+  if (run.length) runs.push(run);
+
+  var g = '';
+  if (!compact) {
+    for (var k = 0; k <= 4; k++) {
+      var v = bottom + (top-bottom)*k/4, yy = y(v);
+      g += '<line class="ch-grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'"/>'
+        + '<text class="ch-ax" x="'+(L-6)+'" y="'+(yy+3)+'" text-anchor="end">'+(v/1000).toFixed(v % 1000 ? 1 : 0)+' A</text>';
+      if (vs.length) g += '<text class="ch-ax" x="'+(W-R+6)+'" y="'+(yy+3)+'">'+((vMin+(vMax-vMin)*k/4)/1000).toFixed(1)+' V</text>';
+    }
+    var mins = rangeMs/60000;
+    [mins, mins/2, 0].forEach(function(m) {
+      g += '<text class="ch-ax" x="'+x(m*60000)+'" y="'+(H-6)+'" text-anchor="'+(m === mins ? 'start' : m === 0 ? 'end' : 'middle')+'">'
+        + (m ? '−'+m+' min' : 'now')+'</text>';
+    });
+    if (bottom < 0) g += '<line class="ch-zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+  }
+  runs.forEach(function(r) {
+    var band = r.map(function(p){ return x(p[0])+','+y(p[3]); })
+      .concat(r.slice().reverse().map(function(p){ return x(p[0])+','+y(p[1]); }));
+    if (r.length === 1) band = [x(r[0][0])-1+','+y(r[0][3]), x(r[0][0])+1+','+y(r[0][3]), x(r[0][0])+1+','+y(r[0][1]), x(r[0][0])-1+','+y(r[0][1])];
+    g += '<polygon class="ch-band" points="'+band.join(' ')+'"/>';
+    g += '<polyline class="ch-avg" points="'+r.map(function(p){ return x(p[0])+','+y(p[2]); }).join(' ')+'"/>';
+    if (!compact && vs.length) {
+      var vr = r.filter(function(p){ return p[4] != null; });
+      if (vr.length > 1) g += '<polyline class="ch-volt" points="'+vr.map(function(p){ return x(p[0])+','+yv(p[4]); }).join(' ')+'"/>';
+    }
+  });
+  h.peaks.forEach(function(p, i) {
+    if (p.age_ms > rangeMs) return;
+    g += '<circle class="ch-peak" cx="'+x(p.age_ms)+'" cy="'+y(p.ma)+'" r="'+(compact ? 2.5 : 4)+'">'
+      + '<title>'+esc('#'+(i+1)+': '+amps(p.ma)+' A, '+fmtAgo(p.age_ms)+' — '+peakWhat(p))+'</title></circle>';
+  });
+  if (!pts.length) g += '<text class="ch-ax" x="'+(W/2)+'" y="'+(H/2)+'" text-anchor="middle">No readings in this range yet</text>';
+  return '<svg class="chart'+(compact ? ' compact' : '')+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Current over time">'+g+'</svg>';
+}
+
+function peaksHtml(h) {
+  if (!h.peaks.length) return '<div class="empty">No draw recorded yet this session.</div>';
+  return h.peaks.map(function(p, i) {
+    return '<div class="pk"><span class="r">#'+(i+1)+'</span><span class="a">'+amps(p.ma)+' A</span>'
+      + '<span class="w">'+(p.mw/1000).toFixed(0)+' W</span><span class="t">'+fmtAgo(p.age_ms)+'</span>'
+      + '<span class="what">'+esc(peakWhat(p))+'</span></div>';
+  }).join('');
+}
+
+function fetchHistory(id, rangeS) {
+  return fetch('/api/power/history?c='+id+'&range_s='+rangeS, {cache:'no-store'})
+    .then(function(r){ return r.ok ? r.json() : null; });
+}
+
+// ---- Operations ---------------------------------------------------------------
+
+function post(params) {
+  var body = Object.keys(params).map(function(k){ return k+'='+encodeURIComponent(params[k]); }).join('&');
+  return fetch('/api/power', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body})
+    .then(function(r) {
+      return r.text().then(function(t) {
+        if (!r.ok) showToast(t || 'Failed', true);
+        poll();
+        return r.ok;
+      });
+    }).catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+function savePreset(id) {
+  var preset = document.getElementById('preset'+id).value;
+  var cap = document.getElementById('cap'+id).value.trim();
+  post({circuit:id, op:'save', preset:preset, capacity:cap});
+}
+
+function setParam(id, btn) {
+  var inp = btn.parentNode.querySelector('input');
+  post({circuit:id, op:'setparam', name:inp.dataset.name, value:inp.value});
+}
+
+function refresh(id) { post({circuit:id, op:'refresh'}); }
+
+function cutoff(id) {
+  if (_confirmCut[id] && Date.now() < _confirmCut[id]) {
+    _confirmCut[id] = 0;
+    post({circuit:id, op:'cutoff'});
+  } else {
+    _confirmCut[id] = Date.now() + 5000;
+    rerender();
+  }
+}
+
+function cancelCut(id) {
+  _confirmCut[id] = 0;
+  rerender();
+}
+
+function restore(id) { post({circuit:id, op:'restore'}); }
+
+function savePowers(id) {
+  var mask = 0;
+  document.querySelectorAll('#pw'+id+' input').forEach(function(b){ if (b.checked) mask |= +b.dataset.bit; });
+  var r = reaction(mask);
+  var react = document.getElementById('react'+id);
+  react.textContent = r.t;
+  react.className = 'react' + (r.warn ? ' warn' : '');
+  _powersSaving[id] = true;
+  fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+                        body:'key=dps'+id+'powers&value='+mask})
+    .then(function(r){ if (!r.ok) showToast('Couldn’t save', true); else showToast('Saved'); })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); })
+    .then(function(){ setTimeout(function(){ _powersSaving[id] = false; poll(); }, 300); });
+}
+
+function resumeMotors(btn) {
+  btn.disabled = true;
+  fetch('/api/resume', {method:'POST'}).then(poll).catch(function(){ btn.disabled = false; });
+}
+</script>
+<script>
+// One circuit (?c=1 or 2): its live readings, the graph of the last 5, 15 or
+// 30 minutes, the session peaks, and its battery, powers and parameters.
+// The shared pieces are in power.js.
+
+var PW_DETAIL = true;
+var CIRCUIT = +(new URLSearchParams(location.search).get('c')) === 2 ? 2 : 1;
+var RANGES = [5, 15, 30];
+var _range = 15;
+var _hist = null;
+
+document.getElementById('title').textContent = 'Circuit ' + CIRCUIT;
+document.title = 'Power Circuit ' + CIRCUIT + ' — AMIDALA';
+document.getElementById('head').textContent = 'Circuit ' + CIRCUIT;
+document.getElementById('cut').innerHTML = cutButtonsHtml(CIRCUIT);
+
+function rangeButtons() {
+  document.getElementById('ranges').innerHTML = RANGES.map(function(m) {
+    return '<button class="btn'+(m === _range ? ' on' : '')+'" onclick="setRange('+m+')">'+m+' min</button>';
+  }).join('');
+}
+
+function setRange(m) {
+  _range = m;
+  rangeButtons();
+  drawChart();
+}
+
+function drawChart() {
+  if (!_hist) return;
+  document.getElementById('chart').innerHTML = chartSvg(_hist, _range*60000, false);
+  document.getElementById('peaks').innerHTML = peaksHtml(_hist);
+}
+
+function loadHistory() {
+  fetchHistory(CIRCUIT, 1800).then(function(h){ if (h) { _hist = h; drawChart(); } }).catch(function(){});
+}
+
+function resetPeaks() {
+  if (!confirm('Clear the session peaks for both circuits?')) return;
+  fetch('/api/powerlog', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'op=resetpeaks'})
+    .then(function(r){ showToast(r.ok ? 'Peaks cleared' : 'Failed', !r.ok); loadHistory(); })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+PW_RENDER = function(d) {
+  var c = d.circuits[CIRCUIT - 1];
+  var el = document.getElementById('card');
+  var lt = linkText(c);
+  var link = document.getElementById('link');
+  link.textContent = lt.t;
+  link.className = 'pw-link' + (lt.off ? ' off' : '');
+  el.classList.toggle('offline', c.seen && !c.online);
+  document.getElementById('live').innerHTML = liveHtml(c);
+  document.getElementById('ev').innerHTML = events(c);
+  document.getElementById('op').innerHTML = opLine(c);
+  updateCutButtons(c);
+
+  // Rebuild the inputs only when what they show changed and the user isn't
+  // in the middle of editing one.
+  var busy = c.op && c.op.state === 'running';
+  var editing = el.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+  var sig = controlsSignature(c);
+  if (_built[c.id] !== sig && !editing) {
+    var open = document.getElementById('adv'+c.id);
+    var wasOpen = open && open.open;
+    document.getElementById('ctl').innerHTML = c.online ? presetForm(c) : '';
+    document.getElementById('adv-wrap').innerHTML = c.online ? advanced(c) : '';
+    if (wasOpen && document.getElementById('adv'+c.id)) document.getElementById('adv'+c.id).open = true;
+    _built[c.id] = sig;
+  }
+  var save = document.getElementById('save'+c.id);
+  if (save) save.disabled = busy;
+  if (!_powersSaving[c.id] && !(editing && document.getElementById('pw'+c.id) && document.getElementById('pw'+c.id).contains(document.activeElement)))
+    document.getElementById('pwr').innerHTML = powersForm(c);
+};
+
+rangeButtons();
+pwStart();
+loadHistory();
+setInterval(loadHistory, 5000);
 </script>
 </body>
 </html>
@@ -16519,7 +18239,7 @@ static const char WEB_PAGE_MONITOR[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -17639,7 +19359,7 @@ static const char WEB_PAGE_UPDATE[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -18635,7 +20355,7 @@ static const char WEB_PAGE_COMING_SOON[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -19018,7 +20738,7 @@ static const char WEB_PAGE_DIAGNOSTICS[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');
@@ -19999,7 +21719,7 @@ static const char WEB_PAGE_DEBUGGING[] = R"html(<!DOCTYPE html>
 </script>
 <script>
 (function(){
-  if(location.pathname==='/power')return;
+  if(location.pathname.indexOf('/power')===0)return;
   var timer=null;
   function show(d){
     var a=d.poweralert,b=document.getElementById('power-banner');

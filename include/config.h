@@ -208,6 +208,9 @@ private:
   bool cfg_domeserialport(const char *cmd);
   bool cfg_driveserialport(const char *cmd);
   bool cfg_dpsport(const char *cmd);
+  bool cfg_powerlog(const char *cmd);
+  bool cfg_powerloginterval(const char *cmd);
+  bool cfg_powerlogmaxkb(const char *cmd);
   bool cfg_dpsbaud(const char *cmd);
 
   bool cfg_reboot(const char *cmd);
