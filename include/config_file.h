@@ -133,6 +133,8 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"powerlog=",       fmtBool(params.powerlog)},
         {"powerloginterval=", String(params.powerloginterval)},
         {"powerlogmaxkb=",  String(params.powerlogmaxkb)},
+        {"dpscan=",         fmtBool(params.dpscan)},
+        {"dpscannode=",     String(params.dpscannode)},
         {"mutebutton=",     String(params.mutebutton)},
         {"b9=",             String(params.b9)},
         {"dbtimeout=",      String(params.dbtimeout)},

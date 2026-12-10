@@ -81,7 +81,7 @@ function linksLine(d) {
   }).filter(Boolean);
   var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
     + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
-    + (d.can_available ? 'available' : 'not on this board') + '.';
+    + (!d.can_available ? 'not on this board' : d.can && d.can.enabled ? esc(d.can.state) : 'off') + '.';
   return t;
 }
 

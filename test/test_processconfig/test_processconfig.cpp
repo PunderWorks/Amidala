@@ -1066,6 +1066,21 @@ void test_power_log_params_parse_and_clamp() {
     TEST_ASSERT_EQUAL(8192, p.powerlogmaxkb);
 }
 
+// The CAN settings, with the ranges config.cpp's handlers use: node IDs
+// 1-125 (0 is anonymous, 126 and 127 are reserved by DroneCAN).
+void test_dps_can_params_parse_and_clamp() {
+    AmidalaParameters p;
+    memset(&p, 0, sizeof(p));
+    TEST_ASSERT_TRUE(boolparam("dpscan=y", "dpscan=", p.dpscan));
+    TEST_ASSERT_TRUE(p.dpscan);
+    TEST_ASSERT_TRUE(intparam("dpscannode=0", "dpscannode=", p.dpscannode, 1, 125));
+    TEST_ASSERT_EQUAL(1, p.dpscannode);
+    intparam("dpscannode=127", "dpscannode=", p.dpscannode, 1, 125);
+    TEST_ASSERT_EQUAL(125, p.dpscannode);
+    intparam("dpscannode=20", "dpscannode=", p.dpscannode, 1, 125);
+    TEST_ASSERT_EQUAL(20, p.dpscannode);
+}
+
 void test_hcrlink_defaults_to_serial() {
     AmidalaParameters p;
     memset(&p, 0, sizeof(p));
@@ -1320,6 +1335,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_hcrlink_defaults_to_serial);
     RUN_TEST(test_dps_powers_intparam_parses_and_clamps);
     RUN_TEST(test_power_log_params_parse_and_clamp);
+    RUN_TEST(test_dps_can_params_parse_and_clamp);
     RUN_TEST(test_wifichannel_intparam_parses);
     RUN_TEST(test_wifichannel_clamps_below_minimum);
     RUN_TEST(test_wifichannel_clamps_above_maximum);
