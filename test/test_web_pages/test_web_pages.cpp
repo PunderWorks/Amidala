@@ -603,6 +603,15 @@ void test_serial_ports_page_offers_a_wcb_for_power_boards() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpswcb[12]"));
 }
 
+// With WCB Client on, a board on another WCB maps its port straight to
+// Amidala's WCB id over the mesh, and the page gives that exact line.
+void test_serial_ports_page_maps_a_remote_wcb_over_the_mesh() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "var mesh = d.wcbenable === 'y' && d.wcbid > 0;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "',W' + d.wcbid + 'S1</code>"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "to keep the mesh quiet"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "Or turn on WCB Client on the Connectivity page"));
+}
+
 // The Power pages say when a board behind a WCB is at the wrong port, and
 // that its SERIAL_BAUD can't be set from here.
 void test_power_pages_handle_boards_behind_a_wcb() {
@@ -1553,6 +1562,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_dps_can_settings);
     RUN_TEST(test_serial_ports_page_has_power_board_rows);
     RUN_TEST(test_serial_ports_page_offers_a_wcb_for_power_boards);
+    RUN_TEST(test_serial_ports_page_maps_a_remote_wcb_over_the_mesh);
     RUN_TEST(test_power_pages_handle_boards_behind_a_wcb);
     RUN_TEST(test_power_page_shows_the_serial_port_and_links_to_its_setting);
     RUN_TEST(test_info_json_power_defaults);

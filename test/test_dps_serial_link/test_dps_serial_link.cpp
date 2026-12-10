@@ -765,6 +765,116 @@ void test_wcb_queue_full_and_send_failure() {
   TEST_ASSERT_EQUAL_STRING(";W2,;S4,PRESETS\n", f.s0.sent.back().c_str());
 }
 
+// ---- Over the WCB mesh -----------------------------------------------------------
+
+void test_wcb_mesh_wrap_and_payload() {
+  WcbRoute r;
+  parseWcbRoute("W2S3", &r);
+  char buf[48];
+  TEST_ASSERT_TRUE(wrapForWcbMesh(buf, sizeof(buf), r, "SET OC_LIMIT_A 35\n"));
+  TEST_ASSERT_EQUAL_STRING(";S3,SET OC_LIMIT_A 35", buf);
+  TEST_ASSERT_FALSE(wrapForWcbMesh(buf, 6, r, "SAVE\n"));
+  TEST_ASSERT_FALSE(wrapForWcbMesh(buf, sizeof(buf), WcbRoute(), "SAVE\n"));
+
+  TEST_ASSERT_EQUAL_STRING("$DPS,OK,SAVE*42", wcbMeshPayload(";S1$DPS,OK,SAVE*42"));
+  TEST_ASSERT_EQUAL_STRING("$DPS,OK,SAVE*42", wcbMeshPayload(";s2,$DPS,OK,SAVE*42"));
+  const char *notOurs[] = {"", ";S", ";S1", ";S1:PP100", ";W2,;S1$DPS,x", "S1$DPS,x", ";Sx$DPS,x", "$DPS,OK,SAVE*42"};
+  for (const char *c : notOurs) TEST_ASSERT_NULL_MESSAGE(wcbMeshPayload(c), c);
+  TEST_ASSERT_NULL(wcbMeshPayload(nullptr));
+}
+
+struct FakeMesh : WcbMeshTx {
+  bool up = true;
+  bool fail = false;
+  std::vector<std::pair<int, std::string>> sent;
+  bool live() const override { return up; }
+  bool send(uint8_t wcb, const char *command) override {
+    if (fail) return false;
+    sent.push_back({wcb, command});
+    return true;
+  }
+};
+
+// Board 1 on the wired WCB's S3, board 2 on WCB 2's S4, and Amidala on the
+// mesh.
+struct MeshRig : WcbRig {
+  FakeMesh mesh;
+  MeshRig() { links.setMesh(&mesh); }
+  // As WCB `from` sends it over the mesh to Amidala's port 1.
+  bool rxMesh(uint8_t from, const char *body, uint32_t now) {
+    std::string s = frame(body);
+    s.resize(s.size() - 2);
+    return links.feedWcbMesh(from, (";S1" + s).c_str(), now);
+  }
+};
+
+void test_wcb_mesh_sends_to_another_wcb_directly() {
+  MeshRig r;
+  TEST_ASSERT_FALSE(r.links.viaMesh(1));  // the wired WCB's own port
+  TEST_ASSERT_TRUE(r.links.viaMesh(2));
+  TEST_ASSERT_FALSE(r.links.viaMesh(3));
+  r.links.tick(100);
+  TEST_ASSERT_EQUAL_STRING(";S3,INFO\n", r.s0.sent.back().c_str());  // board 1: Serial 0
+  r.rx("INFO,1,61,0.3.1,1.1,F4122E9A3C10", 110);
+  TEST_ASSERT_EQUAL(1, (int)r.mesh.sent.size());  // board 2: straight to WCB 2
+  TEST_ASSERT_EQUAL(2, r.mesh.sent[0].first);
+  TEST_ASSERT_EQUAL_STRING(";S4,INFO", r.mesh.sent[0].second.c_str());
+  TEST_ASSERT_EQUAL(1, (int)r.s0.sent.size());
+
+  // Its reply comes back over the mesh, from WCB 2.
+  TEST_ASSERT_TRUE(r.rxMesh(2, "INFO,2,62,0.3.1,1.1,0A0B0C0D0E0F", 120));
+  r.links.tick(130);
+  r.rx("OK,PRESETS", 140);
+  r.rx("OK,PARAMS", 150);
+  TEST_ASSERT_EQUAL_STRING(";S4,PRESETS", r.mesh.sent.back().second.c_str());
+  TEST_ASSERT_TRUE(r.rxMesh(2, "P,0,1,3,LIION,5,20500,16000,Tool pack", 160));
+  TEST_ASSERT_EQUAL(1, r.sys.model().circuit(2)->presetCount);
+  // Status over the mesh counts as the board being there.
+  TEST_ASSERT_TRUE(r.rxMesh(2, "S,2,6000,19400,19300,6200,64,0001", 170));
+  TEST_ASSERT_TRUE(r.sys.model().onlineVia(2, LinkType::kSerial, 170));
+  // Other mesh traffic isn't the board's.
+  TEST_ASSERT_FALSE(r.links.feedWcbMesh(2, ":PP100", 180));
+}
+
+void test_wcb_mesh_reply_from_another_wcb_isnt_the_boards() {
+  MeshRig r;
+  r.links.tick(100);
+  r.rx("INFO,1,61,0.3.1,1.1,F4122E9A3C10", 110);  // board 2's INFO goes to WCB 2
+  // An INFO for circuit 2 from WCB 3 doesn't answer it.
+  r.rxMesh(3, "INFO,2,62,0.3.1,1.1,0A0B0C0D0E0F", 120);
+  TEST_ASSERT_FALSE(r.links.requestParams(2));
+  TEST_ASSERT_EQUAL(0, r.links.wcbWrongCircuit(2));
+  r.rxMesh(2, "INFO,2,62,0.3.1,1.1,0A0B0C0D0E0F", 130);
+  TEST_ASSERT_TRUE(r.links.requestParams(2));  // goes at once, to WCB 2
+  TEST_ASSERT_EQUAL_STRING(";S4,PARAMS", r.mesh.sent.back().second.c_str());
+  r.rxMesh(3, "OK,PARAMS", 140);  // from the wrong WCB: still waiting
+  TEST_ASSERT_FALSE(r.sys.model().circuit(2)->paramsComplete);
+  // Through Serial 0 the sender is unknown, so a reply there still counts.
+  r.rx("OK,PARAMS", 150);
+  TEST_ASSERT_TRUE(r.sys.model().circuit(2)->paramsComplete);
+}
+
+void test_wcb_mesh_down_goes_through_serial_0() {
+  MeshRig r;
+  r.mesh.up = false;
+  TEST_ASSERT_FALSE(r.links.viaMesh(2));
+  r.links.tick(100);
+  r.rx("INFO,1,61,0.3.1,1.1,F4122E9A3C10", 110);
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,INFO\n", r.s0.sent.back().c_str());
+  TEST_ASSERT_TRUE(r.mesh.sent.empty());
+  // A send the mesh refuses moves on to the next request.
+  r.mesh.up = true;
+  r.mesh.fail = true;
+  r.rx("INFO,2,62,0.3.1,1.1,0A0B0C0D0E0F", 120);
+  r.links.tick(130);  // board 1's PRESETS (Serial 0), PARAMS, then board 2's
+  r.rx("OK,PRESETS", 140);
+  r.rx("OK,PARAMS", 150);  // board 2's PRESETS and PARAMS both refused
+  TEST_ASSERT_TRUE(r.mesh.sent.empty());
+  r.mesh.fail = false;
+  TEST_ASSERT_TRUE(r.links.requestCatalog(2));
+  TEST_ASSERT_EQUAL_STRING(";S4,PRESETS", r.mesh.sent.back().second.c_str());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_attached_slot_asks_for_info_until_answered);
@@ -809,5 +919,9 @@ int main(int, char **) {
   RUN_TEST(test_wcb_detached_slot_lets_the_other_go);
   RUN_TEST(test_wcb_defaults_then_save);
   RUN_TEST(test_wcb_queue_full_and_send_failure);
+  RUN_TEST(test_wcb_mesh_wrap_and_payload);
+  RUN_TEST(test_wcb_mesh_sends_to_another_wcb_directly);
+  RUN_TEST(test_wcb_mesh_reply_from_another_wcb_isnt_the_boards);
+  RUN_TEST(test_wcb_mesh_down_goes_through_serial_0);
   return UNITY_END();
 }

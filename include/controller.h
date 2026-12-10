@@ -699,6 +699,14 @@ private:
     bool setBaud(uint32_t) override { return false; }
   };
   WcbTx fDpsWcbTx;
+  // ...or straight to another WCB over the mesh, when Amidala is on it.
+  class WcbMesh : public dps::WcbMeshTx {
+  public:
+    AmidalaController *ctrl = nullptr;
+    bool live() const override;
+    bool send(uint8_t wcb, const char *command) override;
+  };
+  WcbMesh fDpsWcbMesh;
   // Reads Serial 0 for the boards behind a WCB (and the Serial Monitor).
   void pollDpsWcb(uint32_t nowMs);
 #if AMIDALA_HAS_CAN

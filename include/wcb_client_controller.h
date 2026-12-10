@@ -89,6 +89,15 @@ public:
     // the wired path needs no WCB number or port.)
     bool sendHcrToHost(const char *line);
 
+    // One command to WCB `wcb` (ensured delivery). False if the mesh isn't
+    // live or the library refused it.
+    bool sendTo(uint8_t wcb, const char *cmd);
+
+    // Gets every mesh command poll() drains, before the monitor does (the
+    // power boards' lines behind a WCB, dps_serial_link.h).
+    typedef void (*LineSink)(void *ctx, uint8_t senderID, const char *command);
+    void setLineSink(LineSink sink, void *ctx) { fSink = sink; fSinkCtx = ctx; }
+
     // Live status for /api/wcb/status.
     String statusJson(const AmidalaParameters &params) const;
 
@@ -105,6 +114,8 @@ private:
     WCB_Client       *fClient        = nullptr;
     WCBRxQueue        fRxQueue;
     bool              fRebootRequired     = false;
+    LineSink          fSink               = nullptr;
+    void             *fSinkCtx            = nullptr;
 
     // WCB_Client's onCommand callback is a plain C function pointer (no
     // captures, no member-function pointers) -- bridge via a static

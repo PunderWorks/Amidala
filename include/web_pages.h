@@ -11351,6 +11351,8 @@ function portOptions(otherKey, otherLabel, otherActive, d) {
 // "wcb": the board is wired to a WCB port instead, and the WCB forwards its
 // lines to Amidala's main serial port (dps_wcb_route.h); both boards can be
 // there, and that port's number (dpswcb1/dpswcb2) replaces the baud rate.
+// With WCB Client on, a board on another WCB ("W2S3") talks to Amidala over
+// the mesh instead, and needs no wired WCB at all.
 
 // The power board (1 or 2) on port `v`, or 0.
 function dpsSlotOn(d, v) {
@@ -11380,10 +11382,16 @@ function dpsWcbHelp(slot, d) {
   var route = d['dpswcb' + slot] || '';
   var m = /^W(\d+)S([1-5])$/.exec(route);
   var main = d.mainSerialLabel || 'Serial 0';
+  var mesh = d.wcbenable === 'y' && d.wcbid > 0;
   var map = !route ? 'Set the WCB port above first.'
-    : m ? 'On WCB ' + m[1] + ': <code>?MAP,SERIAL,S' + m[2] + ',W&lt;n&gt;S&lt;p&gt;</code>, where n is the number of the WCB wired to Amidala and p its port wired to ' + main + '.'
+    : m && mesh ? 'On WCB ' + m[1] + ': <code>?MAP,SERIAL,S' + m[2] + ',W' + d.wcbid + 'S1</code>. That sends the board’s lines '
+      + 'straight to Amidala (WCB Client ' + d.wcbid + ') over the mesh, and Amidala sends its commands to WCB ' + m[1] + ' the same way.'
+    : m ? 'On WCB ' + m[1] + ': <code>?MAP,SERIAL,S' + m[2] + ',W&lt;n&gt;S&lt;p&gt;</code>, where n is the number of the WCB wired to Amidala and p its port wired to ' + main + '. '
+      + '(Or turn on WCB Client on the Connectivity page, and Amidala talks to WCB ' + m[1] + ' over the mesh directly.)'
     : 'On the WCB wired to Amidala: <code>?MAP,SERIAL,' + route + ',S&lt;p&gt;</code>, where p is its port wired to ' + main + '.';
-  var slow = d.serialbaud && d.serialbaud < 57600
+  var slow = m && mesh
+    ? ' Each status line is a mesh message: set the board’s SERIAL_RATE_HZ to 1 or 2 (on the Power page) to keep the mesh quiet.'
+    : d.serialbaud && d.serialbaud < 57600
     ? ' ' + main + ' runs at ' + d.serialbaud + ' baud: set the board’s SERIAL_RATE_HZ to 1 or 2 (on the Power page) so its status lines leave room for the WCB’s own traffic.'
     : '';
   return '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
