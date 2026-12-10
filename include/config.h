@@ -214,6 +214,7 @@ private:
   bool cfg_powerloginterval(const char *cmd);
   bool cfg_powerlogmaxkb(const char *cmd);
   bool cfg_dpsbaud(const char *cmd);
+  bool cfg_dpswcb(const char *cmd);
 
   bool cfg_reboot(const char *cmd);
 

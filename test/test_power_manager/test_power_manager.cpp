@@ -93,6 +93,15 @@ void test_save_without_capacity_skips_that_step() {
   TEST_ASSERT_EQUAL(2, serial.lastId);
 }
 
+// By default a link refuses nothing.
+void test_links_refuse_no_parameter_by_default() {
+  PowerModel m;
+  PowerManager mgr(m);
+  FakeLink serial(LinkType::kSerial);
+  mgr.addLink(&serial);
+  TEST_ASSERT_NULL(mgr.paramRefusal(1, "SERIAL_BAUD"));
+}
+
 void test_save_confirms_at_once_if_preset_already_reported() {
   PowerModel m;
   PowerManager mgr(m);
@@ -455,5 +464,6 @@ int main(int, char **) {
   RUN_TEST(test_reset_runs_and_rereads);
   RUN_TEST(test_reset_and_restart_failures);
   RUN_TEST(test_restart);
+  RUN_TEST(test_links_refuse_no_parameter_by_default);
   return UNITY_END();
 }

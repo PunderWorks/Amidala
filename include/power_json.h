@@ -143,8 +143,13 @@ struct PowerLinksInfo {
   const char *canState = "off";      // the bus (TwaiCanBus::stateName)
   uint8_t canBoards = 0;             // DPS boards heard from lately
   // The port each serial slot (power board 1/2) is set to, as printed on
-  // the board (e.g. "Serial 2"), or nullptr when it has none.
+  // the board (e.g. "Serial 2", or "WCB S3" behind a WCB), or nullptr when
+  // it has none.
   const char *serialPorts[2] = {nullptr, nullptr};
+  // Behind a WCB (dps_serial_link.h): whether the slot is, and the circuit
+  // the board at its WCB port says it is when that isn't the slot's.
+  bool serialWcb[2] = {false, false};
+  uint8_t wcbWrongCircuit[2] = {0, 0};
 };
 
 inline void appendCircuitJson(String &json, const PowerModel &model, const PowerSafetyPolicy &policy,
@@ -286,6 +291,26 @@ inline String buildPowerJson(const PowerModel &model, const PowerSafetyPolicy &p
     if (i) json += ",";
     if (links.serialPorts[i]) appendJsonString(json, links.serialPorts[i]);
     else json += "null";
+  }
+  json += "],\"serial_wcb\":[";
+  json += links.serialWcb[0] ? "true" : "false";
+  json += ",";
+  json += links.serialWcb[1] ? "true" : "false";
+  // A board behind a WCB at the wrong port gets no commands: say why.
+  json += "],\"serial_problems\":[";
+  for (uint8_t i = 0; i < 2; i++) {
+    if (i) json += ",";
+    if (links.serialWcb[i] && links.wcbWrongCircuit[i]) {
+      char why[160];
+      snprintf(why, sizeof(why),
+               "the board at %s is circuit %u, but power board %u behind a WCB must be circuit %u "
+               "(its IO7 jumper): swap the two WCB ports, or move the jumper",
+               links.serialPorts[i] ? links.serialPorts[i] : "its WCB port",
+               (unsigned)links.wcbWrongCircuit[i], (unsigned)(i + 1), (unsigned)(i + 1));
+      appendJsonString(json, why);
+    } else {
+      json += "null";
+    }
   }
   json += "],\"powerstop\":{\"active\":";
   json += policy.active() ? "true" : "false";

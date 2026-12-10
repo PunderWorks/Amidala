@@ -11348,6 +11348,9 @@ function portOptions(otherKey, otherLabel, otherActive, d) {
 // ---- DroidPowerSense power boards (dpsport1/dpsport2) ----------------------
 // One board per port. A port the dome/drive link or the other board holds
 // isn't offered. Unlike the motor links these apply without a restart.
+// "wcb": the board is wired to a WCB port instead, and the WCB forwards its
+// lines to Amidala's main serial port (dps_wcb_route.h); both boards can be
+// there, and that port's number (dpswcb1/dpswcb2) replaces the baud rate.
 
 // The power board (1 or 2) on port `v`, or 0.
 function dpsSlotOn(d, v) {
@@ -11367,7 +11370,27 @@ function dpsOptions(slot, d) {
     if (motorHolds(d, v) || (holder !== 0 && holder !== slot)) return;
     opts.push({v: v, l: PORT_LABELS[v]});
   });
+  opts.push({v: 'wcb', l: 'Through a WCB (on ' + (d.mainSerialLabel || 'Serial 0') + ')'});
   return opts;
+}
+
+// What to set up on the WCB for a board behind one: the ?MAP line that
+// forwards its port to Amidala, and the rules that come with it.
+function dpsWcbHelp(slot, d) {
+  var route = d['dpswcb' + slot] || '';
+  var m = /^W(\d+)S([1-5])$/.exec(route);
+  var main = d.mainSerialLabel || 'Serial 0';
+  var map = !route ? 'Set the WCB port above first.'
+    : m ? 'On WCB ' + m[1] + ': <code>?MAP,SERIAL,S' + m[2] + ',W&lt;n&gt;S&lt;p&gt;</code>, where n is the number of the WCB wired to Amidala and p its port wired to ' + main + '.'
+    : 'On the WCB wired to Amidala: <code>?MAP,SERIAL,' + route + ',S&lt;p&gt;</code>, where p is its port wired to ' + main + '.';
+  var slow = d.serialbaud && d.serialbaud < 57600
+    ? ' ' + main + ' runs at ' + d.serialbaud + ' baud: set the board’s SERIAL_RATE_HZ to 1 or 2 (on the Power page) so its status lines leave room for the WCB’s own traffic.'
+    : '';
+  return '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
+    + map + ' Power board ' + slot + ' behind a WCB must be circuit ' + slot
+    + (slot === 1 ? ' (no jumper on the board’s IO7)' : ' (jumper on the board’s IO7)')
+    + '. The WCB port’s baud must match the board’s SERIAL_BAUD (115200 by default), and Amidala can’t change it from the Power page.'
+    + slow + '</div></div>';
 }
 
 function dpsRows(d) {
@@ -11376,7 +11399,12 @@ function dpsRows(d) {
     var key = 'dpsport' + slot;
     rows += buildRow({key: key, label: 'Power Board ' + slot + ' Serial Port', type: 'select',
                       options: function(cd) { return dpsOptions(slot, cd); }}, d[key]);
-    if (d[key] !== 'none') {
+    if (d[key] === 'wcb') {
+      rows += buildRow({key: 'dpswcb' + slot, label: 'Power Board ' + slot + ' WCB Port', type: 'text', maxlength: 6,
+                        note: 'The WCB serial port the board is wired to: S1–S5 on the WCB wired to Amidala, or e.g. W2S3 for port 3 on WCB 2.'},
+                       d['dpswcb' + slot]);
+      rows += dpsWcbHelp(slot, d);
+    } else if (d[key] !== 'none') {
       rows += buildRow({key: 'dpsbaud' + slot, label: 'Power Board ' + slot + ' Baud Rate',
                         type: 'number', min: 9600, max: 1000000}, d['dpsbaud' + slot]);
     }
@@ -11408,8 +11436,9 @@ function render() {
   }
   var free = ['serial1', 'serial2'].filter(function(v) { return !motorHolds(d, v); }).length;
   var dpsNote = free === 0
-    ? 'Both ports are used by the dome and drive links, so a power board can only connect over CAN on this build.'
-    : 'A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board (SERIAL_BAUD, 115200 by default). Changes apply at once.';
+    ? 'Both ports are used by the dome and drive links, so a power board connects through a WCB (or over CAN, where the board has it). Changes apply at once.'
+    : 'A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board (SERIAL_BAUD, 115200 by default). '
+      + 'To keep a port free, wire the board to a WCB instead and choose “Through a WCB”: both boards can share it. Changes apply at once.';
   document.querySelector('main').innerHTML =
     '<div class="section-label">Serial Ports</div>' + rows
     + '<div class="section-label" style="margin-top:1.2rem">Power Boards</div>' + dpsRows(d)
@@ -11428,7 +11457,7 @@ function render() {
 // server-side too, which this page can't tell from the one row it just saved,
 // and its "swaps with ..." labels depend on it. No full page reload needed.
 window._onConfigSaved = function(key) {
-  if (!/^(domeserialport|driveserialport|dpsport[12])$/.test(key)) return;
+  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12])$/.test(key)) return;
   fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     _configData = d;
     render();
@@ -16272,6 +16301,20 @@ function linksLine(d) {
   return t;
 }
 
+// Whether circuit `id`'s power board is behind a WCB (its serial slot is
+// the circuit there).
+function viaWcb(id) {
+  return !!(_data && _data.serial_wcb && _data.serial_wcb[id-1]);
+}
+
+// A board behind a WCB that answered as the other circuit: it gets no
+// commands until that's fixed.
+function wcbProblem(id) {
+  var p = _data && _data.serial_problems ? _data.serial_problems[id-1] : null;
+  return p ? '<div class="alert warn">Power board '+id+': '+esc(p)+'. Amidala won’t send it commands until then '
+    + '(<a href="/config/serial-ports">Serial Ports</a>).</div>' : '';
+}
+
 function linkText(c) {
   if (!c.seen) return {t:'not found', off:true};
   if (!c.online) return {t:'offline · last seen '+ago(c.age_ms)+' ago', off:true};
@@ -16371,11 +16414,16 @@ var PARAM_NOTES = {
   CAN_NODE_ID: 'Applies after the board restarts.',
   SERIAL_BAUD: 'The board switches as soon as it replies; Amidala switches its port with it.'
 };
+// Behind a WCB, the WCB port's baud is set on the WCB, so Amidala refuses it.
+var WCB_PARAM_NOTES = {
+  SERIAL_BAUD: 'Behind a WCB: Amidala can’t move the WCB port with it, so it can’t be set here.'
+};
 
 function advanced(c) {
   var rows = c.params.filter(function(p){ return !PRESET_PARAMS[p.name]; }).map(function(p) {
     var step = p.real ? 'any' : '1';
-    var note = PARAM_NOTES[p.name] ? ' · '+PARAM_NOTES[p.name] : '';
+    var n = (viaWcb(c.id) && WCB_PARAM_NOTES[p.name]) || PARAM_NOTES[p.name];
+    var note = n ? ' · '+n : '';
     return '<div class="prm"><span class="nm">'+esc(p.name)+'</span>'
       + '<input type="number" step="'+step+'" min="'+p.min+'" max="'+p.max+'" value="'+p.value+'" data-name="'+esc(p.name)+'">'
       + '<button class="btn" onclick="setParam('+c.id+',this)">Set</button>'
@@ -16441,8 +16489,8 @@ function stopCard(d) {
 
 // Live readouts and alerts for a circuit, or the not-found note.
 function liveHtml(c) {
-  if (!c.seen) return '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
-  return alertBox(c) + badges(c) + readouts(c);
+  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  return wcbProblem(c.id) + alertBox(c) + badges(c) + readouts(c);
 }
 
 // The cut off / restore buttons (ids cut<N>, cancel<N>, restore<N>).
@@ -16601,7 +16649,8 @@ function restartBoard(id) {
 }
 
 function restoreDefaults(id) {
-  if (confirm('Restore this power board to its factory defaults? Every parameter resets, including the battery preset and capacity, so the board will be unconfigured (no battery protection) until you set them again.'))
+  var wcb = viaWcb(id) ? ' Its SERIAL_BAUD goes back to 115200 too, so the WCB port it’s on must be at 115200 for Amidala to reach it.' : '';
+  if (confirm('Restore this power board to its factory defaults? Every parameter resets, including the battery preset and capacity, so the board will be unconfigured (no battery protection) until you set them again.' + wcb))
     post({circuit:id, op:'defaults'});
 }
 
@@ -17855,6 +17904,20 @@ function linksLine(d) {
   return t;
 }
 
+// Whether circuit `id`'s power board is behind a WCB (its serial slot is
+// the circuit there).
+function viaWcb(id) {
+  return !!(_data && _data.serial_wcb && _data.serial_wcb[id-1]);
+}
+
+// A board behind a WCB that answered as the other circuit: it gets no
+// commands until that's fixed.
+function wcbProblem(id) {
+  var p = _data && _data.serial_problems ? _data.serial_problems[id-1] : null;
+  return p ? '<div class="alert warn">Power board '+id+': '+esc(p)+'. Amidala won’t send it commands until then '
+    + '(<a href="/config/serial-ports">Serial Ports</a>).</div>' : '';
+}
+
 function linkText(c) {
   if (!c.seen) return {t:'not found', off:true};
   if (!c.online) return {t:'offline · last seen '+ago(c.age_ms)+' ago', off:true};
@@ -17954,11 +18017,16 @@ var PARAM_NOTES = {
   CAN_NODE_ID: 'Applies after the board restarts.',
   SERIAL_BAUD: 'The board switches as soon as it replies; Amidala switches its port with it.'
 };
+// Behind a WCB, the WCB port's baud is set on the WCB, so Amidala refuses it.
+var WCB_PARAM_NOTES = {
+  SERIAL_BAUD: 'Behind a WCB: Amidala can’t move the WCB port with it, so it can’t be set here.'
+};
 
 function advanced(c) {
   var rows = c.params.filter(function(p){ return !PRESET_PARAMS[p.name]; }).map(function(p) {
     var step = p.real ? 'any' : '1';
-    var note = PARAM_NOTES[p.name] ? ' · '+PARAM_NOTES[p.name] : '';
+    var n = (viaWcb(c.id) && WCB_PARAM_NOTES[p.name]) || PARAM_NOTES[p.name];
+    var note = n ? ' · '+n : '';
     return '<div class="prm"><span class="nm">'+esc(p.name)+'</span>'
       + '<input type="number" step="'+step+'" min="'+p.min+'" max="'+p.max+'" value="'+p.value+'" data-name="'+esc(p.name)+'">'
       + '<button class="btn" onclick="setParam('+c.id+',this)">Set</button>'
@@ -18024,8 +18092,8 @@ function stopCard(d) {
 
 // Live readouts and alerts for a circuit, or the not-found note.
 function liveHtml(c) {
-  if (!c.seen) return '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
-  return alertBox(c) + badges(c) + readouts(c);
+  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  return wcbProblem(c.id) + alertBox(c) + badges(c) + readouts(c);
 }
 
 // The cut off / restore buttons (ids cut<N>, cancel<N>, restore<N>).
@@ -18184,7 +18252,8 @@ function restartBoard(id) {
 }
 
 function restoreDefaults(id) {
-  if (confirm('Restore this power board to its factory defaults? Every parameter resets, including the battery preset and capacity, so the board will be unconfigured (no battery protection) until you set them again.'))
+  var wcb = viaWcb(id) ? ' Its SERIAL_BAUD goes back to 115200 too, so the WCB port it’s on must be at 115200 for Amidala to reach it.' : '';
+  if (confirm('Restore this power board to its factory defaults? Every parameter resets, including the battery preset and capacity, so the board will be unconfigured (no battery protection) until you set them again.' + wcb))
     post({circuit:id, op:'defaults'});
 }
 

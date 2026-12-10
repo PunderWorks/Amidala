@@ -207,6 +207,31 @@ void test_learned_capacity_is_marked() {
   TEST_ASSERT_TRUE(contains(j, "\"capacity_mah\":5000,\"capacity_learned\":false,"));
 }
 
+// Behind a WCB: which slots are, and why one at the wrong port gets no
+// commands.
+void test_wcb_slots_and_problems_in_json() {
+  PowerModel m;
+  PowerSafetyPolicy p;
+  PowerManager mgr(m);
+  PowerLinksInfo links;
+  String j = buildPowerJson(m, p, mgr, links, 0);
+  TEST_ASSERT_TRUE(contains(j, "\"serial_wcb\":[false,false],\"serial_problems\":[null,null],"));
+  links.serialPorts[0] = "WCB S3";
+  links.serialWcb[0] = true;
+  links.wcbWrongCircuit[0] = 2;
+  links.serialWcb[1] = true;
+  links.wcbWrongCircuit[1] = 1;  // no label: still says where
+  j = buildPowerJson(m, p, mgr, links, 0);
+  TEST_ASSERT_TRUE(contains(j, "\"serial_wcb\":[true,true]"));
+  TEST_ASSERT_TRUE(contains(j, "\"the board at WCB S3 is circuit 2, but power board 1 behind a WCB must be circuit 1"));
+  TEST_ASSERT_TRUE(contains(j, "\"the board at its WCB port is circuit 1, but power board 2"));
+  // Only a WCB slot can be at the wrong port.
+  links.serialWcb[0] = false;
+  links.serialWcb[1] = false;
+  j = buildPowerJson(m, p, mgr, links, 0);
+  TEST_ASSERT_TRUE(contains(j, "\"serial_problems\":[null,null]"));
+}
+
 void test_unknown_soc_reads_null() {
   PowerModel m;
   PowerSafetyPolicy p;
@@ -262,6 +287,7 @@ int main(int, char **) {
   RUN_TEST(test_worst_alert_picks_most_serious_circuit);
   RUN_TEST(test_full_json_shape);
   RUN_TEST(test_learned_capacity_is_marked);
+  RUN_TEST(test_wcb_slots_and_problems_in_json);
   RUN_TEST(test_unknown_soc_reads_null);
   RUN_TEST(test_powerstop_and_countdown_and_op_in_json);
   RUN_TEST(test_name_helpers);

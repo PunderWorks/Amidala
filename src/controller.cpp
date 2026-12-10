@@ -7,6 +7,7 @@
 #include "config_file.h"
 #include "debug_file_logger.h"
 #include "monitor_buf.h"
+#include "monitor_drain.h"
 #include <esp_heap_caps.h>
 #include <new>
 
@@ -610,15 +611,29 @@ uint8_t AmidalaController::SdLogStore::list(dps::LogFileInfo *out, uint8_t max) 
   return n;
 }
 
+// One whole command line to the WCB on Serial 0, already wrapped for it
+// (";S3,SAVE"). Like UartTx, never blocks the loop.
+bool AmidalaController::WcbTx::write(const char *line) {
+  size_t n = strlen(line);
+  if ((size_t)SERIAL.availableForWrite() < n) return false;
+  return SERIAL.write((const uint8_t *)line, n) == n;
+}
+
 void AmidalaController::applyDpsSerialPorts() {
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
     OptionalSerialPort want = params.dpsPort[i];
     uint32_t baud = params.dpsBaud[i];
-    if (want == fDpsOpenPort[i] && (want == OptionalSerialPort::kNone || baud == fDpsOpenBaud[i]))
-      continue;
+    if (want == fDpsOpenPort[i]) {
+      if (want == OptionalSerialPort::kNone) continue;
+      if (want == OptionalSerialPort::kWcb ? strcmp(params.dpsWcb[i], fDpsOpenWcb[i]) == 0
+                                           : baud == fDpsOpenBaud[i])
+        continue;
+    }
     // Release the old port, unless the other slot has just moved onto it.
+    // Behind a WCB there's no port of the board's own to release.
     OptionalSerialPort old = fDpsOpenPort[i];
-    if (old != OptionalSerialPort::kNone && params.dpsPort[1 - i] != old) {
+    if (old != OptionalSerialPort::kNone && old != OptionalSerialPort::kWcb &&
+        params.dpsPort[1 - i] != old) {
       SerialPortId id = (old == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
       resolveSerialPort(id).end();
       // Serial2 goes back to being the aux port if that's switched on.
@@ -629,7 +644,21 @@ void AmidalaController::applyDpsSerialPorts() {
     fDpsSerial.attach(i + 1, nullptr);
     fDpsOpenPort[i] = want;
     fDpsOpenBaud[i] = baud;
+    memcpy(fDpsOpenWcb[i], params.dpsWcb[i], sizeof(fDpsOpenWcb[i]));
     if (want == OptionalSerialPort::kNone) continue;
+    if (want == OptionalSerialPort::kWcb) {
+      dps::WcbRoute route;
+      fConsole.print(F("Power board "));
+      fConsole.print(i + 1);
+      if (!dps::parseWcbRoute(params.dpsWcb[i], &route)) {
+        fConsole.println(F(" is behind a WCB, but no WCB port is set (dpswcb)"));
+        continue;
+      }
+      fDpsSerial.attachWcb(i + 1, &fDpsWcbTx, route);
+      fConsole.print(F(" behind a WCB at "));
+      fConsole.println(params.dpsWcb[i]);
+      continue;
+    }
     SerialPortId id = (want == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
     HardwareSerial &port = resolveSerialPort(id);
     // Buffer sizes can only be set while the port is closed. The board
@@ -649,7 +678,38 @@ void AmidalaController::applyDpsSerialPorts() {
   }
 }
 
+// Serial 0's input in the Serial Monitor while the boards behind a WCB read
+// it (wifi_ap.cpp's own tap stands down then; see dpsReadsSerial0()).
+static MonDrainState sSerial0Mon;
+static bool sSerial0MonReady = false;
+
+void AmidalaController::pollDpsWcb(uint32_t nowMs) {
+  if (!dpsReadsSerial0()) return;
+  if (!sSerial0MonReady) {
+    monDrainInit(sSerial0Mon, "S0: ");
+    sSerial0MonReady = true;
+  }
+  monDrainSeedLabel(sSerial0Mon);
+  bool flushed = false;
+  char buf[64];
+  // Bounded per loop, so a flood can't starve everything else.
+  for (int round = 0; round < 8; round++) {
+    int n = SERIAL.available();
+    if (n <= 0) break;
+    if (n > (int)sizeof(buf)) n = sizeof(buf);
+    n = SERIAL.read((uint8_t *)buf, n);
+    if (n <= 0) break;
+    fDpsSerial.feedWcb(buf, (size_t)n, nowMs);
+    for (int i = 0; i < n; i++) {
+      monDrainSeedLabel(sSerial0Mon);
+      if (monDrainByte(sSerial0Mon, (uint8_t)buf[i], nowMs)) flushed = true;
+    }
+  }
+  if (!flushed) monDrainSilenceCheck(sSerial0Mon, nowMs);
+}
+
 void AmidalaController::pollDpsSerial(uint32_t nowMs) {
+  pollDpsWcb(nowMs);
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
     HardwareSerial *port = fDpsTx[i].port;
     if (!port) continue;

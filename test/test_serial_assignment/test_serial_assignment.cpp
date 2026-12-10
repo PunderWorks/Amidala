@@ -175,6 +175,25 @@ void test_optional_port_strings_round_trip() {
     TEST_ASSERT_EQUAL_STRING("none", optionalSerialPortToString(OptionalSerialPort::kNone));
     TEST_ASSERT_EQUAL_STRING("serial1", optionalSerialPortToString(OptionalSerialPort::kSerial1));
     TEST_ASSERT_EQUAL_STRING("serial2", optionalSerialPortToString(OptionalSerialPort::kSerial2));
+    TEST_ASSERT_TRUE(optionalSerialPortFromString("wcb", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kWcb, (int)p);
+    TEST_ASSERT_EQUAL_STRING("wcb", optionalSerialPortToString(OptionalSerialPort::kWcb));
+}
+
+// Behind a WCB, a board's lines come in on Serial 0: it holds neither port,
+// both boards can be there, and a motor link may take any port.
+void test_dps_behind_a_wcb_holds_no_port() {
+    SerialPortHolders h = holders(true, SerialPortId::kSerial1, true, SerialPortId::kSerial2,
+                                  OptionalSerialPort::kWcb, OptionalSerialPort::kWcb);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 1, OptionalSerialPort::kWcb).ok);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 2, OptionalSerialPort::kWcb).ok);
+    TEST_ASSERT_FALSE(portClaimed(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2,
+                                          OptionalSerialPort::kWcb, OptionalSerialPort::kWcb),
+                                  SerialPortId::kSerial1));
+    TEST_ASSERT_TRUE(validateMotorPortAgainstDps(h, SerialPortId::kSerial1).ok);
+    TEST_ASSERT_TRUE(validateMotorPortAgainstDps(h, SerialPortId::kSerial2).ok);
+    TEST_ASSERT_EQUAL(0, sanitizeDpsPorts(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kWcb, (int)h.dps[1]);
 }
 
 void test_dps_can_take_a_port_no_motor_holds() {
@@ -269,6 +288,7 @@ int main(int argc, char** argv) {
     RUN_TEST(test_boot_load_of_a_swapped_pair_keeps_the_swap);
 
     RUN_TEST(test_optional_port_strings_round_trip);
+    RUN_TEST(test_dps_behind_a_wcb_holds_no_port);
     RUN_TEST(test_dps_can_take_a_port_no_motor_holds);
     RUN_TEST(test_dps_slots_cant_share_a_port);
     RUN_TEST(test_motor_cant_move_onto_a_power_board_port);

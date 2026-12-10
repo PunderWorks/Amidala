@@ -293,8 +293,15 @@ public:
 #endif
 
   // Opens, moves or releases the power boards' serial ports to match
-  // params.dpsPort/dpsBaud. Called from setup() and whenever either changes.
+  // params.dpsPort/dpsBaud/dpsWcb. Called from setup() and whenever any
+  // changes.
   void applyDpsSerialPorts();
+
+  // Whether a power board behind a WCB has Serial 0's input: the controller
+  // reads it then, and shows it in the Serial Monitor itself.
+  bool dpsReadsSerial0() const {
+    return fDpsOpenPort[0] == OptionalSerialPort::kWcb || fDpsOpenPort[1] == OptionalSerialPort::kWcb;
+  }
 
   // Foot motors on/off (ButtonAction::kDriveMotorsToggle): stops and
   // disables the foot drive without an e-stop broadcast, and keeps it off
@@ -683,6 +690,17 @@ private:
   UartTx fDpsTx[kDpsSerialSlots];
   OptionalSerialPort fDpsOpenPort[kDpsSerialSlots] = {};
   uint32_t fDpsOpenBaud[kDpsSerialSlots] = {};
+  char fDpsOpenWcb[kDpsSerialSlots][dps::kWcbRouteLen] = {};
+  // Boards behind a WCB: commands go to the WCB on Serial 0 (SERIAL), whose
+  // baud isn't theirs to change.
+  class WcbTx : public dps::SerialTx {
+  public:
+    bool write(const char *line) override;
+    bool setBaud(uint32_t) override { return false; }
+  };
+  WcbTx fDpsWcbTx;
+  // Reads Serial 0 for the boards behind a WCB (and the Serial Monitor).
+  void pollDpsWcb(uint32_t nowMs);
 #if AMIDALA_HAS_CAN
   // The power boards on CAN: the link (~5 KB with libcanard's pool, so in
   // PSRAM) and the TWAI driver it sends through.

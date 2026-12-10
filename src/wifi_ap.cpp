@@ -1476,10 +1476,18 @@ static void handleApiPowerGet() {
     links.canState = TwaiCanBus::stateName(sCtrl->canState());
     links.canBoards = sCtrl->dpsCan().boardCount(millis());
 #endif
+    static char wcbLabel[kDpsSerialSlots][24];  // "WCB W20S5", or "WCB (port not set)"
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
         OptionalSerialPort port = sCtrl->params.dpsPort[i];
-        if (port != OptionalSerialPort::kNone)
+        if (port == OptionalSerialPort::kWcb) {
+            snprintf(wcbLabel[i], sizeof(wcbLabel[i]), "WCB %s",
+                     sCtrl->params.dpsWcb[i][0] ? sCtrl->params.dpsWcb[i] : "(port not set)");
+            links.serialPorts[i] = wcbLabel[i];
+            links.serialWcb[i] = true;
+            links.wcbWrongCircuit[i] = sCtrl->dpsSerial().wcbWrongCircuit(i + 1);
+        } else if (port != OptionalSerialPort::kNone) {
             links.serialPorts[i] = port == OptionalSerialPort::kSerial2 ? "Serial 2" : "Serial 1";
+        }
     }
     // The page sends the browser's clock, so the power log can carry real
     // times (Amidala has no clock of its own).
@@ -2373,7 +2381,9 @@ void AmidalaWiFiAP::handle() {
         sMonInit = true;
     }
 
-    monDrainSerial(sPortWCB);
+    // A power board behind a WCB reads Serial 0 itself, and shows it here
+    // (AmidalaController::pollDpsWcb()).
+    if (!sCtrl || !sCtrl->dpsReadsSerial0()) monDrainSerial(sPortWCB);
     if (!portCarriesBinaryProtocol(SerialPortId::kSerial1)) {
         monDrainSerial(sPortS1);
     }

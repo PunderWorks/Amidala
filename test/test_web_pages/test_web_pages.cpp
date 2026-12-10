@@ -575,7 +575,12 @@ void test_full_config_json_dps_serial_ports() {
     p.dpsPort[1] = OptionalSerialPort::kSerial2;
     p.dpsBaud[1] = 57600;
     s = buildFullConfigJson(p);
-    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport2\":\"serial2\",\"dpsbaud2\":57600"));
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport2\":\"serial2\",\"dpsbaud2\":57600,\"dpswcb2\":\"\""));
+    // Behind a WCB, the port on the WCB.
+    p.dpsPort[0] = OptionalSerialPort::kWcb;
+    strcpy(p.dpsWcb[0], "W2S3");
+    s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport1\":\"wcb\",\"dpsbaud1\":115200,\"dpswcb1\":\"W2S3\""));
 }
 
 // Power boards pick a port on the Serial Ports page: never one a motor link
@@ -586,6 +591,28 @@ void test_serial_ports_page_has_power_board_rows() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (motorHolds(d, v) || (holder !== 0 && holder !== slot)) return;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpsSlotOn(d, v) === 0"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpsport[12]"));
+}
+
+// A power board can sit behind a WCB instead: its WCB port replaces the
+// baud, with the ?MAP line to set up and the rules that come with it.
+void test_serial_ports_page_offers_a_wcb_for_power_boards() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "opts.push({v: 'wcb', l: 'Through a WCB (on '"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'dpswcb' + slot"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "?MAP,SERIAL,"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "behind a WCB must be circuit"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpswcb[12]"));
+}
+
+// The Power pages say when a board behind a WCB is at the wrong port, and
+// that its SERIAL_BAUD can't be set from here.
+void test_power_pages_handle_boards_behind_a_wcb() {
+    const char *pages[] = {WEB_PAGE_POWER, WEB_PAGE_POWER_CIRCUIT};
+    for (const char *p : pages) {
+        TEST_ASSERT_TRUE(contains(p, "_data.serial_problems[id-1]"));
+        TEST_ASSERT_TRUE(contains(p, "wcbProblem(c.id) + alertBox(c)"));
+    }
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "WCB_PARAM_NOTES[p.name]"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "the WCB port it’s on must be at 115200"));
 }
 
 void test_power_page_shows_the_serial_port_and_links_to_its_setting() {
@@ -1525,6 +1552,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_power_log_settings);
     RUN_TEST(test_full_config_json_dps_can_settings);
     RUN_TEST(test_serial_ports_page_has_power_board_rows);
+    RUN_TEST(test_serial_ports_page_offers_a_wcb_for_power_boards);
+    RUN_TEST(test_power_pages_handle_boards_behind_a_wcb);
     RUN_TEST(test_power_page_shows_the_serial_port_and_links_to_its_setting);
     RUN_TEST(test_info_json_power_defaults);
     RUN_TEST(test_info_json_power_alert);

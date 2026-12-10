@@ -3,6 +3,7 @@
 // POST /api/power requests.
 
 #include "power_api.h"
+#include <string.h>
 #include <string>
 #include <vector>
 #include <unity.h>
@@ -30,6 +31,10 @@ public:
   }
   bool resetParams(uint8_t) override { sent.push_back("defaults"); return true; }
   bool restart(uint8_t) override { sent.push_back("reboot"); return true; }
+  const char *paramRefusal(uint8_t circuit, const char *name) const override {
+    return refuseBaud && circuit == 1 && strcmp(name, "SERIAL_BAUD") == 0 ? "no baud here" : nullptr;
+  }
+  bool refuseBaud = false;
   std::vector<std::string> sent;
 };
 
@@ -157,6 +162,18 @@ void test_can_node_id_clash_is_refused() {
   TEST_ASSERT_EQUAL_STRING("set CAN_NODE_ID=20", f.link.sent.back().c_str());
 }
 
+// A link that can't let a parameter change (a board behind a WCB can't
+// follow a new SERIAL_BAUD) refuses it before anything is sent.
+void test_a_link_can_refuse_a_parameter() {
+  Fixture f;
+  f.link.refuseBaud = true;
+  PowerApiResult res = f.req("1", "setparam", "", "", "SERIAL_BAUD", "57600");
+  TEST_ASSERT_EQUAL(409, res.status);
+  TEST_ASSERT_EQUAL_STRING("no baud here", res.text);
+  TEST_ASSERT_TRUE(f.link.sent.empty());
+  TEST_ASSERT_EQUAL(200, f.req("1", "setparam", "", "", "OC_LIMIT_A", "35").status);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_parse_helpers);
@@ -168,5 +185,6 @@ int main(int, char **) {
   RUN_TEST(test_offline_board_reports_why);
   RUN_TEST(test_defaults_and_reboot_ops);
   RUN_TEST(test_can_node_id_clash_is_refused);
+  RUN_TEST(test_a_link_can_refuse_a_parameter);
   return UNITY_END();
 }

@@ -5,6 +5,7 @@
 
 #include "dps_serial_link.h"
 #include <stdio.h>
+#include <string.h>
 #include <string>
 #include <vector>
 #include <unity.h>
@@ -509,6 +510,261 @@ void test_ok_params_marks_the_list_complete() {
   TEST_ASSERT_EQUAL(0, c->paramCount);
 }
 
+// ---- Behind a WCB -------------------------------------------------------------------
+
+void test_wcb_routes_parse_format_and_wrap() {
+  WcbRoute r;
+  TEST_ASSERT_TRUE(parseWcbRoute("S3", &r));
+  TEST_ASSERT_EQUAL(0, r.wcb);
+  TEST_ASSERT_EQUAL(3, r.port);
+  TEST_ASSERT_TRUE(parseWcbRoute("w20s5", &r));
+  TEST_ASSERT_EQUAL(20, r.wcb);
+  TEST_ASSERT_EQUAL(5, r.port);
+  const char *bad[] = {"", "S0", "S6", "S33", "W0S3", "W21S3", "W2", "WS3", "3", "S3x", "W123S1", "Serial3"};
+  for (const char *b : bad) {
+    WcbRoute keep;
+    keep.port = 4;
+    TEST_ASSERT_FALSE_MESSAGE(parseWcbRoute(b, &keep), b);
+    TEST_ASSERT_EQUAL(4, keep.port);  // untouched
+  }
+  TEST_ASSERT_FALSE(parseWcbRoute(nullptr, &r));
+  TEST_ASSERT_FALSE(parseWcbRoute("S3", nullptr));
+
+  char buf[48];
+  formatWcbRoute(buf, sizeof(buf), r);
+  TEST_ASSERT_EQUAL_STRING("W20S5", buf);
+  WcbRoute local;
+  local.port = 3;
+  formatWcbRoute(buf, sizeof(buf), local);
+  TEST_ASSERT_EQUAL_STRING("S3", buf);
+  formatWcbRoute(buf, sizeof(buf), WcbRoute());
+  TEST_ASSERT_EQUAL_STRING("", buf);
+  formatWcbRoute(nullptr, 0, local);
+
+  TEST_ASSERT_TRUE(wrapForWcb(buf, sizeof(buf), local, "SAVE\n"));
+  TEST_ASSERT_EQUAL_STRING(";S3,SAVE\n", buf);
+  WcbRoute remote;
+  remote.wcb = 2;
+  remote.port = 4;
+  TEST_ASSERT_TRUE(wrapForWcb(buf, sizeof(buf), remote, "SET OC_LIMIT_A 35"));
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,SET OC_LIMIT_A 35\n", buf);
+  TEST_ASSERT_FALSE(wrapForWcb(buf, 8, remote, "SAVE\n"));         // doesn't fit
+  TEST_ASSERT_FALSE(wrapForWcb(buf, sizeof(buf), WcbRoute(), "SAVE\n"));
+  TEST_ASSERT_FALSE(wrapForWcb(buf, sizeof(buf), local, nullptr));
+}
+
+// Both boards behind WCBs on one Serial 0: board 1 on the wired WCB's S3,
+// board 2 on WCB 2's S4.
+struct WcbRig {
+  PowerSystem sys;
+  DpsSerialLinks links{sys};
+  FakeTx s0;
+  WcbRig() {
+    sys.manager().addLink(&links);
+    WcbRoute a, b;
+    parseWcbRoute("S3", &a);
+    parseWcbRoute("W2S4", &b);
+    links.attachWcb(1, &s0, a);
+    links.attachWcb(2, &s0, b);
+  }
+  // As the WCB forwards it: the board's line, ended with '\r' alone.
+  void rx(const char *body, uint32_t now) {
+    std::string s = frame(body);
+    s.resize(s.size() - 2);
+    s += '\r';
+    links.feedWcb(s.data(), s.size(), now);
+  }
+  // Both boards answer INFO as their own circuits.
+  void verifyBoth(uint32_t now) {
+    links.tick(now);
+    rx("INFO,1,61,0.3.1,1.1,F4122E9A3C10", now);
+    rx("INFO,2,62,0.3.1,1.1,0A0B0C0D0E0F", now);
+    links.tick(now);
+  }
+};
+
+void test_wcb_board_must_answer_info_before_anything_else() {
+  WcbRig r;
+  TEST_ASSERT_TRUE(r.links.viaWcb(1));
+  TEST_ASSERT_FALSE(r.links.viaWcb(3));
+  TEST_ASSERT_EQUAL(1, r.links.circuitOf(1));
+  r.links.tick(100);
+  // One request at a time: board 2's INFO waits for board 1's.
+  TEST_ASSERT_EQUAL(1, (int)r.s0.sent.size());
+  TEST_ASSERT_EQUAL_STRING(";S3,INFO\n", r.s0.sent[0].c_str());
+
+  // Its status already shows, but nothing else goes to it yet.
+  r.rx("S,1,5000,24100,23950,-850,64,0001", 120);
+  TEST_ASSERT_TRUE(r.sys.model().onlineVia(1, LinkType::kSerial, 120));
+  TEST_ASSERT_FALSE(r.links.requestParams(1));
+  TEST_ASSERT_FALSE(r.sys.manager().refresh(1, 120));
+
+  r.rx("INFO,1,61,0.3.1,1.1,F4122E9A3C10", 150);
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,INFO\n", r.s0.sent.back().c_str());
+  r.links.tick(200);  // verified: read it, after board 2's INFO
+  TEST_ASSERT_EQUAL(2, (int)r.s0.sent.size());
+  r.links.tick(1000);  // board 2 never answered
+  TEST_ASSERT_EQUAL_STRING(";S3,PRESETS\n", r.s0.sent.back().c_str());
+  r.rx("OK,PRESETS", 1100);
+  TEST_ASSERT_EQUAL_STRING(";S3,PARAMS\n", r.s0.sent.back().c_str());
+  TEST_ASSERT_EQUAL(0u, r.links.badLines(1));
+}
+
+void test_wcb_replies_go_to_the_board_asked() {
+  WcbRig r;
+  r.verifyBoth(100);
+  r.rx("OK,PRESETS", 110);
+  r.rx("OK,PARAMS", 120);   // board 1's reads done; board 2's go out
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,PRESETS\n", r.s0.sent.back().c_str());
+  r.rx("P,0,1,3,LIION,5,20500,16000,Tool pack", 130);
+  TEST_ASSERT_EQUAL(1, r.sys.model().circuit(2)->presetCount);
+  TEST_ASSERT_EQUAL(0, r.sys.model().circuit(1)->presetCount);
+  r.rx("OK,PRESETS", 140);
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,PARAMS\n", r.s0.sent.back().c_str());
+
+  // A set on board 1 waits for board 2's list.
+  r.rx("PARAM,OC_LIMIT_A,40.0,40.0,5.0,60.0", 150);
+  TEST_ASSERT_TRUE(r.sys.manager().startSetParam(1, "OC_LIMIT_A", 35, 160));
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,PARAMS\n", r.s0.sent.back().c_str());
+  r.rx("OK,PARAMS", 170);
+  TEST_ASSERT_EQUAL(1, r.sys.model().circuit(2)->paramCount);
+  TEST_ASSERT_TRUE(r.sys.model().circuit(2)->paramsComplete);
+  TEST_ASSERT_EQUAL(0, r.sys.model().circuit(1)->paramCount);
+  TEST_ASSERT_EQUAL_STRING(";S3,SET OC_LIMIT_A 35\n", r.s0.sent.back().c_str());
+
+  // Status from either board meanwhile goes by its circuit.
+  r.rx("S,2,6000,19400,19300,6200,64,0001", 175);
+  TEST_ASSERT_TRUE(r.sys.model().onlineVia(2, LinkType::kSerial, 175));
+  r.rx("PARAM,OC_LIMIT_A,35.0,40.0,5.0,60.0", 180);
+  TEST_ASSERT_EQUAL_STRING(";S3,SAVE\n", r.s0.sent.back().c_str());
+  r.rx("OK,SAVE", 190);
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)r.sys.manager().op(1).state);
+  TEST_ASSERT_EQUAL(1, r.sys.model().circuit(1)->paramCount);
+}
+
+void test_wcb_late_reply_isnt_credited_to_the_next_board() {
+  WcbRig r;
+  r.verifyBoth(100);           // board 1's PRESETS in flight
+  r.rx("OK,PRESETS", 110);     // ...PARAMS in flight
+  r.links.tick(110 + DpsSerialLinks::kWcbReplyTimeoutMs);  // never answered
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,PRESETS\n", r.s0.sent.back().c_str());
+  // Board 1's list turns up late, while board 2 is being asked for presets.
+  r.rx("PARAM,OC_LIMIT_A,40.0,40.0,5.0,60.0", 2700);
+  r.rx("OK,PARAMS", 2710);
+  TEST_ASSERT_EQUAL(0, r.sys.model().circuit(2)->paramCount);
+  TEST_ASSERT_FALSE(r.sys.model().circuit(2)->paramsComplete);
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,PRESETS\n", r.s0.sent.back().c_str());  // still waiting
+  // And with nothing in flight, a stray reply goes nowhere.
+  r.rx("OK,PRESETS", 2720);
+  r.rx("OK,PARAMS", 2730);
+  r.links.tick(10000);
+  r.rx("OK,SAVE", 10010);
+}
+
+void test_wcb_board_at_the_wrong_route_is_reported() {
+  WcbRig r;
+  r.links.tick(100);
+  // The board at S3 has its jumper set for circuit 2.
+  r.rx("INFO,2,62,0.3.1,1.1,0A0B0C0D0E0F", 150);
+  TEST_ASSERT_EQUAL(2, r.links.wcbWrongCircuit(1));
+  TEST_ASSERT_EQUAL(0, r.links.wcbWrongCircuit(2));
+  TEST_ASSERT_EQUAL(0, r.links.wcbWrongCircuit(7));
+  r.links.tick(200);
+  TEST_ASSERT_FALSE(r.links.requestParams(1));
+  // It's asked again later; set right, it's taken.
+  r.links.tick(2200);
+  TEST_ASSERT_EQUAL_STRING(";S3,INFO\n", r.s0.sent.back().c_str());
+  r.rx("INFO,1,61,0.3.1,1.1,F4122E9A3C10", 2250);
+  TEST_ASSERT_EQUAL(0, r.links.wcbWrongCircuit(1));
+  TEST_ASSERT_TRUE(r.links.requestParams(1));
+}
+
+void test_wcb_other_traffic_is_ignored() {
+  WcbRig r;
+  const char *noise = ":PP100\rhello\r\r$DPS,S,1,oops*00\r";
+  r.links.feedWcb(noise, strlen(noise), 100);
+  TEST_ASSERT_EQUAL(1u, r.links.badLines(1));  // only the broken $DPS line
+  TEST_ASSERT_EQUAL(1u, r.links.badLines(2));  // one stream, one count
+  // A board behind a WCB has no port of its own to feed.
+  std::string s = frame("S,1,5000,24100,23950,-850,64,0001");
+  r.links.feed(1, s.data(), s.size(), 100);
+  TEST_ASSERT_FALSE(r.sys.model().online(1, 100));
+  // A status line for a circuit with no WCB slot is dropped.
+  r.links.attach(2, nullptr);
+  r.rx("S,2,5000,24100,23950,-850,64,0001", 110);
+  TEST_ASSERT_FALSE(r.sys.model().online(2, 110));
+}
+
+void test_wcb_board_never_follows_or_sets_a_baud() {
+  WcbRig r;
+  r.verifyBoth(100);
+  TEST_ASSERT_NOT_NULL(r.links.paramRefusal(1, "serial_baud"));
+  TEST_ASSERT_NOT_NULL(r.sys.manager().paramRefusal(2, "SERIAL_BAUD"));
+  TEST_ASSERT_NULL(r.links.paramRefusal(1, "OC_LIMIT_A"));
+  TEST_ASSERT_NULL(r.links.paramRefusal(1, nullptr));
+  TEST_ASSERT_NULL(r.links.paramRefusal(3, "SERIAL_BAUD"));
+  r.rx("OK,PRESETS", 110);
+  r.rx("PARAM,SERIAL_BAUD,57600,115200,9600,1000000", 120);
+  TEST_ASSERT_TRUE(r.s0.bauds.empty());
+  // A board on its own port is free to.
+  Rig own;
+  TEST_ASSERT_NULL(own.links.paramRefusal(1, "SERIAL_BAUD"));
+}
+
+void test_wcb_quiet_board_is_asked_who_it_is_again() {
+  WcbRig r;
+  r.verifyBoth(100);
+  r.rx("OK,PRESETS", 110);
+  r.rx("OK,PARAMS", 120);
+  r.links.tick(5000);  // both quiet past kOfflineMs; board 2's PARAMS goes out
+  TEST_ASSERT_FALSE(r.links.requestParams(1));
+  r.links.tick(5000 + DpsSerialLinks::kWcbReplyTimeoutMs);  // ...unanswered
+  TEST_ASSERT_EQUAL_STRING(";S3,INFO\n", r.s0.sent.back().c_str());
+}
+
+void test_wcb_detached_slot_lets_the_other_go() {
+  WcbRig r;
+  r.links.tick(100);  // board 1's INFO in flight, board 2's waiting
+  r.links.attach(1, nullptr);
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,INFO\n", r.s0.sent.back().c_str());
+  TEST_ASSERT_FALSE(r.links.viaWcb(1));
+  // An invalid route detaches too.
+  r.links.attachWcb(2, &r.s0, WcbRoute());
+  TEST_ASSERT_FALSE(r.links.attached(2));
+}
+
+void test_wcb_defaults_then_save() {
+  WcbRig r;
+  r.verifyBoth(100);
+  r.rx("OK,PRESETS", 110);
+  r.rx("OK,PARAMS", 120);
+  r.rx("OK,PRESETS", 130);
+  r.rx("OK,PARAMS", 140);
+  TEST_ASSERT_TRUE(r.sys.manager().startReset(2, 200));
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,DEFAULTS\n", r.s0.sent.back().c_str());
+  r.rx("OK,DEFAULTS", 210);
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,SAVE\n", r.s0.sent.back().c_str());
+  TEST_ASSERT_TRUE(r.s0.bauds.empty());
+  r.rx("OK,SAVE", 220);
+  TEST_ASSERT_EQUAL((int)OpState::kDone, (int)r.sys.manager().op(2).state);
+}
+
+void test_wcb_queue_full_and_send_failure() {
+  WcbRig r;
+  r.verifyBoth(100);  // board 1's PRESETS in flight; both boards' other reads waiting
+  int queued = 0;
+  while (r.links.requestCatalog(1)) queued++;
+  TEST_ASSERT_EQUAL(DpsSerialLinks::kWcbQueue - 3, queued);
+  // A write that fails moves on to the next request.
+  WcbRig f;
+  f.verifyBoth(100);
+  f.s0.fail = true;
+  f.rx("OK,PRESETS", 110);
+  f.s0.fail = false;
+  TEST_ASSERT_TRUE(f.links.requestCatalog(2));
+  TEST_ASSERT_EQUAL_STRING(";W2,;S4,PRESETS\n", f.s0.sent.back().c_str());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_attached_slot_asks_for_info_until_answered);
@@ -542,5 +798,16 @@ int main(int, char **) {
   RUN_TEST(test_reboot);
   RUN_TEST(test_ok_params_marks_the_list_complete);
   RUN_TEST(test_detach_forgets_the_board);
+  RUN_TEST(test_wcb_routes_parse_format_and_wrap);
+  RUN_TEST(test_wcb_board_must_answer_info_before_anything_else);
+  RUN_TEST(test_wcb_replies_go_to_the_board_asked);
+  RUN_TEST(test_wcb_late_reply_isnt_credited_to_the_next_board);
+  RUN_TEST(test_wcb_board_at_the_wrong_route_is_reported);
+  RUN_TEST(test_wcb_other_traffic_is_ignored);
+  RUN_TEST(test_wcb_board_never_follows_or_sets_a_baud);
+  RUN_TEST(test_wcb_quiet_board_is_asked_who_it_is_again);
+  RUN_TEST(test_wcb_detached_slot_lets_the_other_go);
+  RUN_TEST(test_wcb_defaults_then_save);
+  RUN_TEST(test_wcb_queue_full_and_send_failure);
   return UNITY_END();
 }
