@@ -276,6 +276,14 @@ static Binding percentBinding(uint8_t side, const char *prefix) {
     return b;
 }
 
+// The percent at the end of a sent command ("DM:PIEPCT42" -> 42).
+static int pctOf(const PercentSend &p) {
+    const char *end = p.command + strlen(p.command);
+    const char *d = end;
+    while (d > p.command && d[-1] >= '0' && d[-1] <= '9') d--;
+    return atoi(d);
+}
+
 static Snips::UplinkPacket trig(uint8_t pct) {
     Snips::UplinkPacket pkt;
     pkt.triggerPercent = pct;
@@ -299,15 +307,29 @@ void test_percent_binding_round_trips_its_prefix() {
     TEST_ASSERT_TRUE(parseBinding("0,0,6,0,0,100,0,", &b));
     TEST_ASSERT_EQUAL_STRING("", b.prefix);
 
-    // The longest line fits the 48-byte buffer config.txt is written with.
-    TEST_ASSERT_TRUE(parseBinding("1,5,6,255,-32768,-32768,1,123456789012345", &b));
-    TEST_ASSERT_TRUE(formatBinding(b, buf, sizeof(buf)) < 48);
+    // With an alt command, and an alt command alone.
+    TEST_ASSERT_TRUE(parseBinding("0,0,6,0,0,100,0,DM:PIEPCT,DM:WAVEPCT", &b));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", b.prefix);
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT", b.altPrefix);
+    formatBinding(b, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("0,0,6,0,0,100,0,DM:PIEPCT,DM:WAVEPCT", buf);
+    TEST_ASSERT_TRUE(parseBinding("0,0,6,0,0,100,0,,DM:WAVEPCT", &b));
+    TEST_ASSERT_EQUAL_STRING("", b.prefix);
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT", b.altPrefix);
+    formatBinding(b, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("0,0,6,0,0,100,0,,DM:WAVEPCT", buf);
+
+    // The longest line fits the buffer config.txt is written with.
+    TEST_ASSERT_TRUE(parseBinding("1,5,6,255,-32768,-32768,1,123456789012345,123456789012345", &b));
+    TEST_ASSERT_TRUE(formatBinding(b, buf, sizeof(buf)) < (int)kLineLen);
 }
 
 void test_percent_binding_rejects_a_bad_prefix() {
     Binding b = percentBinding(0, "KEEP");
     TEST_ASSERT_FALSE(parseBinding("0,0,6,0,0,100,0,DM PIE", &b));
-    TEST_ASSERT_FALSE(parseBinding("0,0,6,0,0,100,0,DM:PIE,X", &b));
+    TEST_ASSERT_FALSE(parseBinding("0,0,6,0,0,100,0,DM:PIE,X,Y", &b));       // three
+    TEST_ASSERT_FALSE(parseBinding("0,0,6,0,0,100,0,DM:PIE,X Y", &b));       // bad alt
+    TEST_ASSERT_FALSE(parseBinding("0,0,6,0,0,100,0,12345678901234567,X", &b));
     TEST_ASSERT_FALSE(parseBinding("0,0,6,0,0,100,0,1234567890123456", &b));
     TEST_ASSERT_EQUAL_STRING("KEEP", b.prefix);
 }
@@ -322,14 +344,14 @@ void test_percent_binding_maps_dead_zone_and_snap() {
     eval.evaluate(0, trig(50), 100, bindings, &out);
     TEST_ASSERT_EQUAL(1, out.percentCount);
     TEST_ASSERT_EQUAL(0, out.percents[0].index);
-    TEST_ASSERT_EQUAL(50, out.percents[0].percent);
+    TEST_ASSERT_EQUAL(50, pctOf(out.percents[0]));
     out = Outputs();
     eval.evaluate(0, trig(97), 200, bindings, &out);
-    TEST_ASSERT_EQUAL(100, out.percents[0].percent);
+    TEST_ASSERT_EQUAL(100, pctOf(out.percents[0]));
     out = Outputs();
     eval.evaluate(0, trig(2), 210, bindings, &out);   // back at rest: at once
     TEST_ASSERT_EQUAL(1, out.percentCount);
-    TEST_ASSERT_EQUAL(0, out.percents[0].percent);
+    TEST_ASSERT_EQUAL(0, pctOf(out.percents[0]));
 }
 
 void test_percent_binding_honours_range_and_invert() {
@@ -339,7 +361,7 @@ void test_percent_binding_honours_range_and_invert() {
     Evaluator eval;
     Outputs out;
     eval.evaluate(0, trig(20), 0, bindings, &out);   // inverted: full
-    TEST_ASSERT_EQUAL(100, out.percents[0].percent);
+    TEST_ASSERT_EQUAL(100, pctOf(out.percents[0]));
 }
 
 void test_percent_binding_without_prefix_sends_nothing() {
@@ -364,7 +386,7 @@ void test_percent_binding_tick_flushes_the_latest_value() {
     TEST_ASSERT_EQUAL(0, out.percentCount);
     eval.tick(1050, bindings, &out);
     TEST_ASSERT_EQUAL(1, out.percentCount);
-    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.6f), out.percents[0].percent);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.6f), pctOf(out.percents[0]));
 }
 
 void test_percent_binding_sends_zero_on_disconnect() {
@@ -382,7 +404,7 @@ void test_percent_binding_sends_zero_on_disconnect() {
     // and binding 2 was never above 0.
     TEST_ASSERT_EQUAL(1, out.percentCount);
     TEST_ASSERT_EQUAL(0, out.percents[0].index);
-    TEST_ASSERT_EQUAL(0, out.percents[0].percent);
+    TEST_ASSERT_EQUAL(0, pctOf(out.percents[0]));
     out = Outputs();
     eval.reset(0, bindings, &out);   // nothing left open
     TEST_ASSERT_EQUAL(0, out.percentCount);
@@ -404,8 +426,8 @@ void test_two_percent_bindings_on_one_trigger_are_independent() {
     eval.evaluate(0, trig(70), 10, bindings, &out);   // both inside their windows
     eval.tick(50, bindings, &out);
     TEST_ASSERT_EQUAL(2, out.percentCount);
-    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.7f), out.percents[0].percent);
-    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.3f), out.percents[1].percent);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.7f), pctOf(out.percents[0]));
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.3f), pctOf(out.percents[1]));
 }
 
 void test_percent_binding_closes_when_edited() {
@@ -414,17 +436,82 @@ void test_percent_binding_closes_when_edited() {
     Outputs out;
     eval.evaluate(0, trig(80), 0, bindings, &out);
     out = Outputs();
-    eval.releasePercent(0, bindings[0], &out);
+    eval.releasePercent(0, &out);
     TEST_ASSERT_EQUAL(1, out.percentCount);
     TEST_ASSERT_EQUAL(0, out.percents[0].index);
-    TEST_ASSERT_EQUAL(0, out.percents[0].percent);
+    TEST_ASSERT_EQUAL(0, pctOf(out.percents[0]));
     out = Outputs();
-    eval.releasePercent(0, bindings[0], &out);       // already closed
-    eval.releasePercent(-1, bindings[0], &out);      // out of range
-    eval.releasePercent(kMaxBindings, bindings[0], &out);
-    Binding servo = make(0, Source::kTrigger, Target::kServo, 0, 100, 1);
-    eval.releasePercent(1, servo, &out);             // wasn't a percent binding
+    eval.releasePercent(0, &out);       // already closed
+    eval.releasePercent(-1, &out);      // out of range
+    eval.releasePercent(kMaxBindings, &out);
+    eval.releasePercent(2, &out);                    // never sent anything
     TEST_ASSERT_EQUAL(0, out.percentCount);
+}
+
+void test_percent_binding_alt_command_while_alt_held() {
+    Binding b = percentBinding(0, "DM:PIEPCT");
+    strcpy(b.altPrefix, "DM:WAVEPCT");
+    Binding bindings[kMaxBindings] = {b};
+    Evaluator eval;
+    Outputs out;
+    eval.evaluate(0, trig(50), 0, bindings, &out, true);
+    TEST_ASSERT_EQUAL(1, out.percentCount);
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT50", out.percents[0].command);
+
+    // Alt let go mid-pull: the wave panel closes, then the pies open.
+    out = Outputs();
+    eval.evaluate(0, trig(50), 100, bindings, &out, false);
+    TEST_ASSERT_EQUAL(1, out.percentCount);
+    TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT0", out.percents[0].command);
+    out = Outputs();
+    eval.evaluate(0, trig(50), 120, bindings, &out, false);
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT50", out.percents[0].command);
+
+    // Disconnect closes whichever command is open.
+    out = Outputs();
+    eval.reset(0, bindings, &out);
+    TEST_ASSERT_EQUAL(1, out.percentCount);
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT0", out.percents[0].command);
+}
+
+void test_percent_binding_without_alt_command_keeps_its_own() {
+    Binding bindings[kMaxBindings] = {percentBinding(0, "DM:PIEPCT")};
+    Evaluator eval;
+    Outputs out;
+    eval.evaluate(0, trig(50), 0, bindings, &out, true);
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT50", out.percents[0].command);
+    out = Outputs();
+    eval.evaluate(0, trig(50), 100, bindings, &out, false);   // alt let go: nothing changes
+    TEST_ASSERT_EQUAL(0, out.percentCount);
+}
+
+void test_percent_binding_alt_only_sends_only_with_alt() {
+    Binding b = percentBinding(0, "");
+    strcpy(b.altPrefix, "DM:WAVEPCT");
+    Binding bindings[kMaxBindings] = {b};
+    Evaluator eval;
+    Outputs out;
+    eval.evaluate(0, trig(80), 0, bindings, &out, false);
+    TEST_ASSERT_EQUAL(0, out.percentCount);
+    eval.evaluate(0, trig(80), 100, bindings, &out, true);
+    TEST_ASSERT_EQUAL(1, out.percentCount);
+    TEST_ASSERT_EQUAL(pctOf(out.percents[0]), AnalogPercent::toPercent(0.8f));
+}
+
+void test_percent_outputs_never_overflow() {
+    Binding bindings[kMaxBindings];
+    char name[8];
+    for (int i = 0; i < kMaxBindings; i++) {
+        snprintf(name, sizeof(name), "P%d:", i);
+        bindings[i] = percentBinding(0, name);
+    }
+    Evaluator eval;
+    Outputs out;
+    eval.evaluate(0, trig(60), 0, bindings, &out);
+    TEST_ASSERT_EQUAL(kMaxBindings, out.percentCount);
+    eval.reset(0, bindings, &out);   // a full Outputs: the extra sends are dropped
+    TEST_ASSERT_EQUAL(kMaxBindings, out.percentCount);
+    TEST_ASSERT_EQUAL_STRING("P5:61", out.percents[5].command);
 }
 
 int main(int argc, char **argv) {
@@ -456,5 +543,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_percent_binding_sends_zero_on_disconnect);
     RUN_TEST(test_two_percent_bindings_on_one_trigger_are_independent);
     RUN_TEST(test_percent_binding_closes_when_edited);
+    RUN_TEST(test_percent_binding_alt_command_while_alt_held);
+    RUN_TEST(test_percent_binding_without_alt_command_keeps_its_own);
+    RUN_TEST(test_percent_binding_alt_only_sends_only_with_alt);
+    RUN_TEST(test_percent_outputs_never_overflow);
     return UNITY_END();
 }

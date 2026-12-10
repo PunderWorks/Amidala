@@ -164,6 +164,10 @@ btcontrolleron=n
 # or the gamepad dropping out sends 0. Empty (default) keeps it a button.
 btl2pct=
 btr2pct=
+# The command while the Alt button is held (e.g. DM:WAVEPCT), for a
+# trigger set above. Empty (default) sends the same command with Alt held.
+btl2altpct=
+btr2altpct=
 
 # --- WCB Client (ESP-NOW mesh) ---
 # Join the WCB mesh network at runtime (default n — opt-in; requires the

@@ -1190,12 +1190,16 @@ bool AmidalaConfig::cfg_btcontrolleron(const char *cmd) {
 }
 bool AmidalaConfig::cfg_btpct(const char *cmd) {
   // btl2pct= / btr2pct=: a trigger's percent-command prefix, empty for a
-  // button. An invalid prefix is ignored (the web API refuses it first).
-  int i;
-  if (startswith(cmd, "btl2pct=")) i = 0;
-  else if (startswith(cmd, "btr2pct=")) i = 1;
+  // button; btl2altpct= / btr2altpct=: the one with Alt held, empty for the
+  // same. An invalid prefix is ignored (the web API refuses it first).
+  AmidalaParameters &params = fController->params;
+  char *dest;
+  if (startswith(cmd, "btl2pct=")) dest = params.btpct[0];
+  else if (startswith(cmd, "btr2pct=")) dest = params.btpct[1];
+  else if (startswith(cmd, "btl2altpct=")) dest = params.btaltpct[0];
+  else if (startswith(cmd, "btr2altpct=")) dest = params.btaltpct[1];
   else return false;
-  AnalogPercent::setPrefix(fController->params.btpct[i], cmd);
+  AnalogPercent::setPrefix(dest, cmd);
   return true;
 }
 bool AmidalaConfig::cfg_btaddr(const char *cmd) {

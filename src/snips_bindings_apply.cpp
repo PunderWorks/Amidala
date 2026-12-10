@@ -27,8 +27,7 @@ float effectiveScale(const float sides[2]) {
 
 void sendPercents(AmidalaController &ctrl, const SnipsBindings::Outputs &out) {
   for (int i = 0; i < out.percentCount; i++) {
-    const SnipsBindings::PercentSend &p = out.percents[i];
-    ctrl.sendPercentCommand(ctrl.params.sbind[p.index].prefix, p.percent);
+    ctrl.sendSerialString(out.percents[i].command);
   }
 }
 
@@ -43,7 +42,7 @@ float wrapDegrees(float deg) {
 void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPacket &pkt) {
   const uint32_t now = millis();
   SnipsBindings::Outputs out;
-  fBindingEval.evaluate(side, pkt, now, params.sbind, &out);
+  fBindingEval.evaluate(side, pkt, now, params.sbind, &out, isAltHeld());
 
   fSideDriveScale[side] = out.driveScale;
   fSideDomeScale[side] = out.domeScale;
@@ -81,8 +80,8 @@ void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPack
 void AmidalaController::snipsBindingChanging(int index) {
   if (index < 0 || index >= SnipsBindings::kMaxBindings) return;
   SnipsBindings::Outputs out;
-  fBindingEval.releasePercent(index, params.sbind[index], &out);
-  sendPercents(*this, out);  // still the old binding's prefix
+  fBindingEval.releasePercent(index, &out);
+  sendPercents(*this, out);  // with the command it was sending
 }
 
 void AmidalaController::tickSnipsBindings() {
@@ -91,11 +90,6 @@ void AmidalaController::tickSnipsBindings() {
   sendPercents(*this, out);
 }
 
-void AmidalaController::sendPercentCommand(const char *prefix, int pct) {
-  char cmd[AnalogPercent::kCommandLen];
-  AnalogPercent::formatCommand(cmd, sizeof(cmd), prefix, pct);
-  sendSerialString(cmd);
-}
 
 void AmidalaController::snipsSideDisconnected(uint8_t side) {
   // A percent binding left open closes: the panels shouldn't stay open

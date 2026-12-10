@@ -347,8 +347,6 @@ public:
   void snipsBindingChanging(int index);
   // Sends kPercent bindings' rate-limited values; every loop.
   void tickSnipsBindings();
-  // "<prefix><pct>" (analog_percent.h), sent like any serial string.
-  void sendPercentCommand(const char *prefix, int pct);
   // Back to the unscaled speed cap and dome speed, e.g. after switching
   // away from Snips controllers.
   void clearSnipsBindingScales();

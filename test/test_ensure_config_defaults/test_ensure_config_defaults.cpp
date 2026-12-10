@@ -93,7 +93,7 @@ void test_no_change_when_all_keys_present() {
         "domeerrlog=y\n"
         "wifion=n\nwifissid=other\nwifipassword=otherpass\nwifichannel=1\n"
         "debugmode=y\n"
-        "btcontrolleron=n\nbtaddr=\nbtl2pct=\nbtr2pct=\n"
+        "btcontrolleron=n\nbtaddr=\nbtl2pct=\nbtr2pct=\nbtl2altpct=\nbtr2altpct=\n"
         "wcbenable=n\nwcboct2=0\nwcboct3=0\nwcbpassword=\nwcbquantity=0\n"
         "wcbid=0\noutboundserial=0\nhcrlink=0\ndps1powers=15\ndps2powers=15\n"
         "powerlog=n\npowerloginterval=10\npowerlogmaxkb=4096\ndpscan=n\ndpscannode=10\n"

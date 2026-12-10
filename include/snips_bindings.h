@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "analog_percent.h"
 #include "button_dispatch.h"
@@ -71,7 +72,8 @@ struct Binding {
   int16_t inMin = 0;   // source units, mapped to 0
   int16_t inMax = 100; // source units, mapped to 1
   bool invert = false;
-  char prefix[AnalogPercent::kPrefixLen] = {};  // kPercent: e.g. "DM:PIEPCT"
+  char prefix[AnalogPercent::kPrefixLen] = {};     // kPercent: e.g. "DM:PIEPCT"
+  char altPrefix[AnalogPercent::kPrefixLen] = {};  // kPercent with Alt held; "" = same
 };
 
 // Default input range for a source, used when the UI adds a binding.
@@ -124,13 +126,14 @@ inline float normalize(const Binding &b, float raw) {
 }
 
 // ---- config line ------------------------------------------------------------
-// sbind=N,side,source,target,arg,inMin,inMax,invert[,prefix]  (N 1-based).
-// The part after "sbind=" is also the value POSTed as /api/config key
-// sbind_<N-1>. prefix is the kPercent command prefix; empty if left off.
+// sbind=N,side,source,target,arg,inMin,inMax,invert[,prefix[,altPrefix]]
+// (N 1-based). The part after "sbind=" is also the value POSTed as
+// /api/config key sbind_<N-1>. prefix and altPrefix are the kPercent
+// commands, normal and with the Alt button held; empty if left off.
 
-// Parses "side,source,target,arg,inMin,inMax,invert[,prefix]" into `out`.
-// Returns false (leaving `out` untouched) on a short or out-of-range line or
-// a prefix that isn't AnalogPercent::validPrefix().
+// Parses "side,source,target,arg,inMin,inMax,invert[,prefix[,altPrefix]]"
+// into `out`. Returns false (leaving `out` untouched) on a short or
+// out-of-range line or a prefix that isn't AnalogPercent::validPrefix().
 inline bool parseBinding(const char *csv, Binding *out) {
   long v[7];
   int n = 0;
@@ -160,17 +163,30 @@ inline bool parseBinding(const char *csv, Binding *out) {
   b.inMin = (int16_t)v[4];
   b.inMax = (int16_t)v[5];
   b.invert = v[6] != 0;
-  if (!AnalogPercent::setPrefix(b.prefix, prefix)) return false;
+  // prefix[,altPrefix]: neither may hold a comma, so split on the first.
+  char first[AnalogPercent::kPrefixLen + 1];
+  const char *comma = strchr(prefix, ',');
+  size_t len = comma ? (size_t)(comma - prefix) : strlen(prefix);
+  if (len >= sizeof(first)) return false;
+  memcpy(first, prefix, len);
+  first[len] = '\0';
+  if (!AnalogPercent::setPrefix(b.prefix, first)) return false;
+  if (comma && !AnalogPercent::setPrefix(b.altPrefix, comma + 1)) return false;
   *out = b;
   return true;
 }
 
 // Writes the parseBinding() form into `buf`. Returns the length written.
+// The longest line formatBinding() writes, NUL included.
+constexpr size_t kLineLen = 64;
+
 inline int formatBinding(const Binding &b, char *buf, size_t size) {
-  return snprintf(buf, size, "%u,%u,%u,%u,%d,%d,%u%s%s", (unsigned)b.side,
+  bool alt = b.altPrefix[0] != '\0';
+  return snprintf(buf, size, "%u,%u,%u,%u,%d,%d,%u%s%s%s%s", (unsigned)b.side,
                   (unsigned)b.source, (unsigned)b.target, (unsigned)b.arg,
                   (int)b.inMin, (int)b.inMax, b.invert ? 1u : 0u,
-                  b.prefix[0] ? "," : "", b.prefix);
+                  b.prefix[0] || alt ? "," : "", b.prefix,
+                  alt ? "," : "", b.altPrefix);
 }
 
 // ---- evaluation ---------------------------------------------------------------
@@ -186,10 +202,10 @@ struct ButtonEvent {
   bool longUp;
 };
 
-// A kPercent binding's command to send: bindings[index].prefix + percent.
+// A kPercent binding's command to send, e.g. "DM:PIEPCT42".
 struct PercentSend {
   uint8_t index;
-  uint8_t percent;
+  char command[AnalogPercent::kCommandLen];
 };
 
 // What one uplink asks for. A scale of -1 means "this side has no binding
@@ -210,9 +226,10 @@ struct Outputs {
 
 class Evaluator {
 public:
-  // Evaluates every binding for `side` against one uplink.
+  // Evaluates every binding for `side` against one uplink. altHeld picks
+  // kPercent bindings' alt commands.
   void evaluate(uint8_t side, const Snips::UplinkPacket &pkt, uint32_t nowMs,
-                const Binding *bindings, Outputs *out) {
+                const Binding *bindings, Outputs *out, bool altHeld = false) {
     for (int i = 0; i < kMaxBindings; i++) {
       const Binding &b = bindings[i];
       if (!b.used || b.side != side || b.target == Target::kNone) continue;
@@ -240,9 +257,13 @@ public:
         case Target::kButton:
           pressButton(i, v, nowMs, out);
           break;
-        case Target::kPercent:
-          if (b.prefix[0]) addPercent(i, fPercent[i].update(AnalogPercent::toPercent(v), nowMs), out);
+        case Target::kPercent: {
+          // Alt pressed or let go mid-pull: closes one command, then opens
+          // the other on the next uplink.
+          const char *prefix = AnalogPercent::choosePrefix(b.prefix, b.altPrefix, altHeld);
+          keepSent(i, fPercent[i].step(prefix, true, v, nowMs, nextCommand(out)), out);
           break;
+        }
         default:
           break;
       }
@@ -254,17 +275,16 @@ public:
   void tick(uint32_t nowMs, const Binding *bindings, Outputs *out) {
     for (int i = 0; i < kMaxBindings; i++) {
       const Binding &b = bindings[i];
-      if (!b.used || b.target != Target::kPercent || !b.prefix[0]) continue;
-      addPercent(i, fPercent[i].tick(nowMs), out);
+      if (!b.used || b.target != Target::kPercent) continue;
+      keepSent(i, fPercent[i].tick(nowMs, nextCommand(out)), out);
     }
   }
 
-  // Binding `i` is about to be edited or removed: a percent binding left
-  // above 0 sends 0 first, and its stream starts over.
-  void releasePercent(int i, const Binding &old, Outputs *out) {
+  // Binding `i` is about to be edited or removed: whatever its command
+  // opened is closed first, and its stream starts over.
+  void releasePercent(int i, Outputs *out) {
     if (i < 0 || i >= kMaxBindings) return;
-    int pct = fPercent[i].release();
-    if (old.used && old.target == Target::kPercent && old.prefix[0]) addPercent(i, pct, out);
+    keepSent(i, fPercent[i].release(nextCommand(out)), out);
   }
 
   // Forgets held buttons and integration state for `side`'s bindings, so a
@@ -274,9 +294,8 @@ public:
   void reset(uint8_t side, const Binding *bindings, Outputs *out = nullptr) {
     for (int i = 0; i < kMaxBindings; i++) {
       if (bindings[i].side != side) continue;
-      int pct = fPercent[i].release();
-      const Binding &b = bindings[i];
-      if (out && b.used && b.target == Target::kPercent && b.prefix[0]) addPercent(i, pct, out);
+      if (out) releasePercent(i, out);
+      else fPercent[i].release(fScratch);
       fPressed[i] = false;
       fLongPress[i] = ButtonLongPress();
       fLastMs[i] = 0;
@@ -285,8 +304,17 @@ public:
   }
 
 private:
-  void addPercent(int i, int pct, Outputs *out) {
-    if (pct >= 0) out->percents[out->percentCount++] = {(uint8_t)i, (uint8_t)pct};
+  // Where a stream writes its command: the next percents[] slot, or
+  // scratch space once they're all used.
+  char *nextCommand(Outputs *out) {
+    return out->percentCount < kMaxBindings ? out->percents[out->percentCount].command : fScratch;
+  }
+
+  // A stream wrote a command into nextCommand(): keep it.
+  void keepSent(int i, bool sent, Outputs *out) {
+    if (!sent || out->percentCount >= kMaxBindings) return;
+    out->percents[out->percentCount].index = (uint8_t)i;
+    out->percentCount++;
   }
 
   float integrate(int i, float rateDps, uint32_t nowMs) {
@@ -313,7 +341,8 @@ private:
   ButtonLongPress fLongPress[kMaxBindings];
   uint32_t fLastMs[kMaxBindings] = {};
   bool fHaveLast[kMaxBindings] = {};
-  AnalogPercent::Stream fPercent[kMaxBindings];
+  AnalogPercent::PrefixedStream fPercent[kMaxBindings];
+  char fScratch[AnalogPercent::kCommandLen];
 };
 
 }  // namespace SnipsBindings
