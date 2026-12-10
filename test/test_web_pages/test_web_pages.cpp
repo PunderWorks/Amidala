@@ -1463,6 +1463,22 @@ void test_buttonActionJson_wraps_in_braces() {
 // Runner
 // ---------------------------------------------------------------------------
 
+// Analog triggers can stream percent commands (analog_percent.h): a Snips
+// Analog Input target with its command, and a "Use as" choice on the BT
+// gamepad's L2/R2 that keeps them buttons by default.
+void test_controllers_page_offers_percent_commands() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Button', 'Send percent']"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "BIND_TARGET_PERCENT = 6"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return b.p ? csv + ',' + b.p : csv;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-prefix\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_KEYS = {11: 'btl2pct', 13: 'btr2pct'};"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "renderBtTriggerCard(i, showAlt, altbtn, mutebutton, names)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return !(isBT && btTriggerAnalog(i));"));
+    // Same rule as AnalogPercent::validPrefix(), and the prefix is escaped.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "/^[!#-+\\--\\[\\]-~]{1,15}$/"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "escAttr(b.p || '')"));
+}
+
 int main(int /*argc*/, char** /*argv*/) {
     UNITY_BEGIN();
 
@@ -1650,5 +1666,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_edit_notes_toggle_with_the_edit_ui);
     RUN_TEST(test_diagnostics_page_rows_use_board_labels);
 
+    RUN_TEST(test_controllers_page_offers_percent_commands);
     return UNITY_END();
 }

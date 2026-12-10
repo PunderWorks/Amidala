@@ -523,6 +523,10 @@ struct AmidalaParameters {
   // Empty string means "connect to any BLE HID device found during scan."
   bool btcontrolleron;
   char btaddr[18];
+  // btpct: per trigger (0 = L2, 1 = R2), a command prefix to stream as
+  // <prefix><0-100> while it's pulled, e.g. DM:PIEPCT (analog_percent.h).
+  // Empty (the default) keeps the trigger a button (11 / 13).
+  char btpct[2][AnalogPercent::kPrefixLen];
 
   // ---- WCB Client (ESP-NOW mesh) --------------------------------------------
   // wcbenable: join the WCB mesh network at runtime (default false — opt-in,
@@ -733,6 +737,8 @@ struct AmidalaParameters {
       B[19].volstep.target = 0;
       auxserial3 = false;
       btcontrolleron = false;
+      btpct[0][0] = '\0';
+      btpct[1][0] = '\0';
       wcbenable = false;
       wcboct2 = 0;
       wcboct3 = 0;

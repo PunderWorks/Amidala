@@ -1090,8 +1090,18 @@ static void handleApiConfigPost() {
         return;
     }
 
+    // btl2pct / btr2pct — a BT trigger's percent-command prefix
+    // (analog_percent.h); empty keeps it a button. Applied live by
+    // BTGamepad::animate(), saved by the generic path below.
+    if ((key == "btl2pct" || key == "btr2pct") && !value.isEmpty() &&
+        !AnalogPercent::validPrefix(value.c_str())) {
+        sServer.send(400, "text/plain", "up to 15 characters, no spaces, commas, quotes or backslashes");
+        return;
+    }
+
     // sbind_N — Snips analog binding N (0-based); value
-    // "side,source,target,arg,inMin,inMax,invert", or empty to remove it.
+    // "side,source,target,arg,inMin,inMax,invert[,prefix]", or empty to
+    // remove it.
     if (key.startsWith("sbind_")) {
         int idx = key.substring(6).toInt();
         if (idx < 0 || idx >= SnipsBindings::kMaxBindings) {
@@ -1101,6 +1111,7 @@ static void handleApiConfigPost() {
         if (!value.isEmpty() && !SnipsBindings::parseBinding(value.c_str(), &b)) {
             sServer.send(400, "text/plain", "invalid binding"); return;
         }
+        sCtrl->snipsBindingChanging(idx);
         sCtrl->params.sbind[idx] = b;  // a default Binding is unused
         sCtrl->clearSnipsBindingScales();
         bool ok = rewriteSnipsBindings();

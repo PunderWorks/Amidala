@@ -74,16 +74,22 @@ def _parse_action(parts, offset=0):
 
 
 def _unused_binding():
-    return {"u": 0, "s": 0, "src": 0, "t": 0, "a": 0, "min": 0, "max": 100, "inv": 0}
+    return {"u": 0, "s": 0, "src": 0, "t": 0, "a": 0, "min": 0, "max": 100, "inv": 0, "p": ""}
 
 
 def _parse_binding(csv):
-    """Parse "side,source,target,arg,min,max,invert" like SnipsBindings::parseBinding()."""
+    """Parse "side,source,target,arg,min,max,invert[,prefix]" like SnipsBindings::parseBinding()."""
+    parts = csv.split(",")
     try:
-        s, src, t, a, lo, hi, inv = [int(x) for x in csv.split(",")[:7]]
+        s, src, t, a, lo, hi, inv = [int(x) for x in parts[:7]]
     except ValueError:
         return None
-    return {"u": 1, "s": s, "src": src, "t": t, "a": a, "min": lo, "max": hi, "inv": 1 if inv else 0}
+    prefix = ",".join(parts[7:])
+    # AnalogPercent::validPrefix(): 1-15 printable, no space/comma/quote/backslash.
+    if prefix and not (len(prefix) <= 15 and all('!' <= c <= '~' and c not in ',"\\' for c in prefix)):
+        return None
+    return {"u": 1, "s": s, "src": src, "t": t, "a": a, "min": lo, "max": hi,
+            "inv": 1 if inv else 0, "p": prefix}
 
 
 def _make_button():
@@ -199,6 +205,9 @@ def parse_example_config(path):
         "resume_cmds": [],
         "btcontrolleron": "n",
         "btaddr":      "",
+        # A BT trigger's percent-command prefix (bt_gamepad.cpp); "" = button.
+        "btl2pct":     "",
+        "btr2pct":     "",
         "wcbenable":     "n",
         "wcboct2":       "00",
         "wcboct3":       "00",
@@ -255,7 +264,7 @@ def parse_example_config(path):
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
-                  "btcontrolleron", "btaddr", "wcbenable", "wcbpassword",
+                  "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "dpscan",
                   "dpswcb1", "dpswcb2"}
 
@@ -1279,6 +1288,15 @@ class _Handler(SimpleHTTPRequestHandler):
             self._text("OK")
             return
 
+        # btl2pct / btr2pct — AnalogPercent::validPrefix(), or empty.
+        if key in ("btl2pct", "btr2pct"):
+            if value and not (len(value) <= 15 and all('!' <= c <= '~' and c not in ',"\\' for c in value)):
+                self._text("up to 15 characters, no spaces, commas, quotes or backslashes", 400)
+                return
+            _config[key] = value
+            self._text("OK")
+            return
+
         # dpswcb1 / dpswcb2 — dps_wcb_route.h's parseWcbRoute(): S1-S5, or
         # W<1-20>S<1-5>, either case; empty clears it.
         if key in ("dpswcb1", "dpswcb2"):
@@ -1398,7 +1416,11 @@ class _Handler(SimpleHTTPRequestHandler):
         elif key.startswith("sbind_"):
             idx = int(key[6:])
             if 0 <= idx < 6:
-                _config["snips_bindings"][idx] = _parse_binding(value) if value else _unused_binding()
+                parsed = _parse_binding(value) if value else _unused_binding()
+                if parsed is None:
+                    self._text("invalid binding", 400)
+                    return
+                _config["snips_bindings"][idx] = parsed
         # sstr_util — replace full utility list; value: "1,4"
         elif key == "sstr_util":
             _config["sstr_util"] = [int(x) for x in value.split(",") if x.strip().isdigit()]

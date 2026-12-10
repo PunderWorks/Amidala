@@ -1,7 +1,7 @@
 // snips_bindings_apply.cpp
 // AmidalaController's side of the Snips analog bindings: turns the pure
 // SnipsBindings::Outputs (include/snips_bindings.h) into drive/dome speed,
-// dome position, servo moves and virtual button presses.
+// dome position, servo moves, virtual button presses and percent commands.
 
 #include "controller.h"
 #include "button_dispatch.h"
@@ -23,6 +23,13 @@ float effectiveScale(const float sides[2]) {
     if (sides[i] > best) best = sides[i];
   }
   return best < 0 ? 1.0f : best;
+}
+
+void sendPercents(AmidalaController &ctrl, const SnipsBindings::Outputs &out) {
+  for (int i = 0; i < out.percentCount; i++) {
+    const SnipsBindings::PercentSend &p = out.percents[i];
+    ctrl.sendPercentCommand(ctrl.params.sbind[p.index].prefix, p.percent);
+  }
 }
 
 float wrapDegrees(float deg) {
@@ -68,10 +75,34 @@ void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPack
     const SnipsBindings::ButtonEvent &b = out.buttons[i];
     dispatchButtonPress(*this, b.num, b.up, b.longUp, params.altbtn, isAltHeld());
   }
+  sendPercents(*this, out);
+}
+
+void AmidalaController::snipsBindingChanging(int index) {
+  if (index < 0 || index >= SnipsBindings::kMaxBindings) return;
+  SnipsBindings::Outputs out;
+  fBindingEval.releasePercent(index, params.sbind[index], &out);
+  sendPercents(*this, out);  // still the old binding's prefix
+}
+
+void AmidalaController::tickSnipsBindings() {
+  SnipsBindings::Outputs out;
+  fBindingEval.tick(millis(), params.sbind, &out);
+  sendPercents(*this, out);
+}
+
+void AmidalaController::sendPercentCommand(const char *prefix, int pct) {
+  char cmd[AnalogPercent::kCommandLen];
+  AnalogPercent::formatCommand(cmd, sizeof(cmd), prefix, pct);
+  sendSerialString(cmd);
 }
 
 void AmidalaController::snipsSideDisconnected(uint8_t side) {
-  fBindingEval.reset(side, params.sbind);
+  // A percent binding left open closes: the panels shouldn't stay open
+  // with no one holding the trigger.
+  SnipsBindings::Outputs out;
+  fBindingEval.reset(side, params.sbind, &out);
+  sendPercents(*this, out);
   // A bound accelerator or dome speed lets go: the droid shouldn't keep
   // moving at the last trigger position.
   if (fSideDriveScale[side] >= 0) fSideDriveScale[side] = 0;

@@ -1188,6 +1188,16 @@ bool AmidalaConfig::cfg_auxserial3(const char *cmd) {
 bool AmidalaConfig::cfg_btcontrolleron(const char *cmd) {
   return boolparam(cmd, "btcontrolleron=", fController->params.btcontrolleron);
 }
+bool AmidalaConfig::cfg_btpct(const char *cmd) {
+  // btl2pct= / btr2pct=: a trigger's percent-command prefix, empty for a
+  // button. An invalid prefix is ignored (the web API refuses it first).
+  int i;
+  if (startswith(cmd, "btl2pct=")) i = 0;
+  else if (startswith(cmd, "btr2pct=")) i = 1;
+  else return false;
+  AnalogPercent::setPrefix(fController->params.btpct[i], cmd);
+  return true;
+}
 bool AmidalaConfig::cfg_btaddr(const char *cmd) {
   if (!startswith(cmd, "btaddr="))
     return false;
@@ -1708,6 +1718,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_auxserial3,
     &AmidalaConfig::cfg_btcontrolleron,
     &AmidalaConfig::cfg_btaddr,
+    &AmidalaConfig::cfg_btpct,
     &AmidalaConfig::cfg_wcbenable,
     &AmidalaConfig::cfg_wcboct2,
     &AmidalaConfig::cfg_wcboct3,

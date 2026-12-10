@@ -186,6 +186,7 @@ private:
   bool cfg_auxserial3(const char *cmd);
   bool cfg_btcontrolleron(const char *cmd);
   bool cfg_btaddr(const char *cmd);
+  bool cfg_btpct(const char *cmd);
   bool cfg_wcbenable(const char *cmd);
   bool cfg_wcboct2(const char *cmd);
   bool cfg_wcboct3(const char *cmd);
