@@ -1135,6 +1135,22 @@ void test_network_page_reads_the_network_api_and_saves_can_settings() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "if (d.can_available) document.getElementById('net-card')"));
 }
 
+void test_network_page_uploads_and_starts_board_updates() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/network/image'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/network/update?node='"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/network/clear'"));
+    // Update buttons only for boards the staged image fits.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (!n.fits || !n.online)"));
+}
+
+void test_restart_button_stops_when_amidala_refuses_to_restart() {
+    // A 409 from /api/reboot (a board on CAN is being updated) must not
+    // start polling /api/info, which would find Amidala up and reload,
+    // dropping the restart-required flag.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (r.status !== 409) return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (!refused) _pollForRestart(btn, span);"));
+}
+
 void test_update_page_offers_install_anyway_and_shows_the_board() {
     // The board check (ota_guard.h) refuses an image with no descriptor
     // unless the upload asks with ?force=1.
@@ -1719,6 +1735,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_info_json_contains_board_rev_and_mcu);
     RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
     RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);
+    RUN_TEST(test_network_page_uploads_and_starts_board_updates);
+    RUN_TEST(test_restart_button_stops_when_amidala_refuses_to_restart);
     RUN_TEST(test_info_json_drive_string_appears);
     RUN_TEST(test_info_json_null_drive_emits_null);
     RUN_TEST(test_info_json_ssid_appears);

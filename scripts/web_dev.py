@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import time
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -797,6 +798,31 @@ _MOCK_SOUNDS = [
 
 # GET /api/network (network_json.h): V2 boards only. Two sample boards on
 # the bus while CAN is on.
+# Firmware updates over CAN (can_update.h): a staged image and a simulated
+# update that walks the Updater's states on a timer.
+_can_update = {"image": None, "target": 0, "started": 0.0, "result": "none"}
+
+
+def _can_update_json():
+    u = _can_update
+    st, busy, sent = "idle", False, 0
+    size = u["image"]["size"] if u["image"] else 0
+    if u["started"]:
+        t = time.time() - u["started"]
+        steps = [(1, "starting"), (11, "sending"), (14, "restarting"), (15, "checking version"), (25, "confirming")]
+        st = "done"
+        for end, name in steps:
+            if t < end:
+                st = name
+                break
+        busy = st != "done"
+        sent = size if t >= 11 else (int(size * (t - 1) / 10) if t > 1 else 0)
+        if st == "done":
+            u["result"] = "updated"
+    return {"busy": busy, "state": st, "result": u["result"] if not busy else "none",
+            "target": u["target"], "sent": sent, "size": size, "refusal": "", "image": u["image"]}
+
+
 def _network_json():
     if not _BOARD["board_rev"].startswith("2"):
         return {"available": False}
@@ -815,6 +841,10 @@ def _network_json():
             {"id": 62, "online": False, "health": "ok", "mode": "operational", "uptime_s": 120,
              "info": "none"},
         ]
+    img = _can_update["image"]
+    for n in d["nodes"]:
+        n["fits"] = bool(img and n.get("name") == img["board"] and n.get("hw", "").startswith("1."))
+    d["update"] = _can_update_json()
     return d
 
 
@@ -1029,6 +1059,15 @@ class _Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         path   = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
+        if path == "/api/network/image":   # a binary upload
+            self.rfile.read(length)
+            if _can_update_json()["busy"]:
+                self._text("an update is running", 409)
+                return
+            _can_update["image"] = {"board": "com.punderworks.droidpowersense", "hw": "1.0-1.99",
+                                    "sw": "1.3.0", "vcs": "5e6f7a8b", "size": max(length - 300, 0)}
+            self._text("OK")
+            return
         body   = self.rfile.read(length).decode()
         params = {k: v[0] for k, v in parse_qs(body).items()}
         key    = params.get("key", "")
@@ -1044,6 +1083,30 @@ class _Handler(SimpleHTTPRequestHandler):
             _monitor["lines"].append({"t": "OTA: flash complete (simulated)", "c": "info"})
             _monitor["seq"] += 1
             self._text("OK")
+            return
+        if path == "/api/network/clear":
+            if _can_update_json()["busy"]:
+                self._text("an update is running", 409)
+                return
+            _can_update["image"] = None
+            self._text("OK")
+            return
+        if path == "/api/network/update":
+            node = int(parse_qs(urlparse(self.path).query).get("node", ["0"])[0])
+            if _can_update_json()["busy"]:
+                self._text("another update is running", 409)
+                return
+            if not _can_update["image"]:
+                self._text("no app descriptor in the image", 409)
+                return
+            _can_update.update(target=node, started=time.time(), result="none")
+            self._text("OK")
+            return
+        if path == "/api/reboot" and _can_update_json()["busy"]:
+            self._text("a board on CAN is being updated; wait until it finishes", 409)
+            return
+        if path == "/update" and _can_update_json()["busy"]:
+            self._text("a board on CAN is being updated; wait until it finishes", 409)
             return
         if path == "/api/reboot":
             print("  REBOOT (simulated -- dev server stays up)")

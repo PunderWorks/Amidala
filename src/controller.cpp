@@ -2,6 +2,7 @@
 #include "sound_library_sd.h"
 #if AMIDALA_HAS_CAN
 #include <esp_mac.h>
+#include "app_identity.h"
 #endif
 #include "snips_drive.h"
 #include "debug.h"
@@ -89,6 +90,16 @@ static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
   void* mem = heap_caps_malloc(sizeof(dps::DpsCanLink), MALLOC_CAP_SPIRAM);
   return *new (mem) dps::DpsCanLink(sys);
 }
+
+// A staged firmware image for another board (up to 4 MB) lives in PSRAM.
+static void* psramRealloc(void* ptr, size_t size) {
+  return heap_caps_realloc(ptr, size, MALLOC_CAP_SPIRAM);
+}
+
+static CanUpdate& allocCanUpdateInPSRAM() {
+  void* mem = heap_caps_malloc(sizeof(CanUpdate), MALLOC_CAP_SPIRAM);
+  return *new (mem) CanUpdate(psramRealloc, heap_caps_free);
+}
 #endif
 
 #if AMIDALA_HAS_NATIVE_AUDIO
@@ -113,6 +124,7 @@ AmidalaController::AmidalaController()
 #if AMIDALA_HAS_CAN
       fCanNode(allocCanNodeInPSRAM()),
       fDpsCan(allocDpsCanInPSRAM(fPower)),
+      fCanUpdate(allocCanUpdateInPSRAM()),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
       fSounds(allocSoundsInPSRAM()),
@@ -324,21 +336,15 @@ void AmidalaController::setup() {
   fPower.manager().addLink(&fDpsSerial);
 #if AMIDALA_HAS_CAN
   {
-    // What Amidala's DroneCAN node reports when asked (GetNodeInfo).
-    punder_can::Identity id;
-    unsigned swMajor = 0, swMinor = 0, hwMajor = 0, hwMinor = 0;
-    sscanf(FIRMWARE_VERSION, "%u.%u", &swMajor, &swMinor);
-    sscanf(BOARD_REV, "%u.%u", &hwMajor, &hwMinor);
-    id.name = "com.punderworks.amidala";
-    id.swMajor = (uint8_t)swMajor;
-    id.swMinor = (uint8_t)swMinor;
-    id.hwMajor = (uint8_t)hwMajor;
-    id.hwMinor = (uint8_t)hwMinor;
+    // What Amidala's DroneCAN node reports when asked (GetNodeInfo): its
+    // image's own app descriptor, so the two can't disagree.
+    punder_can::Identity id = punder_can::identityFrom(kAmidalaAppDesc, AMIDALA_HW_MINOR);
     esp_efuse_mac_get_default(id.uniqueId);  // 6 bytes, zero-padded to 16
     fCanNode.setIdentity(id);
   }
   // Every CAN feature registers with the node once, here.
   if (!fDpsCan.attach(fCanNode)) fConsole.println(F("CAN: power boards didn't attach"));
+  if (!fCanUpdate.attach(fCanNode)) fConsole.println(F("CAN: firmware updates didn't attach"));
   fPower.manager().addLink(&fDpsCan);
 #endif
   fPower.setObserver(&fRecorder);
@@ -784,6 +790,7 @@ void AmidalaController::pollCan(uint32_t nowMs) {
       fConsole.println(F("CAN: off"));
     }
     fDpsCan.tick(nowMs);  // forgets its boards
+    fCanUpdate.tick(nowMs);  // an update running times out
     return;
   }
   // A driver that failed to start stays failed until CAN is turned off and
@@ -808,6 +815,7 @@ void AmidalaController::pollCan(uint32_t nowMs) {
   fCanNode.tick(nowMs);
   fDpsCan.setEnabled(params.dpscan);
   fDpsCan.tick(nowMs);
+  fCanUpdate.tick(nowMs);
 }
 #endif
 

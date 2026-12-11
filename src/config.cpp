@@ -1393,9 +1393,13 @@ bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
 bool AmidalaConfig::cfg_reboot(const char *cmd) {
   if (strcmp(cmd, "reboot") != 0)
     return false;
-  void (*resetArduino)() = NULL;
-  resetArduino();
-  return true; // unreachable -- resetArduino() never returns
+  if (const char *why = fController->restartBlocked()) {
+    fOutput->print(F("Not restarting: "));
+    fOutput->println(why);
+    return true;
+  }
+  ESP.restart();
+  return true; // unreachable -- ESP.restart() never returns
 }
 
 // ---- Dome/RoboClaw settings (formerly processDomeConfig()) -----------------

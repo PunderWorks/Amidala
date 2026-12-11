@@ -325,11 +325,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {

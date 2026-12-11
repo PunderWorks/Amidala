@@ -1483,11 +1483,18 @@ static void handleApiResume() {
 
 // Dedicated restart trigger for the web UI's "Restart Now" button. The only
 // other way to reboot from the browser was piggybacking on /api/monitor's
-// cmd=reboot passthrough, which hits config.cpp's null-function-pointer
-// crash trick with no response flush first. This mirrors the OTA update
-// path's clean restart instead (see handleUpdatePost() above): flush a 200
-// with Connection: close, give it a moment to actually go out, then restart.
+// cmd=reboot passthrough, which restarts with no response flush first. This
+// mirrors the OTA update path's clean restart instead (see
+// handleUpdatePost() above): flush a 200 with Connection: close, give it a
+// moment to actually go out, then restart. Refused (409) while a board on
+// CAN is being updated (AmidalaController::restartBlocked()).
 static void handleApiReboot() {
+    if (sCtrl) {
+        if (const char *why = sCtrl->restartBlocked()) {
+            sServer.send(409, "text/plain", why);
+            return;
+        }
+    }
     monAppend("RESTART requested via web UI", 'i');
     sServer.sendHeader("Connection", "close");
     sServer.send(200, "text/plain", "OK");
@@ -1507,11 +1514,83 @@ static void handleApiNetwork() {
     info.nodeId = sCtrl->params.cannode;
     info.busState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
     info.bus = &sCtrl->canBusStats();
+    info.update = &sCtrl->canUpdate();
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");
 #endif
 }
+
+#if AMIDALA_HAS_CAN
+// POST /api/network/image (a file upload): stages a firmware image for a
+// board on CAN (can_update.h). The upload handler takes the chunks, then
+// handleApiNetworkImagePost() answers with why it was refused, if it was.
+static bool sCanImageGot = false;
+static const char *sCanImageRefusal = nullptr;
+
+static void handleApiNetworkImageUpload() {
+    if (!sCtrl) return;
+    CanUpdate &update = sCtrl->canUpdate();
+    HTTPUpload& upload = sServer.upload();
+    if (upload.status == UPLOAD_FILE_START) {
+        sCanImageGot = true;
+        sCanImageRefusal = update.beginUpload();
+        monAppend("CAN: image upload started", 'i');
+    } else if (upload.status == UPLOAD_FILE_WRITE) {
+        if (!sCanImageRefusal) update.uploadChunk(upload.buf, upload.currentSize);
+    } else if (upload.status == UPLOAD_FILE_END) {
+        if (!sCanImageRefusal) sCanImageRefusal = update.endUpload();
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+        if (!sCanImageRefusal) {
+            update.clearImage();
+            sCanImageRefusal = "the upload was interrupted";
+        }
+    }
+    // The upload blocks the loop for seconds: keep the node on the bus.
+    sCtrl->serviceCan();
+}
+
+static void handleApiNetworkImagePost() {
+    if (!sCanImageGot) {
+        sServer.send(400, "text/plain", "no file");
+    } else if (sCanImageRefusal) {
+        monAppend((String("CAN: image refused: ") + sCanImageRefusal).c_str(), 'i');
+        sServer.send(409, "text/plain", sCanImageRefusal);
+    } else {
+        monAppend("CAN: image staged", 'i');
+        sServer.send(200, "text/plain", "OK");
+    }
+    sCanImageGot = false;
+    sCanImageRefusal = nullptr;
+}
+
+// POST /api/network/clear: frees the staged image.
+static void handleApiNetworkClear() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    if (!sCtrl->canUpdate().clearImage()) {
+        sServer.send(409, "text/plain", "an update is running");
+        return;
+    }
+    sServer.send(200, "text/plain", "OK");
+}
+
+// POST /api/network/update?node=N: sends the staged image to node N.
+static void handleApiNetworkUpdate() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    long node = sServer.arg("node").toInt();
+    if (node < 1 || node > 127) {
+        sServer.send(400, "text/plain", "bad node ID");
+        return;
+    }
+    punder_can::Updater::Result r = sCtrl->canUpdate().start((uint8_t)node, millis());
+    if (r != punder_can::Updater::Result::kNone) {
+        sServer.send(409, "text/plain", punder_can::Updater::resultName(r));
+        return;
+    }
+    monAppend((String("CAN: updating node ") + node).c_str(), 'i');
+    sServer.send(200, "text/plain", "OK");
+}
+#endif
 
 // GET /api/sounds: the sound library (sound_json.h). POST rescans the card
 // first, after sounds are added or removed.
@@ -1882,10 +1961,22 @@ static void handleApiMonitorPost() {
 // (ota_guard.h). Its refusal, if any, is what handleUpdatePost() reports.
 static OtaImageGuard sOtaGuard(kAmidalaAppDesc, AMIDALA_HW_MINOR);
 static const char *sOtaRefusal = nullptr;
+// The upload was turned away before anything was written (restartBlocked()).
+static bool sOtaBlocked = false;
 
 static void handleUpdateUpload() {
     HTTPUpload& upload = sServer.upload();
     if (upload.status == UPLOAD_FILE_START) {
+        sOtaBlocked = false;
+        if (sCtrl) {
+            if (const char *why = sCtrl->restartBlocked()) {
+                // Nothing is written; the rest of the upload is ignored.
+                sOtaBlocked = true;
+                sOtaRefusal = why;
+                monAppend((String("OTA: refused: ") + why).c_str(), 'i');
+                return;
+            }
+        }
         monAppend("OTA: upload started", 'i');
         // ?force=1: "Install anyway" for an image with no descriptor.
         sOtaGuard.begin(sServer.arg("force") == "1");
@@ -1902,6 +1993,8 @@ static void handleUpdateUpload() {
             monAppend("OTA: begin failed", 'i');
             triggerResume();  // nothing is actually happening -- don't leave it e-stopped
         }
+    } else if (sOtaBlocked) {
+        return;
     } else if (upload.status == UPLOAD_FILE_WRITE) {
         sOtaGuard.feed(upload.buf, upload.currentSize);
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
@@ -2385,6 +2478,11 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/reboot", HTTP_POST, handleApiReboot);
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
     sServer.on("/api/network", HTTP_GET, handleApiNetwork);
+#if AMIDALA_HAS_CAN
+    sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
+    sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);
+    sServer.on("/api/network/update", HTTP_POST, handleApiNetworkUpdate);
+#endif
     sServer.on("/api/sounds", HTTP_GET,  handleApiSounds);
     sServer.on("/api/sounds", HTTP_POST, handleApiSounds);
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
