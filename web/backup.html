@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backup &amp; Restore — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+.note{font-size:.75rem;line-height:1.6;color:var(--muted);padding:.6rem 0 .2rem}
+.warn-box{border:1px solid #c59000;background:#fffbeb;color:#7c5e00;padding:.9rem 1.1rem;font-size:.78rem;line-height:1.7;margin:.8rem 0;border-radius:4px}
+.warn-box strong{color:#5a4300;letter-spacing:.05em}
+.file-row{padding:.9rem 0;border-bottom:1px solid var(--border)}
+#restore-file{font-size:.8rem;color:var(--muted);width:100%}
+#restore-file::file-selector-button{background:var(--surface);color:var(--text);border:1px solid var(--border);padding:.3rem .8rem;cursor:pointer;font-size:.75rem;letter-spacing:.08em;margin-right:.7rem;border-radius:4px}
+#restore-file::file-selector-button:hover{border-color:var(--accent);color:var(--accent)}
+.danger-btn{margin-top:1rem;background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger);padding:.5rem 1.6rem;font-size:.78rem;letter-spacing:.15em;text-transform:uppercase;border-radius:4px;cursor:pointer}
+.danger-btn:disabled{opacity:.35;cursor:default}
+.danger-btn:not(:disabled):hover{background:var(--danger);color:#fff}
+.prog-wrap{margin:1.4rem 0 .4rem}
+.prog-label{font:500 11px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.7rem}
+progress{width:100%;height:22px;appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface2);display:block;border-radius:4px}
+progress::-webkit-progress-bar{background:var(--surface2);border-radius:4px}
+progress::-webkit-progress-value{background:var(--accent);transition:width .4s ease;border-radius:4px}
+progress::-moz-progress-bar{background:var(--accent)}
+progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infinite}
+@keyframes prog-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.problems{margin:.8rem 0;border:1px solid var(--danger);border-radius:4px;padding:.8rem 1rem;font-size:.78rem;line-height:1.6}
+.problems strong{color:var(--danger)}
+.problems ul{margin:.5rem 0 0;padding-left:1.1rem}
+.problems code{font:.75rem/1.5 ui-monospace,'SF Mono',Menlo,monospace;word-break:break-all}
+</style>
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/">&#9664; BACK</a>
+  <div class="page-title"><span class="dot"></span><span class="label">Backup &amp; Restore</span><span class="dot"></span></div>
+</div>
+<main>
+  <div class="section-label">Back Up</div>
+  <div class="note">Every setting lives in <code>config.txt</code> on the SD card: Wi-Fi, controllers,
+    buttons, commands, servos, pins and the rest. Keep a copy somewhere safe, or use it to set up
+    another droid.</div>
+  <div class="row">
+    <div class="row-label">config.txt</div>
+    <button class="be-action" id="download-btn" onclick="downloadBackup()">Download</button>
+  </div>
+
+  <div class="section-label" style="margin-top:1.2rem">Restore From a Backup</div>
+  <div id="restore-form">
+    <div class="warn-box">
+      <strong>&#9888; Replaces every setting</strong> with the backup’s, then restarts the droid.
+      Every line is checked first: if any isn’t accepted, nothing changes and you’ll see which.
+      The current settings are kept, so <em>Restore Previous</em> below can undo it.
+    </div>
+    <div class="file-row"><input type="file" id="restore-file" accept=".txt,text/plain"></div>
+    <button class="danger-btn" id="restore-btn" disabled>Restore</button>
+  </div>
+  <div id="restore-prog" hidden>
+    <div class="prog-wrap">
+      <div class="prog-label" id="prog-label">Uploading&hellip;</div>
+      <progress id="prog" value="0" max="100"></progress>
+    </div>
+  </div>
+  <div id="problems" class="problems" hidden></div>
+
+  <div class="section-label" style="margin-top:2rem">Restore Previous</div>
+  <div class="row has-note">
+    <div class="row-label">Settings from before the last restore</div>
+    <button class="be-action" id="previous-btn" onclick="restorePrevious()" disabled>Restore Previous</button>
+    <div class="edit-note" id="previous-note">Checking&hellip;</div>
+  </div>
+</main>
+<script src="/assets/edit.js"></script>
+<script>
+var MAX_BYTES = 64 * 1024;  // config_restore::kMaxBytes
+var lastText = null;  // the file last sent, for Restore Anyway
+var droidName = 'amidala';
+var currentSsid = '';
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function(c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+  });
+}
+
+function loadInfo() {
+  fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+    currentSsid = d.wifissid || '';
+    if (currentSsid) droidName = currentSsid;
+  }).catch(function() {});
+  fetch('/api/configfile/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
+    document.getElementById('download-btn').disabled = !d.current;
+    document.getElementById('previous-btn').disabled = !d.previous;
+    document.getElementById('previous-note').textContent = d.previous
+      ? 'Swaps the two back, then restarts. Doing it again swaps them again.'
+      : 'Nothing to restore yet: there’s a previous config.txt only after a restore.';
+  }).catch(function() {
+    document.getElementById('previous-note').textContent = 'Couldn’t check the SD card.';
+  });
+}
+
+// ---- download ----
+
+function backupFileName() {
+  var name = droidName.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'amidala';
+  var d = new Date();
+  var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+  return name + '-config-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.txt';
+}
+
+function downloadBackup() {
+  fetch('/api/configfile', { cache: 'no-store' }).then(function(r) {
+    if (!r.ok) throw new Error('There’s no config.txt on the SD card.');
+    return r.blob();
+  }).then(function(blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = backupFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+  }).catch(function(e) {
+    showToast(e.message || 'Download failed', true);
+  });
+}
+
+// ---- restore ----
+
+var fileInput = document.getElementById('restore-file');
+var restoreBtn = document.getElementById('restore-btn');
+var prog = document.getElementById('prog');
+var progLabel = document.getElementById('prog-label');
+
+fileInput.onchange = function() {
+  restoreBtn.disabled = !fileInput.files.length;
+  document.getElementById('problems').hidden = true;
+};
+
+function setPhase(label, pct, busy) {
+  progLabel.textContent = label;
+  prog.value = pct;
+  prog.classList.toggle('busy', !!busy);
+}
+
+function showForm() {
+  document.getElementById('restore-form').hidden = false;
+  document.getElementById('restore-prog').hidden = true;
+}
+
+// The backup's Wi-Fi name, if it sets one: after a restart the droid comes
+// back on that network, not necessarily this one.
+function ssidIn(text) {
+  var m = /^[ \t]*wifissid=(.*?)[ \t]*$/m.exec(text);
+  return m ? m[1] : null;
+}
+
+function showProblems(rep) {
+  var box = document.getElementById('problems');
+  var html;
+  if (rep.tooBig) {
+    html = '<strong>Not restored:</strong> that file is too big to be a config.txt.';
+  } else if (rep.outOfMemory) {
+    html = '<strong>Not restored:</strong> Amidala didn’t have the memory to check it. Try again.';
+  } else if (!rep.settings) {
+    html = '<strong>Not restored:</strong> that file has no settings in it.';
+  } else {
+    var n = rep.problemCount;
+    html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
+      + (n === 1 ? ' wasn’t' : ' weren’t') + ' accepted, so nothing was changed.<ul>'
+      + rep.problems.map(function(p) {
+          var why = p.why === 'tooLong' ? ' (too long)' : '';
+          return '<li>Line ' + p.line + why + ': <code>' + esc(p.text) + '</code></li>';
+        }).join('')
+      + (n > rep.problems.length ? '<li>…and ' + (n - rep.problems.length) + ' more</li>' : '')
+      + '</ul>';
+    // An old backup can have settings this firmware no longer has; loading
+    // skips lines it doesn't take, so the rest can still be restored.
+    if (rep.canForce) {
+      html += '<div class="note">Loading skips lines it doesn’t accept. If these are settings this '
+        + 'firmware doesn’t have (from an older or newer version), the rest can still be restored.</div>'
+        + '<button class="danger-btn" onclick="restoreAnyway()">Restore Anyway</button>';
+    }
+  }
+  box.innerHTML = html;
+  box.hidden = false;
+}
+
+restoreBtn.onclick = function() {
+  var file = fileInput.files[0];
+  if (!file) return;
+  if (file.size > MAX_BYTES) {
+    showProblems({tooBig: true});
+    return;
+  }
+  file.text().then(function(text) {
+    if (!confirm('Replace every setting with this backup’s and restart the droid?')) return;
+    startRestore(text);
+  });
+};
+
+function restoreAnyway() {
+  if (lastText === null) return;
+  if (!confirm('Restore it without the lines listed, and restart the droid?')) return;
+  startRestore(lastText, true);
+}
+
+function startRestore(text, force) {
+  lastText = text;
+  document.getElementById('problems').hidden = true;
+  document.getElementById('restore-form').hidden = true;
+  document.getElementById('restore-prog').hidden = false;
+  setPhase('Uploading…', 0, false);
+  var newSsid = ssidIn(text);
+
+  var xhr = new XMLHttpRequest();
+  xhr.upload.onprogress = function(e) {
+    if (e.lengthComputable) setPhase('Uploading…', Math.round(e.loaded / e.total * 50), false);
+  };
+  xhr.upload.onload = function() { setPhase('Checking…', 60, true); };
+  xhr.onload = function() {
+    var rep = null;
+    try { rep = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status === 200) {
+      onRestarting(newSsid);
+      return;
+    }
+    showForm();
+    if (rep) showProblems(rep);
+    else if (xhr.status === 409) showToast('Not restored yet: ' + xhr.responseText, true);
+    else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
+  };
+  xhr.onerror = function() {
+    showForm();
+    showToast('Upload failed — check the connection and try again.', true);
+  };
+  xhr.open('POST', '/api/configfile' + (force ? '?force=1' : ''));
+  xhr.setRequestHeader('Content-Type', 'text/plain');
+  xhr.send(text);
+}
+
+function onRestarting(newSsid) {
+  setPhase('Restarting…', 80, true);
+  var moved = newSsid !== null && newSsid !== currentSsid;
+  setTimeout(function() {
+    waitForRestart(function() {
+      setPhase('Reconnected: restored', 100, false);
+      showToast('Backup restored');
+      setTimeout(function() { location.reload(); }, 1200);
+    }, function() {
+      setPhase(moved
+        ? 'Restarted on the backup’s Wi-Fi, “' + newSsid + '”. Join it, then reload this page.'
+        : 'Still restarting — check the board, or reload manually.', 80, false);
+    });
+  }, 3000);
+}
+
+// ---- restore previous ----
+
+function restorePrevious() {
+  if (!confirm('Put back the settings from before the last restore and restart the droid?')) return;
+  var btn = document.getElementById('previous-btn');
+  btn.disabled = true;
+  btn.textContent = 'Restarting…';
+  fetch('/api/configfile/previous', { method: 'POST' }).then(function(r) {
+    if (r.ok) {
+      setTimeout(function() {
+        waitForRestart(function() { location.reload(); }, function() {
+          btn.textContent = 'Still restarting…';
+          document.getElementById('previous-note').textContent =
+            'If those settings use other Wi-Fi, join it, then reload this page.';
+        });
+      }, 3000);
+      return;
+    }
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restore Previous';
+      showToast((r.status === 409 ? 'Not restored yet: ' : 'Restore failed: ') + t, true);
+    });
+  }).catch(function() {
+    btn.disabled = false;
+    btn.textContent = 'Restore Previous';
+    showToast('Couldn’t reach the droid', true);
+  });
+}
+
+loadInfo();
+</script>
+</body>
+</html>

@@ -1436,7 +1436,9 @@ bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
 bool AmidalaConfig::cfg_reboot(const char *cmd) {
   if (strcmp(cmd, "reboot") != 0)
     return false;
-  if (!applying()) return true;  // checking a file: a reboot line is fine
+  // Checking a file: a reboot line in config.txt would restart the droid
+  // every time it loads, so a file with one isn't restored.
+  if (!applying()) return false;
   if (const char *why = fController->restartBlocked()) {
     fOutput->print(F("Not restarting: "));
     fOutput->println(why);

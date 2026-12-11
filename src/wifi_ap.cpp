@@ -29,6 +29,7 @@
 #include "power_api.h"
 #include "power_json.h"
 #include "sound_json.h"
+#include "config_restore_json.h"
 #if AMIDALA_HAS_CAN
 #include "network_json.h"
 #endif
@@ -1935,6 +1936,105 @@ static void handleApiConfigFileGet() {
     f.close();
 }
 
+// ---- Config backup and restore (config_restore.h) ---------------------------
+
+// config_restore::ConfigFs on the SD card.
+class SdConfigFs : public config_restore::ConfigFs {
+public:
+    bool exists(const char *path) override { return SD.exists(path); }
+    bool remove(const char *path) override { return SD.remove(path); }
+    bool rename(const char *from, const char *to) override { return SD.rename(from, to); }
+    bool write(const char *path, const char *data, size_t len) override {
+        File f = SD.open(path, "w");
+        if (!f) return false;
+        size_t wrote = f.write((const uint8_t *)data, len);
+        f.close();
+        return wrote == len;
+    }
+};
+
+// Sends the reply, gives it a moment to go out, then restarts (as
+// handleApiReboot() does), so the restored config.txt loads.
+static void replyAndRestart(const char *contentType, const String &body) {
+    sServer.sendHeader("Connection", "close");
+    sServer.send(200, contentType, body);
+    delay(200);
+    ESP.restart();
+}
+
+// GET /api/configfile/info -> {"current":bool,"previous":bool}: whether
+// there's a config.txt, and a /config.bak that "Restore previous" puts back.
+static void handleApiConfigFileInfo() {
+    String json = "{\"current\":";
+    json += SD.exists(config_restore::kConfigPath) ? "true" : "false";
+    json += ",\"previous\":";
+    json += SD.exists(config_restore::kBackupPath) ? "true" : "false";
+    json += "}";
+    sServer.send(200, "application/json", json);
+}
+
+// POST /api/configfile, body: a config.txt (Content-Type text/plain).
+// Checked line by line with the real parser into scratch params
+// (AmidalaConfig::checkConfigText()); if every line is accepted it replaces
+// config.txt, the current one kept as /config.bak, and Amidala restarts.
+// Replies with the check's report (config_restore_json.h): 200 restored,
+// 400 problems found, 413 too big, 503 no memory to check it; or 409 (text)
+// while Amidala can't restart. Nothing changes unless it's 200.
+// ?force=1 ("Restore anyway") restores a file with problems too, as long
+// as it isn't too big and some of it was accepted (Report::canForce()):
+// loading skips the lines it doesn't accept.
+static void handleApiConfigFilePost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    if (const char *why = sCtrl->restartBlocked()) {
+        sServer.send(409, "text/plain", why);
+        return;
+    }
+    if (!sServer.hasArg("plain")) {
+        sServer.send(400, "text/plain", "no file");
+        return;
+    }
+    String body = sServer.arg("plain");
+    config_restore::Report r = sCtrl->fConfig.checkConfigText(body.c_str(), body.length());
+    String json = config_restore::buildReportJson(r);
+    const bool force = sServer.arg("force") == "1";
+    if (!(r.ok() || (force && r.canForce()))) {
+        int code = r.tooBig ? 413 : r.outOfMemory ? 503 : 400;
+        sServer.send(code, "application/json", json);
+        return;
+    }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::install(fs, body.c_str(), body.length());
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    monAppend("CONFIG: config.txt restored from a backup, restarting", 'i');
+    replyAndRestart("application/json", json);
+}
+
+// POST /api/configfile/previous: swaps /config.bak and config.txt (undoing
+// the last restore, or redoing it) and restarts. 404 with no backup, 409
+// while Amidala can't restart.
+static void handleApiConfigFilePrevious() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    if (const char *why = sCtrl->restartBlocked()) {
+        sServer.send(409, "text/plain", why);
+        return;
+    }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::restorePrevious(fs);
+    if (res == config_restore::Result::kNoBackup) {
+        sServer.send(404, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    monAppend("CONFIG: previous config.txt restored, restarting", 'i');
+    replyAndRestart("text/plain", "OK");
+}
+
 static void handleApiMonitorGet() {
     String json = "{\"seq\":";
     // No geometric growth in String::concat() (see WString.cpp) -- without
@@ -2130,6 +2230,7 @@ static void handleConfigSerialPorts()   { sServer.send_P(200, "text/html", WEB_P
 static void handleConfigControllers()   { sServer.send_P(200, "text/html", WEB_PAGE_CONTROLLERS);     }
 static void handleMonitor()             { sServer.send_P(200, "text/html", WEB_PAGE_MONITOR);         }
 static void handleUpdatePage()          { sServer.send_P(200, "text/html", WEB_PAGE_UPDATE);          }
+static void handleBackupPage()          { sServer.send_P(200, "text/html", WEB_PAGE_BACKUP);          }
 static void handleDroidControl()        { sServer.send_P(200, "text/html", WEB_PAGE_DROID_CONTROL);   }
 static void handleConfigGadgets()       { sServer.send_P(200, "text/html", WEB_PAGE_GADGETS);         }
 static void handleSafety()             { sServer.send_P(200, "text/html", WEB_PAGE_SAFETY);           }
@@ -2552,6 +2653,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/monitor",          HTTP_POST, handleApiMonitorPost);
     sServer.on("/update",               HTTP_GET,  handleUpdatePage);
     sServer.on("/update",               HTTP_POST, handleUpdatePost, handleUpdateUpload);
+    sServer.on("/backup",               HTTP_GET,  handleBackupPage);
 
     // REST API
     sServer.on("/api/info",   HTTP_GET,  handleApiInfo);
@@ -2599,6 +2701,9 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/debugging",             HTTP_GET,  handleDebugging);
     sServer.on("/api/logs",              HTTP_GET,  handleApiLogsGet);
     sServer.on("/api/configfile",        HTTP_GET,  handleApiConfigFileGet);
+    sServer.on("/api/configfile",        HTTP_POST, handleApiConfigFilePost);
+    sServer.on("/api/configfile/info",   HTTP_GET,  handleApiConfigFileInfo);
+    sServer.on("/api/configfile/previous", HTTP_POST, handleApiConfigFilePrevious);
 
     sServer.onNotFound([]() { sServer.send(404, "text/plain", "Not found"); });
 

@@ -534,6 +534,75 @@ def parse_example_config(path):
 _EXAMPLE_CONFIG = os.path.join(_PROJECT_DIR, "example_config.txt")
 _config = parse_example_config(_EXAMPLE_CONFIG)
 
+# ---------------------------------------------------------------------------
+# Config backup and restore (include/config_restore.h). The mock keeps
+# config.txt and config.bak in memory, starting from example_config.txt.
+# It can't run the firmware's parser, so it checks keys only: a line is
+# accepted if its key (digits dropped) is one src/config.cpp handles.
+# ---------------------------------------------------------------------------
+
+_CONFIG_MAX_BYTES = 64 * 1024   # config_restore::kMaxBytes
+_CONFIG_MAX_LINE = 255          # CONSOLE_BUFFER_SIZE - 1
+_CONFIG_MAX_PROBLEMS = 20       # config_restore::kMaxProblems
+_CONFIG_PROBLEM_TEXT = 47       # config_restore::kProblemTextLen - 1
+
+
+def _config_cpp_keys():
+    with open(os.path.join(_PROJECT_DIR, "src", "config.cpp"), encoding="utf-8") as f:
+        src = f.read()
+    keys = {re.sub(r"\d", "", k) for k in re.findall(r'"([A-Za-z][A-Za-z0-9_]*)="', src)}
+    # Keys config.cpp hands to a parser in another header (can_routes.h,
+    # drive_modes.h, its own parseCanNode()).
+    return keys | {"cannode", "canroute", "drivemode"}
+
+
+_CONFIG_KEYS = _config_cpp_keys()
+
+
+def _check_config_text(text):
+    """Mirrors config_restore::check() and buildReportJson()."""
+    rep = {"tooBig": False, "outOfMemory": False, "settings": 0, "accepted": 0,
+           "problemCount": 0, "problems": []}
+    if len(text.encode()) > _CONFIG_MAX_BYTES:
+        rep["tooBig"] = True
+    else:
+        for n, line in enumerate(re.split(r"\r\n|\r|\n", text), 1):
+            s = line.lstrip(" \t")
+            if not s or s.startswith("#"):
+                continue
+            rep["settings"] += 1
+            why = None
+            if len(line) > _CONFIG_MAX_LINE:
+                why = "tooLong"
+            elif not (line.startswith("gadget=") or
+                      re.sub(r"\d", "", line.split("=", 1)[0]) in _CONFIG_KEYS and "=" in line):
+                why = "rejected"
+            if why is None:
+                rep["accepted"] += 1
+                continue
+            rep["problemCount"] += 1
+            if len(rep["problems"]) < _CONFIG_MAX_PROBLEMS:
+                rep["problems"].append({"line": n, "why": why, "text": line[:_CONFIG_PROBLEM_TEXT]})
+    ok_size = not rep["tooBig"] and not rep["outOfMemory"]
+    rep["ok"] = ok_size and rep["settings"] > 0 and rep["problemCount"] == 0
+    rep["canForce"] = ok_size and rep["accepted"] > 0
+    return rep
+
+
+def _load_config_text(text):
+    """Reloads the mock's settings from a config.txt, as the restart would."""
+    tmp = os.path.join(_PROJECT_DIR, ".pio", "web_dev_config.txt")
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    fresh = parse_example_config(tmp)
+    _config.clear()
+    _config.update(fresh)
+
+
+with open(_EXAMPLE_CONFIG, encoding="utf-8", errors="replace") as _f:
+    _config_files = {"current": _f.read(), "previous": None}
+
 _monitor = {
     "seq": 3,
     "lines": [
@@ -1013,11 +1082,14 @@ class _Handler(SimpleHTTPRequestHandler):
             })
             return
         if path == "/api/configfile":
-            try:
-                with open(_EXAMPLE_CONFIG, encoding="utf-8", errors="replace") as f:
-                    self._text(f.read())
-            except FileNotFoundError:
-                self._text("", status=404)
+            if _config_files["current"] is None:
+                self._text("config.txt not found", status=404)
+            else:
+                self._text(_config_files["current"])
+            return
+        if path == "/api/configfile/info":
+            self._json({"current": _config_files["current"] is not None,
+                        "previous": _config_files["previous"] is not None})
             return
         if path == "/api/monitor":
             self._json(_monitor)
@@ -1113,7 +1185,10 @@ class _Handler(SimpleHTTPRequestHandler):
                                     "sw": "1.3.0", "vcs": "5e6f7a8b", "size": max(length - 300, 0)}
             self._text("OK")
             return
-        body   = self.rfile.read(length).decode()
+        body   = self.rfile.read(length).decode(errors="replace")
+        if path in ("/api/configfile", "/api/configfile/previous"):
+            self._config_file_post(path, body)
+            return
         params = {k: v[0] for k, v in parse_qs(body).items()}
         key    = params.get("key", "")
         value  = params.get("value", "")
@@ -1778,6 +1853,32 @@ class _Handler(SimpleHTTPRequestHandler):
         self._text("OK")
 
     # ------------------------------------------------------------ helpers ---
+    def _config_file_post(self, path, body):
+        """POST /api/configfile (restore) and /api/configfile/previous."""
+        if _can_update_json()["busy"]:
+            self._text("a board on CAN is being updated; wait until it finishes", 409)
+            return
+        if path == "/api/configfile/previous":
+            if _config_files["previous"] is None:
+                self._text("there's no previous config to restore", 404)
+                return
+            _config_files["current"], _config_files["previous"] = (
+                _config_files["previous"], _config_files["current"])
+            _load_config_text(_config_files["current"])
+            print("  CONFIG previous config.txt restored (simulated restart)")
+            self._text("OK")
+            return
+        rep = _check_config_text(body)
+        force = parse_qs(urlparse(self.path).query).get("force", [""])[0] == "1"
+        if not (rep["ok"] or (force and rep["canForce"])):
+            self._json(rep, 413 if rep["tooBig"] else 400)
+            return
+        _config_files["previous"] = _config_files["current"]
+        _config_files["current"] = body
+        _load_config_text(body)
+        print(f"  CONFIG restored {len(body)} bytes (simulated restart)")
+        self._json(rep)
+
     def _json(self, data: dict, status: int = 200) -> None:
         body = json.dumps(data).encode()
         self.send_response(status)

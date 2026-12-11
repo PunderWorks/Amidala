@@ -4,7 +4,8 @@
 //   - check(): runs every line of an uploaded file through the config
 //     parser -- AmidalaConfig::checkConfigText() passes one bound to a
 //     scratch copy of the params, so nothing live changes -- and reports
-//     the lines it didn't accept. Blank lines and # comments are skipped,
+//     the lines it didn't accept (readElsewhere() lines count as
+//     accepted). Blank lines and # comments are skipped,
 //     as loading skips them. A line longer than the boot loader's line
 //     buffer would be cut short at boot, so it's a problem too.
 //   - install(): puts a checked file in place: written to /config.new
@@ -54,7 +55,18 @@ struct Report {
 
   // A file to restore: not too big, has settings, and every one accepted.
   bool ok() const { return !tooBig && !outOfMemory && settings > 0 && problemCount == 0; }
+  // One that can be restored anyway, when asked: loading skips lines it
+  // doesn't accept (an old backup can have keys this firmware dropped), but
+  // a file with no setting accepted isn't a config.txt at all.
+  bool canForce() const { return !tooBig && !outOfMemory && accepted > 0; }
 };
+
+// Lines config.txt holds that something other than the config parser reads
+// (the gadget settings, read by the web server), so the parser never accepts
+// them but they aren't problems.
+inline bool readElsewhere(const char *line) {
+  return strncmp(line, "gadget=", 7) == 0;
+}
 
 // Calls accept(line) -- a NUL-terminated line, no line ending -- for every
 // line that isn't blank or a comment, and reports the ones it returned false
@@ -96,7 +108,7 @@ Report check(const char *text, size_t len, size_t maxLine, Accept accept) {
     } else {
       memcpy(buf, text + start, n);
       buf[n] = '\0';
-      good = accept(buf);
+      good = readElsewhere(buf) || accept(buf);
     }
     if (good) {
       r.accepted++;

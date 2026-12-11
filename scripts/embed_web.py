@@ -37,6 +37,7 @@ PAGES = [
     ("power-circuit.html",          "WEB_PAGE_POWER_CIRCUIT"),
     ("monitor.html",                "WEB_PAGE_MONITOR"),
     ("update.html",                 "WEB_PAGE_UPDATE"),
+    ("backup.html",                 "WEB_PAGE_BACKUP"),
     ("config/coming-soon.html",     "WEB_PAGE_COMING_SOON"),
     ("diagnostics.html",            "WEB_PAGE_DIAGNOSTICS"),
     ("debugging.html",              "WEB_PAGE_DEBUGGING"),
