@@ -23,6 +23,10 @@ struct FakeDriver {
     void noteButtonUp(unsigned num)      { buttonUpCount[num]++; }
     void processAltButton(unsigned num)  { altButtonCount[num]++; }
     void processLongButton(unsigned num) { longButtonCount[num]++; }
+    int toggleMuteCount = 0;
+    int muteBtnUpCount = 0;
+    void toggleMute()    { toggleMuteCount++; }
+    void noteMuteBtnUp() { muteBtnUpCount++; }
 };
 
 // ---- ButtonLongPress ---------------------------------------------------------
@@ -82,14 +86,14 @@ void test_longpress_custom_threshold_respected() {
 
 void test_dispatch_up_with_no_alt_fires_notebuttonup() {
     FakeDriver driver;
-    dispatchButtonPress(driver, 3, /*up=*/true, /*longUp=*/false, /*altbtn=*/0, /*altHeld=*/false);
+    dispatchButtonPress(driver, 3, /*up=*/true, /*longUp=*/false, /*altbtn=*/0, /*altHeld=*/false, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(1, driver.buttonUpCount[3]);
     TEST_ASSERT_EQUAL(0, driver.altButtonCount[3]);
 }
 
 void test_dispatch_up_while_alt_held_routes_to_alt_layer() {
     FakeDriver driver;
-    dispatchButtonPress(driver, 2, true, false, /*altbtn=*/1, /*altHeld=*/true);
+    dispatchButtonPress(driver, 2, true, false, /*altbtn=*/1, /*altHeld=*/true, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(1, driver.altButtonCount[2]);
     TEST_ASSERT_EQUAL(0, driver.buttonUpCount[2]);
 }
@@ -97,26 +101,26 @@ void test_dispatch_up_while_alt_held_routes_to_alt_layer() {
 void test_dispatch_suppresses_the_alt_buttons_own_press() {
     FakeDriver driver;
     // altbtn==num: neither noteButtonUp nor processAltButton should fire.
-    dispatchButtonPress(driver, 1, true, false, /*altbtn=*/1, /*altHeld=*/true);
+    dispatchButtonPress(driver, 1, true, false, /*altbtn=*/1, /*altHeld=*/true, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(0, driver.buttonUpCount[1]);
     TEST_ASSERT_EQUAL(0, driver.altButtonCount[1]);
 }
 
 void test_dispatch_long_press_fires_when_alt_not_held() {
     FakeDriver driver;
-    dispatchButtonPress(driver, 4, false, /*longUp=*/true, /*altbtn=*/0, /*altHeld=*/false);
+    dispatchButtonPress(driver, 4, false, /*longUp=*/true, /*altbtn=*/0, /*altHeld=*/false, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(1, driver.longButtonCount[4]);
 }
 
 void test_dispatch_long_press_suppressed_while_alt_held() {
     FakeDriver driver;
-    dispatchButtonPress(driver, 4, false, true, /*altbtn=*/1, /*altHeld=*/true);
+    dispatchButtonPress(driver, 4, false, true, /*altbtn=*/1, /*altHeld=*/true, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(0, driver.longButtonCount[4]);
 }
 
 void test_dispatch_long_press_suppressed_for_alt_buttons_own_button() {
     FakeDriver driver;
-    dispatchButtonPress(driver, 1, false, true, /*altbtn=*/1, /*altHeld=*/false);
+    dispatchButtonPress(driver, 1, false, true, /*altbtn=*/1, /*altHeld=*/false, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(0, driver.longButtonCount[1]);
 }
 
@@ -124,8 +128,49 @@ void test_dispatch_button_24_supported() {
     // MAX_BUTTONS (issue #204) is 24 -- confirm the dispatch path isn't
     // hardcoded to the old 9-button range.
     FakeDriver driver;
-    dispatchButtonPress(driver, 24, true, false, 0, false);
+    dispatchButtonPress(driver, 24, true, false, 0, false, /*mutebtn=*/0);
     TEST_ASSERT_EQUAL(1, driver.buttonUpCount[24]);
+}
+
+// ---- mute button ---------------------------------------------------------------
+
+// Regression: a single press of the mute button ran its own Press action (a
+// volume step) and mute needed a double-press.
+void test_dispatch_mute_button_press_toggles_mute_instead_of_its_action() {
+    FakeDriver driver;
+    dispatchButtonPress(driver, 4, true, false, /*altbtn=*/0, /*altHeld=*/false, /*mutebtn=*/4);
+    TEST_ASSERT_EQUAL(1, driver.toggleMuteCount);
+    TEST_ASSERT_EQUAL(0, driver.buttonUpCount[4]);
+}
+
+void test_dispatch_mute_button_long_press_still_fires() {
+    FakeDriver driver;
+    dispatchButtonPress(driver, 4, false, true, 0, false, /*mutebtn=*/4);
+    TEST_ASSERT_EQUAL(1, driver.longButtonCount[4]);
+    TEST_ASSERT_EQUAL(0, driver.toggleMuteCount);
+}
+
+void test_dispatch_mute_button_with_alt_held_fires_its_alt_layer() {
+    FakeDriver driver;
+    dispatchButtonPress(driver, 4, true, false, /*altbtn=*/1, /*altHeld=*/true, /*mutebtn=*/4);
+    TEST_ASSERT_EQUAL(1, driver.altButtonCount[4]);
+    TEST_ASSERT_EQUAL(0, driver.toggleMuteCount);
+}
+
+void test_dispatch_other_buttons_unaffected_by_mute_button() {
+    FakeDriver driver;
+    dispatchButtonPress(driver, 3, true, false, 0, false, /*mutebtn=*/4);
+    TEST_ASSERT_EQUAL(1, driver.buttonUpCount[3]);
+    TEST_ASSERT_EQUAL(0, driver.toggleMuteCount);
+}
+
+void test_dispatch_mute_on_alt_button_counts_taps_for_double_tap() {
+    FakeDriver driver;
+    dispatchButtonPress(driver, 1, true, false, /*altbtn=*/1, /*altHeld=*/true, /*mutebtn=*/1);
+    TEST_ASSERT_EQUAL(1, driver.muteBtnUpCount);
+    TEST_ASSERT_EQUAL(0, driver.toggleMuteCount);
+    TEST_ASSERT_EQUAL(0, driver.buttonUpCount[1]);
+    TEST_ASSERT_EQUAL(0, driver.altButtonCount[1]);
 }
 
 // ---- main -------------------------------------------------------------------
@@ -148,6 +193,11 @@ int main(int argc, char **argv) {
     RUN_TEST(test_dispatch_long_press_suppressed_while_alt_held);
     RUN_TEST(test_dispatch_long_press_suppressed_for_alt_buttons_own_button);
     RUN_TEST(test_dispatch_button_24_supported);
+    RUN_TEST(test_dispatch_mute_button_press_toggles_mute_instead_of_its_action);
+    RUN_TEST(test_dispatch_mute_button_long_press_still_fires);
+    RUN_TEST(test_dispatch_mute_button_with_alt_held_fires_its_alt_layer);
+    RUN_TEST(test_dispatch_other_buttons_unaffected_by_mute_button);
+    RUN_TEST(test_dispatch_mute_on_alt_button_counts_taps_for_double_tap);
 
     return UNITY_END();
 }

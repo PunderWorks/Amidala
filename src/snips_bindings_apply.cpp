@@ -74,7 +74,8 @@ void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPack
 
   for (int i = 0; i < out.buttonCount; i++) {
     const SnipsBindings::ButtonEvent &b = out.buttons[i];
-    dispatchButtonPress(*this, b.num, b.up, b.longUp, params.altbtn, isAltHeld());
+    dispatchButtonPress(*this, b.num, b.up, b.longUp, params.altbtn, isAltHeld(),
+                        params.mutebutton);
   }
   sendPercents(*this, out);
 }

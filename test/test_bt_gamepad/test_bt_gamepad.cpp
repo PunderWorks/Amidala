@@ -313,6 +313,8 @@ struct FakeDriver {
     void processAltButton(int num) { altButtonCount[num]++; }
     void processLongButton(int num){ longButtonCount[num]++; }
     void noteMuteBtnUp()           { muteBtnUpCount++; }
+    int toggleMuteCount = 0;
+    void toggleMute()              { toggleMuteCount++; }
 };
 
 struct FakeLongPressSet { ButtonLongPress l3, triangle, circle, cross, square, l1, r1, l2, r2; };
@@ -387,26 +389,15 @@ static void dispatchButtons(FakeDriver& driver, FakeLongPressSet& lp,
     }
     bool altHeld = driver.isAltHeld();
 
-    dispatchButtonPress(driver, 1, rTriangle.up, rTriangle.longUp, altbtn, altHeld);
-    dispatchButtonPress(driver, 2, rCircle.up,   rCircle.longUp,   altbtn, altHeld);
-    dispatchButtonPress(driver, 3, rCross.up,    rCross.longUp,    altbtn, altHeld);
-    dispatchButtonPress(driver, 4, rSquare.up,   rSquare.longUp,   altbtn, altHeld);
-    dispatchButtonPress(driver, 5, rL3.up,       rL3.longUp,       altbtn, altHeld);
-    dispatchButtonPress(driver, 10, rL1.up,      rL1.longUp,       altbtn, altHeld);
-    dispatchButtonPress(driver, 11, rL2.up,      rL2.longUp,       altbtn, altHeld);
-    dispatchButtonPress(driver, 12, rR1.up,      rR1.longUp,       altbtn, altHeld);
-    dispatchButtonPress(driver, 13, rR2.up,      rR2.longUp,       altbtn, altHeld);
-
-    int muteBtn = driver.mutebutton;
-    if (muteBtn >= 1 && muteBtn <= 5) {
-        bool muteUp = (muteBtn == 1) ? rTriangle.up : (muteBtn == 2) ? rCircle.up :
-                      (muteBtn == 3) ? rCross.up    : (muteBtn == 4) ? rSquare.up : rL3.up;
-        if (muteUp) driver.noteMuteBtnUp();
-    } else if (muteBtn >= 10 && muteBtn <= 13) {
-        bool muteUp = (muteBtn == 10) ? rL1.up : (muteBtn == 11) ? rL2.up :
-                      (muteBtn == 12) ? rR1.up : rR2.up;
-        if (muteUp) driver.noteMuteBtnUp();
-    }
+    dispatchButtonPress(driver, 1, rTriangle.up, rTriangle.longUp, altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 2, rCircle.up,   rCircle.longUp,   altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 3, rCross.up,    rCross.longUp,    altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 4, rSquare.up,   rSquare.longUp,   altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 5, rL3.up,       rL3.longUp,       altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 10, rL1.up,      rL1.longUp,       altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 11, rL2.up,      rL2.longUp,       altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 12, rR1.up,      rR1.longUp,       altbtn, altHeld, driver.mutebutton);
+    dispatchButtonPress(driver, 13, rR2.up,      rR2.longUp,       altbtn, altHeld, driver.mutebutton);
 
     feedGesture(gesture, up_r3, state.analog.stick.rx, state.analog.stick.ry);
 }
@@ -463,7 +454,7 @@ void test_dispatch_routes_to_alt_layer_while_alt_held() {
     TEST_ASSERT_EQUAL(0, driver.buttonUpCount[2]);
 }
 
-void test_dispatch_mutebutton_slot_notifies_on_up() {
+void test_dispatch_mutebutton_slot_toggles_mute_on_up() {
     FakeDriver driver;
     driver.mutebutton = 4;  // square
     FakeLongPressSet lp;
@@ -475,8 +466,9 @@ void test_dispatch_mutebutton_slot_notifies_on_up() {
     state.button.square = 0;
     dispatchButtons(driver, lp, prev, state);
 
-    TEST_ASSERT_EQUAL(1, driver.muteBtnUpCount);
-    TEST_ASSERT_EQUAL(1, driver.buttonUpCount[4]);  // mute is additive, not exclusive
+    // Regression: one press toggles mute, in place of the Press action.
+    TEST_ASSERT_EQUAL(1, driver.toggleMuteCount);
+    TEST_ASSERT_EQUAL(0, driver.buttonUpCount[4]);  // mute is additive, not exclusive
 }
 
 // ---- Bumper/trigger dispatch (slots 10-13) ----------------------------------
@@ -572,7 +564,7 @@ void test_dispatch_altbtn_10_13_suppresses_and_sets_held() {
     TEST_ASSERT_EQUAL(0, driver.altButtonCount[10]);
 }
 
-void test_dispatch_mutebutton_10_13_notifies_on_up() {
+void test_dispatch_mutebutton_10_13_toggles_mute_on_up() {
     FakeDriver driver;
     driver.mutebutton = 13;  // right trigger
     FakeLongPressSet lp;
@@ -584,8 +576,9 @@ void test_dispatch_mutebutton_10_13_notifies_on_up() {
     state.analog.button.r2 = 0;
     dispatchButtons(driver, lp, prev, state);
 
-    TEST_ASSERT_EQUAL(1, driver.muteBtnUpCount);
-    TEST_ASSERT_EQUAL(1, driver.buttonUpCount[13]);  // mute is additive, not exclusive
+    // Regression: one press toggles mute, in place of the Press action.
+    TEST_ASSERT_EQUAL(1, driver.toggleMuteCount);
+    TEST_ASSERT_EQUAL(0, driver.buttonUpCount[13]);  // mute is additive, not exclusive
 }
 
 // Regression: slots 6-9 are reserved for a future dome-stick feature and
@@ -906,6 +899,7 @@ void test_dispatch_ignores_buttons_while_snips_is_active() {
     dispatchButtons(driver, lp, prev, state);
     TEST_ASSERT_EQUAL(0, driver.buttonUpCount[3]);
     TEST_ASSERT_EQUAL(0, driver.muteBtnUpCount);
+    TEST_ASSERT_EQUAL(0, driver.toggleMuteCount);
 }
 
 int main(int argc, char **argv) {
@@ -940,7 +934,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_dispatch_triangle_press_release_fires_slot1);
     RUN_TEST(test_dispatch_altbtn_suppresses_its_own_button_and_sets_held);
     RUN_TEST(test_dispatch_routes_to_alt_layer_while_alt_held);
-    RUN_TEST(test_dispatch_mutebutton_slot_notifies_on_up);
+    RUN_TEST(test_dispatch_mutebutton_slot_toggles_mute_on_up);
 
     // Bumper/trigger dispatch (slots 10-13)
     RUN_TEST(test_dispatch_left_bumper_press_release_fires_slot10);
@@ -949,7 +943,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_dispatch_right_trigger_half_pull_fires_slot13);
     RUN_TEST(test_trigger_just_under_threshold_never_registers_as_pressed);
     RUN_TEST(test_dispatch_altbtn_10_13_suppresses_and_sets_held);
-    RUN_TEST(test_dispatch_mutebutton_10_13_notifies_on_up);
+    RUN_TEST(test_dispatch_mutebutton_10_13_toggles_mute_on_up);
     RUN_TEST(test_slots_6_to_9_are_never_touched_by_bt_dispatch);
     RUN_TEST(test_r3_toggle_alone_never_dispatches_a_macro_button);
 

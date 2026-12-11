@@ -39,10 +39,12 @@ static bool snipsActive(const AmidalaController *driver) {
 // ---------------------------------------------------------------------------
 
 #define DISPATCH_BUTTON(btnfield, num, altbtn, altHeld)                        \
-  dispatchButtonPress(*fDriver, num, event.button_up.btnfield, false, altbtn, altHeld)
+  dispatchButtonPress(*fDriver, num, event.button_up.btnfield, false, altbtn, altHeld, \
+                      fDriver->params.mutebutton)
 
 #define DISPATCH_LONG(btnfield, num, altbtn, altHeld)                         \
-  dispatchButtonPress(*fDriver, num, false, event.long_button_up.btnfield, altbtn, altHeld)
+  dispatchButtonPress(*fDriver, num, false, event.long_button_up.btnfield, altbtn, altHeld, \
+                      fDriver->params.mutebutton)
 
 // Map drive-stick button number (1–5) to a field in a Ps3ButtonData struct.
 #define DRIVE_BTNFIELD(num, btns) \
@@ -100,11 +102,6 @@ void DriveController::notify() {
     DISPATCH_LONG(cross,    3, altbtn, altHeld);
     DISPATCH_LONG(square,   4, altbtn, altHeld);
     DISPATCH_LONG(l3,       5, altbtn, altHeld);
-
-    // ---- Double-press mute detection (buttons 1–5) ---------------------------
-    int muteBtn = fDriver->params.mutebutton;
-    if (muteBtn >= 1 && muteBtn <= 5 && DRIVE_BTNFIELD(muteBtn, event.button_up))
-      fDriver->noteMuteBtnUp();
   }
 }
 
@@ -244,10 +241,6 @@ void DomeController::process() {
     DISPATCH_LONG(cross,    8, altbtn, altHeld);
     DISPATCH_LONG(square,   9, altbtn, altHeld);
 
-    // ---- Double-press mute detection (buttons 6–9) -------------------------
-    int muteBtn = fDriver->params.mutebutton;
-    if (muteBtn >= 6 && muteBtn <= 9 && DOME_BTNFIELD(muteBtn, event.button_up))
-      fDriver->noteMuteBtnUp();
     return;
   }
 
