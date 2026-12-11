@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foot Drive — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/common.css">
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+<style>
+.drive-section{max-width:820px;margin:0 auto}
+.row{display:flex;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--border);gap:.5rem}
+.row-label{flex:0 0 160px;font-size:.78rem;color:var(--muted)}
+.row-sel{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
+.row-sel:focus{outline:none;border-color:var(--accent)}
+.row-note{font-size:.7rem;color:var(--muted)}
+.drive-note{font-size:.65rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
+</style>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/">&#9664; BACK</a>
+  <div class="page-title"><span class="dot"></span><span class="label">Foot Drive</span><span class="dot"></span></div>
+</div>
+<main>
+  <div id="status">LOADING&#8230;</div>
+  <div id="main"></div>
+</main>
+<script src="/assets/edit.js"></script>
+<script>
+// Foot drive speed (include/drive_speed.h) and drive modes
+// (include/drive_modes.h): drivespeedpct is the boot speed, drivespeedcur
+// the one the speed buttons move; drivemode1-3 = "name,max,speedup,slowdown"
+// and drivemodeboot/drivemodecur the boot and current mode. The buttons
+// that step the speed or switch modes are set up on the Controllers page.
+var _cfg = null;
+var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
+
+function driveMode(n) {
+  var parts = String(_cfg['drivemode' + n] || DRIVE_MODE_DEFAULTS[n - 1]).split(',');
+  return {name: parts[0], max: +parts[1], up: +parts[2], down: +parts[3]};
+}
+
+function opt(v, label, sel) {
+  return '<option value="' + v + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + label + '</option>';
+}
+
+function escAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function load() {
+  return fetch('/api/config')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      _cfg = d;
+      document.getElementById('status').style.display = 'none';
+      render();
+    })
+    .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
+}
+
+function apiPost(key, value) {
+  fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  }).then(function(r) {
+    if (r.ok) {
+      showToast('Saved');
+      load();
+    } else {
+      r.text().then(function(t) {
+        showToast(t || 'Save failed', true);
+        render();  // put the control back to what's saved
+      });
+    }
+  }).catch(function() { showToast('Network error', true); });
+}
+
+function saveDriveMode(n) {
+  function val(f) { return document.getElementById('dm' + n + f).value.trim(); }
+  apiPost('drivemode' + n, [val('name'), val('max'), val('up'), val('down')].join(','));
+}
+
+function numberRow(label, id, min, max, value, onchange, note) {
+  return '<div class="row"><div class="row-label">' + label + '</div>' +
+         '<input type="number" id="' + id + '" class="row-sel" min="' + min + '" max="' + max + '" value="' + value + '" ' + onchange + '>' +
+         (note ? ' <span class="row-note">' + note + '</span>' : '') + '</div>';
+}
+
+function render() {
+  if (!_cfg) return;
+  var drvPct = _cfg.drivespeedpct !== undefined ? _cfg.drivespeedpct : 100;
+  var drvCur = _cfg.drivespeedcur !== undefined ? _cfg.drivespeedcur : drvPct;
+  var h = '<div class="drive-section">';
+
+  h += '<div class="sec-hdr">Drive Speed</div>';
+  h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
+                 'onchange="apiPost(\'drivespeedpct\',this.value)"', '% of max, every boot starts here');
+  h += '<div class="row"><div class="row-label">Current Drive Speed</div>';
+  h += '<span class="row-sel" id="drive-speed-cur">' + drvCur + '%</span> <span class="row-note">set by the speed buttons, back to the boot value on restart</span></div>';
+
+  // Each mode has its own top speed (a share of the drive speed above) and
+  // smoothing. A "Drive Mode" button action switches between them.
+  h += '<div class="sec-hdr">Drive Modes</div>';
+  h += '<div class="drive-note">Top speed is a share of the drive speed above. '
+     + 'Smoothing: 1 responds at once; higher numbers speed up or slow down more gently. '
+     + 'Stops (e-stop, motors off, a lost controller) are always instant. '
+     + 'To switch modes from a controller, give a button a Drive Mode action on the <a href="/config/controllers">Controllers</a> page.</div>';
+  for (var m = 1; m <= 3; m++) {
+    var dm = driveMode(m);
+    var on = 'onchange="saveDriveMode(' + m + ')"';
+    h += '<div class="row"><div class="row-label">Mode ' + m + '</div>';
+    h += '<input type="text" id="dm' + m + 'name" class="row-sel" maxlength="12" style="width:7em" value="' + escAttr(dm.name) + '" ' + on + '></div>';
+    h += numberRow('&nbsp;&nbsp;Top Speed', 'dm' + m + 'max', 1, 100, dm.max, on, '%');
+    h += numberRow('&nbsp;&nbsp;Speed-up Smoothing', 'dm' + m + 'up', 1, 100, dm.up, on, '1-100');
+    h += numberRow('&nbsp;&nbsp;Slow-down Smoothing', 'dm' + m + 'down', 1, 100, dm.down, on, '1-100');
+  }
+  var bootMode = String(_cfg.drivemodeboot || 2);
+  h += '<div class="row"><div class="row-label">Drive Mode at Boot</div>';
+  h += '<select class="row-sel" onchange="apiPost(\'drivemodeboot\',this.value)">';
+  for (var b = 1; b <= 3; b++) h += opt(String(b), escAttr(driveMode(b).name), bootMode);
+  h += '</select></div>';
+  var curMode = _cfg.drivemodecur || +bootMode;
+  h += '<div class="row"><div class="row-label">Current Drive Mode</div>';
+  h += '<span class="row-sel" id="drive-mode-cur">' + escAttr(driveMode(curMode).name) + '</span> <span class="row-note">set by the mode buttons, back to the boot mode on restart</span></div>';
+
+  document.getElementById('main').innerHTML = h + '</div>';
+}
+
+load();
+</script>
+</body>
+</html>

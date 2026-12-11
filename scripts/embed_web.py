@@ -23,6 +23,7 @@ PAGES = [
     ("config/audio.html",       "WEB_PAGE_AUDIO"),
     ("config/rc-radio.html",    "WEB_PAGE_RC_RADIO"),
     ("config/dome.html",            "WEB_PAGE_DOME"),
+    ("config/drive.html",           "WEB_PAGE_DRIVE"),
     ("config/serial-strings.html",  "WEB_PAGE_SERIAL_STRINGS"),
     ("config/gadgets.html",         "WEB_PAGE_GADGETS"),
     ("config/servos.html",          "WEB_PAGE_SERVOS"),

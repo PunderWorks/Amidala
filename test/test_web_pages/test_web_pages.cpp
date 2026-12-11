@@ -1128,16 +1128,30 @@ void test_full_config_json_reports_drive_modes() {
     TEST_ASSERT_FALSE(contains(buildFullConfigJson(p, "[]", 0, 90).c_str(), "drivemodecur"));
 }
 
-void test_controllers_page_has_drive_modes() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Drive Modes"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "drivemodecur"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Next Drive Mode"));
+// Drive speed and modes live on the Foot Drive page; the Controllers page
+// keeps the Drive Mode button actions and points there.
+void test_drive_page_has_drive_modes() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "/api/config"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "href=\"/\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "Drive Modes"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "drivemodecur"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "apiPost('drivemode' + n,"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "apiPost(\\'drivemodeboot\\',this.value)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/config/drive\""));
 }
 
-void test_controllers_page_shows_boot_and_current_drive_speed() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Drive Speed at Boot"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Current Drive Speed"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "drivespeedcur"));
+void test_drive_page_shows_boot_and_current_drive_speed() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "Drive Speed at Boot"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "Current Drive Speed"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "drivespeedcur"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "apiPost(\\'drivespeedpct\\',this.value)"));
+}
+
+void test_controllers_page_keeps_drive_mode_actions_only() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Next Drive Mode"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "href=\"/config/drive\""));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "Drive Speed at Boot"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "saveDriveMode"));
 }
 
 // ---------------------------------------------------------------------------
@@ -1800,9 +1814,10 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_with_sstr_user_cnt);
     RUN_TEST(test_full_config_json_sstr_user_cnt_zero);
     RUN_TEST(test_full_config_json_reports_boot_and_current_drive_speed);
-    RUN_TEST(test_controllers_page_shows_boot_and_current_drive_speed);
+    RUN_TEST(test_drive_page_shows_boot_and_current_drive_speed);
     RUN_TEST(test_full_config_json_reports_drive_modes);
-    RUN_TEST(test_controllers_page_has_drive_modes);
+    RUN_TEST(test_drive_page_has_drive_modes);
+    RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
     // buildInfoJson
     RUN_TEST(test_info_json_contains_version_key);

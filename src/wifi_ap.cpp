@@ -2113,6 +2113,7 @@ static void handleConfigWifi()          { sServer.send_P(200, "text/html", WEB_P
 static void handleConfigAudio()         { sServer.send_P(200, "text/html", WEB_PAGE_AUDIO);           }
 static void handleConfigRcRadio()       { sServer.send_P(200, "text/html", WEB_PAGE_RC_RADIO);        }
 static void handleConfigDome()          { sServer.send_P(200, "text/html", WEB_PAGE_DOME);            }
+static void handleConfigDrive()         { sServer.send_P(200, "text/html", WEB_PAGE_DRIVE);           }
 static void handleConfigSerialStrings() { sServer.send_P(200, "text/html", WEB_PAGE_SERIAL_STRINGS);  }
 static void handleConfigServos()        { sServer.send_P(200, "text/html", WEB_PAGE_SERVOS);           }
 static void handleConfigPins()          { sServer.send_P(200, "text/html", WEB_PAGE_PINS);             }
@@ -2524,6 +2525,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/config/audio",          HTTP_GET, handleConfigAudio);
     sServer.on("/config/rc-radio",       HTTP_GET, handleConfigRcRadio);
     sServer.on("/config/dome",           HTTP_GET, handleConfigDome);
+    sServer.on("/config/drive",          HTTP_GET, handleConfigDrive);
     sServer.on("/config/controllers",    HTTP_GET, handleConfigControllers);
     sServer.on("/config/buttons",        HTTP_GET, handleConfigControllers);  // legacy alias
     sServer.on("/config/servos",         HTTP_GET, handleConfigServos);
