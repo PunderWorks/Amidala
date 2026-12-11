@@ -237,59 +237,86 @@ want to download a backup and restore one (after an SD card dies, or to clone a 
 - a file with a bad line is refused with its line number and nothing changes;
 - restoring while driving is refused with the reason.
 
-### P2.2 Station mode (join home Wi-Fi)
+### P2.2 Station mode (join home Wi-Fi): dropped (2026-12-11)
 
-**Why.** `WiFi.mode(WIFI_AP_STA)` is set (`src/wifi_ap.cpp:2395`), but the STA side never joins
-anything. Joining the builder's home network lets the UI open on their LAN, and P2.3 needs internet.
+**Was.** Let the board join the builder's home network as well as running its own, so the UI opens on
+their LAN and P2.3 can reach the internet.
 
-**How.**
-- Add settings: `wifistassid`, `wifistapass` (write-only in the UI, like the XBee key), and
-  `wifistaon` (default off).
-- Connect without blocking. Show the status and the LAN IP on the Network page. Keep the AP up.
-  mDNS (`amidala.local`) should answer on both interfaces.
-- **Channel conflict.** Joining a router forces the radio onto the router's channel, and the AP and
-  ESP-NOW follow it. The WCB Client mesh needs every node on the same channel, so turning on station
-  mode can silently break the WCB mesh. Detect it: if WCB Client is on and the station channel differs
-  from the mesh channel, refuse to join with a clear explanation (or warn hard), and don't let the
-  mesh die silently. Put the decision in a pure function and test it. Read
-  `wcb_client_controller.cpp` and memory notes on WCB channel handling first.
-- Use backoff on retries. A wrong password must not spam the radio or block the AP.
+**Why it's dropped.**
+- **Where droids are used.** At events and conventions there's no home Wi-Fi, and venue Wi-Fi is
+  crowded or behind a sign-in page. At home, joining the droid's own network takes seconds.
+- **It breaks the WCB mesh.** Joining a router forces the radio, and so the AP and ESP-NOW, onto the
+  router's channel. The WCB Client mesh needs every node on one fixed channel.
+- **Safety.** The web UI has no login and can move the droid. On a shared network, anyone on it could
+  drive it. Station mode would need authentication first.
+- **Memory and support.** Wi-Fi has exhausted internal DRAM before, and "I can't find my droid's
+  address" would become a common support question.
+
+Revisit only if those change, for example if the UI gets a login and WCB can follow a channel.
+
+### D4 Decision (Jessica): update checks without station mode
+
+P2.3 assumed the board would reach GitHub through P2.2. Without it, neither the board nor, reliably,
+the browser has the internet. A laptop on the droid's network has none. A phone often keeps mobile
+data for other sites when the Wi-Fi has no internet, but not always.
+
+Options:
+- **(a) Best-effort browser check.** The update page asks GitHub's releases API from the browser and
+  says when a newer release exists, with a link. If GitHub can't be reached, it says nothing (or
+  "couldn't check"). Installing stays a manual download and upload.
+- **(b) A link only.** The update page shows the version and a "See releases" link to GitHub.
+- **(c) Drop P2.3.**
+
+### P2.3 Check for updates from GitHub Releases (on hold until D4)
+
+**Why.** Builders don't know when a new Amidala release exists. Releases are public, so no account is
+needed.
+
+**How (if D4 picks (a)).**
+- The update page fetches `https://api.github.com/repos/PunderWorks/Amidala/releases?per_page=10`
+  from the browser, with a short timeout, and never blocks the page on it.
+- Pick the newest release, skipping pre-releases unless "show betas" is ticked (kept in the
+  browser's localStorage). Compare with the running version from `/api/info`. Show the release name,
+  date and notes (as text, never HTML), and link to the asset for this board (asset names follow the
+  release workflow's env names).
+- Version compare, pre-release filtering and asset pick in a small JS module with tests, or mirrored
+  in `web_dev.py`.
 
 **Done when.**
-- Tests cover the conflict decision and retry backoff.
-- **Bench check:** the board joins a home network and the UI opens by LAN IP and by `amidala.local`;
-  the WCB mesh still works when channels match, and a mismatch is refused with a clear message.
-
-### P2.3 Check for updates from GitHub Releases
-
-**Why.** Builders don't know when a new Amidala release exists. With P2.2 the board can check for
-itself. Releases are public, so no account is needed.
-
-**How.**
-- `GET https://api.github.com/repos/PunderWorks/Amidala/releases?per_page=10` over HTTPS. Use the
-  ESP-IDF certificate bundle (`esp_crt_bundle_attach`). Send a generic User-Agent with no user data.
-- Pick the newest release, skipping pre-releases unless a "beta channel" setting is on. Compare with
-  `FIRMWARE_MAJOR/MINOR/PATCH`. Find the asset for this board (asset names follow the env names in
-  the release workflow). Show the release name, notes (the `body`, as plain text) and size.
-- "Install" streams the asset straight into `Update`, through the same path and guards as a manual
-  upload: `ota_guard.h` board check and `restartBlocked()`. Then restart and show the installed
-  version after reconnecting.
-- Provide a manual "Check now" and an optional automatic check (off by default; daily or weekly).
-  The automatic check only notifies and never installs.
-- Parse the JSON with a streaming or filtered parse; the releases JSON can be large. Put version
-  compare, asset pick and release filtering in a pure header with tests built from recorded JSON
-  fixtures.
-
-**Done when.**
-- Tests cover version comparison, the pre-release filter and asset matching for each board.
-- `web_dev.py` mocks the flow.
-- **Bench check:** on a home network, the board finds a release and installs it.
+- The page works and says nothing misleading with no internet.
+- `web_dev.py` can mock "newer release", "up to date" and "offline".
 
 ### P2.4 Release notes on the update page after restart
 
-The update page shows "Updated to X.Y.Z" and that release's notes once after an update, whether
-manual or P2.3. Store a "just updated from" marker in NVS, and show and clear it on the next page
-load. Small; can be folded into P2.3.
+The update page shows "Updated to X.Y.Z" and that release's notes once after an update. Store a
+"just updated from" marker in NVS, and show and clear it on the next page load.
+
+The droid's network has no internet (see P2.2), so the notes can't come from GitHub. Build them into
+the firmware instead, from the release notes or a `CHANGELOG.md` section for the version, and keep
+them short.
+
+## UI polish
+
+### U1 Droid Control first on phones
+
+**Why.** On a phone you're usually standing next to the droid wanting to drive it or trigger
+something, not configure it. The Droid Control card was the first of the Tools, below every
+configuration card.
+
+**How.** On narrow screens only, show Droid Control at the top of the home page. Leave the desktop
+layout as it is.
+
+### U2 Audit every page on desktop and phone
+
+**Why.** The phone header bug (#320) hid E-Stop on every page and nobody saw it. Other pages
+probably have layout problems that only show at phone width or once an editor is open.
+
+**How.**
+- With `scripts/web_dev.py` and `scripts/ui_screenshot.mjs`, shoot every page at 900 px and 390 px
+  (and light theme): as it loads, and with each editor, dialog or expanded row open (`--eval` sets
+  those up).
+- List the problems in one report, then fix them in a few grouped PRs, each with before/after
+  screenshots.
 
 ## Phase 3: Servos, lighting, accessories
 
