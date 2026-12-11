@@ -90,7 +90,7 @@ void test_no_change_when_all_keys_present() {
     const char* full =
         "controllertype=2\n"
         "volumeChA=1\nvolumeChB=2\nauxserial3=n\ndomedecelzone=5\ndomeimu=y\n"
-        "domeerrlog=y\n"
+        "domeerrlog=y\ndrivecenter=y\n"
         "wifion=n\nwifissid=other\nwifipassword=otherpass\nwifichannel=1\n"
         "debugmode=y\n"
         "btcontrolleron=n\nbtaddr=\nbtl2pct=\nbtr2pct=\nbtl2altpct=\nbtr2altpct=\n"

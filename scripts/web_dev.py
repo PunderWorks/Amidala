@@ -294,6 +294,7 @@ def parse_example_config(path):
         "mutebutton":    0,
         "altdomestick":  0,
         "flicktop":      80,
+        "drivecenter":   "y",
         "flickfriction": 33,
         "sbs":         [],
         "servos":      [],
@@ -372,7 +373,7 @@ def parse_example_config(path):
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
-                  "wcboct2", "wcboct3", "debugmode", "powerlog", "can", "dpscan",
+                  "wcboct2", "wcboct3", "debugmode", "powerlog", "drivecenter", "can", "dpscan",
                   "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3"}
 
     try:

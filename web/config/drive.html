@@ -97,6 +97,17 @@ function render() {
   var drvCur = _cfg.drivespeedcur !== undefined ? _cfg.drivespeedcur : drvPct;
   var h = '<div class="drive-section">';
 
+  // drive_center.h: the drive turns on only once its stick is centered.
+  var center = _cfg.drivecenter !== 'n';
+  h += '<div class="sec-hdr">Safety</div>';
+  h += '<div class="row"><div class="row-label">Center Stick to Drive</div>';
+  h += '<select id="drivecenter" class="row-sel" onchange="apiPost(\'drivecenter\',this.value)">';
+  h += opt('y', 'On', center ? 'y' : 'n') + opt('n', 'Off', center ? 'y' : 'n');
+  h += '</select></div>';
+  h += '<div class="drive-note">When a controller connects or the drive is switched back on (after an e-stop, say), '
+     + 'the feet stay still until the drive stick has been centered once, so a held or badly centered stick can’t drive the droid off by itself. '
+     + 'The Serial Monitor says so if it’s waiting.</div>';
+
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
                  'onchange="apiPost(\'drivespeedpct\',this.value)"', '% of max, every boot starts here');

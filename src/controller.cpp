@@ -148,6 +148,7 @@ AmidalaController::AmidalaController()
 }
 
 void AmidalaController::emergencyStop() {
+  fDriveCenter.cancel();  // turning back on waits for a centered stick again
 #ifdef DRIVE_SYSTEM
   fTankDrive->stop();
   fTankDrive->setEnable(false);
@@ -839,8 +840,33 @@ void AmidalaController::pollCan(uint32_t nowMs) {
 }
 #endif
 
+void AmidalaController::tryEnableDrive() {
+#ifdef DRIVE_SYSTEM
+  if (!fDriveCenter.pending()) return;
+  if (!fMotorLock.allowsDriveEnable()) {
+    fDriveCenter.cancel();
+    return;
+  }
+  JoystickController *stick = fTankDrive->getActiveStick();
+  const bool connected = stick != nullptr;
+  int x = 0, y = 0;
+  if (stick) {
+    const auto &s = stick->state.analog.stick;
+    const bool left = fTankDrive->useLeftStick();
+    x = left ? s.lx : s.rx;
+    y = left ? s.ly : s.ry;
+  }
+  if (fDriveCenter.shouldWarn(params.drivecenter, connected, x, y))
+    fConsole.println(F("Drive: center the stick to start driving"));
+  if (fDriveCenter.ready(params.drivecenter, connected, x, y)) fTankDrive->setEnable(true);
+#else
+  fDriveCenter.cancel();
+#endif
+}
+
 void AmidalaController::animate() {
   refreshMotorTimeouts(millis());
+  tryEnableDrive();
   fStill.sample(millis(), fMotion.driving(), fMotion.domeMoving());
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   // A BT trigger sending percent commands doesn't boost dome speed too.

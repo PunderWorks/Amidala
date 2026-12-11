@@ -413,6 +413,10 @@ struct AmidalaParameters {
   bool domech6;  // dome channel-6 mode flag (configurable but effect unimplemented)
   bool domeimu;  // dome IMU flag (configurable; read by getDomeIMU())
   bool domeflip;
+  // drivecenter: the foot drive only turns on (controller connect, e-stop
+  // resume, ...) once its stick reads centered (drive_center.h). On by
+  // default; read live every loop.
+  bool drivecenter;
   bool domeerrlog;  // log RoboClaw-reported errors/warnings to the monitor (off by default; debug aid)
 
   // ---- Alt-button modifier ---------------------------------------------------
@@ -739,6 +743,7 @@ struct AmidalaParameters {
       domeflip = DEFAULT_DOME_INVERTED;
       domeimu = true;
       domeerrlog = false;
+      drivecenter = true;
       controllertype = CONTROLLER_TYPE_XBEE;
       altbtn = 0;
       altdomestick = 0;

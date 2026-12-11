@@ -94,6 +94,7 @@ private:
 #include "rdh_serial.h"
 #include "xbee_remote.h"
 #include "motor_lock.h"
+#include "drive_center.h"
 #include "power_system.h"
 #include "dps_serial_link.h"
 #include "power_recorder.h"
@@ -632,13 +633,18 @@ public:
 
   // No-op while an e-stop or foot-motors-off is in effect (see
   // motor_lock.h), so a reconnecting remote or a recovered safety stop
-  // can't bring the drive back behind it.
+  // can't bring the drive back behind it. Otherwise the drive turns on once
+  // its stick is centered (drive_center.h): now, or from a later loop.
   void enableController() {
     if (!fMotorLock.allowsDriveEnable()) return;
-#ifdef DRIVE_SYSTEM
-    fTankDrive->setEnable(true);
-#endif
+    fDriveCenter.request();
+    tryEnableDrive();
   }
+
+  // Turns the drive on if a request is waiting and the stick is centered
+  // (or params.drivecenter is off). Every loop, and from enableController().
+  // Defined in src/controller.cpp.
+  void tryEnableDrive();
 
   void disableController() {
     emergencyStop();
@@ -776,6 +782,9 @@ private:
   AltHold fAltHold;
   uint32_t fLastMuteBtnUpTime = 0;
   MotorLock fMotorLock;
+  // A waiting request to turn the drive on, until the stick is centered
+  // (drive_center.h, params.drivecenter).
+  drive_center::Gate fDriveCenter;
   // ~4 KB (two circuits' catalogs, parameters and event logs), so it lives
   // in PSRAM like params rather than in scarce internal SRAM -- see
   // allocPowerInPSRAM() in src/controller.cpp.

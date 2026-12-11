@@ -248,6 +248,7 @@ private:
   bool cfg_domefront(const char *cmd);
   bool cfg_domestall(const char *cmd);
   bool cfg_domeerrlog(const char *cmd);
+  bool cfg_drivecenter(const char *cmd);
 };
 
 // ---- readConfig() -----------------------------------------------------------

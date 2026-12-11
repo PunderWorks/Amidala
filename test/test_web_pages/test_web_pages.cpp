@@ -1140,6 +1140,12 @@ void test_drive_page_has_drive_modes() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/config/drive\""));
 }
 
+void test_drive_page_has_center_stick_setting() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "Center Stick to Drive"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "_cfg.drivecenter !== 'n'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "apiPost(\\'drivecenter\\',this.value)"));
+}
+
 void test_drive_page_shows_boot_and_current_drive_speed() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "Drive Speed at Boot"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "Current Drive Speed"));
@@ -1820,6 +1826,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_sstr_user_cnt_zero);
     RUN_TEST(test_full_config_json_reports_boot_and_current_drive_speed);
     RUN_TEST(test_drive_page_shows_boot_and_current_drive_speed);
+    RUN_TEST(test_drive_page_has_center_stick_setting);
     RUN_TEST(test_full_config_json_reports_drive_modes);
     RUN_TEST(test_drive_page_has_drive_modes);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
