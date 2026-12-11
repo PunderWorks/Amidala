@@ -235,6 +235,10 @@ void DomeDriveRoboClaw::startHoming() {
 }
 
 void DomeDriveRoboClaw::startCalibration() {
+    if (!fEnabled) {
+        DEBUG_PRINTLN("DOME: Cannot calibrate — dome motor is stopped");
+        return;
+    }
     if (fState == kStateObstructed) {
         DEBUG_PRINTLN("DOME: Cannot calibrate — obstruction must be cleared first");
         return;
@@ -247,6 +251,12 @@ void DomeDriveRoboClaw::startCalibration() {
 }
 
 void DomeDriveRoboClaw::goToAngle(int degrees) {
+    // A move asked for while the dome is stopped is dropped, not saved for
+    // later: it mustn't start by itself when the motor comes back on.
+    if (!fEnabled) {
+        DEBUG_PRINTLN("DOME: Cannot seek — dome motor is stopped");
+        return;
+    }
     if (!isHomed()) {
         DEBUG_PRINTLN("DOME: Cannot seek — not homed");
         return;
@@ -267,6 +277,10 @@ void DomeDriveRoboClaw::goToRelative(int delta) {
 }
 
 void DomeDriveRoboClaw::enableRandomMode() {
+    if (!fEnabled) {
+        DEBUG_PRINTLN("DOME: Cannot enable random — dome motor is stopped");
+        return;
+    }
     if (!isHomed() || !isCalibrated()) {
         DEBUG_PRINTLN("DOME: Cannot enable random — not homed/calibrated");
         return;
@@ -296,7 +310,7 @@ void DomeDriveRoboClaw::disableAutoMode() {
 }
 
 void DomeDriveRoboClaw::enableAbsoluteStickMode() {
-    if (!isHomed() || !isCalibrated()) return;
+    if (!fEnabled || !isHomed() || !isCalibrated()) return;
     fStateBeforeAbsStick   = fState;
     fAbsStickTargetDegrees = fCurrentDegrees;
     fState = kStateAbsoluteStick;
@@ -423,6 +437,9 @@ int32_t DomeDriveRoboClaw::readEncoder() {
 }
 
 void DomeDriveRoboClaw::sendMotorCommand(float m) {
+    // The one way to the motor: a disabled dome (e-stop, dome motor off,
+    // power stop) never moves, whatever state asked it to.
+    if (!fEnabled) m = 0.0f;
     fLastCommandedSpeed = m;
 #ifndef UNIT_TEST
     // Clamp to -1..1 and apply max-speed modifier from DomeDrive base.
@@ -575,6 +592,14 @@ void DomeDriveRoboClaw::checkRoboClawStatus() {
 }
 
 void DomeDriveRoboClaw::handleHoming(bool hallFired) {
+    // Disabled (e-stop, dome motor off, power stop): the sweep can't move, so
+    // hold it rather than let the timeout fault it; it starts its timeout
+    // again once the dome is enabled.
+    if (!fEnabled && !hallFired) {
+        sendMotorCommand(0.0f);
+        fHomingStartMs = millis();
+        return;
+    }
     DomeHomingAction action = dome_homing_step(
         hallFired, millis() - fHomingStartMs, kHomingTimeoutMs);
 
