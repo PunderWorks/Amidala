@@ -88,6 +88,14 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .card:hover{border-color:var(--accent);box-shadow:0 8px 22px rgba(30,45,55,.10);transform:translateY(-2px);}
 .card .name{font:600 21px/1.16 'Cormorant Garamond',Georgia,serif;color:var(--text);}
 .card .sub{margin-top:6px;font:500 10.5px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+/* Droid Control first on phones: there you're usually beside the droid wanting to drive it or
+   trigger something, not configure it. A wide card under the header replaces the one in Tools. */
+.card.quick{display:none;}
+@media (max-width:560px){
+  .card.quick{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;min-height:0;margin-top:26px;border-color:var(--accent);}
+  .card.quick svg{flex-shrink:0;}
+  .card.in-tools{display:none;}
+}
 
 /* Footer */
 footer{margin-top:48px;text-align:center;font:500 10px/2 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.24em;color:var(--muted);opacity:.7;}
@@ -134,6 +142,11 @@ footer a:hover{opacity:1;}
     <h1>AMIDALA</h1>
     <p class="build-meta" id="build-meta">&#8212;</p>
   </header>
+
+  <a class="card quick" href="/droid-control">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><circle cx="12" cy="12" r="1.6" fill="var(--accent)" stroke="none"/></svg>
+    <div><div class="name">Droid Control</div><div class="sub">Dome · sequences</div></div>
+  </a>
 
   <div class="strip">
     <div class="strip-inner">
@@ -199,7 +212,7 @@ footer a:hover{opacity:1;}
 
   <div class="sh" style="margin-top:50px;"><span class="sh-dot"></span><span class="sh-label">TOOLS</span><span class="sh-dot"></span></div>
   <nav class="grid">
-    <a class="card" href="/droid-control">
+    <a class="card in-tools" href="/droid-control">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><circle cx="12" cy="12" r="1.6" fill="var(--accent)" stroke="none"/></svg>
       <div><div class="name">Droid Control</div><div class="sub">Dome · sequences</div></div>
     </a>
