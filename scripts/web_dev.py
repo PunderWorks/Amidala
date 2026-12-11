@@ -824,7 +824,8 @@ def _can_update_json():
         if st == "done":
             u["result"] = "updated"
     return {"busy": busy, "state": st, "result": u["result"] if not busy else "none",
-            "target": u["target"], "sent": sent, "size": size, "refusal": "", "image": u["image"]}
+            "target": u["target"], "sent": sent, "size": size, "handed_off": False, "refusal": "",
+            "image": u["image"]}
 
 
 def _network_json():
