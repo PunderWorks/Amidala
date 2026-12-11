@@ -111,7 +111,12 @@ inline void defaultPinRoles(PinRoleType out[kAssignablePinCount]) {
 #else
   const PinRoleType hallHeader = PinRoleType::kDout;
 #endif
-#if AMIDALA_BOARD == AMIDALA_BOARD_V2
+#if AMIDALA_BOARD == AMIDALA_BOARD_V2 && AMIDALA_V2_LITE
+  static const PinRoleType kDefaults[kAssignablePinCount] = {
+      PinRoleType::kServo, PinRoleType::kServo, PinRoleType::kServo, PinRoleType::kServo,
+      PinRoleType::kDout,
+  };
+#elif AMIDALA_BOARD == AMIDALA_BOARD_V2
   static const PinRoleType kDefaults[kAssignablePinCount] = {
       PinRoleType::kServo, PinRoleType::kServo, PinRoleType::kServo, PinRoleType::kServo,
       PinRoleType::kDout,  PinRoleType::kDout,  PinRoleType::kPpm,   PinRoleType::kDout,

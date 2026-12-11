@@ -127,6 +127,13 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ github.workspace }}/sanitizer-logs/ubsan
         run: pio test -e native-v2
 
+      # The V2 Lite suites (test/test_*_v2lite).
+      - name: Run V2 Lite board unit tests
+        env:
+          ASAN_OPTIONS: log_path=${{ github.workspace }}/sanitizer-logs/asan
+          UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ github.workspace }}/sanitizer-logs/ubsan
+        run: pio test -e native-v2lite
+
       - name: Print sanitizer reports
         if: failure()
         run: cat sanitizer-logs/* 2>/dev/null || echo "No sanitizer reports."
@@ -285,7 +292,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [esp32s3-n16r8, esp32s3-v2]
+        board: [esp32s3-n16r8, esp32s3-v2, esp32s3-v2lite]
 
     steps:
       - uses: actions/checkout@v7

@@ -329,7 +329,7 @@ Promise.all([
 ]).then(function(res) {
   var d = res[0], cfg = res[1];
   document.getElementById('build-meta').textContent =
-    'v'+d.version+' · '+d.mcu+' · r'+d.board_rev+' · '+d.date;
+    'v'+d.version+' · '+d.mcu+' · '+(d.board ? d.board+' ' : '')+'r'+d.board_rev+' · '+d.date;
   document.getElementById('bi-dr').textContent = d.drive || 'none';
   document.getElementById('bi-do').textContent = d.dome  || 'none';
   document.getElementById('bi-au').textContent = d.audio || '—';

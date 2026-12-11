@@ -29,7 +29,7 @@ The previous board is [V1](../v1.x/).
 
 ## Firmware
 
-Build with the `esp32s3-v2` environment (`pio run -e esp32s3-v2`); the same build runs V2 Lite. The
+Build with the `esp32s3-v2` environment (`pio run -e esp32s3-v2`); V2 Lite has its own, `esp32s3-v2lite`. The
 pin map is in `include/pin_config.h`, and the reassignable headers are in
 `include/pin_assignment.h`:
 - Servo 1–4: servo, digital out or PPM. There is no analog role, because of the 10 kΩ pull-down.
@@ -55,7 +55,7 @@ arrive, these are still to do:
 - **Native audio** (PCM5102A I2S on GPIO16/17/18, mute on GPIO45) has pins defined but no driver yet.
 - **Release builds.** Add `esp32s3-v2` to `build-firmware-matrix.yml`, so each release ships
   `amidala-v2-*.bin`.
-- **Firmware Installer.** Add a board choice: V1 → `n16r8`, V2 / V2 Lite → `v2`.
+- **Firmware Installer.** Add a board choice: V1 → `n16r8`, V2 → `v2`, V2 Lite → `v2lite`.
 - **Config carried over from V1.** A V1 `config.txt` on a V2 board keeps its `pin<N>role=` lines
   for GPIOs that V2 also uses (1, 2, 4, 5, 6), but those GPIOs are different headers on V2.
   Decide whether to reset them, or warn, when a V1 config is detected.

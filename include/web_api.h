@@ -51,6 +51,7 @@ inline String buildInfoJson(const char* drive, const char* dome,
 
     String json = "{";
     json += "\"version\":\""   FIRMWARE_VERSION "\",";
+    json += "\"board\":\""     BOARD_NAME       "\",";
     json += "\"board_rev\":\"" BOARD_REV        "\",";
     json += "\"mcu\":\""       MCU_VARIANT      "\",";
     json += "\"date\":\"" __DATE__ "\",";
