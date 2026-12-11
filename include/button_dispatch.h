@@ -71,14 +71,23 @@ private:
 
 // Alt-modifier-aware press dispatch. Verbatim port of drive_controllers.cpp's
 // DISPATCH_BUTTON+DISPATCH_LONG macros / bt_gamepad.cpp's BT_DISPATCH macro.
-// `Driver` just needs noteButtonUp(unsigned)/processAltButton(unsigned)/
-// processLongButton(unsigned) -- AmidalaController (include/controller.h)
-// satisfies this directly.
+// `Driver` needs noteButtonUp(unsigned)/processAltButton(unsigned)/
+// processLongButton(unsigned)/toggleMute()/noteMuteBtnUp() --
+// AmidalaController (include/controller.h) satisfies this directly.
+//
+// mutebtn (params.mutebutton, 0 = none): a press of that button toggles mute
+// in place of its own Press action. Its Long and Alt layers still work. On
+// the Alt button itself a press is the Alt hold, so there mute takes a
+// double-tap instead (noteMuteBtnUp()).
 template <typename Driver>
 inline void dispatchButtonPress(Driver &driver, unsigned num, bool up, bool longUp,
-                                 int altbtn, bool altHeld) {
+                                 int altbtn, bool altHeld, int mutebtn) {
+  const bool isMute = mutebtn > 0 && mutebtn == (int)num;
+  if (up && altbtn == (int)num && isMute) driver.noteMuteBtnUp();
   if (up && altbtn != (int)num) {
-    altHeld ? driver.processAltButton(num) : driver.noteButtonUp(num);
+    if (altHeld) driver.processAltButton(num);
+    else if (isMute) driver.toggleMute();
+    else driver.noteButtonUp(num);
   }
   if (longUp && altbtn != (int)num && !altHeld) {
     driver.processLongButton(num);

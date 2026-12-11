@@ -444,9 +444,10 @@ struct AmidalaParameters {
   //   0 = no change (default), 1 = abs-stick mode (RoboClaw only).
   uint8_t altbtn;
   uint8_t altdomestick;
-  // mutebutton: which button (same numbering as altbtn) toggles HCR mute
-  // when double-pressed.  0 = disabled (default).  May be the same button as
-  // altbtn — a quick double-tap fires mute while a held press is the alt modifier.
+  // mutebutton: which button (same numbering as altbtn) toggles mute when
+  // pressed, in place of its Press action (its Long and Alt layers still
+  // work).  0 = disabled (default).  May be the same button as altbtn: then a
+  // quick double-tap toggles mute while a held press is the alt modifier.
   uint8_t mutebutton;
   // dbtimeout: window (ms) within which a second press counts as a double-press.
   // Only matters when a DB[] action is configured for a button.  0 disables

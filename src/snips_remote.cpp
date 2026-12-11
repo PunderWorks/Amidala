@@ -22,11 +22,6 @@ void SnipsRemote::onUplinkReceived(const Snips::UplinkPacket &pkt, uint16_t send
     }
     bool altHeld = fDriver->isAltHeld();
 
-    int muteBtn = fDriver->params.mutebutton;
-    bool muteBtnInRange = muteBtn > 0 && ownsButtonNumber((unsigned)muteBtn) &&
-                          !isGestureButton(fSide, bitIndexForButtonNumber((unsigned)muteBtn));
-    unsigned muteBit = muteBtnInRange ? bitIndexForButtonNumber((unsigned)muteBtn) : SnipsButtons::kCount;
-
     for (unsigned i = 0; i < SnipsButtons::kCount; i++) {
       // Goes to the dome remote below instead, as gesture start/end.
       if (isGestureButton(fSide, i)) continue;
@@ -36,10 +31,8 @@ void SnipsRemote::onUplinkReceived(const Snips::UplinkPacket &pkt, uint16_t send
       bool up = prevPressed && !pressed;
       auto r = fLongPress[i].update(down, up, pressed, now, DEFAULT_LONG_PRESS_MS);
       unsigned num = buttonNumber(i);
-      dispatchButtonPress(*fDriver, num, r.up, r.longUp, altbtn, altHeld);
-      if (muteBtnInRange && i == muteBit && r.up) {
-        fDriver->noteMuteBtnUp();
-      }
+      dispatchButtonPress(*fDriver, num, r.up, r.longUp, altbtn, altHeld,
+                          fDriver->params.mutebutton);
     }
 
     // Right drives, left turns the dome -- see snips_drive.h.

@@ -462,8 +462,8 @@ public:
   // Maximum gap between two button-up events to count as a double-press.
   static const uint32_t DOUBLE_PRESS_MS = 400;
 
-  // Call on every button-up event for the configured mutebutton.
-  // Fires toggleMute() and resets the timer when a double-press is detected.
+  // Call on every button-up of the mute button when it is also the Alt
+  // button (see dispatchButtonPress()): there mute takes a double-tap.
   inline void noteMuteBtnUp() {
     uint32_t now = millis();
     if (fLastMuteBtnUpTime != 0 &&

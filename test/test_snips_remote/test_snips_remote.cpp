@@ -98,6 +98,8 @@ struct FakeDriver {
     void processAltButton(unsigned num)  { altButtonCount[num]++; }
     void processLongButton(unsigned num) { longButtonCount[num]++; }
     void noteMuteBtnUp()          { muteBtnUpCount++; }
+    int toggleMuteCount = 0;
+    void toggleMute()             { toggleMuteCount++; }
     void resetMutePressTimer()    { resetMuteTimerCount++; }
 };
 
@@ -142,13 +144,6 @@ public:
             }
             bool altHeld = fDriver->isAltHeld();
 
-            int muteBtn = fDriver->params.mutebutton;
-            bool muteBtnInRange = muteBtn > 0 && SnipsRemote::ownsButtonNumber(fSide, (unsigned)muteBtn) &&
-                                  !SnipsRemote::isGestureButton(fSide, SnipsRemote::bitIndexForButtonNumber(fSide, (unsigned)muteBtn));
-            unsigned muteBit = muteBtnInRange
-                ? SnipsRemote::bitIndexForButtonNumber(fSide, (unsigned)muteBtn)
-                : SnipsButtons::kCount;
-
             for (unsigned i = 0; i < SnipsButtons::kCount; i++) {
                 if (SnipsRemote::isGestureButton(fSide, i)) continue;
                 bool prevPressed = (fPrevButtonMask & (1u << i)) != 0;
@@ -157,10 +152,8 @@ public:
                 bool up = prevPressed && !pressed;
                 auto r = fLongPress[i].update(down, up, pressed, now, DEFAULT_LONG_PRESS_MS);
                 unsigned num = SnipsRemote::buttonNumberFor(fSide, i);
-                dispatchButtonPress(*fDriver, num, r.up, r.longUp, altbtn, altHeld);
-                if (muteBtnInRange && i == muteBit && r.up) {
-                    fDriver->noteMuteBtnUp();
-                }
+                dispatchButtonPress(*fDriver, num, r.up, r.longUp, altbtn, altHeld,
+                                    fDriver->params.mutebutton);
             }
 
             SnipsDrive::applyUplink(pkt, fSide == SnipsRemote::kLeft, now, &stickRemote());
@@ -352,6 +345,7 @@ void test_left_stickclick_cannot_be_alt_or_mute() {
     pkt.buttonMask = 0;
     r.onUplinkReceived(pkt);
     TEST_ASSERT_EQUAL(0, driver.muteBtnUpCount);
+    TEST_ASSERT_EQUAL(0, driver.toggleMuteCount);
 }
 
 void test_isGestureButton_only_left_stick_click() {
@@ -441,9 +435,11 @@ void test_long_press_fires_after_threshold_and_suppresses_up() {
     TEST_ASSERT_EQUAL(0, driver.buttonUpCount[3]);  // suppressed
 }
 
-// ---- Mute (additive, not exclusive) --------------------------------------------
+// ---- Mute -----------------------------------------------------------------------
 
-void test_mute_button_notifies_and_still_fires_normal_press() {
+// Regression: the mute button also ran its Press action (a volume step) and
+// mute needed a double-press. One press now toggles mute, and only that.
+void test_mute_button_press_toggles_mute_not_its_action() {
     FakeDriver driver;
     driver.params.mutebutton = 4;  // Macro4
     TestSnipsRemote r(&driver, TestSnipsRemote::Side::kRight);
@@ -454,8 +450,8 @@ void test_mute_button_notifies_and_still_fires_normal_press() {
     pkt.buttonMask = 0;
     r.onUplinkReceived(pkt);
 
-    TEST_ASSERT_EQUAL(1, driver.muteBtnUpCount);
-    TEST_ASSERT_EQUAL(1, driver.buttonUpCount[4]);
+    TEST_ASSERT_EQUAL(1, driver.toggleMuteCount);
+    TEST_ASSERT_EQUAL(0, driver.buttonUpCount[4]);
 }
 
 // ---- Telemetry, addr16, and connect/failsafe lifecycle -------------------------
@@ -750,7 +746,7 @@ int main(int argc, char **argv) {
 
     RUN_TEST(test_long_press_fires_after_threshold_and_suppresses_up);
 
-    RUN_TEST(test_mute_button_notifies_and_still_fires_normal_press);
+    RUN_TEST(test_mute_button_press_toggles_mute_not_its_action);
 
     RUN_TEST(test_uplink_updates_telemetry_and_connects);
     RUN_TEST(test_downlink_is_paced_not_sent_per_uplink);

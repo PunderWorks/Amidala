@@ -487,7 +487,8 @@ void BTGamepad::_dispatchButtons(const State& prev)
     bool altHeld = fDriver->isAltHeld();
 
 #define BT_DISPATCH(name, num) \
-    dispatchButtonPress(*fDriver, num, up_##name, long_##name, altbtn, altHeld);
+    dispatchButtonPress(*fDriver, num, up_##name, long_##name, altbtn, altHeld, \
+                        fDriver->params.mutebutton);
 
     BT_DISPATCH(triangle, 1)
     BT_DISPATCH(circle,   2)
@@ -499,17 +500,6 @@ void BTGamepad::_dispatchButtons(const State& prev)
     BT_DISPATCH(r1,       12)
     BT_DISPATCH(r2,       13)
 #undef BT_DISPATCH
-
-    int muteBtn = fDriver->params.mutebutton;
-    if (muteBtn >= 1 && muteBtn <= 5) {
-        bool muteUp = (muteBtn == 1) ? up_triangle : (muteBtn == 2) ? up_circle :
-                      (muteBtn == 3) ? up_cross    : (muteBtn == 4) ? up_square : up_l3;
-        if (muteUp) fDriver->noteMuteBtnUp();
-    } else if (muteBtn >= 10 && muteBtn <= 13) {
-        bool muteUp = (muteBtn == 10) ? up_l1 : (muteBtn == 11) ? up_l2 :
-                      (muteBtn == 12) ? up_r1 : up_r2;
-        if (muteUp) fDriver->noteMuteBtnUp();
-    }
 
     // R3 (dome-side stick click) is not a configurable button -- it drives
     // gesture drawing directly, exactly like a physical dome remote's own
