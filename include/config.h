@@ -210,8 +210,9 @@ private:
   bool cfg_driveserialport(const char *cmd);
   bool cfg_dpsport(const char *cmd);
   bool cfg_powerlog(const char *cmd);
+  bool cfg_can(const char *cmd);
+  bool cfg_cannode(const char *cmd);
   bool cfg_dpscan(const char *cmd);
-  bool cfg_dpscannode(const char *cmd);
   bool cfg_powerloginterval(const char *cmd);
   bool cfg_powerlogmaxkb(const char *cmd);
   bool cfg_dpsbaud(const char *cmd);

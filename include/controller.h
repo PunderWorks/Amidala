@@ -92,6 +92,7 @@ private:
 #if AMIDALA_HAS_CAN
 #include "punder_can/esp32/esp32_twai_bus.h"
 #include "dps_can_link.h"
+#include "punder_can/static_node.h"
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
 #include "sound_library.h"
@@ -288,7 +289,9 @@ public:
 #if AMIDALA_HAS_CAN
   // The power boards on CAN (V2 and later), and the bus they're on.
   const dps::DpsCanLink &dpsCan() const { return fDpsCan; }
+  const punder_can::Node &canNode() const { return fCanNode; }
   punder_can::Esp32TwaiBus::State canState() const { return fCanBus.state(); }
+  const punder_can::BusStats &canBusStats() const { return fCanBus.stats(); }
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
   // The sounds in /sounds on the SD card, scanned at boot.
@@ -599,9 +602,10 @@ public:
   void animatePower();
   void pollDpsSerial(uint32_t nowMs);
 #if AMIDALA_HAS_CAN
-  // Joins or leaves the CAN bus to match params.dpscan/dpscannode (read
-  // every loop, so a change applies live), then moves its frames.
-  void pollDpsCan(uint32_t nowMs);
+  // Joins or leaves the CAN bus to match params.can/cannode (read every
+  // loop, so a change applies live), moves its frames, and runs the CAN
+  // features (the power boards while params.dpscan).
+  void pollCan(uint32_t nowMs);
 #endif
   dps::DomeParkStatus domeParkStatus() const;
 
@@ -706,8 +710,9 @@ private:
   // Reads Serial 0 for the boards behind a WCB (and the Serial Monitor).
   void pollDpsWcb(uint32_t nowMs);
 #if AMIDALA_HAS_CAN
-  // The power boards on CAN: the link (~5 KB with libcanard's pool, so in
-  // PSRAM) and the TWAI driver it sends through.
+  // CAN: Amidala's one DroneCAN node (in PSRAM), the features on it, and the
+  // TWAI driver it sends through.
+  punder_can::AmidalaNode &fCanNode;
   dps::DpsCanLink &fDpsCan;
   punder_can::Esp32TwaiBus fCanBus;
 #endif

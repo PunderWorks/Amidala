@@ -158,13 +158,14 @@ void test_full_json_shape() {
   PowerLinksInfo links;
   links.canAvailable = true;
   links.canEnabled = true;
+  links.canBusOn = true;
   links.canNode = 10;
   links.canState = "running";
   links.canBoards = 1;
   links.serialPorts[1] = "Serial 2";
   String j = buildPowerJson(m, p, mgr, links, 1500);
   const char *expect[] = {
-    "{\"can_available\":true,\"can\":{\"enabled\":true,\"node\":10,\"state\":\"running\",\"boards\":1},"
+    "{\"can_available\":true,\"can\":{\"enabled\":true,\"bus_on\":true,\"node\":10,\"state\":\"running\",\"boards\":1},"
     "\"serial_ports\":[null,\"Serial 2\"],",
     "\"powerstop\":{\"active\":false,\"trigger\":\"none\",\"circuit\":0,\"drive_stopped\":false,\"dome\":\"running\"}",
     "{\"id\":1,\"seen\":true,\"online\":true,\"can_node\":61,\"serial_slot\":null,\"conflict\":false,\"age_ms\":300,",

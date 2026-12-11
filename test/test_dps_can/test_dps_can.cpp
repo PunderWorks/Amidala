@@ -1,13 +1,19 @@
-// Tests for the DroidPowerSense DroneCAN link (dps_can_link.h). A fake DPS
-// board, a second libcanard node built from the same generated types, talks
-// to the link through an in-memory bus, so the transport and the encoding
-// are the real ones.
+// Tests for the DroidPowerSense DroneCAN link (dps_can_link.h), on a real
+// PunderCAN node (AmidalaNode). A fake DPS board, a second libcanard node
+// built from the same generated types, talks to it through an in-memory
+// bus, so the transport, the node core and the encoding are the real ones.
+// The node's own behaviour (NodeStatus, answering GetNodeInfo, the node
+// table, IDs) is PunderCAN's and tested there.
 #include <unity.h>
 #include <math.h>
 #include <string.h>
 #include <vector>
 
+#include <uavcan.protocol.GetNodeInfo.h>
+#include <uavcan.protocol.NodeStatus.h>
+
 #include "dps_can_link.h"
+#include "punder_can/static_node.h"
 
 using namespace dps;
 
@@ -16,7 +22,7 @@ void tearDown() {}
 
 // ---- Bus ----------------------------------------------------------------------
 
-struct FakeBus : CanTx {
+struct FakeBus : punder_can::CanBus {
   std::vector<CanardCANFrame> frames;
   bool full = false;
   bool send(const CanardCANFrame &f) override {
@@ -288,15 +294,21 @@ struct FakeBoard {
 
 struct Rig {
   PowerSystem sys;
+  punder_can::AmidalaNode node;
   DpsCanLink link{sys};
   FakeBus bus;
   std::vector<FakeBoard *> boards;
   uint32_t now = 1000;
-  std::vector<CanardCANFrame> seenFromLink;  // everything the link sent
+  std::vector<CanardCANFrame> seenFromLink;  // everything Amidala's node sent
 
-  Rig() {
+  explicit Rig(uint32_t startMs = 1000) : now(startMs) {
     sys.manager().addLink(&link);
-    link.start(10, &bus, now);
+    TEST_ASSERT_TRUE(link.attach(node));
+    link.setEnabled(true);
+    TEST_ASSERT_TRUE(node.start(10, &bus, now));
+    // Past the node's listen-before-talk.
+    step(punder_can::Node::kListenMs + 10);
+    TEST_ASSERT_TRUE(punder_can::Node::State::kOnline == node.state());
   }
 
   // Moves frames both ways until the bus is quiet.
@@ -314,7 +326,7 @@ struct Rig {
         for (const CanardCANFrame *f; (f = canardPeekTxQueue(&b->ins)) != nullptr;) {
           CanardCANFrame copy = *f;
           canardPopTxQueue(&b->ins);
-          link.onFrame(copy, now);
+          node.onFrame(copy, now);
           moved = true;
         }
       }
@@ -324,6 +336,7 @@ struct Rig {
 
   void step(uint32_t ms) {
     now += ms;
+    node.tick(now);
     link.tick(now);
     pump();
   }
@@ -334,6 +347,7 @@ struct Rig {
     b.nodeStatus();
     pump();
     step(1);  // GetNodeInfo
+    step(1);
     b.boardStatus(0, 30);
     pump();
     step(1);  // catalog and parameters
@@ -384,26 +398,12 @@ void test_board_status_layout_matches_the_dsdl() {
   TEST_ASSERT_EQUAL_HEX8_ARRAY(want, buf, 7);
 }
 
-void test_publishes_node_status_every_second() {
-  Rig rig;
-  rig.step(0);
-  TEST_ASSERT_EQUAL(1, (int)rig.seenFromLink.size());
-  const CanardCANFrame &f = rig.seenFromLink[0];
-  TEST_ASSERT_EQUAL(10, f.id & 0x7F);                                       // source node
-  TEST_ASSERT_EQUAL(UAVCAN_PROTOCOL_NODESTATUS_ID, (f.id >> 8) & 0xFFFF);  // message type
-  rig.step(500);
-  TEST_ASSERT_EQUAL(1, (int)rig.seenFromLink.size());
-  rig.step(500);
-  TEST_ASSERT_EQUAL(2, (int)rig.seenFromLink.size());
-  TEST_ASSERT_EQUAL(10, rig.link.nodeId());
-}
-
 void test_discovers_a_board_and_reads_its_catalog_and_parameters() {
   Rig rig;
   FakeBoard b(61, 1);
   rig.discover(b);
   TEST_ASSERT_EQUAL(1, b.infoRequests);
-  TEST_ASSERT_EQUAL(1, rig.link.boardCount(rig.now));
+  TEST_ASSERT_EQUAL(1, rig.link.boardCount());
   TEST_ASSERT_TRUE(rig.sys.model().catalogComplete(1));
   const CircuitState *c = rig.sys.model().circuit(1);
   TEST_ASSERT_EQUAL(2, c->presetCount);
@@ -488,7 +488,7 @@ void test_ignores_nodes_that_are_not_dps_boards() {
   rig.discover(other);
   other.batteryInfo(24.1f, 80, "x");
   rig.pump();
-  TEST_ASSERT_EQUAL(0, rig.link.boardCount(rig.now));
+  TEST_ASSERT_EQUAL(0, rig.link.boardCount());
   TEST_ASSERT_FALSE(rig.sys.model().circuit(1)->everSeen);
   TEST_ASSERT_EQUAL(0, other.presetRequests);
 }
@@ -537,7 +537,8 @@ void test_rereads_a_board_that_restarts() {
   b.uptime = 1;  // went backwards
   b.nodeStatus();
   rig.pump();
-  rig.step(1);
+  rig.step(1);  // the node asks who it is again
+  rig.step(1);  // then the link reads it
   TEST_ASSERT_EQUAL(4, b.presetRequests);
   b.event(kEventBoot, 0);
   rig.pump();
@@ -549,12 +550,14 @@ void test_rereads_a_board_that_comes_back() {
   Rig rig;
   FakeBoard b(61, 1);
   rig.discover(b);
-  rig.now += kOfflineMs + 1;
-  TEST_ASSERT_EQUAL(0, rig.link.boardCount(rig.now));
+  rig.step(punder_can::Node::kOfflineMs + 1);  // quiet: offline
+  TEST_ASSERT_EQUAL(0, rig.link.boardCount());
   b.uptime += 10;
   b.nodeStatus();
   rig.pump();
   rig.step(1);
+  rig.step(1);
+  TEST_ASSERT_EQUAL(1, rig.link.boardCount());
   TEST_ASSERT_EQUAL(4, b.presetRequests);
 }
 
@@ -715,105 +718,91 @@ void test_an_unanswered_operation_times_out() {
   TEST_ASSERT_EQUAL((int)OpState::kFailed, (int)rig.sys.manager().op(1).state);
 }
 
-void test_frames_wait_while_the_bus_is_full() {
-  Rig rig;
-  rig.bus.full = true;
-  rig.step(0);
-  TEST_ASSERT_EQUAL(0, (int)rig.seenFromLink.size());
-  rig.bus.full = false;
-  rig.step(1);
-  TEST_ASSERT_EQUAL(1, (int)rig.seenFromLink.size());  // the held NodeStatus
-}
-
-void test_answers_get_node_info() {
-  Rig rig;
-  CanNodeIdentity id;
-  id.swMajor = 1;
-  id.swMinor = 4;
-  id.hwMajor = 2;
-  rig.link.setIdentity(id);
-  // A client node asking Amidala who it is.
-  struct Client {
-    CanardInstance ins;
-    alignas(8) uint8_t pool[2048];
-    uavcan_protocol_GetNodeInfoResponse got;
-    bool have = false;
-  } client;
-  memset(&client.got, 0, sizeof(client.got));
-  canardInit(&client.ins, client.pool, sizeof(client.pool),
-             [](CanardInstance *ins, CanardRxTransfer *t) {
-               Client *c = static_cast<Client *>(canardGetUserReference(ins));
-               c->have = !uavcan_protocol_GetNodeInfoResponse_decode(t, &c->got);
-             },
-             [](const CanardInstance *, uint64_t *sig, uint16_t id, CanardTransferType type, uint8_t) {
-               if (type != CanardTransferTypeResponse || id != UAVCAN_PROTOCOL_GETNODEINFO_ID) return false;
-               *sig = UAVCAN_PROTOCOL_GETNODEINFO_SIGNATURE;
-               return true;
-             },
-             &client);
-  canardSetLocalNodeID(&client.ins, 100);
-  uint8_t tid = 0;
-  // An empty request, but not a null payload: libcanard memcpy()s it, and
-  // GCC's UBSan rejects a null source even for 0 bytes.
-  uint8_t empty[1] = {0};
-  canardRequestOrRespond(&client.ins, 10, UAVCAN_PROTOCOL_GETNODEINFO_SIGNATURE, UAVCAN_PROTOCOL_GETNODEINFO_ID,
-                         &tid, CANARD_TRANSFER_PRIORITY_LOW, CanardRequest, empty, 0);
-  for (const CanardCANFrame *f; (f = canardPeekTxQueue(&client.ins)) != nullptr;) {
-    CanardCANFrame copy = *f;
-    canardPopTxQueue(&client.ins);
-    rig.link.onFrame(copy, rig.now);
-  }
-  for (const CanardCANFrame &f : rig.bus.frames) canardHandleRxFrame(&client.ins, &f, 1000);
-  TEST_ASSERT_TRUE(client.have);
-  TEST_ASSERT_EQUAL(23, client.got.name.len);
-  TEST_ASSERT_EQUAL_MEMORY("com.punderworks.amidala", client.got.name.data, 23);
-  TEST_ASSERT_EQUAL(1, client.got.software_version.major);
-  TEST_ASSERT_EQUAL(4, client.got.software_version.minor);
-  TEST_ASSERT_EQUAL(2, client.got.hardware_version.major);
-}
-
 void test_two_boards_on_one_bus() {
   Rig rig;
   FakeBoard b1(61, 1), b2(62, 2);
   rig.discover(b1);
   rig.discover(b2);
-  TEST_ASSERT_EQUAL(2, rig.link.boardCount(rig.now));
+  TEST_ASSERT_EQUAL(2, rig.link.boardCount());
   TEST_ASSERT_TRUE(rig.sys.model().catalogComplete(1));
   TEST_ASSERT_TRUE(rig.sys.model().catalogComplete(2));
   TEST_ASSERT_EQUAL(62, rig.sys.model().circuit(2)->canNode);
 }
 
-void test_stop_forgets_boards_and_refuses_requests() {
+void test_disabling_forgets_boards_and_refuses_requests() {
   Rig rig;
   FakeBoard b(61, 1);
   rig.discover(b);
-  rig.link.stop();
-  TEST_ASSERT_FALSE(rig.link.running());
-  TEST_ASSERT_EQUAL(0, rig.link.nodeId());
-  TEST_ASSERT_EQUAL(0, rig.link.boardCount(rig.now));
+  rig.link.setEnabled(false);
+  TEST_ASSERT_FALSE(rig.link.enabled());
+  TEST_ASSERT_EQUAL(0, rig.link.boardCount());
   TEST_ASSERT_FALSE(rig.link.requestCatalog(61));
   TEST_ASSERT_FALSE(rig.link.requestParams(61));
   TEST_ASSERT_FALSE(rig.link.setParam(61, "OC_LIMIT_A", 30));
   TEST_ASSERT_FALSE(rig.link.saveParams(61));
   TEST_ASSERT_FALSE(rig.link.command(61, BoardCommand::kCutoff));
-  size_t before = rig.seenFromLink.size();
+  // Its messages are ignored, and nothing more is asked of it.
+  int presets = b.presetRequests;
+  b.batteryInfo(23.0f, 40, "x");
+  rig.pump();
   rig.step(2000);
-  TEST_ASSERT_EQUAL(before, rig.seenFromLink.size());
+  TEST_ASSERT_EQUAL(presets, b.presetRequests);
+  TEST_ASSERT_TRUE(rig.sys.model().circuit(1)->vbatMv != 23000);
 }
 
-void test_rejects_an_invalid_node_id() {
-  PowerSystem sys;
-  DpsCanLink link(sys);
-  FakeBus bus;
-  link.start(0, &bus, 0);
-  TEST_ASSERT_FALSE(link.running());
-  link.start(126, &bus, 0);
-  TEST_ASSERT_FALSE(link.running());
-  link.start(1, nullptr, 0);
-  TEST_ASSERT_FALSE(link.running());
-  link.start(125, &bus, 0);
-  TEST_ASSERT_TRUE(link.running());
-  TEST_ASSERT_EQUAL(125, link.nodeId());
+void test_enabling_picks_up_a_board_the_node_already_knows() {
+  Rig rig;
+  rig.link.setEnabled(false);
+  FakeBoard b(61, 1);
+  rig.discover(b);  // the node identifies it; the link isn't listening
+  TEST_ASSERT_EQUAL(0, b.presetRequests);
+  rig.link.setEnabled(true);
+  TEST_ASSERT_EQUAL(1, rig.link.boardCount());
+  b.boardStatus(0, 30);  // its circuit
+  rig.pump();
+  rig.step(1);
+  TEST_ASSERT_TRUE(rig.sys.model().catalogComplete(1));
+}
+
+void test_the_node_leaving_the_bus_forgets_boards() {
+  Rig rig;
+  FakeBoard b(61, 1);
+  rig.discover(b);
+  rig.node.stop();
+  rig.link.tick(rig.now);
+  TEST_ASSERT_EQUAL(0, rig.link.boardCount());
+  TEST_ASSERT_FALSE(rig.link.command(61, BoardCommand::kCutoff));
+}
+
+void test_an_operation_is_sent_once() {
+  // Writes and commands go once: a resend whose first reply was only late
+  // would run twice. PowerManager times the operation out.
+  Rig rig;
+  FakeBoard b(61, 1);
+  rig.discover(b);
+  b.answer = false;
+  int before = rig.sentOf(PUNDERWORKS_POWER_COMMAND_ID, true);
+  TEST_ASSERT_TRUE(rig.link.command(61, BoardCommand::kCutoff));
+  for (int i = 0; i < 5; i++) {
+    rig.step(DpsCanLink::kRetryMs);
+    b.nodeStatus();
+    rig.pump();
+  }
+  TEST_ASSERT_EQUAL(before + 1, rig.sentOf(PUNDERWORKS_POWER_COMMAND_ID, true));
+}
+
+void test_a_node_that_stops_being_a_dps_is_dropped() {
+  Rig rig;
+  FakeBoard b(61, 1);
+  rig.discover(b);
+  TEST_ASSERT_EQUAL(1, rig.link.boardCount());
+  b.name = "org.example.other";  // reflashed as something else
+  b.uptime = 1;
+  b.nodeStatus();
+  rig.pump();
+  rig.step(1);
+  rig.step(1);
+  TEST_ASSERT_EQUAL(0, rig.link.boardCount());
 }
 
 void test_refresh_rereads_over_can() {
@@ -827,37 +816,8 @@ void test_refresh_rereads_over_can() {
   TEST_ASSERT_TRUE(rig.sys.model().catalogComplete(1));
 }
 
-void test_a_full_node_table_reuses_the_quietest_slot() {
-  Rig rig;
-  std::vector<FakeBoard *> others;
-  for (uint8_t i = 0; i < DpsCanLink::kMaxNodes; i++) {
-    FakeBoard *o = new FakeBoard((uint8_t)(20 + i), 1);
-    o->name = "org.example.other";
-    others.push_back(o);
-    rig.boards.push_back(o);
-    o->nodeStatus();
-  }
-  rig.pump();
-  rig.step(1);
-  // All slots taken and recent: a new board has to wait.
-  FakeBoard b(61, 1);
-  rig.discover(b);
-  TEST_ASSERT_EQUAL(0, rig.link.boardCount(rig.now));
-  // Once the others go quiet, it gets a slot.
-  rig.now += kOfflineMs + 1;
-  b.nodeStatus();
-  rig.pump();
-  rig.step(1);
-  b.boardStatus(0, 30);
-  rig.pump();
-  TEST_ASSERT_EQUAL(1, rig.link.boardCount(rig.now));
-  for (FakeBoard *o : others) delete o;
-}
-
 void test_millis_wrap_keeps_transfers_working() {
-  Rig rig;
-  rig.now = 0xFFFFFF00u;
-  rig.link.start(10, &rig.bus, rig.now);
+  Rig rig(0xFFFFF800u);
   FakeBoard b(61, 1);
   rig.discover(b);
   rig.step(0x200);  // past the wrap
@@ -953,7 +913,6 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_vendor_signatures_match_the_spec);
   RUN_TEST(test_board_status_layout_matches_the_dsdl);
-  RUN_TEST(test_publishes_node_status_every_second);
   RUN_TEST(test_discovers_a_board_and_reads_its_catalog_and_parameters);
   RUN_TEST(test_maps_each_message_into_the_model);
   RUN_TEST(test_unconfigured_battery_info_reads_as_unknown);
@@ -974,13 +933,13 @@ int main() {
   RUN_TEST(test_commands_prefer_can_over_serial);
   RUN_TEST(test_a_reply_to_another_request_is_ignored);
   RUN_TEST(test_an_unanswered_operation_times_out);
-  RUN_TEST(test_frames_wait_while_the_bus_is_full);
-  RUN_TEST(test_answers_get_node_info);
   RUN_TEST(test_two_boards_on_one_bus);
-  RUN_TEST(test_stop_forgets_boards_and_refuses_requests);
-  RUN_TEST(test_rejects_an_invalid_node_id);
+  RUN_TEST(test_disabling_forgets_boards_and_refuses_requests);
+  RUN_TEST(test_enabling_picks_up_a_board_the_node_already_knows);
+  RUN_TEST(test_the_node_leaving_the_bus_forgets_boards);
+  RUN_TEST(test_an_operation_is_sent_once);
+  RUN_TEST(test_a_node_that_stops_being_a_dps_is_dropped);
   RUN_TEST(test_refresh_rereads_over_can);
-  RUN_TEST(test_a_full_node_table_reuses_the_quietest_slot);
   RUN_TEST(test_millis_wrap_keeps_transfers_working);
   RUN_TEST(test_erase_restores_defaults_and_rereads);
   RUN_TEST(test_failed_erase_fails);

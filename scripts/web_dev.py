@@ -307,8 +307,9 @@ def parse_example_config(path):
         "powerlog":      "n",
         "powerloginterval": 10,
         "powerlogmaxkb": 4096,
+        "can":           "n",
+        "cannode":       10,
         "dpscan":        "n",
-        "dpscannode":    10,
         # Power boards on serial (serial_assignment.h). The firmware default
         # is none; the mock's circuit 2 board is on serial slot 1, so put it
         # on Serial 2 (the RoboClaw dome holds Serial 1).
@@ -346,12 +347,12 @@ def parse_example_config(path):
                   "snipsvolumestep", "snipsthrottlestep", "drivespeedpct",
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
                   "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
-                  "powerloginterval", "powerlogmaxkb", "dpscannode"}
+                  "powerloginterval", "powerlogmaxkb", "cannode"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
-                  "wcboct2", "wcboct3", "debugmode", "powerlog", "dpscan",
+                  "wcboct2", "wcboct3", "debugmode", "powerlog", "can", "dpscan",
                   "dpswcb1", "dpswcb2"}
 
     try:
@@ -518,6 +519,7 @@ _monitor = {
 _info = {
     "version":   "1.3",
     "board": _BOARD["board"],
+    "can_available": _BOARD["board_rev"].startswith("2"),
     "board_rev": _BOARD["board_rev"],
     "mcu":       "ESP32-S3 N16R8",
     "date":      "Jun 23 2026",
@@ -793,6 +795,29 @@ _MOCK_SOUNDS = [
 ]
 
 
+# GET /api/network (network_json.h): V2 boards only. Two sample boards on
+# the bus while CAN is on.
+def _network_json():
+    if not _BOARD["board_rev"].startswith("2"):
+        return {"available": False}
+    on = _config.get("can") == "y"
+    node = int(_config.get("cannode", 10))
+    d = {"available": True, "enabled": on, "node": node,
+         "self": {"state": "online" if on else "off", "id": node if on else 0},
+         "bus": {"state": "running" if on else "off"}, "nodes": []}
+    if on:
+        d["bus"].update({"tx": 1834, "rx": 5210, "tx_failed": 0, "bus_off": 0, "tec": 0, "rec": 0})
+        d["nodes"] = [
+            {"id": 30, "online": True, "health": "ok", "mode": "operational", "uptime_s": 7380,
+             "info": "known", "name": "com.punderworks.body", "sw": "0.3", "vcs": "9f2c11ab", "hw": "1.0"},
+            {"id": 61, "online": True, "health": "warning", "mode": "operational", "uptime_s": 7395,
+             "info": "known", "name": "com.punderworks.droidpowersense", "sw": "1.2", "vcs": "1a2b3c4d", "hw": "1.1"},
+            {"id": 62, "online": False, "health": "ok", "mode": "operational", "uptime_s": 120,
+             "info": "none"},
+        ]
+    return d
+
+
 def _sounds_json():
     if _BOARD["board"] != "V2":
         return {"available": False, "root": "/sounds", "count": 0, "skipped": 0, "sounds": []}
@@ -815,6 +840,9 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/sounds":
             self._json(_sounds_json())
             return
+        if path == "/api/network":
+            self._json(_network_json())
+            return
 
         if path == "/api/config":
             self._json(_config_json())
@@ -835,9 +863,10 @@ class _Handler(SimpleHTTPRequestHandler):
             snap = dict(_dps_snapshot())
             snap["can_available"] = _BOARD["board_rev"].startswith("2")
             if snap["can_available"]:
+                bus_on = _config.get("can") == "y"
                 on = _config.get("dpscan") == "y"
-                snap["can"] = {"enabled": on, "node": int(_config.get("dpscannode", 10)),
-                               "state": "running" if on else "off",
+                snap["can"] = {"enabled": on, "bus_on": bus_on, "node": int(_config.get("cannode", 10)),
+                               "state": "running" if bus_on else "off",
                                "boards": sum(1 for c in snap["circuits"] if c.get("can_node") is not None) if on else 0}
             labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
             ports = [_config["dpsport1"], _config["dpsport2"]]
@@ -1080,7 +1109,7 @@ class _Handler(SimpleHTTPRequestHandler):
                     # power_model.h's nodeIdClash(): 0 means the default, 60 + circuit.
                     v = int(float(params.get("value", "0")))
                     v = v or 60 + cid
-                    if _config.get("dpscan") == "y" and v == int(_config.get("dpscannode", 0)):
+                    if _config.get("can") == "y" and v == int(_config.get("cannode", 0)):
                         self._text("Amidala uses that node ID", 409)
                         return
                     other = next((x for x in _dps["circuits"] if x["id"] != cid), None)

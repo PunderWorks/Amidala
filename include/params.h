@@ -352,13 +352,16 @@ struct AmidalaParameters {
   bool powerlog;
   uint8_t powerloginterval;
   uint16_t powerlogmaxkb;
-  // dpscan: talk to DroidPowerSense boards over CAN (dps_can_link.h), default
-  // off. dpscannode: Amidala's own DroneCAN node ID, 1-125 (default 10). Only
-  // a board with CAN (AMIDALA_HAS_CAN, V2 and later) uses them; elsewhere they
-  // parse and save but do nothing, so a config.txt moves between boards
-  // unchanged. Both apply live.
+  // can: Amidala joins the CAN bus (one DroneCAN node that every CAN feature
+  // shares), default off. cannode: its node ID, 1-125 (default 10; read from
+  // the old name dpscannode too). dpscan: talk to DroidPowerSense boards over
+  // CAN (dps_can_link.h), default off; needs can. Only a board with CAN
+  // (AMIDALA_HAS_CAN, V2 and later) uses them; elsewhere they parse and save
+  // but do nothing, so a config.txt moves between boards unchanged. All apply
+  // live.
+  bool can;
+  uint8_t cannode;
   bool dpscan;
-  uint8_t dpscannode;
   uint8_t startupem;   // Startup emote emotion (HAPPY=0..OVERLOAD=4)
   uint8_t startuplvl;  // Startup emote level (EMOTE_MODERATE=0, EMOTE_STRONG=1)
   uint8_t ackem;       // Ack emote emotion
@@ -668,8 +671,9 @@ struct AmidalaParameters {
       powerlog = false;
       powerloginterval = 10;
       powerlogmaxkb = 4096;
+      can = false;
+      cannode = 10;
       dpscan = false;
-      dpscannode = 10;
       dps2powers = 15;
       startupem = HAPPY;
       startuplvl = EMOTE_MODERATE;

@@ -32,6 +32,7 @@ PAGES = [
     ("droid-control.html",             "WEB_PAGE_DROID_CONTROL"),
     ("safety.html",                 "WEB_PAGE_SAFETY"),
     ("power.html",                  "WEB_PAGE_POWER"),
+    ("network.html",                "WEB_PAGE_NETWORK"),
     ("power-circuit.html",          "WEB_PAGE_POWER_CIRCUIT"),
     ("monitor.html",                "WEB_PAGE_MONITOR"),
     ("update.html",                 "WEB_PAGE_UPDATE"),

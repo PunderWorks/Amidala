@@ -213,6 +213,10 @@ footer a:hover{opacity:1;}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><line x1="21" y1="10.5" x2="21" y2="13.5"/><path d="M11.5 9 L9 12.5 H12 L10 15"/></svg>
       <div><div class="name">Power</div><div class="sub">Batteries · circuits</div></div>
     </a>
+    <a class="card" href="/network" id="net-card" style="display:none">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><rect x="4" y="4" width="5" height="4" rx="1"/><rect x="15" y="4" width="5" height="4" rx="1"/><rect x="9.5" y="16" width="5" height="4" rx="1"/><line x1="6.5" y1="8" x2="6.5" y2="12"/><line x1="17.5" y1="8" x2="17.5" y2="12"/><line x1="12" y1="12" x2="12" y2="16"/></svg>
+      <div><div class="name">Network</div><div class="sub">CAN bus · boards</div></div>
+    </a>
     <a class="card" href="/diagnostics">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 H8 L10 7 L14 17 L16 12 H21"/></svg>
       <div><div class="name">Droid Status</div><div class="sub">I/O · sensors</div></div>
@@ -270,6 +274,7 @@ Promise.all([
   var d = res[0], cfg = res[1];
   document.getElementById('build-meta').textContent =
     'v'+d.version+' · '+d.mcu+' · '+(d.board ? d.board+' ' : '')+'r'+d.board_rev+' · '+d.date;
+  if (d.can_available) document.getElementById('net-card').style.display = '';
   document.getElementById('bi-dr').textContent = d.drive || 'none';
   document.getElementById('bi-do').textContent = d.dome  || 'none';
   document.getElementById('bi-au').textContent = d.audio || '—';

@@ -227,12 +227,15 @@ dpsbaud2=115200
 # SERIAL_RATE_HZ to 1 or 2 to keep the mesh quiet. Empty by default.
 dpswcb1=
 dpswcb2=
-# Power boards on CAN (V2 and later; ignored on V1): dpscan=y to talk to them
-# over the CAN bus, off by default. dpscannode is Amidala's own DroneCAN node
-# ID (1-125, default 10); the boards use 61 and 62. Set on the Power page;
-# applies without a restart.
+# CAN bus (V2 and later; ignored on V1): can=y joins the bus, off by default.
+# cannode is Amidala's own DroneCAN node ID (1-125, default 10; read from its
+# old name, dpscannode, too); the power boards use 61 and 62. Set on the
+# Network page; applies without a restart.
+can=n
+cannode=10
+# Power boards on CAN: dpscan=y to talk to them over the CAN bus (needs
+# can=y), off by default. Set on the Power page; applies without a restart.
 dpscan=n
-dpscannode=10
 # The power log on the SD card (/powerlog): y to record each circuit's
 # current every powerloginterval seconds (5-60) and every session peak, with
 # what was running. All the power logs together stay under powerlogmaxkb KB

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Network — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/common.css">
+<link rel="stylesheet" href="/assets/power.css">
+<style>
+.nodes{width:100%;border-collapse:collapse;font-size:.74rem;margin-top:.3rem}
+.nodes th{text-align:left;font-weight:normal;color:var(--muted);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;padding:.35rem .4rem;border-bottom:1px solid var(--border)}
+.nodes td{padding:.45rem .4rem;border-bottom:1px solid var(--border);vertical-align:top}
+.nodes tr.off td{opacity:.5}
+.nodes .full{display:block;color:var(--muted);font-size:.62rem}
+.st-ok{color:var(--accent)}
+.st-warn{color:#b7791f}
+.st-bad{color:#c53030}
+.empty{font-size:.72rem;color:var(--muted);padding:.6rem 0}
+</style>
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/">&#9664; BACK</a>
+  <div class="page-title"><span class="dot"></span><span class="label">Network</span><span class="dot"></span></div>
+</div>
+<main>
+  <div id="status">LOADING&#8230;</div>
+  <div id="settings"></div>
+  <div class="pw-sec">Boards on the bus</div>
+  <div id="nodes"></div>
+</main>
+<script src="/assets/edit.js"></script>
+<script>
+// The CAN bus: Amidala's own node (on/off, its ID), the bus's state, and
+// every other board it has heard, from GET /api/network.
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+// Short names for the boards we make; anything else shows its full name.
+var KNOWN = {
+  'com.punderworks.droidpowersense': 'DroidPowerSense',
+  'com.punderworks.amidala': 'Amidala',
+  'com.punderworks.body': 'Body controller',
+  'com.punderworks.wirelesscan': 'WirelessCAN',
+  'com.punderworks.canbridge': 'CAN to UART bridge'
+};
+
+function duration(s) {
+  if (s < 60) return s+' s';
+  if (s < 3600) return Math.floor(s/60)+' min';
+  if (s < 86400) return Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min';
+  return Math.floor(s/86400)+' d '+Math.floor(s%86400/3600)+' h';
+}
+
+function saveSetting(key, value) {
+  fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+                        body:'key='+key+'&value='+encodeURIComponent(value)})
+    .then(function(r) {
+      if (r.ok) { showToast('Saved'); load(); }
+      else r.text().then(function(t){ showToast(t || 'Couldn’t save', true); load(); });
+    })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+function settingsHtml(d) {
+  var on = d.enabled;
+  var h = '<div class="pw-sec">CAN bus</div>'
+    + '<div class="react">Amidala joins the CAN bus as one node that every CAN feature shares, such as the power boards. Turn it on to see the boards on the bus.</div>'
+    + '<div class="lg-row"><label for="can-on">CAN</label><select id="can-on" onchange="saveSetting(\'can\', this.value)">'
+    + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
+    + '<div class="lg-row"><label for="can-node">Amidala’s node ID</label><input id="can-node" type="number" min="1" max="125" value="'+d.node+'"'
+    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board</span></div>';
+  if (on) {
+    var self = d.self.state;
+    var bus = d.bus.state;
+    h += '<div class="lg-row"><label>Bus</label><span>'+esc(bus)
+      + (d.bus.tx != null ? ' · '+d.bus.tx+' sent, '+d.bus.rx+' received' : '')+'</span></div>'
+      + '<div class="lg-row"><label>Amidala</label><span>'+esc(self)+'</span></div>';
+    if (bus === 'failed to start') h += '<div class="alert warn">The CAN driver didn’t start. Turn CAN off and on again, or restart Amidala.</div>';
+    if (bus === 'bus off, recovering') h += '<div class="alert warn">Too many errors on the bus. Check the wiring and that each end of the bus has a terminator.</div>';
+    if (self === 'ID conflict') h += '<div class="alert warn">Another board uses node '+d.node+'. Give Amidala a different node ID.</div>';
+    if (d.bus.tx_failed > 0 && !(d.bus.rx > 0)) h += '<div class="react warn">Nothing has answered Amidala yet. With no other board on the bus, frames can’t be acknowledged.</div>';
+  }
+  return h;
+}
+
+function statusHtml(n) {
+  if (!n.online) return '<span class="st-bad">offline</span>';
+  var cls = n.health === 'ok' ? 'st-ok' : (n.health === 'warning' ? 'st-warn' : 'st-bad');
+  var t = n.mode === 'operational' ? n.health : n.mode + (n.health !== 'ok' ? ', '+n.health : '');
+  return '<span class="'+cls+'">'+esc(t)+'</span>';
+}
+
+function nodesHtml(d) {
+  if (!d.enabled) return '<div class="empty">CAN is off.</div>';
+  if (!d.nodes.length) return '<div class="empty">No other boards heard yet.</div>';
+  var rows = d.nodes.map(function(n) {
+    var name = n.name ? (KNOWN[n.name] || n.name) : (n.info === 'none' ? 'Didn’t say' : 'Asking…');
+    var full = n.name && KNOWN[n.name] ? '<span class="full">'+esc(n.name)+'</span>' : '';
+    var ver = n.sw ? esc(n.sw)+(n.vcs && n.vcs !== '00000000' ? ' <span class="full">'+esc(n.vcs)+'</span>' : '') : '—';
+    return '<tr'+(n.online ? '' : ' class="off"')+'><td>'+n.id+'</td><td>'+esc(name)+full+'</td>'
+      + '<td>'+ver+'</td><td>'+(n.hw ? esc(n.hw) : '—')+'</td>'
+      + '<td>'+statusHtml(n)+'</td><td>'+duration(n.uptime_s)+'</td></tr>';
+  }).join('');
+  return '<table class="nodes"><tr><th>ID</th><th>Board</th><th>Firmware</th><th>Hardware</th><th>Status</th><th>Up</th></tr>'
+    + rows + '</table>';
+}
+
+function render(d) {
+  var st = document.getElementById('status');
+  if (!d.available) {
+    st.textContent = 'This board has no CAN bus.';
+    document.getElementById('settings').innerHTML = '';
+    document.getElementById('nodes').innerHTML = '';
+    return;
+  }
+  st.textContent = '';
+  // Not while a setting is being edited.
+  var el = document.getElementById('settings');
+  var a = document.activeElement;
+  if (!(a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') && el.contains(a))) el.innerHTML = settingsHtml(d);
+  document.getElementById('nodes').innerHTML = nodesHtml(d);
+}
+
+function load() {
+  fetch('/api/network').then(function(r){ return r.json(); }).then(render)
+    .catch(function(){ document.getElementById('status').textContent = 'Couldn’t reach Amidala.'; });
+}
+
+load();
+setInterval(load, 2000);
+</script>
+</body>
+</html>

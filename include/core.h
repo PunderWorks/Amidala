@@ -367,3 +367,10 @@ inline uint8_t parseUintArgs(const char *cmd, uint16_t *args, uint8_t maxargs) {
   }
   return count;
 }
+
+// cannode=N: Amidala's DroneCAN node ID, 1-125. Also read under its old
+// name, dpscannode, from before CAN was more than the power boards.
+inline bool parseCanNode(const char *cmd, uint8_t &value) {
+  return intparam(cmd, "cannode=", value, 1, 125) || intparam(cmd, "dpscannode=", value, 1, 125);
+}
+

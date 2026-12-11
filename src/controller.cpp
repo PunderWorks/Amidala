@@ -1,5 +1,8 @@
 #include "controller.h"
 #include "sound_library_sd.h"
+#if AMIDALA_HAS_CAN
+#include <esp_mac.h>
+#endif
 #include "snips_drive.h"
 #include "debug.h"
 #include "dome_position_math.h"
@@ -76,6 +79,12 @@ static dps::DpsSerialLinks& allocDpsSerialInPSRAM(dps::PowerSystem& sys) {
 
 #if AMIDALA_HAS_CAN
 // And the CAN link, with libcanard's 4 KB pool.
+// Amidala's DroneCAN node (~9 KB: libcanard's pool, the node table).
+static punder_can::AmidalaNode& allocCanNodeInPSRAM() {
+  void* mem = heap_caps_malloc(sizeof(punder_can::AmidalaNode), MALLOC_CAP_SPIRAM);
+  return *new (mem) punder_can::AmidalaNode();
+}
+
 static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
   void* mem = heap_caps_malloc(sizeof(dps::DpsCanLink), MALLOC_CAP_SPIRAM);
   return *new (mem) dps::DpsCanLink(sys);
@@ -102,6 +111,7 @@ AmidalaController::AmidalaController()
       fPower(allocPowerInPSRAM()),
       fDpsSerial(allocDpsSerialInPSRAM(fPower)),
 #if AMIDALA_HAS_CAN
+      fCanNode(allocCanNodeInPSRAM()),
       fDpsCan(allocDpsCanInPSRAM(fPower)),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
@@ -315,16 +325,20 @@ void AmidalaController::setup() {
 #if AMIDALA_HAS_CAN
   {
     // What Amidala's DroneCAN node reports when asked (GetNodeInfo).
-    dps::CanNodeIdentity id;
+    punder_can::Identity id;
     unsigned swMajor = 0, swMinor = 0, hwMajor = 0, hwMinor = 0;
     sscanf(FIRMWARE_VERSION, "%u.%u", &swMajor, &swMinor);
     sscanf(BOARD_REV, "%u.%u", &hwMajor, &hwMinor);
+    id.name = "com.punderworks.amidala";
     id.swMajor = (uint8_t)swMajor;
     id.swMinor = (uint8_t)swMinor;
     id.hwMajor = (uint8_t)hwMajor;
     id.hwMinor = (uint8_t)hwMinor;
-    fDpsCan.setIdentity(id);
+    esp_efuse_mac_get_default(id.uniqueId);  // 6 bytes, zero-padded to 16
+    fCanNode.setIdentity(id);
   }
+  // Every CAN feature registers with the node once, here.
+  if (!fDpsCan.attach(fCanNode)) fConsole.println(F("CAN: power boards didn't attach"));
   fPower.manager().addLink(&fDpsCan);
 #endif
   fPower.setObserver(&fRecorder);
@@ -762,13 +776,14 @@ void AmidalaController::rescanSounds() {
 #endif
 
 #if AMIDALA_HAS_CAN
-void AmidalaController::pollDpsCan(uint32_t nowMs) {
-  if (!params.dpscan) {
+void AmidalaController::pollCan(uint32_t nowMs) {
+  if (!params.can) {
     if (fCanBus.state() != punder_can::Esp32TwaiBus::State::kOff) {
-      fDpsCan.stop();
+      fCanNode.stop();
       fCanBus.end();
-      fConsole.println(F("Power boards on CAN: off"));
+      fConsole.println(F("CAN: off"));
     }
+    fDpsCan.tick(nowMs);  // forgets its boards
     return;
   }
   // A driver that failed to start stays failed until CAN is turned off and
@@ -779,17 +794,19 @@ void AmidalaController::pollDpsCan(uint32_t nowMs) {
     cfg.txPin = CAN_TX_PIN;
     cfg.rxPin = CAN_RX_PIN;
     if (!fCanBus.begin(cfg)) {
-      fConsole.println(F("Power boards on CAN: the CAN driver failed to start"));
+      fConsole.println(F("CAN: the driver failed to start"));
       return;
     }
-    fConsole.println(F("Power boards on CAN: on"));
+    fConsole.println(F("CAN: on"));
   }
-  if (!fDpsCan.running() || fDpsCan.nodeId() != params.dpscannode)
-    fDpsCan.start(params.dpscannode, &fCanBus, nowMs);
+  if (fCanNode.state() == punder_can::Node::State::kOff || fCanNode.nodeId() != params.cannode)
+    fCanNode.start(params.cannode, &fCanBus, nowMs);
   fCanBus.service(nowMs);
   CanardCANFrame frame;
   // Bounded per loop, so a busy bus can't starve everything else.
-  for (int i = 0; i < 32 && fCanBus.receive(&frame); i++) fDpsCan.onFrame(frame, nowMs);
+  for (int i = 0; i < 32 && fCanBus.receive(&frame); i++) fCanNode.onFrame(frame, nowMs);
+  fCanNode.tick(nowMs);
+  fDpsCan.setEnabled(params.dpscan);
   fDpsCan.tick(nowMs);
 }
 #endif
@@ -802,7 +819,7 @@ void AmidalaController::animate() {
 #endif
   pollDpsSerial(millis());
 #if AMIDALA_HAS_CAN
-  pollDpsCan(millis());
+  pollCan(millis());
 #endif
   animatePower();
   tickSnipsBindings();
