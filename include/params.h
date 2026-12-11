@@ -36,6 +36,7 @@
 #include "pin_assignment.h"
 #include "serial_assignment.h"
 #include "dps_wcb_route.h"
+#include "can_routes.h"
 
 // ---- Audio hardware selection -----------------------------------------------
 // AUDIO_HW_NONE / AUDIO_HW_HCR, the values of audiohw below.
@@ -362,6 +363,11 @@ struct AmidalaParameters {
   bool can;
   uint8_t cannode;
   bool dpscan;
+  // canroute1-canroute8: which commands go to a board over CAN, as
+  // "node,prefix" ("30,BD:": node 30 gets every command starting "BD:";
+  // can_routes.h). Empty by default. A command with no route, or whose
+  // node is off the bus, goes over WCB/serial as before. Apply live.
+  can_routes::Route canRoutes[can_routes::kMaxRoutes];
   uint8_t startupem;   // Startup emote emotion (HAPPY=0..OVERLOAD=4)
   uint8_t startuplvl;  // Startup emote level (EMOTE_MODERATE=0, EMOTE_STRONG=1)
   uint8_t ackem;       // Ack emote emotion
@@ -674,6 +680,7 @@ struct AmidalaParameters {
       can = false;
       cannode = 10;
       dpscan = false;
+      for (uint8_t i = 0; i < can_routes::kMaxRoutes; i++) canRoutes[i] = can_routes::Route();
       dps2powers = 15;
       startupem = HAPPY;
       startuplvl = EMOTE_MODERATE;

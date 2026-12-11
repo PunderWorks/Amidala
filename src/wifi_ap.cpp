@@ -1417,6 +1417,16 @@ static void handleApiConfigPost() {
         }
     }
 
+    // A CAN route the parser rejects says how to write one, not "unknown
+    // setting". Valid ones fall through to processConfig() below.
+    if (key.startsWith("canroute")) {
+        can_routes::Route r;
+        if (!can_routes::parseRoute(value.c_str(), r)) {
+            sServer.send(400, "text/plain", "use node,prefix (node 1-127, prefix up to 15 characters, e.g. 30,BD:)");
+            return;
+        }
+    }
+
     // Generic key=value — delegate to processConfig
     String cmd = key + "=" + value;
     if (!sCtrl->fConfig.processConfig(cmd.c_str())) {
@@ -1516,6 +1526,7 @@ static void handleApiNetwork() {
     info.bus = &sCtrl->canBusStats();
     info.update = &sCtrl->canUpdate();
     info.safety = &sCtrl->canSafety();
+    info.routes = sCtrl->params.canRoutes;
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");
@@ -2362,6 +2373,12 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
         char buf[MON_LINE_LEN];
         snprintf(buf, sizeof(buf), "%s %s", wentToMesh ? "MESH:" : "S0:", s);
         monAppend(buf, 't');
+    };
+    sCtrl->fCanTxLog = [](uint8_t node, const char* text, const char* outcome) {
+        char buf[MON_LINE_LEN];
+        if (outcome) snprintf(buf, sizeof(buf), "CAN %u: %s: %s", (unsigned)node, text, outcome);
+        else snprintf(buf, sizeof(buf), "CAN %u: %s", (unsigned)node, text);
+        monAppend(buf, outcome ? 'i' : 't');
     };
     loadGadgetConfig();
     sUserSerialCount = sCtrl->params.serialcount; // snapshot before builtin injection

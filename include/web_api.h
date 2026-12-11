@@ -213,6 +213,12 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"can\":\""          + String(p.can ? "y" : "n")        + "\",";
     json += "\"cannode\":"        + String(p.cannode)                 + ",";
     json += "\"dpscan\":\""       + String(p.dpscan ? "y" : "n")     + "\",";
+    // Parsed routes only: a prefix has no quotes or backslashes to escape.
+    for (uint8_t i = 0; i < can_routes::kMaxRoutes; i++) {
+        char route[24];
+        can_routes::formatRoute(p.canRoutes[i], route, sizeof(route));
+        json += "\"canroute" + String(i + 1) + "\":\"" + route + "\",";
+    }
     json += "\"dps2powers\":"     + String(p.dps2powers)              + ",";
     json += "\"volumeChA\":"      + String(p.volumeChA)               + ",";
     json += "\"volumeChB\":"      + String(p.volumeChB)               + ",";

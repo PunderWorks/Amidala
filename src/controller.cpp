@@ -346,6 +346,10 @@ void AmidalaController::setup() {
   if (!fDpsCan.attach(fCanNode)) fConsole.println(F("CAN: power boards didn't attach"));
   if (!fCanUpdate.attach(fCanNode)) fConsole.println(F("CAN: firmware updates didn't attach"));
   fCanSafety.attach(fCanNode);
+  fCanCommands.setLog([](void *ctx, uint8_t node, const char *text, const char *outcome) {
+    AmidalaController *self = static_cast<AmidalaController *>(ctx);
+    if (self->fCanTxLog) self->fCanTxLog(node, text, outcome);
+  }, this);
   fPower.manager().addLink(&fDpsCan);
 #endif
   fPower.setObserver(&fRecorder);
