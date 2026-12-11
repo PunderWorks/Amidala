@@ -83,6 +83,9 @@ static const char WEB_PAGE_HOME[] = R"html(<!DOCTYPE html>
   --tile-pad:     22px 20px;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+/* common.css isn't loaded here: without this, a class that sets display
+   (.whats-new{display:flex}) shows an element marked hidden. */
+[hidden]{display:none!important;}
 body{
   background-color:var(--bg);
   background-image:
