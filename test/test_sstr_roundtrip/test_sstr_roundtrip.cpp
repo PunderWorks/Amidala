@@ -14,7 +14,7 @@
 //   5. Cover the specific symptom: file has no-pipe sstr lines (old format) →
 //      names are empty after boot; after user re-saves the file has names →
 //      names must survive subsequent boots.
-//   6. TRUE END-TO-END: read example_config.txt from disk, simulate the full
+//   6. TRUE END-TO-END: read dev_config.txt from disk, simulate the full
 //      boot sequence (char-by-char parse, console buffer, sstr population),
 //      then call buildFullConfigJson() to verify what the browser actually
 //      receives — including the first sstr name.
@@ -469,12 +469,12 @@ void test_console_buffer_keeps_the_longest_sstr_line_whole() {
     TEST_ASSERT_EQUAL(65535, (int)console.ids[0]);
 }
 
-// ---- example_config.txt entries --------------------------------------------
-// Spot-check the first several sstr= entries from example_config.txt to confirm
+// ---- dev_config.txt entries --------------------------------------------
+// Spot-check the first several sstr= entries from dev_config.txt to confirm
 // none are affected by any encoding or length issue.
 
-void test_example_config_first_five_sstr_entries() {
-    // First 5 entries from the current example_config.txt (ID-based format).
+void test_dev_config_first_five_sstr_entries() {
+    // First 5 entries from the current dev_config.txt (ID-based format).
     SD.fileContent =
         "#START\n"
         "sstr=1|Vader|BD:VADER\n"
@@ -659,9 +659,9 @@ void test_buildFullConfigJson_all_meta_fields_present() {
     TEST_ASSERT_EQUAL_STRING("Sequences", names[0]);
 }
 
-// ---- TRUE END-TO-END: example_config.txt → boot pipeline → JSON output -----
+// ---- TRUE END-TO-END: dev_config.txt → boot pipeline → JSON output -----
 //
-// These tests use native C file I/O to read example_config.txt from disk,
+// These tests use native C file I/O to read dev_config.txt from disk,
 // then simulate the EXACT boot sequence:
 //   readConfig (char-by-char) → console buffer (64 bytes, fires on \n) →
 //   processConfig parse logic (sstr= branch) → AmidalaParameters populated →
@@ -781,14 +781,14 @@ static int parseSstrFromJson(const std::string& json,
     return count;
 }
 
-void test_example_config_boot_pipeline_first_sstr_name_in_params() {
+void test_dev_config_boot_pipeline_first_sstr_name_in_params() {
     // Read the real config file from disk.
-    std::string content = readFileNative("example_config.txt");
+    std::string content = readFileNative("test/fixtures/dev_config.txt");
     if (content.empty()) {
         // Try path relative to project root when run from .pio/
-        content = readFileNative("../example_config.txt");
+        content = readFileNative("../test/fixtures/dev_config.txt");
     }
-    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "example_config.txt must be readable");
+    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "test/fixtures/dev_config.txt must be readable");
 
     AmidalaParameters p;
     populateParamsFromConfig(content.c_str(), content.size(), p);
@@ -799,20 +799,20 @@ void test_example_config_boot_pipeline_first_sstr_name_in_params() {
     // First sstr name must NOT be empty after boot
     TEST_ASSERT_GREATER_THAN(0, (int)strlen(p.Str[0].name));
 
-    // Check it matches the expected first entry from example_config.txt
+    // Check it matches the expected first entry from dev_config.txt
     TEST_ASSERT_EQUAL_STRING("Vader",    p.Str[0].name);
     TEST_ASSERT_EQUAL_STRING("BD:VADER", p.Str[0].str);
 }
 
-void test_example_config_boot_pipeline_all_sstr_names_in_params() {
-    std::string content = readFileNative("example_config.txt");
-    if (content.empty()) content = readFileNative("../example_config.txt");
-    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "example_config.txt must be readable");
+void test_dev_config_boot_pipeline_all_sstr_names_in_params() {
+    std::string content = readFileNative("test/fixtures/dev_config.txt");
+    if (content.empty()) content = readFileNative("../test/fixtures/dev_config.txt");
+    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "test/fixtures/dev_config.txt must be readable");
 
     AmidalaParameters p;
     populateParamsFromConfig(content.c_str(), content.size(), p);
 
-    // example_config.txt has 20 sstr entries; verify at least several
+    // dev_config.txt has 20 sstr entries; verify at least several
     TEST_ASSERT_GREATER_OR_EQUAL(5, (int)p.serialcount);
 
     // None of the first 5 should have an empty name
@@ -823,12 +823,12 @@ void test_example_config_boot_pipeline_all_sstr_names_in_params() {
     }
 }
 
-void test_example_config_buildFullConfigJson_first_sstr_name() {
-    // TRUE E2E: example_config.txt → boot parse → buildFullConfigJson() → JSON
+void test_dev_config_buildFullConfigJson_first_sstr_name() {
+    // TRUE E2E: dev_config.txt → boot parse → buildFullConfigJson() → JSON
     // This is exactly what /api/config returns to the browser after boot.
-    std::string content = readFileNative("example_config.txt");
-    if (content.empty()) content = readFileNative("../example_config.txt");
-    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "example_config.txt must be readable");
+    std::string content = readFileNative("test/fixtures/dev_config.txt");
+    if (content.empty()) content = readFileNative("../test/fixtures/dev_config.txt");
+    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "test/fixtures/dev_config.txt must be readable");
 
     AmidalaParameters p;
     populateParamsFromConfig(content.c_str(), content.size(), p);
@@ -853,10 +853,10 @@ void test_example_config_buildFullConfigJson_first_sstr_name() {
     TEST_ASSERT_EQUAL_STRING("BD:VADER", strs[0]);
 }
 
-void test_example_config_buildFullConfigJson_sstr_count_matches() {
-    std::string content = readFileNative("example_config.txt");
-    if (content.empty()) content = readFileNative("../example_config.txt");
-    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "example_config.txt must be readable");
+void test_dev_config_buildFullConfigJson_sstr_count_matches() {
+    std::string content = readFileNative("test/fixtures/dev_config.txt");
+    if (content.empty()) content = readFileNative("../test/fixtures/dev_config.txt");
+    TEST_ASSERT_FALSE_MESSAGE(content.empty(), "test/fixtures/dev_config.txt must be readable");
 
     AmidalaParameters p;
     populateParamsFromConfig(content.c_str(), content.size(), p);
@@ -1261,16 +1261,16 @@ int main(int argc, char** argv) {
     RUN_TEST(test_buildFullConfigJson_sstr_cats_multiple_categories);
     RUN_TEST(test_buildFullConfigJson_all_meta_fields_present);
 
-    // example_config.txt spot-check (algorithm-level)
-    RUN_TEST(test_example_config_first_five_sstr_entries);
+    // dev_config.txt spot-check (algorithm-level)
+    RUN_TEST(test_dev_config_first_five_sstr_entries);
 
     // TRUE E2E: native file read → boot pipeline → AmidalaParameters
-    RUN_TEST(test_example_config_boot_pipeline_first_sstr_name_in_params);
-    RUN_TEST(test_example_config_boot_pipeline_all_sstr_names_in_params);
+    RUN_TEST(test_dev_config_boot_pipeline_first_sstr_name_in_params);
+    RUN_TEST(test_dev_config_boot_pipeline_all_sstr_names_in_params);
 
     // TRUE E2E: native file read → boot pipeline → buildFullConfigJson() → browser JSON
-    RUN_TEST(test_example_config_buildFullConfigJson_first_sstr_name);
-    RUN_TEST(test_example_config_buildFullConfigJson_sstr_count_matches);
+    RUN_TEST(test_dev_config_buildFullConfigJson_first_sstr_name);
+    RUN_TEST(test_dev_config_buildFullConfigJson_sstr_count_matches);
 
     RUN_TEST(test_parse_hidden_with_space_separator_terminates);
     RUN_TEST(test_parse_favs_with_trailing_junk_terminates);
