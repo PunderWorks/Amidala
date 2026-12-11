@@ -1676,6 +1676,9 @@ bool AmidalaConfig::cfg_domestall(const char *cmd) {
   return true;
 }
 
+bool AmidalaConfig::cfg_drivecenter(const char *cmd) {
+  return boolparam(cmd, "drivecenter=", fController->params.drivecenter);
+}
 bool AmidalaConfig::cfg_domeerrlog(const char *cmd) {
   AmidalaParameters &params = fController->params;
   if (!boolparam(cmd, "domeerrlog=", params.domeerrlog))
@@ -1777,6 +1780,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_domefront,
     &AmidalaConfig::cfg_domestall,
     &AmidalaConfig::cfg_domeerrlog,
+    &AmidalaConfig::cfg_drivecenter,
     &AmidalaConfig::cfg_altbtn,
     &AmidalaConfig::cfg_altdomestick,
     &AmidalaConfig::cfg_mutebutton,

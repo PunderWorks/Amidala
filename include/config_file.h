@@ -118,6 +118,7 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"domedecelzone=",  String(params.domedecelzone)},
         {"domeimu=",        fmtBool(params.domeimu)},
         {"domeerrlog=",     fmtBool(params.domeerrlog)},
+        {"drivecenter=",    fmtBool(params.drivecenter)},
         {"wifion=",         fmtBool(params.wifion)},
         {"wifissid=",       String(params.wifiSSID)},
         {"wifipassword=",   String(params.wifiPassword)},
