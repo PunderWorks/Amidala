@@ -69,3 +69,19 @@
 #else
 #define AMIDALA_HAS_NATIVE_AUDIO 0
 #endif
+
+// The SD card's SPI clock. 4 MHz (the SD library's default) is plenty for
+// config files, but the native player streams WAV at up to 176 KB/s while
+// the XBee shares the bus, so boards with native audio run the card at
+// 20 MHz. If the card won't start that fast (a slow card, long wires), the
+// last tries fall back to 4 MHz so the config still loads.
+#define SD_SPI_SAFE_HZ 4000000u
+#if AMIDALA_HAS_NATIVE_AUDIO
+#define SD_SPI_HZ 20000000u
+#else
+#define SD_SPI_HZ SD_SPI_SAFE_HZ
+#endif
+static constexpr int kSdInitAttempts = 5;
+inline unsigned sdClockForAttempt(int attempt) {
+  return attempt <= kSdInitAttempts - 2 ? SD_SPI_HZ : SD_SPI_SAFE_HZ;
+}

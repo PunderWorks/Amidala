@@ -71,6 +71,27 @@ void test_readConfig_returns_false_when_sd_begin_fails() {
     TEST_ASSERT_EQUAL(0, (int)console.len);  // no chars forwarded
 }
 
+void test_readConfig_tries_five_times_ending_at_the_safe_clock() {
+    SD.beginResult = false;
+    SD.beginHz.clear();
+    MockConsole console;
+    TEST_ASSERT_FALSE(readConfig(console));
+    TEST_ASSERT_EQUAL(kSdInitAttempts, (int)SD.beginHz.size());
+    for (int a = 1; a <= kSdInitAttempts; a++)
+        TEST_ASSERT_EQUAL_UINT32(sdClockForAttempt(a), SD.beginHz[a - 1]);
+    TEST_ASSERT_EQUAL_UINT32(SD_SPI_SAFE_HZ, SD.beginHz.back());
+}
+
+void test_readConfig_stops_trying_once_the_card_starts() {
+    SD.beginResult = true;
+    SD.beginHz.clear();
+    SD.fileContent = "volume=50\r";
+    MockConsole console;
+    TEST_ASSERT_TRUE(readConfig(console));
+    TEST_ASSERT_EQUAL(1, (int)SD.beginHz.size());
+    TEST_ASSERT_EQUAL_UINT32(SD_SPI_HZ, SD.beginHz[0]);
+}
+
 void test_readConfig_returns_false_when_file_not_found() {
     SD.fileContent = nullptr;  // SD.open() returns invalid File
 
@@ -129,6 +150,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_readConfig_returns_true_and_forwards_all_chars);
     RUN_TEST(test_readConfig_configFlag_is_always_true);
     RUN_TEST(test_readConfig_returns_false_when_sd_begin_fails);
+    RUN_TEST(test_readConfig_tries_five_times_ending_at_the_safe_clock);
+    RUN_TEST(test_readConfig_stops_trying_once_the_card_starts);
     RUN_TEST(test_readConfig_returns_false_when_file_not_found);
     RUN_TEST(test_readConfig_empty_file_returns_true_no_chars);
     RUN_TEST(test_readConfig_multi_line_config);

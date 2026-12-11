@@ -26,6 +26,7 @@
 #include "controller.h"
 #include "power_api.h"
 #include "power_json.h"
+#include "sound_json.h"
 #include "drive_config.h"
 #include "bt_gamepad.h"
 #include <BLEDevice.h>
@@ -1491,6 +1492,18 @@ static void handleApiReboot() {
 
 // ---- DroidPowerSense boards (Power page) -------------------------------------
 
+// GET /api/sounds: the sound library (sound_json.h). POST rescans the card
+// first, after sounds are added or removed.
+static void handleApiSounds() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+#if AMIDALA_HAS_NATIVE_AUDIO
+    if (sServer.method() == HTTP_POST) sCtrl->rescanSounds();
+    sServer.send(200, "application/json", buildSoundsJson(&sCtrl->sounds()));
+#else
+    sServer.send(200, "application/json", buildSoundsJson(nullptr));
+#endif
+}
+
 static void handleApiPowerGet() {
     if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
     dps::PowerLinksInfo links;
@@ -2330,6 +2343,8 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/resume", HTTP_POST, handleApiResume);
     sServer.on("/api/reboot", HTTP_POST, handleApiReboot);
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
+    sServer.on("/api/sounds", HTTP_GET,  handleApiSounds);
+    sServer.on("/api/sounds", HTTP_POST, handleApiSounds);
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
     sServer.on("/api/power",  HTTP_POST, handleApiPowerPost);
     sServer.on("/api/power/history", HTTP_GET, handleApiPowerHistory);

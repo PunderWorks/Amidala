@@ -93,6 +93,9 @@ private:
 #include "punder_can/esp32/esp32_twai_bus.h"
 #include "dps_can_link.h"
 #endif
+#if AMIDALA_HAS_NATIVE_AUDIO
+#include "sound_library.h"
+#endif
 #include "recent_commands.h"
 #include "snips_downlink.h"
 #include "snips_remote.h"
@@ -286,6 +289,12 @@ public:
   // The power boards on CAN (V2 and later), and the bus they're on.
   const dps::DpsCanLink &dpsCan() const { return fDpsCan; }
   punder_can::Esp32TwaiBus::State canState() const { return fCanBus.state(); }
+#endif
+#if AMIDALA_HAS_NATIVE_AUDIO
+  // The sounds in /sounds on the SD card, scanned at boot.
+  const SoundLibrary &sounds() const { return fSounds; }
+  // Scans the card again (after files are added or removed).
+  void rescanSounds();
 #endif
 
   // Opens, moves or releases the power boards' serial ports to match
@@ -701,6 +710,10 @@ private:
   // PSRAM) and the TWAI driver it sends through.
   dps::DpsCanLink &fDpsCan;
   punder_can::Esp32TwaiBus fCanBus;
+#endif
+#if AMIDALA_HAS_NATIVE_AUDIO
+  // ~90 KB, so in PSRAM.
+  SoundLibrary &fSounds;
 #endif
   RecentCommands fCommands;
   // Whether the drive and dome are in use, for a power peak's context.
