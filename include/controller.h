@@ -36,10 +36,18 @@
 #include "drive/DomeDrivePWM.h"
 #elif DOME_DRIVE == DOME_DRIVE_SABER
 #include "drive/DomeDriveSabertooth.h"
+// DomeDriveSabertooth keeps SabertoothDriver protected; this exposes the
+// one call motor_guard needs, to send the serial timeout again.
+class AmidalaDomeSabertooth : public DomeDriveSabertooth {
+public:
+  using DomeDriveSabertooth::DomeDriveSabertooth;
+  void sendTimeout(int ms) { SabertoothDriver::setTimeout(ms); }
+};
 #elif DOME_DRIVE == DOME_DRIVE_ROBOCLAW
 #include "dome_drive_roboclaw.h"
 #endif
 #include "core/MedianSampleBuffer.h"
+#include "motor_guard.h"
 #include "core/DelayCall.h"
 #include <Wire.h>
 #include <hcr.h>
@@ -310,6 +318,12 @@ public:
   // seconds (an image upload), so the node doesn't drop off the bus.
   void serviceCan() { pollCan(millis()); }
 #endif
+  // Stopping the motors when Amidala goes quiet (motor_guard.h; the
+  // adapters are in src/motor_guard.cpp). loopAlive() runs every loop()
+  // pass; startMotorFreezeGuard() once, at the end of setup().
+  void loopAlive(uint32_t nowMs);
+  void startMotorFreezeGuard();
+
   // Why the board last started, as esp_reset_reason() gave it at boot
   // (reset_reason.h names it).
   int resetReason() const { return fResetReason; }
@@ -502,7 +516,7 @@ public:
 #endif
 
 #if DOME_DRIVE == DOME_DRIVE_SABER
-  DomeDriveSabertooth* fDomeDrive = nullptr;
+  AmidalaDomeSabertooth* fDomeDrive = nullptr;
 #elif DOME_DRIVE == DOME_DRIVE_PWM
   DomeDrivePWM* fDomeDrive = nullptr;
 #elif DOME_DRIVE == DOME_DRIVE_ROBOCLAW
@@ -723,6 +737,13 @@ private:
   friend class DomeController;
 
   int fResetReason = 0;  // esp_reset_reason() at boot
+  motor_guard::FreezeGuard fFreeze;
+  motor_guard::TimeoutRefresh fDriveTimeout;
+  motor_guard::TimeoutRefresh fDomeTimeout;
+  // Sends the serial motor controllers their timeout again when it's due.
+  void refreshMotorTimeouts(uint32_t nowMs);
+  // Records each PWM motor output's pin and stop duty for the freeze timer.
+  void captureStopOutputs();
   PPMDecoder fPPMDecoder;
   bool fMinimal = true;
   AltHold fAltHold;

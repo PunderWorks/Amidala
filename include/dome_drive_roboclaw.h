@@ -106,6 +106,14 @@ public:
     // ---- Joystick drive configuration ---------------------------------------
 
     void stop();
+
+    /**
+     * Send the RoboClaw its serial timeout: it stops the motor by itself if
+     * no packet arrives for that long (motor_guard.h). Returns whether the
+     * RoboClaw acknowledged it. The setting is lost when the RoboClaw's
+     * power goes off, so the controller sends it again on a schedule.
+     */
+    bool sendSerialTimeout(float seconds);
     void setEnable(bool enable)    { fEnabled = enable; }
     bool getEnable()         const { return fEnabled; }
     // Set an alternative dome stick (e.g. BT gamepad right stick).  When the
