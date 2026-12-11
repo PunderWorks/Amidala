@@ -72,6 +72,16 @@ _HEX_KEYS = {"xbr", "xbl", "wcboct2", "wcboct3"}
 
 
 # ---------------------------------------------------------------------------
+# Gives every serial string without an ID (0) the next free one, like the
+# firmware does after loading config.txt.
+def _assign_sstr_ids(sstrs):
+    nxt = max([e.get("id", 0) for e in sstrs] + [0]) + 1
+    for e in sstrs:
+        if not e.get("id"):
+            e["id"] = nxt
+            nxt += 1
+
+
 # example_config.txt parser
 # Mirrors the firmware's processConfig() so the dev server shows real data.
 # ---------------------------------------------------------------------------
@@ -430,12 +440,17 @@ def parse_example_config(path):
                 })
             continue
 
-        # Serial string: sstr=Name|command
+        # Serial string: sstr=ID|Name|command, or the older sstr=Name|command
+        # (no ID: one is assigned below, as AmidalaConfig::cfg_sstr() does).
         if key == "sstr":
+            sid = 0
+            head, sep, rest = val.partition("|")
+            if sep and head.isdigit():
+                sid, val = int(head), rest
             parts = val.split("|", 1)
-            name = parts[0] if len(parts) > 0 else ""
+            name = parts[0] if len(parts) > 1 else ""
             s    = parts[1] if len(parts) > 1 else val
-            cfg["sstr"].append({"n": name, "s": s})
+            cfg["sstr"].append({"id": sid, "n": name, "s": s})
             continue
 
         # Favorites: f=1,3,5
@@ -505,6 +520,7 @@ def parse_example_config(path):
 
         # Ignored firmware-only keys: domemode, domegest, rnd, ackgest, etc.
 
+    _assign_sstr_ids(cfg["sstr"])
     cfg["sstr_user_cnt"] = len(cfg["sstr"])
     _derive_pin_lists(cfg)
     return cfg
@@ -1709,6 +1725,10 @@ class _Handler(SimpleHTTPRequestHandler):
             name  = parts[0] if len(parts) > 0 else ""
             s     = parts[1] if len(parts) > 1 else value
             entry = {"n": name, "s": s}
+            if key != "sstr_add" and key[5:].isdigit() and int(key[5:]) < len(_config["sstr"]):
+                entry["id"] = _config["sstr"][int(key[5:])].get("id", 0)  # an edit keeps its ID
+            else:
+                entry["id"] = max([e.get("id", 0) for e in _config["sstr"]] + [0]) + 1
             if key == "sstr_add":
                 _config["sstr"].append(entry)
                 _config["sstr_user_cnt"] = len(_config["sstr"])
