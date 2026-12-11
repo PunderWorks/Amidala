@@ -6,7 +6,8 @@ and iterate on the UI without flashing to hardware.
 
 Usage:
     python3 scripts/web_dev.py          # mock a V1 board
-    python3 scripts/web_dev.py --v2     # mock a V2 / V2 Lite board
+    python3 scripts/web_dev.py --v2     # mock a V2 board
+    python3 scripts/web_dev.py --v2lite # mock a V2 Lite board
 Then open http://localhost:8080 in your browser.
 """
 
@@ -36,6 +37,7 @@ _BOARDS = {
         "pinRoles": ["analog", "analog", "servo", "servo", "servo", "servo",
                      "dout", "hall", "dout", "dout", "ppm"],
         "mainSerialLabel": "Serial 0",
+        "board": "V1",
         "board_rev": "1.2",
     },
     "v2": {
@@ -45,10 +47,21 @@ _BOARDS = {
         "pinAllowedRoles": [_SERVO_HDR] * 4 + [_ANY] * 3 + [["dout", "hall"]],
         "pinRoles": ["servo", "servo", "servo", "servo", "dout", "dout", "ppm", "hall"],
         "mainSerialLabel": "Serial 3",
+        "board": "V2",
+        "board_rev": "2.0",
+    },
+    "v2lite": {
+        "assignablePins": [2, 1, 7, 15, 14],
+        "pinLabels": ["Servo 1", "Servo 2", "Servo 3", "Servo 4", "Hall"],
+        "pinAllowedRoles": [_SERVO_HDR] * 4 + [["dout", "hall"]],
+        "pinRoles": ["servo", "servo", "servo", "servo", "hall"],
+        "mainSerialLabel": "Serial 3",
+        "board": "V2 Lite",
         "board_rev": "2.0",
     },
 }
-_BOARD = _BOARDS["v2" if "--v2" in sys.argv[1:] else "v1"]
+_BOARD = _BOARDS["v2lite" if "--v2lite" in sys.argv[1:]
+                 else "v2" if "--v2" in sys.argv[1:] else "v1"]
 
 # Hex-string config keys ("4A", "00000000") that must never be coerced to int
 # by the generic /api/config save fallback below -- an all-digit hex value
@@ -504,6 +517,7 @@ _monitor = {
 
 _info = {
     "version":   "1.3",
+    "board": _BOARD["board"],
     "board_rev": _BOARD["board_rev"],
     "mcu":       "ESP32-S3 N16R8",
     "date":      "Jun 23 2026",

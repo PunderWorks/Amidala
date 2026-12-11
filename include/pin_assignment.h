@@ -77,9 +77,27 @@ static constexpr uint8_t kAssignablePinRoles[] = {
 // The pin wired to the dome hall sensor (Digital D2).
 static constexpr uint8_t kDefaultHallPin = 40;
 
+#elif AMIDALA_BOARD == AMIDALA_BOARD_V2 && AMIDALA_V2_LITE
+// V2 Lite: the four servo headers and the Hall header. The GP block isn't
+// fitted, so an RC receiver's PPM goes on a servo header. The header
+// circuits are V2's (see below).
+static constexpr uint8_t kAssignablePins[] = {
+    2, 1, 7, 15, 14,
+};
+static constexpr const char *kAssignablePinLabels[] = {
+    "Servo 1", "Servo 2", "Servo 3", "Servo 4", "Hall",
+};
+static constexpr uint8_t kServoHeaderRoles =
+    pinRoleBit(PinRoleType::kServo) | pinRoleBit(PinRoleType::kDout) | pinRoleBit(PinRoleType::kPpm);
+static constexpr uint8_t kAssignablePinRoles[] = {
+    kServoHeaderRoles, kServoHeaderRoles, kServoHeaderRoles, kServoHeaderRoles,
+    (uint8_t)(pinRoleBit(PinRoleType::kHall) | pinRoleBit(PinRoleType::kDout)),
+};
+static constexpr uint8_t kDefaultHallPin = 14;
+
 #elif AMIDALA_BOARD == AMIDALA_BOARD_V2
-// V2 and V2 Lite: the four servo headers, the GP block (GP 1, GP 2,
-// GP 3 / PPM; not connected on Lite) and the Hall header. Servo 1-4 come
+// V2: the four servo headers, the GP block (GP 1, GP 2, GP 3 / PPM) and the
+// Hall header. Servo 1-4 come
 // first so that servo channels 1-4 land on the SERVO 1-4 headers.
 static constexpr uint8_t kAssignablePins[] = {
     2, 1, 7, 15, 6, 5, 4, 14,

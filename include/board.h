@@ -8,9 +8,11 @@
 // the native tests can include it.
 //
 //   V1: the V1.x shield on an ESP32-S3 DevKitC-1 N16R8 (PCB/v1.x).
-//   V2: the integrated V2 board and V2 Lite (PCB/v2.x, PCB/v2.x-lite). Lite
-//       leaves GP1-GP3, I2C, the SPI header and the audio DAC unconnected,
-//       so the V2 build runs on it unchanged.
+//   V2: the integrated V2 board (PCB/v2.x).
+//   V2 Lite: AMIDALA_BOARD=2 plus AMIDALA_V2_LITE=1 (env:esp32s3-v2lite).
+//       The same GPIO map as V2 (PCB/v2.x-lite), but GP1-GP3, I2C, the SPI
+//       header and the audio DAC aren't fitted: its pin pool has no GP
+//       headers, and Amidala's own audio player is compiled out (HCR only).
 
 #pragma once
 
@@ -19,6 +21,22 @@
 
 #ifndef AMIDALA_BOARD
 #define AMIDALA_BOARD AMIDALA_BOARD_V1
+#endif
+
+#ifndef AMIDALA_V2_LITE
+#define AMIDALA_V2_LITE 0
+#endif
+#if AMIDALA_V2_LITE && AMIDALA_BOARD != AMIDALA_BOARD_V2
+#error "AMIDALA_V2_LITE is a V2 variant: build it with AMIDALA_BOARD=2"
+#endif
+
+// BOARD_NAME: what the UI calls this build's board.
+#if AMIDALA_BOARD == AMIDALA_BOARD_V1
+#define BOARD_NAME "V1"
+#elif AMIDALA_V2_LITE
+#define BOARD_NAME "V2 Lite"
+#else
+#define BOARD_NAME "V2"
 #endif
 
 // MAIN_SERIAL_LABEL: the silkscreen name of the UART0 header (GPIO43/44),
@@ -40,4 +58,14 @@
 #define AMIDALA_HAS_CAN 1
 #else
 #define AMIDALA_HAS_CAN 0
+#endif
+
+// AMIDALA_HAS_NATIVE_AUDIO: the board has Amidala's own audio output (the
+// PCM5102A DAC on the full V2). Everything for the native player (decoders,
+// I2S, the SD sound library) is compiled only when it's 1. V1 and V2 Lite
+// play sound through an HCR board only.
+#if AMIDALA_BOARD == AMIDALA_BOARD_V2 && !AMIDALA_V2_LITE
+#define AMIDALA_HAS_NATIVE_AUDIO 1
+#else
+#define AMIDALA_HAS_NATIVE_AUDIO 0
 #endif

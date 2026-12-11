@@ -39,7 +39,7 @@ This firmware is intended to run on many different R2 builds with varying hardwa
 
 DroneCAN on Amidala comes from the shared PunderWorks library, [PunderCAN](https://github.com/PunderWorks/PunderCAN): libcanard, the generated DroneCAN and PunderWorks vendor types (`punder_can/types.h`), and the ESP32 TWAI driver (`punder_can::Esp32TwaiBus`, 1 Mbit/s with the PunderWorks 80 % sample point). It is a `lib_deps` entry pinned to a release tag. **Don't copy or regenerate DroneCAN code in this repo**: a new message type or a driver fix goes into PunderCAN, gets tagged, and Amidala bumps its pin in `platformio.ini` (both `env:esp32s3-v2` and `env:native`, kept on the same tag).
 
-CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Only `env:esp32s3-v2` and the native test envs list the library in `lib_deps`, and every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the V1 image carries no CAN code. Keep it that way: check `xtensa-esp32s3-elf-nm` on the V1 `firmware.elf` shows no `canard`/`twai_` symbols after touching CAN code.
+CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Only `env:esp32s3-v2` (and `env:esp32s3-v2lite`, which extends it) and the native test envs list the library in `lib_deps`, and every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the V1 image carries no CAN code. Keep it that way: check `xtensa-esp32s3-elf-nm` on the V1 `firmware.elf` shows no `canard`/`twai_` symbols after touching CAN code.
 
 ## Web UI development
 
@@ -62,10 +62,10 @@ Hardware lives in versioned folders: `PCB/v1.x/` is the current DevKit-based shi
 
 ## Build verification
 
-CI (`ci.yml`) runs the native unit tests with coverage instrumentation (`scripts/coverage.sh --fail-under 80`, see [Code coverage](#code-coverage)) and compiles the real firmware for both boards (`esp32s3-n16r8` for V1, `esp32s3-v2` for V2/V2 Lite; default `DRIVE_SYSTEM`/`DOME_DRIVE` config only — not the full release matrix) on every push/PR. **Still always verify locally before pushing too** — CI catching it is a safety net, not a substitute for finding out before you open the PR:
+CI (`ci.yml`) runs the native unit tests with coverage instrumentation (`scripts/coverage.sh --fail-under 80`, see [Code coverage](#code-coverage)) and compiles the real firmware for every board (`esp32s3-n16r8` for V1, `esp32s3-v2` for V2, `esp32s3-v2lite` for V2 Lite; default `DRIVE_SYSTEM`/`DOME_DRIVE` config only — not the full release matrix) on every push/PR. **Still always verify locally before pushing too** — CI catching it is a safety net, not a substitute for finding out before you open the PR:
 
 ```
-pio run -e esp32s3-n16r8 && pio run -e esp32s3-v2
+pio run -e esp32s3-n16r8 && pio run -e esp32s3-v2 && pio run -e esp32s3-v2lite
 ```
 
 If the firmware build is broken, fix it before opening or merging a PR.
@@ -79,9 +79,10 @@ The full 15-combination `DRIVE_SYSTEM` x `DOME_DRIVE` matrix (`build-firmware-ma
 ```
 pio test -e native
 pio test -e native-v2
+pio test -e native-v2lite
 ```
 
-Tests live in `test/` and use the native PlatformIO environment (no hardware required). The board is a build-time choice (`AMIDALA_BOARD`, see `include/board.h`): `env:native` builds the tests for V1, and `env:native-v2` builds only the `test/test_*_v2` suites, for V2. Put a test in a `_v2` suite only when it checks V2's pin map or pool; everything board-independent runs once, in `env:native`.
+Tests live in `test/` and use the native PlatformIO environment (no hardware required). The board is a build-time choice (`AMIDALA_BOARD`, see `include/board.h`): `env:native` builds the tests for V1, `env:native-v2` builds only the `test/test_*_v2` suites, for V2, and `env:native-v2lite` only the `test/test_*_v2lite` suites, for V2 Lite (`AMIDALA_V2_LITE=1`: no GP headers, no native audio). Put a test in a `_v2` or `_v2lite` suite only when it checks that board's pin map, pool or compiled-in features; everything board-independent runs once, in `env:native`.
 
 The native envs build with AddressSanitizer and UndefinedBehaviorSanitizer (`scripts/native_sanitizers.py`), so an out-of-bounds write, use-after-free, signed overflow or negative left shift fails the suite instead of passing by luck. A suite that dies with `ERRORED` and `SIGABRT` is usually a sanitizer finding. On Linux it shows as `signal SIGHUP` instead, because the sanitizer exits with status 1. Run its binary (`.pio/build/native/program`) to see the report; in CI, the "Print sanitizer reports" step shows it. GCC's UBSan checks a few things macOS clang's doesn't (e.g. `memcpy` from a null pointer, even for 0 bytes), so a CI-only finding is possible. Set `AMIDALA_NO_SANITIZERS=1` to build without them.
 
