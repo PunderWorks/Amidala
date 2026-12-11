@@ -43,7 +43,11 @@ jobs:
           - { slug: roboclaw, value: 4 }
 
     steps:
+      # Build the release's own code: the published tag, or the tag a manual
+      # run names (with no tag given, the default branch, as before).
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - uses: actions/setup-python@v6
         with:
@@ -61,19 +65,6 @@ jobs:
       - name: Install PlatformIO Core
         run: pip install --upgrade platformio
 
-      - name: Build firmware
-        env:
-          PLATFORMIO_BUILD_FLAGS: "-D DRIVE_SYSTEM=${{ matrix.drive.value }} -D DOME_DRIVE=${{ matrix.dome.value }}"
-        run: pio run -e ${{ matrix.board }}
-
-      - name: Rename combined image
-        id: rename
-        run: |
-          board_slug=$(echo "${{ matrix.board }}" | sed 's/^esp32s3-//')
-          name="amidala-${board_slug}-drive_${{ matrix.drive.slug }}-dome_${{ matrix.dome.slug }}.bin"
-          cp ".pio/build/${{ matrix.board }}/firmware.factory.bin" "$name"
-          echo "filename=$name" >> "$GITHUB_OUTPUT"
-
       - name: Determine release tag
         id: tag
         run: |
@@ -87,6 +78,30 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # The update page shows the release's notes once after an update, and the
+      # droid's network has no internet, so they're built into the image
+      # (scripts/release_notes.py, which also fails the build if the tag
+      # doesn't match include/version.h).
+      - name: Fetch release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "${{ steps.tag.outputs.tag }}" --json body -q .body > "$RUNNER_TEMP/release_notes.md"
+
+      - name: Build firmware
+        env:
+          PLATFORMIO_BUILD_FLAGS: "-D DRIVE_SYSTEM=${{ matrix.drive.value }} -D DOME_DRIVE=${{ matrix.dome.value }}"
+          AMIDALA_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          AMIDALA_RELEASE_NOTES_FILE: ${{ runner.temp }}/release_notes.md
+        run: pio run -e ${{ matrix.board }}
+
+      - name: Rename combined image
+        id: rename
+        run: |
+          board_slug=$(echo "${{ matrix.board }}" | sed 's/^esp32s3-//')
+          name="amidala-${board_slug}-drive_${{ matrix.drive.slug }}-dome_${{ matrix.dome.slug }}.bin"
+          cp ".pio/build/${{ matrix.board }}/firmware.factory.bin" "$name"
+          echo "filename=$name" >> "$GITHUB_OUTPUT"
 
       - name: Upload release asset
         env:

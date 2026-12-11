@@ -90,6 +90,12 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .card .sub{margin-top:6px;font:500 10.5px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
 /* Droid Control first on phones: there you're usually beside the droid wanting to drive it or
    trigger something, not configure it. A wide card under the header replaces the one in Tools. */
+/* "Updated to X" after an update, until the release notes are seen (whats_new.h). */
+.whats-new{display:flex;align-items:center;gap:12px;margin:22px 0 0;padding:12px 16px;border:1px solid var(--accent);border-radius:8px;background:var(--glow);font-size:14px;color:var(--text);}
+.whats-new a{flex:1;color:inherit;text-decoration:none;}
+.whats-new a strong{color:var(--accent);}
+.whats-new .more{white-space:nowrap;}
+.whats-new button{background:none;border:none;color:var(--muted);font-size:18px;line-height:1;padding:2px 4px;}
 .card.quick{display:none;}
 @media (max-width:560px){
   .card.quick{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;min-height:0;margin-top:26px;border-color:var(--accent);}
@@ -142,6 +148,11 @@ footer a:hover{opacity:1;}
     <h1>AMIDALA</h1>
     <p class="build-meta" id="build-meta">&#8212;</p>
   </header>
+
+  <div class="whats-new" id="whats-new" hidden>
+    <a href="/update#notes" id="whats-new-text"></a>
+    <button onclick="dismissWhatsNew()" title="Dismiss" aria-label="Dismiss">&times;</button>
+  </div>
 
   <a class="card quick" href="/droid-control">
     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><circle cx="12" cy="12" r="1.6" fill="var(--accent)" stroke="none"/></svg>
@@ -316,6 +327,24 @@ Promise.all([
 }).catch(function(){
   document.getElementById('build-meta').textContent = 'connection error';
 });
+
+// After an update: "Updated to vX", linking to the notes on the update page
+// (which marks them seen), until seen or dismissed.
+fetch('/api/whatsnew', {cache:'no-store'}).then(function(r){return r.json();}).then(function(w) {
+  if (!w.pending) return;
+  var t = document.getElementById('whats-new-text'), b = document.createElement('strong');
+  b.textContent = 'v' + w.version;
+  var more = document.createElement('span');
+  more.className = 'more';
+  more.textContent = 'See what’s new →';
+  t.append('Updated to ', b, (w.from ? ' from v' + w.from : '') + '. ', more);
+  document.getElementById('whats-new').hidden = false;
+}).catch(function(){});
+
+function dismissWhatsNew() {
+  document.getElementById('whats-new').hidden = true;
+  fetch('/api/whatsnew/seen', {method:'POST'}).catch(function(){});
+}
 </script>
 </body>
 </html>

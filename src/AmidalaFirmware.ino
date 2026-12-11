@@ -7,6 +7,7 @@
 #include "controller.h"
 #include "status_led.h"
 #include "loop_watchdog.h"
+#include "whats_new_store.h"
 #include <esp_ota_ops.h>
 #include <esp_heap_caps.h>
 
@@ -23,6 +24,8 @@ void setup() {
   heap_caps_malloc_extmem_enable(64);
 
   esp_ota_mark_app_valid_cancel_rollback();
+  // Notes whether this is the first boot since an update (whats_new.h).
+  whatsNewBoot();
 
 #ifdef STATUS_LED_PIN
   // Lit until setup() finishes (see status_led.h). GPIO46 is a strapping

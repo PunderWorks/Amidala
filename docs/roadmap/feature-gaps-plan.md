@@ -239,12 +239,33 @@ want to download a backup and restore one (after an SD card dies, or to clone a 
 
 ### P2.2 Release notes on the update page after restart
 
-The update page shows "Updated to X.Y.Z" and that release's notes once after an update. Store a
-"just updated from" marker in NVS, and show and clear it on the next page load.
+**How (done in #324).**
+- **Noticing an update.** `include/whats_new.h` (pure, tested) with NVS storage in
+  `src/whats_new.cpp`. The board keeps the version that last ran. A boot where it differs is an update
+  (Wi-Fi, USB or web installer alike), and the notice stays pending, across restarts, until the update
+  page shows it. With nothing stored (a new board, or the first firmware with this) the notice still
+  shows, without a "from".
+- **Notes built in.** The droid's network has no internet. `scripts/release_notes.py` (a pre-build
+  script) embeds the release's notes: `build-firmware-matrix.yml` fetches the published release's body
+  and passes `AMIDALA_RELEASE_TAG` and `AMIDALA_RELEASE_NOTES_FILE`.
+  - The script drops the "Prebuilt binaries" paragraph and caps the notes at 6 KB.
+  - It fails the build if the tag doesn't match `version.h`.
+  - Other builds have no notes, and the page links to the release on GitHub.
+  - The workflow now checks out the release tag, so a manual re-run builds that release's code rather
+    than `main`.
+- **API.** `GET /api/whatsnew` returns the version, `from`, `pending` and the notes.
+  `POST /api/whatsnew/seen` clears the notice.
+- **UI.**
+  - The home page shows "Updated to vX from vY. See what's new" (dismissable) while the notice is
+    pending.
+  - The update page has a Release Notes section (Markdown rendered after escaping) and shows the new
+    notes in the success box after a Wi-Fi update.
+- `web_dev.py` mocks it (`--no-notes` for a non-release build).
 
-The droid's network has no internet, so the notes can't come from GitHub. Build them into
-the firmware instead, from the release notes or a `CHANGELOG.md` section for the version, and keep
-them short.
+**Bench check:**
+- after an update, the home banner appears, and opening it shows the notes once;
+- it doesn't come back after a restart once seen;
+- a release image shows its notes, and a local build shows the GitHub link.
 
 ## UI polish
 

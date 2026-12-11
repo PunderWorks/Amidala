@@ -612,6 +612,20 @@ _monitor = {
     ],
 }
 
+# "Updated to X" and the release notes built into the firmware (whats_new.h).
+# Starts as if just updated, so the home banner and the notes show; the
+# simulated OTA below sets it again. `python3 scripts/web_dev.py --no-notes`
+# mocks a build without notes (any non-release build).
+_SAMPLE_NOTES = """### Added
+- **Backup & Restore page.** Download config.txt, or restore one: every line is checked first, and nothing changes if one isn't accepted. Restore Previous undoes it. (#317)
+- **Droid Control comes first on phones.** (#322)
+
+### Fixed
+- **E-Stop stays on screen on phones.** The page header wraps instead of pushing it off the edge. (#320)
+- Long `config.txt` lines are kept whole at boot. (#316)"""
+_whatsnew = {"from": "1.2", "pending": True,
+             "notes": "" if "--no-notes" in sys.argv[1:] else _SAMPLE_NOTES}
+
 _info = {
     "version":   "1.3",
     "board": _BOARD["board"],
@@ -991,6 +1005,10 @@ class _Handler(SimpleHTTPRequestHandler):
             else:
                 self._text("OK")
             return
+        if path == "/api/whatsnew":
+            self._json({"version": _info["version"], "from": _whatsnew["from"] if _whatsnew["pending"] else "",
+                        "pending": _whatsnew["pending"], "notes": _whatsnew["notes"]})
+            return
         if path == "/api/info":
             info = dict(_info)
             info["debugmode"] = _config.get("debugmode") == "y"
@@ -1186,6 +1204,10 @@ class _Handler(SimpleHTTPRequestHandler):
             self._text("OK")
             return
         body   = self.rfile.read(length).decode(errors="replace")
+        if path == "/api/whatsnew/seen":
+            _whatsnew["pending"] = False
+            self._text("OK")
+            return
         if path in ("/api/configfile", "/api/configfile/previous"):
             self._config_file_post(path, body)
             return
@@ -1198,6 +1220,7 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/update":
             print(f"  OTA    {length} bytes received — simulating flash")
+            _whatsnew.update(**{"from": _info["version"], "pending": True})
             _info["version"] = "1.4"
             _info["date"]    = "Jun 19 2026"
             _monitor["lines"].append({"t": "OTA: flash complete (simulated)", "c": "info"})
