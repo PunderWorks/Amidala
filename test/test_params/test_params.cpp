@@ -18,8 +18,8 @@ void tearDown(void) {}
 // ---- Audio hardware constants -----------------------------------------------
 
 void test_audio_hw_constants() {
+    TEST_ASSERT_EQUAL(0, AUDIO_HW_NONE);
     TEST_ASSERT_EQUAL(1, AUDIO_HW_HCR);
-    TEST_ASSERT_EQUAL(2, AUDIO_HW_VMUSIC);
 }
 
 // ---- Array capacities --------------------------------------------------------

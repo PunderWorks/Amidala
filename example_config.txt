@@ -27,7 +27,7 @@ minpulse=1000
 maxpulse=2000
 
 # --- Audio Hardware ---
-# audiohw: hcr=Human Cyborg Relations board (default), vmusic=VMusic2
+# audiohw: hcr=Human Cyborg Relations board (default), none=no audio hardware
 audiohw=hcr
 # Startup emote emotion: 0=Happy, 1=Sad, 2=Mad, 3=Scared, 4=Overload
 startupem=0

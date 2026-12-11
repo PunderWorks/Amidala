@@ -637,9 +637,27 @@ void test_audio_page_has_hcr_serial_configuration_toggle() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "key:'hcrlink'"));
 }
 
+void test_audio_page_lets_the_audio_board_be_chosen() {
+    // Editable (it applies live), with HCR and None, and no VMusic left.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "key:'audiohw',        label:'Audio Board',        type:'select'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "{v:'hcr'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "{v:'none'"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_AUDIO, "vmusic"));
+    // Its sections are picked at load, so a change reloads the page.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "key === 'audiohw'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "location.reload()"));
+}
+
+void test_full_config_json_reports_no_audio_board() {
+    AmidalaParameters p = makeParams();
+    p.audiohw = AUDIO_HW_NONE;
+    String json = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"audiohw\":\"none\""));
+}
+
 void test_full_config_json_audio_keys() {
     AmidalaParameters p = makeParams();
-    p.audiohw = 1; // AUDIO_HW_HCR
+    p.audiohw = AUDIO_HW_HCR;
     String json = buildFullConfigJson(p);
     const char* s = json.c_str();
     TEST_ASSERT_TRUE(contains(s, "\"audiohw\":\"hcr\""));
@@ -1651,6 +1669,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_home_page_links_to_power);
     RUN_TEST(test_power_banner_on_every_page_but_power);
     RUN_TEST(test_audio_page_has_hcr_serial_configuration_toggle);
+    RUN_TEST(test_audio_page_lets_the_audio_board_be_chosen);
+    RUN_TEST(test_full_config_json_reports_no_audio_board);
     RUN_TEST(test_full_config_json_audio_keys);
     RUN_TEST(test_full_config_json_rc_radio_keys);
     RUN_TEST(test_full_config_json_dome_keys);

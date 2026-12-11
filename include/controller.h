@@ -42,10 +42,8 @@
 #include "core/MedianSampleBuffer.h"
 #include "core/DelayCall.h"
 #include <Wire.h>
-#ifndef VMUSIC_SERIAL
 #include <hcr.h>
 #include "hcr_link_transport.h"
-#endif
 #include "core.h"
 #include "version.h"
 #include "pin_config.h"
@@ -57,7 +55,6 @@
 // Forward-declare AmidalaController before the headers that use it as a pointer.
 class AmidalaController;
 
-#ifndef VMUSIC_SERIAL
 // Firmware side of hcr_link.h: HCR lines go to the mesh via WCBClientController,
 // wired bytes to UART0 (the same port HCRVocalizer itself writes to).
 class HcrLinkSinkImpl : public HcrLinkSink {
@@ -79,7 +76,6 @@ private:
   WCBClientController &fWCB;
   void (*&fTxLog)(const char *, bool);
 };
-#endif
 
 #include "button_actions.h"
 #include "audio.h"
@@ -404,11 +400,7 @@ public:
   AmidalaConfig fConfig;
   AmidalaWiFiAP fWiFiAP;
   WCBClientController fWCB;
-#ifdef VMUSIC_SERIAL
-  VMusic fVMusic;
-#else
   HCRVocalizer fHCR;
-#endif
 #ifdef EXPERIMENTAL_JEVOIS_STEERING
   JevoisConsole fJevois;
 #endif
@@ -436,12 +428,10 @@ public:
   // declaration order, not initializer-list order) binds it before anything
   // later in the constructor's initializer list reads from it.
   AmidalaParameters &params;
-#ifndef VMUSIC_SERIAL
   // After params (it holds a reference to it) and fWCB (the sink's mesh leg).
-  // Installed on fHCR by AmidalaAudio::init().
+  // Installed on fHCR when the HCR audio backend first starts (audio.cpp).
   HcrLinkSinkImpl  fHcrLinkSink{fWCB, fSerialTxLog};
   HcrLinkTransport fHcrLink{params, fHcrLinkSink};
-#endif
 #ifdef RDH_SERIAL
   RDHSerial fAutoDome;
 #endif
@@ -628,19 +618,8 @@ public:
   }
 
   bool loadConfig() {
-#ifdef VMUSIC_SERIAL
-    fConsole.println(F("Waiting for VMusic"));
-    if (!fVMusic.init()) {
-      fConsole.println(F("VMusic unavailable"));
-      return false;
-    }
-    fConsole.println(F("Reading Config File"));
-    fConfig.setLoadingConfigFile(true);
-    bool loaded = readConfig(fVMusic, fConsole);
-#else
     fConfig.setLoadingConfigFile(true);
     bool loaded = readConfig(fConsole);
-#endif
     fConfig.setLoadingConfigFile(false);
     return loaded;
   }

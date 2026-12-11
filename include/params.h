@@ -38,11 +38,9 @@
 #include "dps_wcb_route.h"
 
 // ---- Audio hardware selection -----------------------------------------------
+// AUDIO_HW_NONE / AUDIO_HW_HCR, the values of audiohw below.
 
-#ifndef AUDIO_HW_HCR
-#define AUDIO_HW_HCR    1  // Human Cyborg Relations board (default)
-#define AUDIO_HW_VMUSIC 2  // VMusic2
-#endif
+#include "audio_backend.h"
 
 // ---- Controller type selection (issue #203) ---------------------------------
 // Purely a persisted "what do I have" declaration for the web UI (which nav
@@ -328,7 +326,7 @@ struct AmidalaParameters {
   bool goslow;
   uint8_t j1adjv;
   uint8_t j1adjh;
-  uint8_t audiohw;     // AUDIO_HW_HCR (default) or AUDIO_HW_VMUSIC
+  uint8_t audiohw;     // AUDIO_HW_HCR (default) or AUDIO_HW_NONE
   // hcrlink: how HCR commands are framed when audiohw is HCR (hcr_link.h).
   // 0 = serial (default): bare "<...>" frames, for an HCR wired to Serial0 or
   // sitting on a plain WCB serial port. 1 = wcb native: frames wrapped as
@@ -659,11 +657,7 @@ struct AmidalaParameters {
       serialeol = 13;
       autocorrect = false;
       b9 = 'n';
-#ifdef VMUSIC_SERIAL
-      audiohw = AUDIO_HW_VMUSIC;
-#else
       audiohw = AUDIO_HW_HCR;
-#endif
       hcrlink = 0;
       dps1powers = 15;
       powerlog = false;

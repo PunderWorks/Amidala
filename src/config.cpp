@@ -978,10 +978,7 @@ bool AmidalaConfig::cfg_gesture(const char *cmd) {
 bool AmidalaConfig::cfg_audiohw(const char *cmd) {
   if (!startswith(cmd, "audiohw="))
     return false;
-  AmidalaParameters &params = fController->params;
-  if (startswith(cmd, "hcr"))    params.audiohw = AUDIO_HW_HCR;
-  else if (startswith(cmd, "vmusic")) params.audiohw = AUDIO_HW_VMUSIC;
-  return true;
+  return parseAudioHw(cmd, fController->params.audiohw);
 }
 
 // ---- Simple scalar settings (single key -> single params field) ------------

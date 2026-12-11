@@ -132,7 +132,7 @@ inline String buttonActionJson(const ButtonAction& b) {
 // needs — no per-page endpoints required.
 // ---------------------------------------------------------------------------
 inline String buildFullConfigJson(const AmidalaParameters& p) {
-    const char* hw = (p.audiohw == AUDIO_HW_VMUSIC) ? "vmusic" : "hcr";
+    const char* hw = audioHwName(p.audiohw);
     String json = "{";
     // String::concat() reserves the buffer at the exact new length on every
     // += that outgrows capacity (no geometric growth -- see WString.cpp) --
@@ -301,7 +301,8 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"drivehw\":\"roboteq-pwm-serial\",";
 #endif
 
-    // Sound banks — only meaningful for VMusic; always emitted so UI can gate on audiohw
+    // Sound banks (sb= lines). No backend plays them yet: they will be replaced
+    // by named folders on the SD card when native audio arrives.
     json += "\"sbs\":[";
     for (uint8_t i = 0; i < p.sbcount; i++) {
         if (i > 0) json += ",";

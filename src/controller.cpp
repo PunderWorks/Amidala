@@ -84,9 +84,6 @@ static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
 AmidalaController::AmidalaController()
     : fConsole(),
       fHCR(&SERIAL, HCR_BAUD_RATE),
-#ifdef VMUSIC_SERIAL
-      fVMusic(VMUSIC_SERIAL),
-#endif
       fDriveStick(this), fDomeStick(this),
       fSnipsRight(this, SnipsRemote::kRight), fSnipsLeft(this, SnipsRemote::kLeft),
       params(allocParamsInPSRAM()),
@@ -173,13 +170,11 @@ void AmidalaController::setup() {
   fConsole.println(F("Reading Config File"));
   bool configLoaded = loadConfig();
   fConsole.setMinimal(!configLoaded);
-#ifndef VMUSIC_SERIAL
   // Self-heal config.txt: append defaults for any scalar setting that's
   // missing, so newly-added settings never end up in an undocumented,
   // invisible-to-the-user in-memory-only state.
   if (configLoaded)
     ensureConfigDefaults(params);
-#endif
   // Guarantee the 11 reassignable pins (issue #133) are mutually consistent
   // -- config.txt lines parse in file order, so a line's own conflict check
   // only sees whatever's been parsed so far -- before anything below reads
@@ -259,9 +254,7 @@ void AmidalaController::setup() {
   if (params.wifion)
     fWiFiAP.begin(params.wifiSSID, params.wifiPassword, this);
 
-#ifndef VMUSIC_SERIAL
   fWCB.begin(params, fConsole);
-#endif
 
   // Buttons: face buttons + L3 dispatch through drive-side slots 1-5
   // regardless of whether btcontrolleron is on yet (harmless no-op until a
