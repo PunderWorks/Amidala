@@ -161,8 +161,10 @@ struct SstrConsole {
     int   count;
 
     uint16_t ids  [kMax];
+    char lastLine[CONSOLE_BUFFER_SIZE];   // the last whole line, as received
 
     SstrConsole() : pos(0), count(0) {
+        memset(lastLine, 0, sizeof(lastLine));
         memset(buf,   0, sizeof(buf));
         memset(ids,   0, sizeof(ids));
         memset(names, 0, sizeof(names));
@@ -173,6 +175,7 @@ struct SstrConsole {
         if (ch == '\n' || ch == '\r') {
             buf[pos] = '\0';
             pos = 0;
+            if (buf[0] != '\0') memcpy(lastLine, buf, sizeof(lastLine));
             if (buf[0] != '\0' && count < kMax) {
                 uint16_t id; char n[32], s[32];
                 if (parse_sstr(buf, &id, n, sizeof(n), s, sizeof(s))) {
@@ -435,10 +438,9 @@ void test_full_roundtrip_multi_entry_first_name_preserved() {
     TEST_ASSERT_EQUAL_STRING("Overload",          c2.names[2]);
 }
 
-void test_console_buffer_64_byte_limit_does_not_truncate_typical_sstr() {
-    // Verify that a typical sstr= line (well under 64 chars) is not truncated.
-    // "sstr=12|Overload Sequence|DM:OVERLOAD" is 38 chars — safely within the
-    // 64-byte (63 usable + null) buffer.
+void test_console_buffer_does_not_truncate_typical_sstr() {
+    // A typical sstr= line is not truncated.
+    // "sstr=12|Overload Sequence|DM:OVERLOAD" is 38 chars.
     const char* long_but_safe = "sstr=12|Overload Sequence|DM:OVERLOAD";
     TEST_ASSERT_TRUE(strlen(long_but_safe) < CONSOLE_BUFFER_SIZE - 1);
 
@@ -449,25 +451,22 @@ void test_console_buffer_64_byte_limit_does_not_truncate_typical_sstr() {
     TEST_ASSERT_EQUAL_STRING("DM:OVERLOAD",       s);
 }
 
-void test_console_buffer_truncates_line_longer_than_63_chars() {
-    // An sstr= line over 63 chars gets truncated — the name or str may be cut.
-    // This documents the known limit, not a bug to fix.
-    // e.g. sstr=<32-char name>|<31-char str> = 5+32+1+31 = 69 chars
-    const char* overlong =
-        "sstr=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
-    // Line is 69 chars.  Buffer is 63 usable chars.  Everything past char 63 is dropped.
-    TEST_ASSERT_TRUE(strlen(overlong) >= (size_t)(CONSOLE_BUFFER_SIZE - 1));
+// Regression: the line buffer was 64 bytes, so at boot every config.txt
+// line past 63 characters lost its tail -- a command with a long name or
+// string came back cut short after each restart. The longest sstr= line
+// (5-digit ID, 31-character name, 99-character string) now arrives whole.
+void test_console_buffer_keeps_the_longest_sstr_line_whole() {
+    std::string line = "sstr=65535|" + std::string(31, 'N') + "|" + std::string(99, 'S');
+    TEST_ASSERT_EQUAL(kLongestSstrLine, line.size());
 
-    // Feed via SstrConsole to observe truncation.
-    std::string config = std::string(overlong) + "\n";
+    std::string config = line + "\n";
     SD.fileContent = config.c_str();
     SstrConsole console;
     readConfig(console);
 
-    // The line was too long: either name or str is truncated.
-    // The important thing is it doesn't crash, and the parse still tries.
-    // (The exact truncated content is an implementation detail, not the focus here.)
-    TEST_ASSERT_EQUAL(1, console.count);  // one sstr= line was processed
+    TEST_ASSERT_EQUAL(1, console.count);
+    TEST_ASSERT_EQUAL_STRING(line.c_str(), console.lastLine);
+    TEST_ASSERT_EQUAL(65535, (int)console.ids[0]);
 }
 
 // ---- example_config.txt entries --------------------------------------------
@@ -1225,8 +1224,8 @@ int main(int argc, char** argv) {
     RUN_TEST(test_full_roundtrip_multi_entry_first_name_preserved);
 
     // Console buffer limits
-    RUN_TEST(test_console_buffer_64_byte_limit_does_not_truncate_typical_sstr);
-    RUN_TEST(test_console_buffer_truncates_line_longer_than_63_chars);
+    RUN_TEST(test_console_buffer_does_not_truncate_typical_sstr);
+    RUN_TEST(test_console_buffer_keeps_the_longest_sstr_line_whole);
 
     // Favorites block (f=)
     RUN_TEST(test_parse_f_multi_indices);

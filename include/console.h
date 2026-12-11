@@ -13,10 +13,22 @@
 #include "console_prompt.h"
 
 // ---- Console input buffer size ----------------------------------------------
+// One line of input: a console command, or a config.txt line while it loads
+// (readConfig() feeds the file through process(ch, true)). Anything past it
+// is dropped, so it must hold the longest line config.txt can have. At 64
+// it cut every longer line at boot: a command with a long name or string
+// (sstr=ID|name|string, up to about 140 characters) lost its tail, and so
+// did a long Wi-Fi password.
 
 #ifndef CONSOLE_BUFFER_SIZE
-#define CONSOLE_BUFFER_SIZE 64
+#define CONSOLE_BUFFER_SIZE 256
 #endif
+
+// The longest sstr= line: "sstr=" + a 5-digit ID + "|" + name + "|" + string.
+constexpr size_t kLongestSstrLine =
+    5 + 5 + 1 + (sizeof(SerialString::name) - 1) + 1 + (sizeof(SerialString::str) - 1);
+static_assert(CONSOLE_BUFFER_SIZE > kLongestSstrLine,
+              "CONSOLE_BUFFER_SIZE must hold a full sstr= line from config.txt");
 
 // ---- AmidalaConsole ---------------------------------------------------------
 

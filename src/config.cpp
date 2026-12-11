@@ -1337,6 +1337,13 @@ bool AmidalaConfig::cfg_wifissid(const char *cmd) {
   params.wifiSSID[sizeof(params.wifiSSID) - 1] = '\0';
   return true;
 }
+static_assert(CONSOLE_BUFFER_SIZE > sizeof("wifipassword=") - 1 + sizeof(AmidalaParameters::wifiPassword) - 1,
+              "CONSOLE_BUFFER_SIZE must hold a full wifipassword= line from config.txt");
+static_assert(CONSOLE_BUFFER_SIZE > sizeof("sbind=N,") - 1 + SnipsBindings::kLineLen,
+              "CONSOLE_BUFFER_SIZE must hold a full sbind= line from config.txt");
+static_assert(CONSOLE_BUFFER_SIZE > sizeof("estopstr=") - 1 + sizeof(AmidalaParameters::SafetyCmd::str) - 1,
+              "CONSOLE_BUFFER_SIZE must hold a full estopstr= line from config.txt");
+
 bool AmidalaConfig::cfg_wifipassword(const char *cmd) {
   if (!startswith(cmd, "wifipassword="))
     return false;
