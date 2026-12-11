@@ -7,7 +7,7 @@
 //
 // The firmware hands received frames to onFrame() and calls tick() every
 // loop; CanTx is the only thing it needs to send. libcanard does the
-// transport and the generated types (third_party/dronecan) the encoding.
+// transport and the generated types (PunderCAN) the encoding.
 // Deliberately free of any Arduino dependency so it's unit-testable natively.
 //
 // Discovery: every node that sends NodeStatus is asked for GetNodeInfo, and
@@ -41,17 +41,15 @@
 #include <uavcan.protocol.param.GetSet.h>
 
 #include "power_manager.h"
+#include "punder_can/types.h"
 #include "power_system.h"
 
 namespace dps {
 
-class CanTx {
-public:
-  virtual ~CanTx() {}
-  // Queues one frame for the bus. False when it can't take it now (its
-  // queue is full or the bus is down); the frame is offered again later.
-  virtual bool send(const CanardCANFrame &frame) = 0;
-};
+// Where the link sends frames: PunderCAN's bus interface, so the firmware
+// passes its punder_can::Esp32TwaiBus straight in. send() is non-blocking and
+// false when the bus can't take the frame now; it's offered again later.
+using CanTx = punder_can::CanBus;
 
 // What Amidala's own node reports when another node asks (GetNodeInfo).
 struct CanNodeIdentity {
