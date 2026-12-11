@@ -13,9 +13,14 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 
 ## Phase 2: Backup, restore and updates
 - [x] P2.1 Config backup download and validated restore (split config parsing from applying first) (#317, bench)
-- [ ] P2.2 Station mode (join home Wi-Fi), with the WCB channel conflict check
-- [ ] P2.3 Check for and install updates from GitHub Releases (beta channel, optional automatic check)
+- [-] P2.2 Station mode (join home Wi-Fi): dropped, see the plan
+- [ ] D4 Decision (Jessica): P2.3 without station mode, as a best-effort browser check, a link only, or dropped
+- [ ] P2.3 Check for updates from GitHub Releases (on hold until D4)
 - [ ] P2.4 Show "updated to X.Y.Z" and release notes after an update
+
+## UI polish
+- [ ] U1 Droid Control first on the home page on phones
+- [ ] U2 Audit every page on desktop and phone, as it loads and while editing (screenshots with `scripts/ui_screenshot.mjs`); fix in grouped PRs
 
 ## Phase 3: Servos, lighting and accessories
 - [ ] D3 Decision (Jessica): main board, CAN accessory boards, or both
