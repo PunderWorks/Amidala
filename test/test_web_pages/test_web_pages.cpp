@@ -1126,7 +1126,7 @@ void test_info_json_power_defaults() {
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"debugmode\":false,"));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"power_seen\":false"));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"powerstop\":false"));
-    TEST_ASSERT_TRUE(contains(json.c_str(), "\"poweralert\":null}"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"poweralert\":null,"));
 }
 
 void test_info_json_power_alert() {
@@ -1135,7 +1135,16 @@ void test_info_json_power_alert() {
                                 "{\"level\":\"danger\"}");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"power_seen\":true"));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"powerstop\":true"));
-    TEST_ASSERT_TRUE(contains(json.c_str(), "\"poweralert\":{\"level\":\"danger\"}}"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"poweralert\":{\"level\":\"danger\"},"));
+}
+
+void test_info_json_reset_reason() {
+    String none = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1");
+    TEST_ASSERT_TRUE(contains(none.c_str(), "\"reset_reason\":\"unknown\",\"reset_unexpected\":false}"));
+    String json = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1", 0, 0, false, false,
+                                false, false, 0, nullptr, nullptr, false, false, false,
+                                nullptr, "watchdog", true);
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"reset_reason\":\"watchdog\",\"reset_unexpected\":true}"));
 }
 
 void test_info_json_contains_version_key() {
@@ -1723,6 +1732,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_power_page_shows_the_serial_port_and_links_to_its_setting);
     RUN_TEST(test_info_json_power_defaults);
     RUN_TEST(test_info_json_power_alert);
+    RUN_TEST(test_info_json_reset_reason);
     RUN_TEST(test_power_page_uses_power_endpoints);
     RUN_TEST(test_power_page_never_hard_codes_the_preset_catalog);
     RUN_TEST(test_power_page_cutoff_needs_confirmation);

@@ -524,6 +524,8 @@ _info = {
     "can_available": _BOARD["board_rev"].startswith("2"),
     "board_rev": _BOARD["board_rev"],
     "mcu":       "ESP32-S3 N16R8",
+    "reset_reason": "watchdog",
+    "reset_unexpected": True,
     "date":      "Jun 23 2026",
     "drive":    "roboteq-pwm",
     "dome":     "roboclaw",

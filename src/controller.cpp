@@ -14,7 +14,17 @@
 #include "monitor_buf.h"
 #include "monitor_drain.h"
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 #include <new>
+#include "reset_reason.h"
+
+// reset_reason.h mirrors esp_reset_reason_t so it can be tested natively.
+static_assert(reset_reason::kPowerOn == ESP_RST_POWERON, "reset_reason.h out of step with ESP-IDF");
+static_assert(reset_reason::kSoftware == ESP_RST_SW, "reset_reason.h out of step with ESP-IDF");
+static_assert(reset_reason::kPanic == ESP_RST_PANIC, "reset_reason.h out of step with ESP-IDF");
+static_assert(reset_reason::kTaskWatchdog == ESP_RST_TASK_WDT, "reset_reason.h out of step with ESP-IDF");
+static_assert(reset_reason::kBrownout == ESP_RST_BROWNOUT, "reset_reason.h out of step with ESP-IDF");
+static_assert(reset_reason::kCpuLockup == ESP_RST_CPU_LOCKUP, "reset_reason.h out of step with ESP-IDF");
 
 // Hardware globals defined in src/globals.cpp.
 // ServoDispatch& avoids including ServoDispatchDirect.h here, which would
@@ -190,6 +200,9 @@ static void runHallSensorTest(const PinRoleType roles[kAssignablePinCount]) {
 #endif
 
 void AmidalaController::setup() {
+  fResetReason = (int)esp_reset_reason();
+  fConsole.print(F("Started after: "));
+  fConsole.println(reset_reason::name(fResetReason));
   fConsole.println(F("Loading config from EEPROM"));
   params.init();
 

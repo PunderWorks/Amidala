@@ -5,7 +5,7 @@ task" section before starting one. One task per PR. Tick the box and add the PR 
 that does the work. `(bench)` means the PR's bench-check list still needs real hardware.
 
 ## Phase 1: Safety hardening
-- [ ] P1.1 Loop watchdog and reset reason on Diagnostics
+- [x] P1.1 Loop watchdog and reset reason on Diagnostics (#303, bench)
 - [ ] P1.2 Motor controllers stop by themselves when Amidala goes quiet (Sabertooth timeout, PWM neutral timer, Roboteq/Roboclaw check)
 - [ ] P1.3 Drive modes (Gentle/Normal/Fast) with live acceleration ramps
 - [ ] P1.4 Refuse updates and restores while moving, and lock the motors during them

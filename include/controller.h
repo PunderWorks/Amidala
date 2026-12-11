@@ -310,6 +310,10 @@ public:
   // seconds (an image upload), so the node doesn't drop off the bus.
   void serviceCan() { pollCan(millis()); }
 #endif
+  // Why the board last started, as esp_reset_reason() gave it at boot
+  // (reset_reason.h names it).
+  int resetReason() const { return fResetReason; }
+
   // Why Amidala mustn't restart or take a firmware update now, or nullptr.
   // While it updates a board over CAN (and the minute after, while the
   // board can still roll back), the board needs Amidala on the bus.
@@ -718,6 +722,7 @@ private:
   friend class DriveController;
   friend class DomeController;
 
+  int fResetReason = 0;  // esp_reset_reason() at boot
   PPMDecoder fPPMDecoder;
   bool fMinimal = true;
   AltHold fAltHold;
