@@ -16,6 +16,7 @@
 .pin-state.high{color:#2a8a2a}
 .pin-state.low{color:var(--muted)}
 .ain-val{font:500 14px/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
+.ain-val.warn{color:#b7791f}
 .row-note{font-size:.65rem;color:var(--muted);margin-left:.35rem}
 #ts{text-align:center;padding:.6rem 0;color:var(--muted);font:500 10px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.1em;border-top:1px solid var(--border);margin-top:.5rem}
 </style>
@@ -57,6 +58,10 @@ function buildUI(cfg) {
   var html = '<div class="section-label">Device</div>';
   html += '<div class="row"><div class="row-label">Restart Droid</div>'
         + '<button class="be-action" onclick="_doRestart(this)">Restart</button></div>';
+  // Why the board last started. A watchdog, crash or brownout restart is
+  // shown in amber: the droid restarted on its own.
+  html += '<div class="row"><div class="row-label">Last Start</div>'
+        + '<div class="ain-val" id="reset-reason">&#8212;</div></div>';
 
   // /api/info's xbee_drive/xbee_dome report the Snips controllers instead
   // when they're the controller type: right drives, left turns the dome.
@@ -138,6 +143,12 @@ function refresh() {
       setConn('conn-bt', d.bt_connected);
       var dp = document.getElementById('dome-pos');
       if (dp) dp.textContent = d.dome_homed ? d.dome_degrees + '°' : 'Not homed';
+      var rr = document.getElementById('reset-reason');
+      if (rr && d.reset_reason) {
+        rr.textContent = d.reset_reason;
+        rr.classList.toggle('warn', !!d.reset_unexpected);
+        rr.title = d.reset_unexpected ? 'The droid restarted on its own' : '';
+      }
     })
     .catch(function(){});
 }

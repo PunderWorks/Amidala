@@ -43,7 +43,9 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              const char* serial2Role = nullptr,
                              bool debugMode = false,
                              bool powerSeen = false, bool powerStop = false,
-                             const char* powerAlertJson = nullptr) {
+                             const char* powerAlertJson = nullptr,
+                             const char* resetReason = nullptr,
+                             bool resetUnexpected = false) {
     String driveVal = drive ? (String("\"") + drive + "\"") : String("null");
     String domeVal  = dome  ? (String("\"") + dome  + "\"") : String("null");
     String serial1Val = serial1Role ? (String("\"") + serial1Role + "\"") : String("null");
@@ -85,7 +87,11 @@ inline String buildInfoJson(const char* drive, const char* dome,
     // the most serious alert (power_json.h's buildPowerAlertJson()) or null.
     json += "\"power_seen\":" + String(powerSeen ? "true" : "false") + ",";
     json += "\"powerstop\":" + String(powerStop ? "true" : "false") + ",";
-    json += "\"poweralert\":" + String(powerAlertJson ? powerAlertJson : "null");
+    json += "\"poweralert\":" + String(powerAlertJson ? powerAlertJson : "null") + ",";
+    // Why the board last started (reset_reason.h), and whether that was a
+    // hang, crash or power problem rather than a power-on or a restart.
+    json += "\"reset_reason\":\"" + String(resetReason ? resetReason : "unknown") + "\",";
+    json += "\"reset_unexpected\":" + String(resetUnexpected ? "true" : "false");
     json += "}";
     return json;
 }

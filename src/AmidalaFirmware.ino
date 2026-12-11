@@ -6,6 +6,7 @@
 #include "drive_config.h"
 #include "controller.h"
 #include "status_led.h"
+#include "loop_watchdog.h"
 #include <esp_ota_ops.h>
 #include <esp_heap_caps.h>
 
@@ -115,6 +116,11 @@ void setup() {
   EEPROM.begin(1024);
 
   SetupEvent::ready();
+
+  // From here on a hung loop() restarts the board (loop_watchdog.h). After
+  // SetupEvent::ready(), so config loading and the SD scan at boot don't
+  // count against it.
+  loop_watchdog::begin();
 }
 
 // Each pass is timed for GET /api/perf: a pass's length is how long a

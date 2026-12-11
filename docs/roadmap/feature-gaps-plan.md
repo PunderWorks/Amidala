@@ -56,32 +56,29 @@ These come from `AGENTS.md` and the global instructions. Agents and people both 
 alive, as long as the motor controller keeps obeying its last input (see P1.2). `grep esp_task_wdt`
 finds nothing.
 
-**How.**
-- Subscribe the Arduino loop task to the ESP-IDF task watchdog at the end of `setup()`
-  (`esp_task_wdt_add(nullptr)`), with panic on, so a timeout resets the chip. Use a 5 s timeout. Make
-  it a constant, not a setting.
-- Reset the watchdog once per `loop()`.
-- Find every long blocking path and feed the watchdog in it:
-  - Wi-Fi update upload (`handleUpdateUpload` in `src/wifi_ap.cpp`);
-  - SD sound scan (`rescanSounds`);
-  - CAN image upload (`serviceCan`);
-  - config.txt load;
-  - XBee AT sessions;
-  - BT pairing scan.
-
-  `loop_stats.h` already measures loop time; use its worst-case numbers to find others.
-- Record the reset reason (`esp_reset_reason()`) at boot. Show it on the Diagnostics page and in
-  `/api/status` as text ("watchdog", "brownout", "power on", "software", "panic"). Put the mapping from
-  `esp_reset_reason_t` values to text in a pure header and unit test it.
-- Boot already forces neutral outputs (`controller.cpp`, "Force neutral PWM signals as a safety
-  backup"). Confirm that runs before any controller input is read.
+**How (done in #303).**
+- `include/loop_watchdog.h`: `begin()` at the end of `setup()` reconfigures the core's task
+  watchdog to 8 s (longer than WebServer's 5 s wait for a stalled upload chunk) with panic on, and
+  calls `enableLoopWDT()`. The core then feeds it once per `loop()` pass.
+- `loop_watchdog::feed()` is called wherever one pass blocks for long:
+  - the Wi-Fi update and CAN image upload handlers, per chunk;
+  - the SD sound scan, per file;
+  - file downloads (power logs, debug logs, config.txt), which now go through `streamFileFed()`
+    in `src/wifi_ap.cpp` instead of `WebServer::streamFile()`.
+- Boot-time work (config load, the first sound scan) runs before `begin()`.
+- `include/reset_reason.h` names `esp_reset_reason()`'s codes and flags the unexpected ones.
+  `controller.cpp` static_asserts the codes against ESP-IDF. The reason is in `/api/info`
+  (`reset_reason`, `reset_unexpected`), on the console at boot, and in Diagnostics' "Last Start" row
+  (amber when unexpected).
 
 **Done when.**
-- Tests cover the reset-reason text.
-- Diagnostics shows the last reset reason.
-- **Bench check:** a deliberate `while(1)` behind a debug console command resets the board within
-  about 5 s, the motors stay stopped after boot, and Diagnostics says "watchdog". The debug command
-  must not exist in release builds; gate it behind the existing debug build flag.
+- Tests cover the reset-reason text (`test/test_reset_reason`, `test_web_pages`).
+- **Bench check:**
+  - a Wi-Fi firmware update, a multi-MB power log download over the AP, and a sound rescan don't
+    restart the board;
+  - Diagnostics says "restart" after a restart from the UI, and "power on" after a power cycle.
+  - A deliberate hang is left to the bench, with a temporary `while(1)` build; there's no hang
+    command in the firmware.
 
 ### P1.2 Motor controllers stop by themselves when Amidala goes quiet
 

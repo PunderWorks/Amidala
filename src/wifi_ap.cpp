@@ -23,6 +23,8 @@
 #include "SD.h"
 #include "debug_file_logger.h"
 #include "web_api.h"
+#include "reset_reason.h"
+#include "loop_watchdog.h"
 #include "controller.h"
 #include "power_api.h"
 #include "power_json.h"
@@ -820,7 +822,9 @@ static void handleApiInfo() {
                       false, 0,
 #endif
                       serial1Role, serial2Role, sCtrl->params.debugmode,
-                      powerSeen, sCtrl->isPowerStopActive(), powerAlert.c_str()));
+                      powerSeen, sCtrl->isPowerStopActive(), powerAlert.c_str(),
+                      reset_reason::name(sCtrl->resetReason()),
+                      reset_reason::unexpected(sCtrl->resetReason())));
 }
 
 static void handleApiConfigGet() {
@@ -1544,6 +1548,7 @@ static void handleApiNetworkImageUpload() {
     if (!sCtrl) return;
     CanUpdate &update = sCtrl->canUpdate();
     HTTPUpload& upload = sServer.upload();
+    loop_watchdog::feed();  // the whole upload is read inside one loop() pass
     if (upload.status == UPLOAD_FILE_START) {
         sCanImageGot = true;
         sCanImageRefusal = update.beginUpload();
@@ -1663,6 +1668,24 @@ static void handleApiPowerHistory() {
                  dps::buildHistoryJson(sCtrl->recorder(), (uint8_t)c, (uint32_t)range, millis()));
 }
 
+
+// WebServer::streamFile(), but feeding the loop watchdog (loop_watchdog.h)
+// as it goes: a power log can be megabytes, and a phone on the droid's
+// access point may take longer than the watchdog allows to read it, all
+// inside one loop() pass.
+static void streamFileFed(File &f, const char *contentType) {
+    static uint8_t buf[1460];  // one TCP segment; static to keep it off the loop stack
+    sServer.setContentLength(f.size());
+    sServer.send(200, contentType, "");
+    WiFiClient client = sServer.client();
+    while (f.available() && client.connected()) {
+        size_t n = f.read(buf, sizeof(buf));
+        if (n == 0) break;
+        loop_watchdog::feed();
+        if (client.write(buf, n) != n) break;
+    }
+}
+
 // GET /api/powerlog            -> the log's state and files
 // GET /api/powerlog?file=NAME  -> that file (CSV)
 static void handleApiPowerLogGet() {
@@ -1675,7 +1698,7 @@ static void handleApiPowerLogGet() {
         File f = SD.open(String(POWER_LOG_DIR "/") + file, "r");
         if (!f) { sServer.send(404, "text/plain", "not found"); return; }
         sServer.sendHeader("Content-Disposition", "attachment; filename=\"" + file + "\"");
-        sServer.streamFile(f, "text/csv");
+        streamFileFed(f, "text/csv");
         f.close();
         return;
     }
@@ -1837,7 +1860,7 @@ static void handleApiLogsGet() {
         }
         File f = SD.open(String(DEBUG_LOG_DIR) + "/" + reqFile, "r");
         if (!f) { sServer.send(404, "text/plain", "not found"); return; }
-        sServer.streamFile(f, "text/plain");
+        streamFileFed(f, "text/plain");
         f.close();
         return;
     }
@@ -1871,7 +1894,7 @@ static void handleApiLogsGet() {
 static void handleApiConfigFileGet() {
     File f = SD.open("/config.txt", "r");
     if (!f) { sServer.send(404, "text/plain", "config.txt not found"); return; }
-    sServer.streamFile(f, "text/plain");
+    streamFileFed(f, "text/plain");
     f.close();
 }
 
@@ -1978,6 +2001,9 @@ static bool sOtaBlocked = false;
 
 static void handleUpdateUpload() {
     HTTPUpload& upload = sServer.upload();
+    // The whole upload is read inside one loop() pass (handleClient()),
+    // refused or not.
+    loop_watchdog::feed();
     if (upload.status == UPLOAD_FILE_START) {
         sOtaBlocked = false;
         if (sCtrl) {
