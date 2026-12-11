@@ -13,6 +13,7 @@
 #include "web_api.h"
 #include <unity.h>
 #include <string.h>
+#include <string>
 
 void setUp(void)    {}
 void tearDown(void) {}
@@ -1305,6 +1306,40 @@ void test_home_shows_updated_banner() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "fetch('/api/whatsnew/seen', {method:'POST'})"));
 }
 
+// The hidden attribute only hides an element whose class doesn't set display:
+// .whats-new{display:flex} showed the home page's banner, empty, on every
+// load once the notes had been seen. common.css has the [hidden] rule; a page
+// that doesn't load it (the home page) needs its own.
+void test_every_page_keeps_hidden_elements_hidden() {
+    struct Page { const char *name; const char *html; };
+    const Page pages[] = {
+        {"HOME", WEB_PAGE_HOME}, {"GENERAL", WEB_PAGE_GENERAL},
+        {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
+        {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
+        {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DOME", WEB_PAGE_DOME},
+        {"DRIVE", WEB_PAGE_DRIVE},
+        {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
+        {"SERVOS", WEB_PAGE_SERVOS}, {"PINS", WEB_PAGE_PINS},
+        {"SERIAL_PORTS", WEB_PAGE_SERIAL_PORTS}, {"CONTROLLERS", WEB_PAGE_CONTROLLERS},
+        {"DROID_CONTROL", WEB_PAGE_DROID_CONTROL}, {"SAFETY", WEB_PAGE_SAFETY},
+        {"POWER", WEB_PAGE_POWER}, {"NETWORK", WEB_PAGE_NETWORK},
+        {"POWER_CIRCUIT", WEB_PAGE_POWER_CIRCUIT}, {"MONITOR", WEB_PAGE_MONITOR},
+        {"UPDATE", WEB_PAGE_UPDATE}, {"BACKUP", WEB_PAGE_BACKUP},
+        {"COMING_SOON", WEB_PAGE_COMING_SOON}, {"DIAGNOSTICS", WEB_PAGE_DIAGNOSTICS},
+        {"DEBUGGING", WEB_PAGE_DEBUGGING},
+    };
+    for (const Page &pg : pages) {
+        if (!contains(pg.html, " hidden") && !contains(pg.html, ".hidden =")) continue;
+        const char *rule = strstr(pg.html, "[hidden]");
+        TEST_ASSERT_NOT_NULL_MESSAGE(rule, pg.name);
+        const char *end = strchr(rule, '}');
+        TEST_ASSERT_NOT_NULL_MESSAGE(end, pg.name);
+        std::string body(rule, end);
+        TEST_ASSERT_TRUE_MESSAGE(body.find("none") != std::string::npos &&
+                                 body.find("!important") != std::string::npos, pg.name);
+    }
+}
+
 void test_update_page_shows_release_notes() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"notes-box\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"new-notes\""));
@@ -1910,6 +1945,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_page_header_wraps_on_a_phone_so_estop_stays_on_screen);
     RUN_TEST(test_home_puts_droid_control_first_on_phones);
     RUN_TEST(test_home_shows_updated_banner);
+    RUN_TEST(test_every_page_keeps_hidden_elements_hidden);
     RUN_TEST(test_update_page_shows_release_notes);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
