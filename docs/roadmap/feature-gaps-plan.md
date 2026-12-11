@@ -83,29 +83,37 @@ finds nothing.
 ### P1.2 Motor controllers stop by themselves when Amidala goes quiet
 
 **Why.** If Amidala freezes, crashes or loses its serial link, the motor controller should stop on its
-own. RC sets a 1 s serial timeout on Sabertooth/SyRen and adds a hardware timer that sets PWM outputs
-to neutral.
+own.
 
-**How.**
-- **Sabertooth/SyRen (drive and dome).** Reeltwo's `SabertoothDriver::setTimeout(ms)` exists
-  (`.pio/libdeps/*/Reeltwo/src/motor/SabertoothDriver.h:257`) and Amidala never calls it. Call it after
-  the controller is set up, with 1000 ms. It has to be resent if the controller power-cycles; check
-  whether Reeltwo resends it. If it doesn't, resend every few seconds from `animate()`.
-- **Roboteq serial.** Roboteq has a serial watchdog (`^RWD`). Check whether `TankDriveRoboteq` sets
-  it. If it doesn't, document the Roboteq setting in the wiki and README rather than writing to the
-  controller's EEPROM.
-- **Roboclaw dome.** Roboclaw has a packet serial timeout setting. Check what
-  `src/dome_drive_roboclaw.cpp` does.
-- **PWM drive and dome.** A hung loop leaves the last pulse width on the LEDC/RMT output forever. Add
-  a hardware timer (`esp_timer`, or a FreeRTOS timer on the other core) that sets the drive and dome
-  PWM channels to neutral if `loop()` hasn't refreshed a "drive alive" timestamp for 1 s. Keep the
-  timer callback trivial: no logging and no Reeltwo calls, just the low-level duty write. Put the
-  "is it stale?" decision in a testable helper.
+**What was there.**
+- Reeltwo's Sabertooth `setup()` sends a 950 ms serial timeout once, but Sabertooth forgets it when its
+  power goes off. A controller that powers up after Amidala, or comes back after a power stop, ran
+  without it.
+- Roboteq serial gets `^RWD 100` in Reeltwo's `setup()`. Roboteq's own default watchdog (1 s) covers
+  a power cycle.
+- RoboClaw never got a serial timeout.
+- PWM outputs keep sending the last pulse while the chip runs.
 
-**Done when.**
-- Tests cover the staleness helper.
-- **Bench check:** for each controller type, with the wheels off the ground, halting `loop()` (the
-  P1.1 debug command, with the watchdog disabled for the test) stops the motor within about 1 s.
+**How (done in #304).**
+- `include/motor_guard.h` (pure, tested):
+  - `TimeoutRefresh` resends the timeout every 2 s, and gives up on a controller that refused the
+    first request (old RoboClaw firmware);
+  - `FreezeGuard` trips once per loop stall longer than 1 s;
+  - pulse/duty maths.
+- `src/motor_guard.cpp`:
+  - Sabertooth drive and dome, and RoboClaw (`DomeDriveRoboClaw::sendSerialTimeout`), get their
+    timeout resent from `animate()`. The RoboClaw sends a speed every 25 ms in every active state,
+    so 0.9 s never stops a steady turn.
+  - A 100 ms `esp_timer` writes each PWM motor channel's stop pulse (the midpoint of its range,
+    where `emergencyStop()`'s `moveTo(0.5)` puts it) straight to LEDC when `loop()` has stalled for
+    more than 1 s. Channels: drive 1/0, and dome 3 on PWM dome. The Roboteq throttle channel is left
+    alone. The loop logs the stall when it comes back.
+
+**Bench check:**
+- wheels up: a temporary `while(1)` build stops PWM motors within about 1 s, and Sabertooth/RoboClaw
+  within about 1 s;
+- power-cycle a Sabertooth while Amidala runs, then repeat the hang: it still stops;
+- normal driving and dome turning are unchanged.
 
 ### P1.3 Drive modes with acceleration
 

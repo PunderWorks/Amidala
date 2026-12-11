@@ -278,7 +278,7 @@ void AmidalaController::setup() {
 
 #if DOME_DRIVE == DOME_DRIVE_SABER
   beginSerialPort(params.domeSerialPort, DRIVE_BAUD_RATE);
-  fDomeDrive = new DomeDriveSabertooth(129, resolveSerialPort(params.domeSerialPort), fDomeStick);
+  fDomeDrive = new AmidalaDomeSabertooth(129, resolveSerialPort(params.domeSerialPort), fDomeStick);
 #elif DOME_DRIVE == DOME_DRIVE_PWM
   fDomeDrive = new DomeDrivePWM(servoDispatch, 3, fDomeStick);
 #elif DOME_DRIVE == DOME_DRIVE_ROBOCLAW
@@ -842,6 +842,7 @@ void AmidalaController::pollCan(uint32_t nowMs) {
 #endif
 
 void AmidalaController::animate() {
+  refreshMotorTimeouts(millis());
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   // A BT trigger sending percent commands doesn't boost dome speed too.
   fDomeDrive->setAltTriggerBoost(params.btpct[0][0] == '\0', params.btpct[1][0] == '\0');

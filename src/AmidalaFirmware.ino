@@ -121,6 +121,8 @@ void setup() {
   // SetupEvent::ready(), so config loading and the SD scan at boot don't
   // count against it.
   loop_watchdog::begin();
+  // And within a second, a stalled loop sets the PWM motor outputs to stop.
+  amidala.startMotorFreezeGuard();
 }
 
 // Each pass is timed for GET /api/perf: a pass's length is how long a
@@ -136,5 +138,6 @@ void loop() {
     ledLit = lit;
   }
 #endif
+  amidala.loopAlive(millis());
   amidala.fLoopStats.endPass(startUs, micros(), millis());
 }

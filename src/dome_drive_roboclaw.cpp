@@ -197,6 +197,15 @@ void DomeDriveRoboClaw::animate() {
 // stop()
 // ---------------------------------------------------------------------------
 
+bool DomeDriveRoboClaw::sendSerialTimeout(float seconds) {
+#ifndef UNIT_TEST
+    return fRoboClaw.SetTimeout(fAddress, seconds);
+#else
+    (void)seconds;
+    return true;
+#endif
+}
+
 void DomeDriveRoboClaw::stop() {
     sendMotorCommand(0.0f);
     fMoving = false;
