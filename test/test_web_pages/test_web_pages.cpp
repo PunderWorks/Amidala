@@ -1135,6 +1135,14 @@ void test_network_page_reads_the_network_api_and_saves_can_settings() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "if (d.can_available) document.getElementById('net-card')"));
 }
 
+void test_update_page_offers_install_anyway_and_shows_the_board() {
+    // The board check (ota_guard.h) refuses an image with no descriptor
+    // unless the upload asks with ?force=1.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"fw-force\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "'?force=1'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"cur-board\""));
+}
+
 void test_info_json_contains_board_rev_and_mcu() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board_rev\":\"1.2\""));
@@ -1710,6 +1718,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_info_json_contains_version_key);
     RUN_TEST(test_info_json_contains_board_rev_and_mcu);
     RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
+    RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);
     RUN_TEST(test_info_json_drive_string_appears);
     RUN_TEST(test_info_json_null_drive_emits_null);
     RUN_TEST(test_info_json_ssid_appears);

@@ -21075,6 +21075,7 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
 .success-box{border:1px solid #2d7a2d;background:#f0fdf4;color:#2d7a2d;padding:1.6rem;text-align:center;line-height:2.2;margin-top:1rem;border-radius:6px}
 .success-box .icon{font-size:2rem;display:block}
 .success-box .ver{font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.1em;display:block;opacity:.8}
+.force-row{display:flex;gap:.5rem;align-items:flex-start;font-size:.72rem;color:var(--muted);margin:.2rem 0 .7rem;line-height:1.4}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -21087,6 +21088,7 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
   <div id="form-area">
     <div class="section-label">Current Firmware</div>
     <div class="row"><div class="row-label">Version</div><div class="rv" id="cur-ver">&#8212;</div></div>
+    <div class="row"><div class="row-label">Board</div><div class="rv" id="cur-board">&#8212;</div></div>
     <div class="row"><div class="row-label">MCU</div><div class="rv" id="cur-mcu">&#8212;</div></div>
     <div class="row"><div class="row-label">Build Date</div><div class="rv" id="cur-date">&#8212;</div></div>
 
@@ -21095,11 +21097,13 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
       <strong>&#9888; WARNING</strong>
       This will overwrite the firmware currently running on your droid.
       Do not power off the droid while the update is in progress — this can permanently brick the board.
-      Ensure you are uploading the correct <code>.bin</code> file for this hardware revision.
+      Amidala checks that the image is for this board before installing it.
     </div>
     <div class="file-row">
       <input type="file" id="fw-file" accept=".bin">
     </div>
+    <label class="force-row"><input type="checkbox" id="fw-force">
+      Install anyway if the image doesn’t say which board it’s for (an older Amidala release)</label>
     <button id="flash-btn" disabled>Flash Firmware</button>
   </div>
 
@@ -21585,6 +21589,7 @@ function _refreshDynamicOptions() {
 fetch('/api/info').then(function(r){return r.json();}).then(function(d){
   document.getElementById('cur-ver').textContent  = 'v' + d.version;
   document.getElementById('cur-mcu').textContent  = d.mcu;
+  document.getElementById('cur-board').textContent = 'Amidala ' + (d.board || '') + ' (r' + d.board_rev + ')';
   document.getElementById('cur-date').textContent = d.date;
 });
 
@@ -21640,7 +21645,7 @@ function startUpload() {
 
   var fd = new FormData();
   fd.append('firmware', fileInput.files[0]);
-  xhr.open('POST', '/update');
+  xhr.open('POST', '/update' + (document.getElementById('fw-force').checked ? '?force=1' : ''));
   xhr.send(fd);
 }
 

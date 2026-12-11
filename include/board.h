@@ -85,3 +85,32 @@ static constexpr int kSdInitAttempts = 5;
 inline unsigned sdClockForAttempt(int attempt) {
   return attempt <= kSdInitAttempts - 2 ? SD_SPI_HZ : SD_SPI_SAFE_HZ;
 }
+
+// The hardware version in the app descriptor and DroneCAN's GetNodeInfo
+// (major.minor), and the range of minors this build's image runs on. Amidala's
+// own Wi-Fi update refuses an image whose range doesn't hold this board
+// (ota_guard.h). V2 Lite has its own minors, so a V2 image and a V2 Lite
+// image can't be swapped.
+//   V1:      1.2 (the V1.2 shield), runs on 1.0-1.99
+//   V2:      2.0, runs on 2.0-2.99
+//   V2 Lite: 2.100, runs on 2.100-2.199
+#if AMIDALA_BOARD == AMIDALA_BOARD_V1
+#define AMIDALA_HW_MAJOR 1
+#define AMIDALA_HW_MINOR 2
+#define AMIDALA_HW_MINOR_MIN 0
+#define AMIDALA_HW_MINOR_MAX 99
+#elif AMIDALA_V2_LITE
+#define AMIDALA_HW_MAJOR 2
+#define AMIDALA_HW_MINOR 100
+#define AMIDALA_HW_MINOR_MIN 100
+#define AMIDALA_HW_MINOR_MAX 199
+#else
+#define AMIDALA_HW_MAJOR 2
+#define AMIDALA_HW_MINOR 0
+#define AMIDALA_HW_MINOR_MIN 0
+#define AMIDALA_HW_MINOR_MAX 99
+#endif
+
+// The DroneCAN node name, and the board name in the app descriptor.
+#define AMIDALA_NODE_NAME "com.punderworks.amidala"
+

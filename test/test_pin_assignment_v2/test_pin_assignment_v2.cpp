@@ -31,6 +31,13 @@ void test_full_v2_has_native_audio() {
     TEST_ASSERT_EQUAL(1, AMIDALA_HAS_NATIVE_AUDIO);
 }
 
+void test_hardware_id_is_its_own_range() {
+    TEST_ASSERT_EQUAL(2, AMIDALA_HW_MAJOR);
+    TEST_ASSERT_EQUAL(0, AMIDALA_HW_MINOR);
+    TEST_ASSERT_EQUAL(0, AMIDALA_HW_MINOR_MIN);
+    TEST_ASSERT_EQUAL(99, AMIDALA_HW_MINOR_MAX);
+}
+
 void test_sd_runs_fast_with_a_safe_fallback() {
     // 20 MHz for streaming audio; the last two of five tries drop to 4 MHz.
     TEST_ASSERT_EQUAL(5, kSdInitAttempts);
@@ -101,6 +108,7 @@ int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_pool_is_the_v2_headers_in_silkscreen_order);
     RUN_TEST(test_full_v2_has_native_audio);
+    RUN_TEST(test_hardware_id_is_its_own_range);
     RUN_TEST(test_sd_runs_fast_with_a_safe_fallback);
     RUN_TEST(test_servo_headers_reject_analog_and_hall);
     RUN_TEST(test_gp_headers_take_any_role);
