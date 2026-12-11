@@ -13,10 +13,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 
 ## Phase 2: Backup, restore and updates
 - [x] P2.1 Config backup download and validated restore (split config parsing from applying first) (#317, bench)
-- [-] P2.2 Station mode (join home Wi-Fi): dropped, see the plan
-- [ ] D4 Decision (Jessica): P2.3 without station mode, as a best-effort browser check, a link only, or dropped
-- [ ] P2.3 Check for updates from GitHub Releases (on hold until D4)
-- [ ] P2.4 Show "updated to X.Y.Z" and release notes after an update
+- [ ] P2.2 Show "updated to X.Y.Z" and release notes after an update
 
 ## UI polish
 - [ ] U1 Droid Control first on the home page on phones
@@ -34,12 +31,9 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 
 ## Phase 4: Behaviour and control
 - [ ] P4.1 Routines (steps: command, sound, sequence, dome preset, wait, lights)
-- [ ] P4.2 Personality profiles (random behaviour; never drives; manual input overrides)
-- [ ] P4.3 Web Control page for phones (categories, favorites, e-stop, hold-to-turn dome)
-- [ ] P4.4 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work
-- [ ] P4.5 Named dome presets
+- [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
+- [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work
+- [ ] P4.4 Named dome presets
 
 ## Phase 5: Optional
 - [ ] P5.1 Hardware-free UI preview on the website
-- [ ] P5.2 Droid profiles on Snips (Snips repo)
-- [ ] P5.3 Touchscreen remote
