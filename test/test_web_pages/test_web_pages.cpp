@@ -1281,6 +1281,21 @@ void test_page_header_wraps_on_a_phone_so_estop_stays_on_screen() {
     }
 }
 
+// On a phone, Droid Control comes first: a wide card under the header,
+// shown only below 560px, replacing the one in Tools there.
+void test_home_puts_droid_control_first_on_phones() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "<a class=\"card quick\" href=\"/droid-control\">"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "<a class=\"card in-tools\" href=\"/droid-control\">"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, ".card.quick{display:none;}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "  .card.in-tools{display:none;}"));
+    // The quick card comes before the configuration cards.
+    const char *quick = strstr(WEB_PAGE_HOME, "card quick");
+    const char *config = strstr(WEB_PAGE_HOME, "href=\"/config/general\"");
+    TEST_ASSERT_NOT_NULL(quick);
+    TEST_ASSERT_NOT_NULL(config);
+    TEST_ASSERT_TRUE(quick < config);
+}
+
 void test_info_json_contains_board_rev_and_mcu() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board_rev\":\"1.2\""));
@@ -1871,6 +1886,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_backup_page_downloads_and_restores);
     RUN_TEST(test_restart_polling_is_shared);
     RUN_TEST(test_page_header_wraps_on_a_phone_so_estop_stays_on_screen);
+    RUN_TEST(test_home_puts_droid_control_first_on_phones);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
     // buildInfoJson

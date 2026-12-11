@@ -16,7 +16,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [ ] P2.2 Show "updated to X.Y.Z" and release notes after an update
 
 ## UI polish
-- [ ] U1 Droid Control first on the home page on phones
+- [x] U1 Droid Control first on the home page on phones (#322)
 - [ ] U2 Audit every page on desktop and phone, as it loads and while editing (screenshots with `scripts/ui_screenshot.mjs`); fix in grouped PRs
 
 ## Phase 3: Servos, lighting and accessories
