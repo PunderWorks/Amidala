@@ -1242,6 +1242,33 @@ void test_update_page_offers_install_anyway_and_shows_the_board() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"cur-board\""));
 }
 
+// Backup & Restore (config_restore.h): download, restore with the check's
+// problems shown and Restore Anyway, restore previous, and the shared
+// reconnect polling.
+void test_backup_page_downloads_and_restores() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/backup\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DEBUGGING, "href=\"/backup\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "href=\"/\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "fetch('/api/configfile'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "a.download = backupFileName();"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "xhr.open('POST', '/api/configfile' + (force ? '?force=1' : ''));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "xhr.setRequestHeader('Content-Type', 'text/plain');"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "if (rep.canForce)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/configfile/info"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "fetch('/api/configfile/previous', { method: 'POST' })"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "waitForRestart("));
+    // The problem text is from the file: escaped before it's shown.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "esc(p.text)"));
+}
+
+// One reconnect poll, in edit.js, for the restart banner, the update page
+// and the backup page.
+void test_restart_polling_is_shared() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "function waitForRestart(onBack, onTimeout)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "waitForRestart(function(d) {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "function _pollForRestart(btn, span) {\n  waitForRestart("));
+}
+
 void test_info_json_contains_board_rev_and_mcu() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board_rev\":\"1.2\""));
@@ -1829,6 +1856,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_drive_page_has_center_stick_setting);
     RUN_TEST(test_full_config_json_reports_drive_modes);
     RUN_TEST(test_drive_page_has_drive_modes);
+    RUN_TEST(test_backup_page_downloads_and_restores);
+    RUN_TEST(test_restart_polling_is_shared);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
     // buildInfoJson

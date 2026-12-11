@@ -162,26 +162,16 @@ function onFlashing() {
 }
 
 function pollForRestart() {
-  var attempts = 0;
-  var timer = setInterval(function() {
-    if (++attempts > 30) {
-      clearInterval(timer);
-      setPhase('Timed out — check the board manually.', 95, false);
-      return;
-    }
-    fetch('/api/info', { cache: 'no-store' })
-      .then(function(r) { return r.json(); })
-      .then(function(d) {
-        clearInterval(timer);
-        setPhase('Complete', 100, false);
-        setTimeout(function() {
-          progArea.hidden = true;
-          successArea.hidden = false;
-          document.getElementById('new-ver').textContent = 'Now running v' + d.version + ' · built ' + d.date;
-        }, 600);
-      })
-      .catch(function() { /* still restarting */ });
-  }, 2000);
+  waitForRestart(function(d) {
+    setPhase('Complete', 100, false);
+    setTimeout(function() {
+      progArea.hidden = true;
+      successArea.hidden = false;
+      document.getElementById('new-ver').textContent = 'Now running v' + d.version + ' · built ' + d.date;
+    }, 600);
+  }, function() {
+    setPhase('Timed out — check the board manually.', 95, false);
+  });
 }
 </script>
 </body>

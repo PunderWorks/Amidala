@@ -344,26 +344,41 @@ function _doRestart(btn) {
   setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
-function _pollForRestart(btn, span) {
-  var attempts = 0;
+// Polls /api/info every 2 s until Amidala answers again after a restart,
+// then calls onBack(info). Gives up after a minute and calls onTimeout().
+// Start it a few seconds after asking for the restart, so a reply from the
+// board before it goes down isn't taken for it coming back.
+function waitForRestart(onBack, onTimeout) {
+  var attempts = 0, done = false;
   var timer = setInterval(function() {
-    attempts++;
-    if (attempts > 30) {
+    if (done) return;
+    if (++attempts > 30) {
+      done = true;
       clearInterval(timer);
-      var msg = 'Still restarting — check the board, or reload manually.';
-      if (span) span.textContent = msg;
-      else if (btn) btn.textContent = 'Still restarting…';
+      if (onTimeout) onTimeout();
       return;
     }
     fetch('/api/info', { cache: 'no-store' })
       .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
-      .then(function() {
+      .then(function(d) {
+        if (done) return;
+        done = true;
         clearInterval(timer);
-        localStorage.removeItem('amidala-restart-required');
-        location.reload();
+        onBack(d);
       })
       .catch(function() { /* still restarting -- wait for the next tick */ });
   }, 2000);
+}
+
+function _pollForRestart(btn, span) {
+  waitForRestart(function() {
+    localStorage.removeItem('amidala-restart-required');
+    location.reload();
+  }, function() {
+    var msg = 'Still restarting — check the board, or reload manually.';
+    if (span) span.textContent = msg;
+    else if (btn) btn.textContent = 'Still restarting…';
+  });
 }
 
 (function() {

@@ -193,27 +193,49 @@ The Reeltwo PWM/Sabertooth dome wasn't affected.
 **Why.** `GET /api/configfile` (`src/wifi_ap.cpp:1870`) only shows config.txt in a viewer. Builders
 want to download a backup and restore one (after an SD card dies, or to clone a droid).
 
-**How.**
-- **Download.** Add a "Download backup" button with a filename that includes the droid name and date.
-  Use `Content-Disposition` on the existing GET, or `?download=1`.
-- **Restore.** `POST /api/configfile` with the file body (size limit about 64 KB):
-  1. Check `restartBlocked()` (P1.4).
-  2. Validate the text with the same parser config.txt loading uses (`config_file.h`/`config.cpp`),
-     run against a scratch copy, not the live `params`. Count unknown keys and bad values, and return
-     them.
-  3. If valid, write `/config.new`, rename the current file to `/config.bak`, rename `/config.new` to
-     `/config.txt`, then restart.
-  4. If invalid, return 400 with the problem list and touch nothing.
-- **"Restore previous".** Swaps `config.bak` back in.
-- Show restore progress: uploading, checking, restarting, reconnected. Reuse the reconnect polling the
-  update page already does.
-- Work out whether the parser can run against scratch state. It may write straight into the `params`
-  global, in which case a refactor is needed first (split parse from apply). That refactor is the
-  real work in this task. Keep it its own commit.
+**How (done in #317).**
+- **Parse/apply split** (its own commit). Every `cfg_*` handler in `src/config.cpp` writes through
+  `P()` and gates each side effect (drive/dome setters, servo pulses, DPS ports, debug logging,
+  printing) on `applying()`. `AmidalaConfig::checkConfigText()` points `P()` at a zeroed scratch
+  `AmidalaParameters` in PSRAM, silences output, sets the loading flag as boot does, and runs every
+  line through the real handlers.
+  - The list keys (`sstr`, `f`, `hidden`, `cat`, `estopstr`, `resumestr`) now return true when they
+    accept a line. The generic `POST /api/config` refuses them, since it rewrites one line.
+  - A `reboot` line fails the check: at boot it would restart the droid forever.
+- `include/config_restore.h` (pure, tested):
+  - `check()` skips blank and `#` lines and handles `\n`, `\r\n` and `\r` endings. A line longer
+    than the console buffer is a problem, since boot would cut it short.
+  - It reports the first 20 problems with line numbers, and counts the rest.
+  - `gadget=` lines (read by the web server, not the parser) count as accepted. The size limit is
+    64 KB.
+  - `install()` writes `/config.new`, renames `config.txt` to `config.bak`, then `config.new` to
+    `config.txt`, and rolls back on any failure.
+  - `restorePrevious()` swaps the two through `/config.swp`, so doing it again undoes it.
+- `include/config_restore_json.h` builds the report.
+- **Endpoints:**
+  - `POST /api/configfile` (raw text body): 409 while `restartBlocked()`; 400, 413 or 503 with the
+    report; 200 and restart once installed. `?force=1` ("Restore Anyway") installs a file with
+    problems as long as some lines were accepted, since boot skips lines it doesn't take (an older
+    backup can have keys this firmware dropped).
+  - `POST /api/configfile/previous` swaps the files back and restarts.
+  - `GET /api/configfile/info` says whether there's a `config.txt` and a backup.
+- **Backup & Restore page** (`/backup`; a home card and a link from Debugging):
+  - Download saves `<droid name>-config-<date>.txt`, named by the browser (the board has no clock).
+  - Restore shows progress: uploading, checking, restarting, reconnected. Problems are listed, and
+    Restore Anyway is offered when it applies.
+  - If the backup sets other Wi-Fi, the page says which network to join.
+- The reconnect polling is one `waitForRestart()` in `edit.js`, used by the restart banner, the update
+  page and this page.
+- `web_dev.py` mocks all of it in memory. It checks keys only, against the ones `config.cpp` handles.
 
-**Done when.**
-- Tests cover validation (good file, unknown keys, bad values, too big) and the backup rename order.
-- The download and restore round trip works in `web_dev.py`.
+**Found:** `domeseekmin=`/`domeseekmax=` in `example_config.txt` have no handler, so they do nothing
+(and fail a strict restore); `params.domeseekmin/max` can't be set at all.
+
+**Bench check:**
+- download a backup, restore it: the droid restarts with the same settings;
+- change a setting, restore the backup, then Restore Previous: the change comes back;
+- a file with a bad line is refused with its line number and nothing changes;
+- restoring while driving is refused with the reason.
 
 ### P2.2 Station mode (join home Wi-Fi)
 

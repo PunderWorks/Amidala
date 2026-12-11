@@ -12,7 +12,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [x] P1.5 Audit web motion controls (no hold-to-move controls today; found and fixed a stopped RoboClaw dome still moving on new requests, #308)
 
 ## Phase 2: Backup, restore and updates
-- [ ] P2.1 Config backup download and validated restore (split config parsing from applying first)
+- [x] P2.1 Config backup download and validated restore (split config parsing from applying first) (#317, bench)
 - [ ] P2.2 Station mode (join home Wi-Fi), with the WCB channel conflict check
 - [ ] P2.3 Check for and install updates from GitHub Releases (beta channel, optional automatic check)
 - [ ] P2.4 Show "updated to X.Y.Z" and release notes after an update
