@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <map>
+#include <vector>
 #include <string>
 
 // ---- Arduino integer types ----
@@ -396,6 +397,9 @@ struct MockSDClass {
 
   bool begin(int /*pin*/)                       { return beginResult; }
   bool begin(int /*pin*/, MockSPIClass& /*spi*/){ return beginResult; }
+  // Records the SPI clock of every try, for the SD clock fallback test.
+  std::vector<unsigned> beginHz;
+  bool begin(int /*pin*/, MockSPIClass& /*spi*/, unsigned hz) { beginHz.push_back(hz); return beginResult; }
 
   // 1-arg open: legacy read-only path (test_config_reader etc.)
   File open(const char* /*name*/) {
@@ -440,6 +444,6 @@ struct MockSDClass {
     return it != _fs.end() ? it->second : "";
   }
 
-  void reset() { _fs.clear(); fileContent = nullptr; beginResult = true; }
+  void reset() { _fs.clear(); fileContent = nullptr; beginResult = true; beginHz.clear(); }
 };
 static MockSDClass SD;

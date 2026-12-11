@@ -783,6 +783,23 @@ _CSP = ("default-src 'self'; "
         "connect-src 'self'")
 
 
+
+# GET/POST /api/sounds (sound_json.h): the full V2 has native audio and a
+# few sample sounds; V1 and V2 Lite report available:false.
+_MOCK_SOUNDS = [
+    ("", "ack", "wav", 35280), ("", "beep", "mp3", 8120),
+    ("happy", "chirp", "mp3", 12044), ("happy", "whistle", "wav", 88200),
+    ("sad", "moan", "mp3", 20480),
+]
+
+
+def _sounds_json():
+    if _BOARD["board"] != "V2":
+        return {"available": False, "root": "/sounds", "count": 0, "skipped": 0, "sounds": []}
+    return {"available": True, "root": "/sounds", "count": len(_MOCK_SOUNDS), "skipped": 0,
+            "sounds": [{"folder": f, "name": n, "format": fmt, "bytes": b}
+                       for f, n, fmt, b in _MOCK_SOUNDS]}
+
 class _Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=_WEB_DIR, **kwargs)
@@ -794,6 +811,10 @@ class _Handler(SimpleHTTPRequestHandler):
     # ------------------------------------------------------------------ GET --
     def do_GET(self):
         path = urlparse(self.path).path
+
+        if path == "/api/sounds":
+            self._json(_sounds_json())
+            return
 
         if path == "/api/config":
             self._json(_config_json())
@@ -984,6 +1005,9 @@ class _Handler(SimpleHTTPRequestHandler):
         key    = params.get("key", "")
         value  = params.get("value", "")
 
+        if path == "/api/sounds":   # rescan
+            self._json(_sounds_json())
+            return
         if path == "/update":
             print(f"  OTA    {length} bytes received — simulating flash")
             _info["version"] = "1.4"

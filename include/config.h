@@ -15,6 +15,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "board.h"
 #include "pin_assignment.h"
 #include "serial_assignment.h"
 
@@ -256,12 +257,13 @@ private:
 template <typename Console>
 bool readConfig(Console& console) {
     bool sdReady = false;
-    for (int attempt = 1; attempt <= 5 && !sdReady; attempt++) {
+    for (int attempt = 1; attempt <= kSdInitAttempts && !sdReady; attempt++) {
+        unsigned hz = sdClockForAttempt(attempt);
         if (attempt > 1) {
-            Serial.printf("[SD] init attempt %d...\n", attempt);
+            Serial.printf("[SD] init attempt %d at %u MHz...\n", attempt, hz / 1000000u);
             delay(500);
         }
-        sdReady = SD.begin(SD_CS_PIN, SPI);
+        sdReady = SD.begin(SD_CS_PIN, SPI, hz);
     }
     if (!sdReady) {
         Serial.println("initialization failed!");

@@ -23,6 +23,8 @@ void test_board_identity() {
 void test_lite_has_can_but_no_native_audio() {
     TEST_ASSERT_EQUAL(1, AMIDALA_HAS_CAN);
     TEST_ASSERT_EQUAL(0, AMIDALA_HAS_NATIVE_AUDIO);
+    // No streaming audio, so the SD card keeps the safe clock.
+    TEST_ASSERT_EQUAL_UINT32(SD_SPI_SAFE_HZ, sdClockForAttempt(1));
 }
 
 void test_pool_is_the_servo_and_hall_headers() {

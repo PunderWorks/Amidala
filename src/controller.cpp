@@ -1,4 +1,5 @@
 #include "controller.h"
+#include "sound_library_sd.h"
 #include "snips_drive.h"
 #include "debug.h"
 #include "dome_position_math.h"
@@ -81,6 +82,13 @@ static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
 }
 #endif
 
+#if AMIDALA_HAS_NATIVE_AUDIO
+static SoundLibrary& allocSoundsInPSRAM() {
+  void* mem = heap_caps_malloc(sizeof(SoundLibrary), MALLOC_CAP_SPIRAM);
+  return *new (mem) SoundLibrary();
+}
+#endif
+
 AmidalaController::AmidalaController()
     : fConsole(),
       fHCR(&SERIAL, HCR_BAUD_RATE),
@@ -95,6 +103,9 @@ AmidalaController::AmidalaController()
       fDpsSerial(allocDpsSerialInPSRAM(fPower)),
 #if AMIDALA_HAS_CAN
       fDpsCan(allocDpsCanInPSRAM(fPower)),
+#endif
+#if AMIDALA_HAS_NATIVE_AUDIO
+      fSounds(allocSoundsInPSRAM()),
 #endif
       fRecorder(allocRecorderInPSRAM(fPowerLogStore, fCommands, fMotion)) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
@@ -175,6 +186,9 @@ void AmidalaController::setup() {
   // invisible-to-the-user in-memory-only state.
   if (configLoaded)
     ensureConfigDefaults(params);
+#if AMIDALA_HAS_NATIVE_AUDIO
+  rescanSounds();
+#endif
   // Guarantee the 11 reassignable pins (issue #133) are mutually consistent
   // -- config.txt lines parse in file order, so a line's own conflict check
   // only sees whatever's been parsed so far -- before anything below reads
@@ -732,6 +746,20 @@ void AmidalaController::pollDpsSerial(uint32_t nowMs) {
   }
   fDpsSerial.tick(nowMs);
 }
+
+#if AMIDALA_HAS_NATIVE_AUDIO
+void AmidalaController::rescanSounds() {
+  scanSoundLibrary(fSounds);
+  fConsole.print(F("Sounds: "));
+  fConsole.print(fSounds.count());
+  if (fSounds.skipped()) {
+    fConsole.print(F(" ("));
+    fConsole.print(fSounds.skipped());
+    fConsole.print(F(" skipped)"));
+  }
+  fConsole.println();
+}
+#endif
 
 #if AMIDALA_HAS_CAN
 void AmidalaController::pollDpsCan(uint32_t nowMs) {
