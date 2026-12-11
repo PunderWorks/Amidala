@@ -196,6 +196,7 @@ struct Rig {
   uint32_t now = 1000;
   int handledRestarts = 0;
   uint32_t bootAtMs = 0;
+  bool updateeRuns = true;  // false: the board accepts but never reads
 
   Rig() {
     TEST_ASSERT_TRUE(update.attach(amidala));
@@ -222,7 +223,7 @@ struct Rig {
       amidala.tick(t);
       board.tick(t);
       deliver(t);
-      updatee.tick(t);
+      if (updateeRuns) updatee.tick(t);
       update.tick(t);
       // The board's restart: off the bus, then back with the new image.
       if (sink.restarts > handledRestarts) {
@@ -350,6 +351,28 @@ static void test_network_json_shows_progress_while_sending() {
   TEST_ASSERT_TRUE(has(json, "\"size\":30000"));
 }
 
+static void test_network_json_says_when_the_board_handed_off_to_its_bootloader() {
+  Rig r;
+  r.stageImage(imageWith(&kDpsNew, 3000));
+  NetworkInfo info;
+  info.enabled = true;
+  info.update = &r.update;
+  TEST_ASSERT_NOT_NULL(strstr(buildNetworkJson(r.amidala, info).c_str(), "\"handed_off\":false"));
+  // The board accepts, then restarts before its first read, as the STM32
+  // bridge's application does to hand over to its bootloader.
+  r.updateeRuns = false;
+  TEST_ASSERT_EQUAL(UResult::kNone, r.update.start(61, r.now));
+  r.run(r.now + 100);
+  TEST_ASSERT_EQUAL(UState::kTransferring, r.update.updater().state());
+  r.board.stop();
+  r.run(r.now + 200);
+  r.board.start(61, &r.pb, r.now);
+  r.run(r.now + 2000);
+  TEST_ASSERT_TRUE(r.update.updater().handedOff());
+  TEST_ASSERT_TRUE(r.update.busy());
+  TEST_ASSERT_NOT_NULL(strstr(buildNetworkJson(r.amidala, info).c_str(), "\"handed_off\":true"));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_an_image_with_one_descriptor_is_staged);
@@ -371,5 +394,6 @@ int main(int, char **) {
   RUN_TEST(test_network_json_shows_nothing_staged);
   RUN_TEST(test_network_json_shows_the_staged_image_and_the_boards_it_fits);
   RUN_TEST(test_network_json_shows_progress_while_sending);
+  RUN_TEST(test_network_json_says_when_the_board_handed_off_to_its_bootloader);
   return UNITY_END();
 }

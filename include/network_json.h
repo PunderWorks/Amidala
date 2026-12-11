@@ -10,7 +10,7 @@
 //              "health":"ok","mode":"operational","uptime_s":42,
 //              "info":"known","sw":"1.2","vcs":"1a2b3c4d","hw":"1.0","fits":true}],
 //    "update":{"busy":false,"state":"done","result":"updated","target":61,
-//              "sent":1048576,"size":1048576,"refusal":"",
+//              "sent":1048576,"size":1048576,"handed_off":false,"refusal":"",
 //              "image":{"board":"com.punderworks.droidpowersense","hw":"1.0-1.99",
 //                       "sw":"1.3.0","vcs":"1a2b3c4d","size":1048576}}}
 //
@@ -21,6 +21,8 @@
 //
 // `routes` are canroute1-canroute8 (can_routes.h), "" when unused.
 // `safety` is the motion permit Amidala broadcasts (can_safety.h).
+// `handed_off`: the board restarted into its bootloader before reading
+// (the STM32 bridge does), and the update carried on there.
 // `fits` (with an update object) is whether the staged image is for that
 // node; `image` is null when nothing is staged.
 //
@@ -122,10 +124,10 @@ inline void appendUpdate(String &json, const CanUpdate &u) {
   char buf[200];
   snprintf(buf, sizeof(buf),
            ",\"update\":{\"busy\":%s,\"state\":\"%s\",\"result\":\"%s\",\"target\":%u,\"sent\":%lu,\"size\":%lu,"
-           "\"refusal\":\"",
+           "\"handed_off\":%s,\"refusal\":\"",
            u.busy() ? "true" : "false", punder_can::Updater::stateName(up.state()),
            punder_can::Updater::resultName(up.result()), (unsigned)up.target(), (unsigned long)up.sent(),
-           (unsigned long)up.size());
+           (unsigned long)up.size(), up.handedOff() ? "true" : "false");
   json += buf;
   monJsonAppendEscaped(json, up.refusal());
   json += "\",\"image\":";

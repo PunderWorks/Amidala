@@ -18275,8 +18275,11 @@ function fwStateHtml(d) {
   var pct = u.size ? Math.min(100, Math.round(u.sent*100/u.size)) : 0;
   if (u.busy) {
     var what = u.state === 'sending' ? 'sending, '+pct+' %' : u.state;
+    if (u.handed_off && u.state === 'sending') what += ' · in its bootloader';
     h += '<div class="lg-row"><label>Node '+u.target+'</label><span>'+esc(what)+'</span></div>'
       + '<div class="fw-bar"><div style="width:'+pct+'%"></div></div>';
+    if (u.handed_off && u.state === 'sending' && !u.sent)
+      h += '<div class="react">The board restarted into its bootloader to take the update. That’s expected for the CAN-to-UART bridge; it reads the image from there.</div>';
     if (u.state === 'confirming')
       h += '<div class="react">The board runs its new firmware. It keeps it once it has run for a while; until then Amidala stays on the bus and won’t restart or update itself.</div>';
     else

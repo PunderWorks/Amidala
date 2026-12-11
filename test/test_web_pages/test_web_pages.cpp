@@ -593,6 +593,10 @@ void test_full_config_json_can_routes() {
     TEST_ASSERT_TRUE(contains(s.c_str(), "\"canroute8\":\"\""));
 }
 
+void test_network_page_explains_a_bootloader_handoff() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (u.handed_off && u.state === 'sending' && !u.sent)"));
+}
+
 void test_network_page_edits_can_routes() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "saveSetting('canroute'+row.dataset.i"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "id=\"cmd-sec\""));
@@ -1760,6 +1764,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_network_page_shows_the_motion_permit);
     RUN_TEST(test_full_config_json_can_routes);
     RUN_TEST(test_network_page_edits_can_routes);
+    RUN_TEST(test_network_page_explains_a_bootloader_handoff);
     RUN_TEST(test_info_json_drive_string_appears);
     RUN_TEST(test_info_json_null_drive_emits_null);
     RUN_TEST(test_info_json_ssid_appears);
