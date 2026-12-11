@@ -13,6 +13,7 @@
 
 #include <stdio.h>
 #include "config_restore.h"
+#include "json_text.h"
 
 namespace config_restore {
 
@@ -22,25 +23,6 @@ inline const char *whyName(Why w) {
     case Why::kTooLong: return "tooLong";
   }
   return "rejected";
-}
-
-// The line's text comes from the uploaded file, so quote it safely.
-inline void appendJsonText(String &json, const char *s) {
-  json += '"';
-  char buf[8];
-  for (const char *p = s; *p; p++) {
-    unsigned char ch = (unsigned char)*p;
-    if (ch == '"' || ch == '\\') {
-      json += '\\';
-      json += (char)ch;
-    } else if (ch < 0x20 || ch == 0x7f) {
-      snprintf(buf, sizeof(buf), "\\u%04x", ch);
-      json += buf;
-    } else {
-      json += (char)ch;
-    }
-  }
-  json += '"';
 }
 
 inline String buildReportJson(const Report &r) {
@@ -60,7 +42,7 @@ inline String buildReportJson(const Report &r) {
     snprintf(buf, sizeof(buf), "{\"line\":%lu,\"why\":\"%s\",\"text\":",
              (unsigned long)p.line, whyName(p.why));
     json += buf;
-    appendJsonText(json, p.text);
+    json_text::appendString(json, p.text);
     json += '}';
   }
   json += "]}";

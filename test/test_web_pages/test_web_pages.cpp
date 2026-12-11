@@ -1296,6 +1296,28 @@ void test_home_puts_droid_control_first_on_phones() {
     TEST_ASSERT_TRUE(quick < config);
 }
 
+// After an update (whats_new.h): the home page says so until it's seen or
+// dismissed, and the update page shows the release notes and marks them seen.
+void test_home_shows_updated_banner() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "id=\"whats-new\" hidden"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "fetch('/api/whatsnew'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/update#notes\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "fetch('/api/whatsnew/seen', {method:'POST'})"));
+}
+
+void test_update_page_shows_release_notes() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"notes-box\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"new-notes\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "fetch('/api/whatsnew', { cache: 'no-store' })"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "if (w.pending) fetch('/api/whatsnew/seen', { method: 'POST' })"));
+    // Notes are escaped before the few Markdown tags are added.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "return escHtml(t)"));
+    // A build without notes points at the release instead.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "This build has no release notes built in"));
+    // After a Wi-Fi update, the new version's notes show with the result.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "loadNotes(document.getElementById('new-notes'));"));
+}
+
 void test_info_json_contains_board_rev_and_mcu() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board_rev\":\"1.2\""));
@@ -1887,6 +1909,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_restart_polling_is_shared);
     RUN_TEST(test_page_header_wraps_on_a_phone_so_estop_stays_on_screen);
     RUN_TEST(test_home_puts_droid_control_first_on_phones);
+    RUN_TEST(test_home_shows_updated_banner);
+    RUN_TEST(test_update_page_shows_release_notes);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
     // buildInfoJson

@@ -13,7 +13,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 
 ## Phase 2: Backup, restore and updates
 - [x] P2.1 Config backup download and validated restore (split config parsing from applying first) (#317, bench)
-- [ ] P2.2 Show "updated to X.Y.Z" and release notes after an update
+- [x] P2.2 Show "updated to X.Y.Z" and release notes after an update (#324, bench)
 
 ## UI polish
 - [x] U1 Droid Control first on the home page on phones (#322)

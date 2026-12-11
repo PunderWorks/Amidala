@@ -150,6 +150,12 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .card .sub{margin-top:6px;font:500 10.5px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
 /* Droid Control first on phones: there you're usually beside the droid wanting to drive it or
    trigger something, not configure it. A wide card under the header replaces the one in Tools. */
+/* "Updated to X" after an update, until the release notes are seen (whats_new.h). */
+.whats-new{display:flex;align-items:center;gap:12px;margin:22px 0 0;padding:12px 16px;border:1px solid var(--accent);border-radius:8px;background:var(--glow);font-size:14px;color:var(--text);}
+.whats-new a{flex:1;color:inherit;text-decoration:none;}
+.whats-new a strong{color:var(--accent);}
+.whats-new .more{white-space:nowrap;}
+.whats-new button{background:none;border:none;color:var(--muted);font-size:18px;line-height:1;padding:2px 4px;}
 .card.quick{display:none;}
 @media (max-width:560px){
   .card.quick{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;min-height:0;margin-top:26px;border-color:var(--accent);}
@@ -202,6 +208,11 @@ footer a:hover{opacity:1;}
     <h1>AMIDALA</h1>
     <p class="build-meta" id="build-meta">&#8212;</p>
   </header>
+
+  <div class="whats-new" id="whats-new" hidden>
+    <a href="/update#notes" id="whats-new-text"></a>
+    <button onclick="dismissWhatsNew()" title="Dismiss" aria-label="Dismiss">&times;</button>
+  </div>
 
   <a class="card quick" href="/droid-control">
     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><circle cx="12" cy="12" r="1.6" fill="var(--accent)" stroke="none"/></svg>
@@ -376,6 +387,24 @@ Promise.all([
 }).catch(function(){
   document.getElementById('build-meta').textContent = 'connection error';
 });
+
+// After an update: "Updated to vX", linking to the notes on the update page
+// (which marks them seen), until seen or dismissed.
+fetch('/api/whatsnew', {cache:'no-store'}).then(function(r){return r.json();}).then(function(w) {
+  if (!w.pending) return;
+  var t = document.getElementById('whats-new-text'), b = document.createElement('strong');
+  b.textContent = 'v' + w.version;
+  var more = document.createElement('span');
+  more.className = 'more';
+  more.textContent = 'See what’s new →';
+  t.append('Updated to ', b, (w.from ? ' from v' + w.from : '') + '. ', more);
+  document.getElementById('whats-new').hidden = false;
+}).catch(function(){});
+
+function dismissWhatsNew() {
+  document.getElementById('whats-new').hidden = true;
+  fetch('/api/whatsnew/seen', {method:'POST'}).catch(function(){});
+}
 </script>
 </body>
 </html>
@@ -22945,6 +22974,23 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
 .success-box{border:1px solid #2d7a2d;background:#f0fdf4;color:#2d7a2d;padding:1.6rem;text-align:center;line-height:2.2;margin-top:1rem;border-radius:6px}
 .success-box .icon{font-size:2rem;display:block}
 .success-box .ver{font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.1em;display:block;opacity:.8}
+.notes{margin:.4rem 0 .2rem;padding:.9rem 1.1rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:.8rem;line-height:1.6;color:var(--text);text-align:left}
+.notes.fresh{border-color:var(--accent);background:var(--glow)}
+.notes .updated{font-weight:600;margin-bottom:.4rem}
+.notes h3,.notes h4{margin:.8rem 0 .3rem;font:600 .72rem/1.3 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.notes ul{margin:.2rem 0 .5rem;padding-left:1.2rem}
+.notes li{margin:.25rem 0}
+.notes p{margin:.4rem 0}
+.notes code{font:.74rem ui-monospace,'SF Mono',Menlo,monospace}
+.notes a{color:var(--accent)}
+.notes .empty{color:var(--muted)}
+.notes>:first-child{margin-top:0}
+/* Once seen, long notes scroll in their box rather than pushing the flash controls down. */
+.notes:not(.fresh){max-height:280px;overflow:auto}
+.success-box .notes{max-height:none;background:#fff;color:#1f2a1f;border-color:#b9dcb9}
+.success-box .notes h3,.success-box .notes h4{color:#4f6a4f}
+.success-box .notes a{color:#2d7a2d}
+.success-box .notes{margin-top:1rem;line-height:1.6}
 .force-row{display:flex;gap:.5rem;align-items:flex-start;font-size:.72rem;color:var(--muted);margin:.2rem 0 .7rem;line-height:1.4}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -22962,7 +23008,10 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
     <div class="row"><div class="row-label">MCU</div><div class="rv" id="cur-mcu">&#8212;</div></div>
     <div class="row"><div class="row-label">Build Date</div><div class="rv" id="cur-date">&#8212;</div></div>
 
-    <div class="section-label" style="margin-top:.8rem">Flash New Firmware</div>
+    <div class="section-label" style="margin-top:.8rem" id="notes">Release Notes</div>
+    <div class="notes" id="notes-box"><span class="empty">Loading&hellip;</span></div>
+
+    <div class="section-label" style="margin-top:1.6rem">Flash New Firmware</div>
     <div class="warn-box">
       <strong>&#9888; WARNING</strong>
       This will overwrite the firmware currently running on your droid.
@@ -22990,6 +23039,7 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
       <span class="icon">&#10003;</span>
       Firmware update complete.
       <span class="ver" id="new-ver"></span>
+      <div class="notes" id="new-notes" hidden></div>
     </div>
   </div>
 </main>
@@ -23490,6 +23540,80 @@ fetch('/api/info').then(function(r){return r.json();}).then(function(d){
   document.getElementById('cur-date').textContent = d.date;
 });
 
+// ---- release notes (whats_new.h) ----
+
+var RELEASES = 'https://github.com/PunderWorks/Amidala/releases';
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"]/g, function(c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+  });
+}
+
+// Just enough Markdown for release notes: headings, bullets, paragraphs,
+// **bold**, `code` and (#123) PR links. Escaped first, so only these tags
+// can come out.
+function notesHtml(md) {
+  var out = [], inList = false, para = [];
+  function inline(t) {
+    return escHtml(t)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/#(\d+)/g, '<a href="https://github.com/PunderWorks/Amidala/pull/$1" target="_blank" rel="noopener">#$1</a>');
+  }
+  function flushPara() { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } }
+  function closeList() { if (inList) { out.push('</ul>'); inList = false; } }
+  md.split('\n').forEach(function(line) {
+    var m;
+    if ((m = /^\s*#{1,2}\s+(.*)/.exec(line)) && !/^\s*###/.test(line)) {
+      flushPara(); closeList(); out.push('<h3>' + inline(m[1]) + '</h3>');
+    } else if ((m = /^\s*#{3,6}\s+(.*)/.exec(line))) {
+      flushPara(); closeList(); out.push('<h4>' + inline(m[1]) + '</h4>');
+    } else if ((m = /^\s*[-*]\s+(.*)/.exec(line))) {
+      flushPara();
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push('<li>' + inline(m[1]) + '</li>');
+    } else if (/^\s*$/.test(line)) {
+      flushPara(); closeList();
+    } else if (inList) {
+      // A wrapped bullet: join it to the last item.
+      out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, ' ' + inline(line.trim()) + '</li>');
+    } else {
+      para.push(line.trim());
+    }
+  });
+  flushPara(); closeList();
+  return out.join('');
+}
+
+// Fills `box` with the running version's notes. After an update (`pending`)
+// it says so, and tells the board the notice has been seen.
+function showNotes(box, w) {
+  var html = '';
+  if (w.pending) {
+    html += '<div class="updated">Updated to v' + escHtml(w.version) +
+            (w.from ? ' from v' + escHtml(w.from) : '') + '</div>';
+    box.classList.add('fresh');
+  }
+  html += w.notes
+    ? notesHtml(w.notes)
+    : '<span class="empty">This build has no release notes built in; release builds do. See ' +
+      '<a href="' + RELEASES + '/tag/v' + escHtml(w.version) + '" target="_blank" rel="noopener">v' +
+      escHtml(w.version) + ' on GitHub</a> when you’re online.</span>';
+  box.innerHTML = html;
+  box.hidden = false;
+  if (w.pending) fetch('/api/whatsnew/seen', { method: 'POST' }).catch(function() {});
+}
+
+function loadNotes(box) {
+  return fetch('/api/whatsnew', { cache: 'no-store' })
+    .then(function(r) { return r.json(); })
+    .then(function(w) { showNotes(box, w); })
+    .catch(function() { box.innerHTML = '<span class="empty">Couldn’t load the release notes.</span>'; });
+}
+
+loadNotes(document.getElementById('notes-box'));
+
 var fileInput   = document.getElementById('fw-file');
 var flashBtn    = document.getElementById('flash-btn');
 var formArea    = document.getElementById('form-area');
@@ -23570,6 +23694,7 @@ function pollForRestart() {
       progArea.hidden = true;
       successArea.hidden = false;
       document.getElementById('new-ver').textContent = 'Now running v' + d.version + ' · built ' + d.date;
+      loadNotes(document.getElementById('new-notes'));
     }, 600);
   }, function() {
     setPhase('Timed out — check the board manually.', 95, false);
