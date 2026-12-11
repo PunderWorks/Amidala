@@ -56,6 +56,27 @@ The correct workflow for any UI change:
 
 `web_dev.py` serves `web/` directly and mocks the firmware REST API, so no hardware is needed to iterate on the UI.
 
+### Screenshots in UI PRs
+
+Any PR that changes what a page looks like, or adds a page, shows it in its description, so it can be reviewed without checking out the branch.
+
+1. Start the dev server (`python3 scripts/web_dev.py`), then take each shot with `scripts/ui_screenshot.mjs`. It drives headless Chrome over the DevTools protocol with Node's built-in WebSocket (Node 22+, no npm packages; set `CHROME=` if Chrome isn't at the usual path):
+   ```
+   node scripts/ui_screenshot.mjs /backup shots/backup.png
+   node scripts/ui_screenshot.mjs /backup shots/backup-phone.png --width 390 --theme light
+   node scripts/ui_screenshot.mjs /backup shots/problems.png --eval "showProblems({...})"
+   ```
+   `--eval` runs JavaScript after the page loads, to show a state you'd otherwise reach by clicking or uploading (an error list, a dialog, progress). The shot is the full page.
+2. Show what changed: each new or changed page, and each new state (errors, empty lists, progress). Include at least one phone-width (`--width 390`) shot, and a light-theme one when colours changed. For a change to an existing page, a before/after pair from `main` and the branch helps.
+3. Look at every shot before posting it. They catch layout bugs the tests can't.
+4. Publish them on the `pr-screenshots` branch (an orphan branch that is never merged, so images stay out of `main`'s history), one folder per PR:
+   ```
+   git worktree add /tmp/pr-shots pr-screenshots      # once; then git -C /tmp/pr-shots pull
+   mkdir -p /tmp/pr-shots/pr-<N> && cp shots/*.png /tmp/pr-shots/pr-<N>/
+   git -C /tmp/pr-shots add pr-<N> && git -C /tmp/pr-shots commit -m "Screenshots for #<N>" && git -C /tmp/pr-shots push
+   ```
+5. Add a **Screenshots** section to the PR description linking `https://raw.githubusercontent.com/PunderWorks/Amidala/pr-screenshots/pr-<N>/<file>.png`. A table of `<img src="..." width="420">` cells keeps it compact. Open the PR first if you need its number, then edit the description with `gh pr edit <N> --body-file`.
+
 ## Hardware design (Stackup)
 
 Hardware lives in versioned folders: `PCB/v1.x/` is the current DevKit-based shield, and `PCB/v2.x/` is the integrated V2 board in progress. Each version's electrical design is Stackup KDL — `PCB/<version>/stackup/board.kdl` and `parts.kdl` beside it — not KiCad schematics (there are none). Hardware work follows the `pcb-design` skill.
