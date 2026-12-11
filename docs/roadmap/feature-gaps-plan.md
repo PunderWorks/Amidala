@@ -174,7 +174,7 @@ started while the droid moved cut the motor commands mid-move.
   (`/api/dome`: face front, an angle, ±45°/±90°, home), STOP, and toggles (random, abs-stick).
 - The servo and gadget pages send serial strings. External boards hear e-stop through WCB and the
   CAN motion permit.
-- So no dead-man timeout is needed today. P4.3's hold-to-turn dome must add one (a keepalive every
+- So no dead-man timeout is needed today. Any future hold-to-move control must add one (a keepalive every
   100-200 ms; stop after 300 ms without one).
 
 **Found and fixed: #308.** The RoboClaw dome checked its enable flag only on the joystick path. A
@@ -237,61 +237,12 @@ want to download a backup and restore one (after an SD card dies, or to clone a 
 - a file with a bad line is refused with its line number and nothing changes;
 - restoring while driving is refused with the reason.
 
-### P2.2 Station mode (join home Wi-Fi): dropped (2026-12-11)
-
-**Was.** Let the board join the builder's home network as well as running its own, so the UI opens on
-their LAN and P2.3 can reach the internet.
-
-**Why it's dropped.**
-- **Where droids are used.** At events and conventions there's no home Wi-Fi, and venue Wi-Fi is
-  crowded or behind a sign-in page. At home, joining the droid's own network takes seconds.
-- **It breaks the WCB mesh.** Joining a router forces the radio, and so the AP and ESP-NOW, onto the
-  router's channel. The WCB Client mesh needs every node on one fixed channel.
-- **Safety.** The web UI has no login and can move the droid. On a shared network, anyone on it could
-  drive it. Station mode would need authentication first.
-- **Memory and support.** Wi-Fi has exhausted internal DRAM before, and "I can't find my droid's
-  address" would become a common support question.
-
-Revisit only if those change, for example if the UI gets a login and WCB can follow a channel.
-
-### D4 Decision (Jessica): update checks without station mode
-
-P2.3 assumed the board would reach GitHub through P2.2. Without it, neither the board nor, reliably,
-the browser has the internet. A laptop on the droid's network has none. A phone often keeps mobile
-data for other sites when the Wi-Fi has no internet, but not always.
-
-Options:
-- **(a) Best-effort browser check.** The update page asks GitHub's releases API from the browser and
-  says when a newer release exists, with a link. If GitHub can't be reached, it says nothing (or
-  "couldn't check"). Installing stays a manual download and upload.
-- **(b) A link only.** The update page shows the version and a "See releases" link to GitHub.
-- **(c) Drop P2.3.**
-
-### P2.3 Check for updates from GitHub Releases (on hold until D4)
-
-**Why.** Builders don't know when a new Amidala release exists. Releases are public, so no account is
-needed.
-
-**How (if D4 picks (a)).**
-- The update page fetches `https://api.github.com/repos/PunderWorks/Amidala/releases?per_page=10`
-  from the browser, with a short timeout, and never blocks the page on it.
-- Pick the newest release, skipping pre-releases unless "show betas" is ticked (kept in the
-  browser's localStorage). Compare with the running version from `/api/info`. Show the release name,
-  date and notes (as text, never HTML), and link to the asset for this board (asset names follow the
-  release workflow's env names).
-- Version compare, pre-release filtering and asset pick in a small JS module with tests, or mirrored
-  in `web_dev.py`.
-
-**Done when.**
-- The page works and says nothing misleading with no internet.
-- `web_dev.py` can mock "newer release", "up to date" and "offline".
-
-### P2.4 Release notes on the update page after restart
+### P2.2 Release notes on the update page after restart
 
 The update page shows "Updated to X.Y.Z" and that release's notes once after an update. Store a
 "just updated from" marker in NVS, and show and clear it on the next page load.
 
-The droid's network has no internet (see P2.2), so the notes can't come from GitHub. Build them into
+The droid's network has no internet, so the notes can't come from GitHub. Build them into
 the firmware instead, from the release notes or a `CHANGELOG.md` section for the version, and keep
 them short.
 
@@ -395,28 +346,22 @@ Routines run without blocking `loop()`, can be stopped, and are triggered from b
 serial. Use `ServoSequencer`-style timing. The step runner goes in a pure header with tests. Storage
 in config.txt or `/routines/*.txt`.
 
-### P4.2 Personality (random behaviour)
+**Discuss before starting.** Amidala already does some of this, so this may be a rethink of what
+exists rather than a new feature. Start by writing up what's there today.
 
-Profiles of random actions on independent timers: dome look-arounds (the existing random dome),
-random sounds, random routines, holo twitch. Rules:
-- never drives the droid;
-- manual dome input overrides it immediately;
-- pauses while motors are locked.
+### P4.2 Event profiles
 
-The existing random dome code (`dome_drive_roboclaw.cpp`, `drive_controllers.cpp`) becomes one
-behaviour. Put the scheduler in a pure header with tests.
+Profiles for special events (Christmas, Halloween, a convention). Switching to one changes how the
+droid behaves for the event, for example:
+- turning off certain servos or behaviours;
+- picking special light colours or modes;
+- picking special sounds or a sound set.
 
-### P4.3 Web Control page for phones
+Details to settle when we get here: what a profile can change (a set of config overrides is the
+simple version), how it's switched (web UI, a button), and whether it survives a restart. Light and
+sound options depend on D3 and P4.3.
 
-A phone and tablet friendly control page:
-- big buttons in user-defined categories, each running a command, routine or sound;
-- favorites;
-- e-stop and resume always visible;
-- dome hold-to-turn using the P1.5 dead-man rules.
-
-The button layout is stored as config.
-
-### P4.4 Sound catalog
+### P4.3 Sound catalog
 
 Builds on native audio (V2) and HCR:
 - named sounds and categories;
@@ -427,7 +372,7 @@ Builds on native audio (V2) and HCR:
 Coordinate with the native audio player work already on the roadmap (`sound_library.h`). Don't
 duplicate it.
 
-### P4.5 Dome presets
+### P4.4 Dome presets
 
 Named dome angles ("front", "left 90") with import and export. "Move to preset" is an action usable
 from buttons, routines and serial. Needs a homed encoder dome (Roboclaw); hidden otherwise. Homing
@@ -438,5 +383,19 @@ and stall timeouts already exist (`kHomingTimeoutMs`, `setStallTimeout`). Reuse 
 - **P5.1 UI preview on the website.** Build `web/` statically with a JavaScript mock of the API
   (ported from `scripts/web_dev.py`) and publish it with the wizard on Pages, so people can click
   around with no hardware.
-- **P5.2 Droid profiles on Snips.** Switch between saved droids. Snips firmware repo, not this one.
-- **P5.3 Touchscreen remote.** Only if there's demand; Snips already covers handheld control.
+
+## Dropped (2026-12-11)
+
+Kept here so the reasons aren't lost.
+
+- **Station mode (join home Wi-Fi).**
+  - Droids are used at events, where there's no home Wi-Fi.
+  - Joining a router moves the radio, and with it ESP-NOW, off the WCB mesh's fixed channel.
+  - The web UI has no login but can move the droid, so anyone on a shared network could drive it.
+  - It adds Wi-Fi memory pressure and support load.
+
+  Revisit only if the UI gets a login and WCB can follow a channel.
+- **Check for updates from GitHub Releases.** Without station mode, nothing on the droid's network can
+  reliably reach the internet: laptops can't, and phones only sometimes fall back to mobile data.
+- **Personality profiles, the Web Control page for phones, Droid profiles on Snips, and a touchscreen
+  remote.** Removed from the list by Jessica.
