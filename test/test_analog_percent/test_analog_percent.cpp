@@ -5,6 +5,7 @@
 #include "analog_percent.h"
 #include <unity.h>
 #include <string.h>
+#include <math.h>
 
 using namespace AnalogPercent;
 
@@ -267,6 +268,73 @@ void test_prefixed_stream_closes_the_old_command_on_a_change() {
     TEST_ASSERT_EQUAL_STRING("DM:PIEPCT94", cmd);
 }
 
+// ---- Smoother ------------------------------------------------------------------
+
+void test_smoother_first_value_passes_through() {
+    Smoother s;
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, s.update(0.5f, 1000));
+}
+
+void test_smoother_rest_and_full_travel_pass_straight_through() {
+    Smoother s;
+    s.update(0.5f, 0);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, s.update(0.0f, 10));   // let go: closes at once
+    s.update(0.5f, 20);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, s.update(1.0f, 30));   // full pull: opens at once
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, s.update(NAN, 40));
+}
+
+void test_smoother_step_follows_its_time_constant() {
+    Smoother s;
+    s.update(0.2f, 0);
+    float v = 0;
+    for (uint32_t t = 1; t <= (uint32_t)kSmoothingMs; t++) v = s.update(0.8f, t);
+    // ~63 % of the way after one time constant.
+    TEST_ASSERT_FLOAT_WITHIN(0.03f, 0.2f + 0.6f * 0.63f, v);
+    for (uint32_t t = (uint32_t)kSmoothingMs + 1; t <= 5 * (uint32_t)kSmoothingMs; t++) v = s.update(0.8f, t);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.8f, v);
+}
+
+void test_smoother_same_result_fed_often_or_rarely() {
+    Smoother often, rarely;
+    often.update(0.2f, 0);
+    rarely.update(0.2f, 0);
+    float a = 0, b = 0;
+    for (uint32_t t = 1; t <= 200; t++) a = often.update(0.8f, t);     // every loop
+    for (uint32_t t = 20; t <= 200; t += 20) b = rarely.update(0.8f, t);  // per uplink
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, a, b);
+}
+
+void test_smoother_no_time_passed_holds() {
+    Smoother s;
+    s.update(0.3f, 100);
+    TEST_ASSERT_EQUAL_FLOAT(0.3f, s.update(0.9f * 0.9f, 100));
+}
+
+// The reported problem: a trigger held still but reading noisily made the
+// panels twitch. Readings jumping +-4 % every uplink now send nothing past
+// the first value.
+void test_prefixed_stream_ignores_a_noisy_still_trigger() {
+    PrefixedStream p;
+    char cmd[kCommandLen];
+    TEST_ASSERT_TRUE(p.step("DM:PIEPCT", true, 0.50f, 0, cmd));
+    int sends = 0;
+    for (uint32_t t = 20; t <= 2000; t += 20) {
+        float v = ((t / 20) % 2) ? 0.54f : 0.46f;
+        if (p.step("DM:PIEPCT", true, v, t, cmd)) sends++;
+        if (p.tick(t + 1, cmd)) sends++;
+    }
+    TEST_ASSERT_EQUAL(0, sends);
+}
+
+void test_prefixed_stream_release_to_rest_sends_zero_at_once() {
+    PrefixedStream p;
+    char cmd[kCommandLen];
+    p.step("DM:PIEPCT", true, 0.6f, 0, cmd);
+    TEST_ASSERT_TRUE(p.step("DM:PIEPCT", true, 0.0f, 10, cmd));
+    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT0", cmd);
+}
+
 void test_choose_prefix() {
     TEST_ASSERT_EQUAL_STRING("DM:PIEPCT", choosePrefix("DM:PIEPCT", "DM:WAVEPCT", false));
     TEST_ASSERT_EQUAL_STRING("DM:WAVEPCT", choosePrefix("DM:PIEPCT", "DM:WAVEPCT", true));
@@ -284,7 +352,12 @@ void test_prefixed_stream_tick_and_release() {
     p.step("DM:PIEPCT", true, 0.6f, 1010, cmd);   // inside the window
     TEST_ASSERT_FALSE(p.tick(1040, cmd));
     TEST_ASSERT_TRUE(p.tick(1050, cmd));
-    TEST_ASSERT_EQUAL_STRING("DM:PIEPCT61", cmd);
+    // The latest (smoothed) value from 1010.
+    Smoother ref;
+    ref.update(0.3f, 1000);
+    char want[kCommandLen];
+    formatCommand(want, sizeof(want), "DM:PIEPCT", toPercent(ref.update(0.6f, 1010)));
+    TEST_ASSERT_EQUAL_STRING(want, cmd);
     TEST_ASSERT_TRUE(p.release(cmd));
     TEST_ASSERT_EQUAL_STRING("DM:PIEPCT0", cmd);
     TEST_ASSERT_FALSE(p.release(cmd));
@@ -329,6 +402,13 @@ int main(int, char **) {
     RUN_TEST(test_prefixed_stream_sends_and_flushes);
     RUN_TEST(test_prefixed_stream_closes_on_disconnect);
     RUN_TEST(test_prefixed_stream_closes_the_old_command_on_a_change);
+    RUN_TEST(test_smoother_first_value_passes_through);
+    RUN_TEST(test_smoother_rest_and_full_travel_pass_straight_through);
+    RUN_TEST(test_smoother_step_follows_its_time_constant);
+    RUN_TEST(test_smoother_same_result_fed_often_or_rarely);
+    RUN_TEST(test_smoother_no_time_passed_holds);
+    RUN_TEST(test_prefixed_stream_ignores_a_noisy_still_trigger);
+    RUN_TEST(test_prefixed_stream_release_to_rest_sends_zero_at_once);
     RUN_TEST(test_choose_prefix);
     RUN_TEST(test_prefixed_stream_tick_and_release);
     RUN_TEST(test_command_for_and_clashes);
