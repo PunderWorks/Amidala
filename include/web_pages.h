@@ -129,6 +129,8 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .bi .lbl{font:500 10px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.2em;color:var(--muted);}
 .bi .val{margin-top:7px;font:500 15px/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--text);display:flex;align-items:center;justify-content:center;gap:7px;}
 .online-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;flex-shrink:0;}
+/* Phone: a smaller title, and no dividers -- the strip wraps two to a row, which left one hanging at each row's end. */
+@media (max-width:560px){h1{font-size:36px;}.bi{border-right:none;}}
 
 /* Section heading */
 .sh{display:flex;align-items:center;justify-content:center;gap:14px;margin:46px 0 20px;}
@@ -148,7 +150,7 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .card .sub{margin-top:6px;font:500 10.5px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
 
 /* Footer */
-footer{margin-top:48px;text-align:center;font:500 10px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.24em;color:var(--muted);opacity:.7;}
+footer{margin-top:48px;text-align:center;font:500 10px/2 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.24em;color:var(--muted);opacity:.7;}
 footer a{color:inherit;text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:1px;opacity:.7;transition:opacity .15s;}
 footer a:hover{opacity:1;}
 
@@ -503,6 +505,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -1396,6 +1408,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -2862,6 +2884,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -3743,6 +3775,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -4659,6 +4701,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -5562,6 +5614,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -6469,6 +6531,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -7466,6 +7538,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -8702,6 +8784,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -9826,6 +9918,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -10800,6 +10902,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -11785,6 +11897,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -12839,6 +12961,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -14568,6 +14700,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -15874,6 +16016,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -16924,6 +17076,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -18540,6 +18702,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -19769,6 +19941,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -21330,6 +21512,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -22477,6 +22669,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -23502,6 +23704,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -24645,6 +24857,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
@@ -25029,6 +25251,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
@@ -26048,6 +26280,16 @@ button { cursor: pointer; font-family: inherit; }
 .page-title .label {
   font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
 }
 
 main {
