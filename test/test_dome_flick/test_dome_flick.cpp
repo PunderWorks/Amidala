@@ -1,6 +1,6 @@
 // test_dome_flick.cpp
 // Tests for include/dome_flick.h -- turning the dome with a flick of a
-// Snips controller, coasting to a stop like momentum scrolling.
+// Snips controller, coasting to a stop under steady friction.
 
 #include "arduino_mock.h"
 #include "dome_flick.h"
@@ -12,7 +12,10 @@ using namespace DomeFlick;
 void setUp(void) {}
 void tearDown(void) {}
 
-static Config cfg() { return Config(); }  // start 120, full 600 deg/s, glide 1.5 s
+// start 120, full 400 deg/s, top 80 %, friction 33 %/s
+static Config cfg() { return Config(); }
+// Top speed 100 %, so launch speeds read as plain shares of full.
+static Config fullTop() { Config c; c.top = 1.0f; return c; }
 
 // A flick: rate rising to `peak` and falling back, 10 ms apart, from `t`.
 // Returns the time of the last reading.
@@ -36,18 +39,24 @@ void test_flick_without_alt_does_nothing() {
 
 void test_flick_with_alt_launches_at_its_peak() {
     Coaster c;
-    uint32_t t = flick(c, 300, true, 1000);
+    uint32_t t = flick(c, 200, true, 1000, fullTop());
     // Launched when the rate fell below half its peak (the 0.2 reading at
-    // t = 1040); 300 deg/s of a 600 full-speed flick is half speed.
+    // t = 1040); 200 deg/s of a 400 full-speed flick is half speed.
     TEST_ASSERT_TRUE(c.active());
-    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.5f, c.speed(1040, cfg()));
-    TEST_ASSERT_TRUE(c.speed(t, cfg()) > 0.45f);
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.5f, c.speed(1040, fullTop()));
+    TEST_ASSERT_TRUE(c.speed(t, fullTop()) > 0.45f);
 }
 
-void test_launch_speed_caps_at_full() {
+void test_launch_speed_caps_at_the_top_speed() {
     Coaster c;
     flick(c, 2000, true, 1000);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, c.speed(1040, cfg()));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, c.speed(1040, cfg()));   // default top: 80 %
+}
+
+void test_launch_speed_scales_with_the_top_speed() {
+    Coaster c;
+    flick(c, 200, true, 1000);   // half of full
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.4f, c.speed(1040, cfg()));   // half of 80 %
 }
 
 void test_slow_turns_arent_flicks() {
@@ -67,38 +76,62 @@ void test_letting_go_of_alt_mid_flick_launches_it() {
     c.feed(0, true, 990, cfg());
     c.feed(300, true, 1000, cfg());
     c.feed(400, false, 1010, cfg());   // Alt let go: launched at the 300 peak so far
-    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.5f, c.speed(1010, cfg()));
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.6f, c.speed(1010, cfg()));   // 300/400 of 80 %
 }
 
 // ---- coasting ---------------------------------------------------------------------
 
-void test_coast_decays_and_stops_after_the_glide() {
+// The default friction loses a third of the top speed a second, so a
+// top-speed flick coasts about 3 s.
+void test_top_speed_flick_coasts_about_three_seconds() {
     Coaster c;
-    flick(c, 600, true, 1000);           // full speed, launched at 1040
-    float s0 = c.speed(1040, cfg());
-    float s1 = c.speed(1540, cfg());     // a third of the glide: e^-1
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f, s0);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, expf(-1.0f), s1);
-    TEST_ASSERT_TRUE(c.speed(2400, cfg()) > 0);   // still going just before the glide
-    TEST_ASSERT_EQUAL_FLOAT(0, c.speed(2560, cfg()));  // past it: stopped
+    flick(c, 400, true, 1000);           // top speed, launched at 1040
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, c.speed(1040, cfg()));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.4f, c.speed(1040 + 1515, cfg()));   // half way
+    TEST_ASSERT_TRUE(c.speed(1040 + 2900, cfg()) > 0);
+    TEST_ASSERT_EQUAL_FLOAT(0, c.speed(1040 + 3100, cfg()));
     TEST_ASSERT_FALSE(c.active());
 }
 
-void test_longer_glide_coasts_longer() {
-    Coaster a, b;
-    Config longGlide = cfg();
-    longGlide.glideMs = 4000;
-    flick(a, 600, true, 1000);
-    flick(b, 600, true, 1000);
-    TEST_ASSERT_TRUE(b.speed(2000, longGlide) > a.speed(2000, cfg()));
+// Friction is steady, not a fixed glide time: the speed falls by the same
+// amount every second, whatever it started at.
+void test_friction_slows_at_a_steady_rate() {
+    Coaster c;
+    flick(c, 400, true, 1000);
+    float a = c.speed(1100, cfg());
+    float b = c.speed(1600, cfg());
+    float d = c.speed(2100, cfg());
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, a - b, b - d);
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.8f * 0.33f * 0.5f, a - b);
 }
 
-void test_zero_glide_stops_at_once() {
+// A harder flick spins faster and longer: half the launch speed coasts
+// half as long.
+void test_harder_flick_coasts_longer() {
+    Coaster hard, soft;
+    flick(hard, 400, true, 1000);
+    flick(soft, 200, true, 1000);
+    TEST_ASSERT_TRUE(soft.speed(1040 + 1400, cfg()) > 0);
+    TEST_ASSERT_EQUAL_FLOAT(0, soft.speed(1040 + 1600, cfg()));
+    TEST_ASSERT_TRUE(hard.speed(1040 + 1600, cfg()) > 0);
+}
+
+void test_less_friction_coasts_longer() {
+    Coaster a, b;
+    Config slippery = cfg();
+    slippery.friction = 0.1f;
+    flick(a, 400, true, 1000);
+    flick(b, 400, true, 1000);
+    TEST_ASSERT_EQUAL_FLOAT(0, a.speed(5000, cfg()));
+    TEST_ASSERT_TRUE(b.speed(5000, slippery) > 0.35f);
+}
+
+void test_zero_friction_still_stops() {
     Coaster c;
     Config none = cfg();
-    none.glideMs = 0;
-    flick(c, 600, true, 1000);
-    TEST_ASSERT_EQUAL_FLOAT(0, c.speed(1100, none));
+    none.friction = 0;   // treated as the minimum, not an endless spin
+    flick(c, 400, true, 1000);
+    TEST_ASSERT_EQUAL_FLOAT(0, c.speed(1040 + 21000, none));
 }
 
 // ---- catching and replacing -------------------------------------------------------------
@@ -107,7 +140,7 @@ void test_pressing_alt_catches_the_coast() {
     Coaster c;
     flick(c, 600, true, 1000);
     c.feed(0, false, 1100, cfg());   // Alt let go: still coasting
-    TEST_ASSERT_TRUE(c.speed(1100, cfg()) > 0.5f);
+    TEST_ASSERT_TRUE(c.speed(1100, cfg()) > 0.7f);
     c.feed(0, true, 1200, cfg());    // pressed again: caught
     TEST_ASSERT_EQUAL_FLOAT(0, c.speed(1200, cfg()));
     TEST_ASSERT_FALSE(c.active());
@@ -120,15 +153,15 @@ void test_bounce_back_after_a_flick_is_ignored() {
     c.feed(-300, true, t + 10, cfg());
     c.feed(-200, true, t + 20, cfg());
     c.feed(0, true, t + 30, cfg());
-    TEST_ASSERT_TRUE(c.speed(t + 30, cfg()) > 0.5f);   // still the first direction
+    TEST_ASSERT_TRUE(c.speed(t + 30, cfg()) > 0.7f);   // still the first direction
 }
 
 void test_a_later_flick_replaces_the_coast() {
     Coaster c;
     flick(c, 600, true, 1000);
-    uint32_t t = flick(c, -300, true, 1400);   // other way, past the settle time
+    uint32_t t = flick(c, -200, true, 1400);   // other way, past the settle time
     TEST_ASSERT_TRUE(c.speed(t, cfg()) < 0);
-    TEST_ASSERT_TRUE(c.speed(t, cfg()) > -0.5f);
+    TEST_ASSERT_TRUE(c.speed(t, cfg()) > -0.45f);
 }
 
 void test_stop() {
@@ -139,64 +172,76 @@ void test_stop() {
     TEST_ASSERT_EQUAL_FLOAT(0, c.speed(1100, cfg()));
 }
 
-void test_a_too_weak_peak_never_launches() {
-    Coaster c;
-    Config wide = cfg();
-    wide.startDps = 10;
-    wide.fullDps = 10000;
-    flick(c, 20, true, 1000, wide);   // 0.2% of full: below kStopBelow
-    TEST_ASSERT_FALSE(c.active());
-}
-
 void test_full_at_or_below_start_still_works() {
     Coaster c;
     Config odd = cfg();
     odd.fullDps = 50;   // misconfigured: below the start rate
     flick(c, 300, true, 1000, odd);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, c.speed(1040, odd));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, c.speed(1040, odd));
 }
 
 // ---- stick mapping ---------------------------------------------------------------------
 
-void test_stick_for_speed_ends_and_direction() {
-    TEST_ASSERT_EQUAL(0, stickForSpeed(0));
-    TEST_ASSERT_EQUAL(-127, stickForSpeed(1.0f));    // + = counterclockwise = stick left
-    TEST_ASSERT_EQUAL(127, stickForSpeed(-1.0f));
-    TEST_ASSERT_EQUAL(-127, stickForSpeed(5.0f));    // clamped
+void test_stick_for_ends_and_direction() {
+    TEST_ASSERT_EQUAL(0, stickFor(0, 0.5f).x);
+    TEST_ASSERT_EQUAL(-127, stickFor(1.0f, 0.5f).x);    // + = counterclockwise = stick left
+    TEST_ASSERT_EQUAL(127, stickFor(-1.0f, 0.5f).x);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, stickFor(5.0f, 0.5f).throttle);   // clamped
     volatile float zero = 0;
-    TEST_ASSERT_EQUAL(0, stickForSpeed(zero / zero));
+    TEST_ASSERT_EQUAL(0, stickFor(zero / zero, 0.5f).x);
 }
 
-// The dome drive turns the stick back into about the coast speed.
-void test_stick_for_speed_round_trips_through_the_dome_curve() {
-    const float full = fabsf(dome_stick_speed(127, 0, false, 1.0f, false));
-    for (float v = 0.1f; v <= 1.0f; v += 0.1f) {
-        int x = stickForSpeed(-v);   // stick right
-        float back = fabsf(dome_stick_speed((int8_t)x, 0, false, 1.0f, false)) / full;
-        TEST_ASSERT_FLOAT_WITHIN(0.03f, v, back);
+// What the dome drive makes of a Stick, as a share of its fastest stick
+// speed (full stick, full boost).
+static float domeShare(const Stick &s, float maxSpeed) {
+    const float fastest = fabsf(dome_stick_speed(127, 255, true, maxSpeed, false));
+    uint8_t trig = (uint8_t)(s.throttle * 255.0f + 0.5f);
+    return fabsf(dome_stick_speed((int8_t)s.x, trig, true, maxSpeed, false)) / fastest;
+}
+
+// The dome drive turns the stick and boost back into about the coast
+// speed, above and below the dome speed setting.
+void test_stick_for_round_trips_through_the_dome_drive() {
+    const float maxSpeeds[] = {0.3f, 0.5f, 1.0f};
+    for (float maxSpeed : maxSpeeds) {
+        for (float v = 0.05f; v <= 1.0f; v += 0.05f) {
+            Stick s = stickFor(-v, maxSpeed);
+            TEST_ASSERT_FLOAT_WITHIN(0.03f, v, domeShare(s, maxSpeed));
+        }
     }
-    // Every nonzero coast clears the drive's deadband.
-    TEST_ASSERT_TRUE(fabsf(dome_stick_speed((int8_t)stickForSpeed(kStopBelow), 0, false, 1.0f, false)) > 0);
+}
+
+// Below the dome speed setting it's stick alone; above, full stick plus boost.
+void test_stick_for_boosts_only_past_the_dome_speed_setting() {
+    TEST_ASSERT_EQUAL_FLOAT(0, stickFor(0.4f, 0.5f).throttle);
+    Stick s = stickFor(0.75f, 0.5f);
+    TEST_ASSERT_EQUAL(-127, s.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, s.throttle);
+    // A dome speed of 0 (a Dome speed binding's trigger at rest): all boost.
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.3f, stickFor(0.3f, 0).throttle);
 }
 
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_flick_without_alt_does_nothing);
     RUN_TEST(test_flick_with_alt_launches_at_its_peak);
-    RUN_TEST(test_launch_speed_caps_at_full);
+    RUN_TEST(test_launch_speed_caps_at_the_top_speed);
+    RUN_TEST(test_launch_speed_scales_with_the_top_speed);
     RUN_TEST(test_slow_turns_arent_flicks);
     RUN_TEST(test_direction_follows_the_flick);
     RUN_TEST(test_letting_go_of_alt_mid_flick_launches_it);
-    RUN_TEST(test_coast_decays_and_stops_after_the_glide);
-    RUN_TEST(test_longer_glide_coasts_longer);
-    RUN_TEST(test_zero_glide_stops_at_once);
+    RUN_TEST(test_top_speed_flick_coasts_about_three_seconds);
+    RUN_TEST(test_friction_slows_at_a_steady_rate);
+    RUN_TEST(test_harder_flick_coasts_longer);
+    RUN_TEST(test_less_friction_coasts_longer);
+    RUN_TEST(test_zero_friction_still_stops);
     RUN_TEST(test_pressing_alt_catches_the_coast);
     RUN_TEST(test_bounce_back_after_a_flick_is_ignored);
     RUN_TEST(test_a_later_flick_replaces_the_coast);
     RUN_TEST(test_stop);
-    RUN_TEST(test_a_too_weak_peak_never_launches);
     RUN_TEST(test_full_at_or_below_start_still_works);
-    RUN_TEST(test_stick_for_speed_ends_and_direction);
-    RUN_TEST(test_stick_for_speed_round_trips_through_the_dome_curve);
+    RUN_TEST(test_stick_for_ends_and_direction);
+    RUN_TEST(test_stick_for_round_trips_through_the_dome_drive);
+    RUN_TEST(test_stick_for_boosts_only_past_the_dome_speed_setting);
     return UNITY_END();
 }

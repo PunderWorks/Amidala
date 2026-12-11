@@ -146,6 +146,8 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"cannode=",        String(params.cannode)},
         {"dpscan=",         fmtBool(params.dpscan)},
         {"mutebutton=",     String(params.mutebutton)},
+        {"flicktop=",       String(params.flicktop)},
+        {"flickfriction=",  String(params.flickfriction)},
         {"b9=",             String(params.b9)},
         {"dbtimeout=",      String(params.dbtimeout)},
         {"gesturetimeout=", String(params.gesturetimeout)},

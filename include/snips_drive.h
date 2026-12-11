@@ -46,6 +46,14 @@ inline int stickYFromPercent(int8_t percent) { return -(int)percent * 127 / 100;
 // volume and full throttle boost -- so both are pinned here instead.
 constexpr uint16_t kWheelOff = 1024;
 
+// Raw wheel value for a throttle boost of `t` (0..1): the inverse of the
+// remote's map(w, 0, 1024, 255, 0). Used by the dome flick (dome_flick.h).
+inline uint16_t wheelForThrottle(float t) {
+  if (!(t > 0)) return kWheelOff;
+  if (t >= 1) return 0;
+  return (uint16_t)(kWheelOff * (1.0f - t) + 0.5f);
+}
+
 // Fills `remote` from one decoded uplink. `stickClickIsGesture` is true for
 // the dome-side (left) controller, whose stick click starts/ends gestures.
 inline void applyUplink(const Snips::UplinkPacket &pkt, bool stickClickIsGesture,

@@ -1642,14 +1642,19 @@ void test_controllers_page_shows_conflicts() {
 }
 
 // Dome flick (dome_flick.h): an Analog Inputs target with start/full-speed
-// rates and a glide time, defaulting to Rotation Z and the firmware's
-// defaults, with hints when there's no rotation source or Alt button.
+// rates, defaulting to Rotation Z and the firmware's defaults, with the
+// droid-wide top speed and friction on its row (clamped like
+// cfg_flicktop/cfg_flickfriction), and hints when there's no rotation
+// source or Alt button.
 void test_controllers_page_offers_dome_flick() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick'];"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "b.min = 120; b.max = 600; b.a = 15;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "v = Math.max(1, Math.min(100, Math.round(v * 10)));"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-glide\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "b.min = 120; b.max = 400; b.a = 0;"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "-glide"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "(_cfg.flicktop || 80)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "saveFlickSetting(\\'flicktop\\',this,10)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "(_cfg.flickfriction || 33)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "saveFlickSetting(\\'flickfriction\\',this,5)"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "A dome flick needs a rotation source"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "a flick only counts while it’s held"));
 }

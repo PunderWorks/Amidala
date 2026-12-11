@@ -429,6 +429,8 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"altbtn\":"       + String(p.altbtn)       + ",";
     json += "\"mutebutton\":"   + String(p.mutebutton)   + ",";
     json += "\"altdomestick\":" + String(p.altdomestick) + ",";
+    json += "\"flicktop\":"     + String(p.flicktop)     + ",";
+    json += "\"flickfriction\":" + String(p.flickfriction) + ",";
     json += "\"dbtimeout\":"    + String(p.dbtimeout)    + ",";
     json += "\"gesturetimeout\":" + String(p.gesturetimeout) + ",";
 

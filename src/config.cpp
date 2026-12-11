@@ -319,6 +319,10 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.altbtn);
     fOutput->print(F("altdomestick: "));
     fOutput->println(params.altdomestick);
+    fOutput->print(F("flicktop: "));
+    fOutput->println(params.flicktop);
+    fOutput->print(F("flickfriction: "));
+    fOutput->println(params.flickfriction);
     if (params.altbtn != 0) {
       fOutput->println(F("Alt Buttons:"));
       for (unsigned i = 0; i < params.getButtonCount() - 1; i++) {
@@ -1211,6 +1215,13 @@ bool AmidalaConfig::cfg_altdomestick(const char *cmd) {
 bool AmidalaConfig::cfg_mutebutton(const char *cmd) {
   return intparam(cmd, "mutebutton=", fController->params.mutebutton, 0, MAX_BUTTONS);
 }
+bool AmidalaConfig::cfg_flicktop(const char *cmd) {
+  return intparam(cmd, "flicktop=", fController->params.flicktop, DomeFlick::kMinTopPct, 100);
+}
+bool AmidalaConfig::cfg_flickfriction(const char *cmd) {
+  return intparam(cmd, "flickfriction=", fController->params.flickfriction,
+                  DomeFlick::kMinFrictionPct, 100);
+}
 bool AmidalaConfig::cfg_dbtimeout(const char *cmd) {
   return intparam(cmd, "dbtimeout=", fController->params.dbtimeout, 0, 5000);
 }
@@ -1769,6 +1780,8 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_altbtn,
     &AmidalaConfig::cfg_altdomestick,
     &AmidalaConfig::cfg_mutebutton,
+    &AmidalaConfig::cfg_flicktop,
+    &AmidalaConfig::cfg_flickfriction,
     &AmidalaConfig::cfg_dbtimeout,
     &AmidalaConfig::cfg_gesturetimeout,
     &AmidalaConfig::cfg_auxserial3,

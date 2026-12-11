@@ -449,6 +449,13 @@ struct AmidalaParameters {
   // work).  0 = disabled (default).  May be the same button as altbtn: then a
   // quick double-tap toggles mute while a held press is the alt modifier.
   uint8_t mutebutton;
+  // flicktop / flickfriction: Snips dome flick (dome_flick.h), percent.
+  // Top speed is of the dome's fastest stick speed (full stick and full
+  // throttle boost), so a hard flick can beat the dome speed setting.
+  // Friction is the share of top speed lost per second: 33 coasts a
+  // top-speed flick about 3 s. Read live every loop.
+  uint8_t flicktop;
+  uint8_t flickfriction;
   // dbtimeout: window (ms) within which a second press counts as a double-press.
   // Only matters when a DB[] action is configured for a button.  0 disables
   // double-press detection entirely.  Default 300.
@@ -736,6 +743,8 @@ struct AmidalaParameters {
       altbtn = 0;
       altdomestick = 0;
       mutebutton = 0;
+      flicktop = DomeFlick::kDefaultTopPct;
+      flickfriction = DomeFlick::kDefaultFrictionPct;
       dbtimeout = 300;
       gesturetimeout = 1000;
       // Default Snips Controllers stateful-button assignments (issue #204

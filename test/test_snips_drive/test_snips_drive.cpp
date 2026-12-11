@@ -149,9 +149,24 @@ void test_tick_handles_millis_wrap() {
     TEST_ASSERT_EQUAL(0, r.disconnects);
 }
 
+// The dome flick sets the throttle boost through the remote's wheel: the
+// remote's own map(w, 0, 1024, 255, 0) must read back the same throttle.
+void test_wheel_for_throttle_round_trips() {
+    TEST_ASSERT_EQUAL(SnipsDrive::kWheelOff, SnipsDrive::wheelForThrottle(0));
+    TEST_ASSERT_EQUAL(SnipsDrive::kWheelOff, SnipsDrive::wheelForThrottle(-1));
+    TEST_ASSERT_EQUAL(0, SnipsDrive::wheelForThrottle(1));
+    TEST_ASSERT_EQUAL(0, SnipsDrive::wheelForThrottle(2));
+    for (float t = 0.1f; t < 1.0f; t += 0.1f) {
+        long w = SnipsDrive::wheelForThrottle(t);
+        long l2 = map(w, 0, 1024, 255, 0);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, t, l2 / 255.0f);
+    }
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
+    RUN_TEST(test_wheel_for_throttle_round_trips);
     RUN_TEST(test_raw_for_stick_round_trips_every_value);
     RUN_TEST(test_raw_for_stick_clamps);
     RUN_TEST(test_centered_stick_reads_zero);

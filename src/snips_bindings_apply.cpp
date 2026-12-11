@@ -44,6 +44,7 @@ float wrapDegrees(float deg) {
 void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPacket &pkt) {
   const uint32_t now = millis();
   SnipsBindings::Outputs out;
+  fBindingEval.setFlickTuning(params.flicktop, params.flickfriction);
   fBindingEval.evaluate(side, pkt, now, params.sbind, &out, isAltHeld());
 
   fSideDriveScale[side] = out.driveScale;
@@ -93,13 +94,26 @@ void AmidalaController::applyDomeFlick() {
   if (abs(fSnipsLeft.stickXPercent) >= 20 || !fSnipsLeft.isConnected() ||
       !fMotorLock.allowsDomeEnable())
     fBindingEval.stopFlicks();
+  fBindingEval.setFlickTuning(params.flicktop, params.flickfriction);
   float v = fBindingEval.flickSpeed(millis(), params.sbind);
   if (v == 0 && !fFlickDriving) return;
-  // Coasting: the flick's speed as the stick. Just stopped: the real stick.
+  // Coasting: the flick's speed as the stick, with the throttle boost for
+  // speeds past the dome speed setting. Just stopped: the real stick, and
+  // the boost off again (Snips never drives it, see snips_drive.h).
   fFlickDriving = v != 0;
-  int x = fFlickDriving ? DomeFlick::stickForSpeed(v)
-                        : SnipsDrive::stickXFromPercent(fSnipsLeft.stickXPercent);
-  fDomeStick.x = SnipsDrive::rawForStick(x);
+  if (fFlickDriving) {
+#if defined(DOME_DRIVE)
+    float maxSpeed = fDomeDrive ? fDomeDrive->getMaxSpeed() : 1.0f;
+#else
+    float maxSpeed = 1.0f;
+#endif
+    DomeFlick::Stick s = DomeFlick::stickFor(v, maxSpeed);
+    fDomeStick.x = SnipsDrive::rawForStick(s.x);
+    fDomeStick.w2 = SnipsDrive::wheelForThrottle(s.throttle);
+  } else {
+    fDomeStick.x = SnipsDrive::rawForStick(SnipsDrive::stickXFromPercent(fSnipsLeft.stickXPercent));
+    fDomeStick.w2 = SnipsDrive::kWheelOff;
+  }
 }
 
 void AmidalaController::tickSnipsBindings() {
