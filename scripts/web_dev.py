@@ -895,6 +895,14 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/config":
             self._json(_config_json())
             return
+        if path == "/api/restartcheck":
+            # AmidalaController::restartBlocked(): CAN update busy, or moving
+            # (the mock droid is always still).
+            if _can_update_json()["busy"]:
+                self._text("a board on CAN is being updated; wait until it finishes", 409)
+            else:
+                self._text("OK")
+            return
         if path == "/api/info":
             info = dict(_info)
             info["debugmode"] = _config.get("debugmode") == "y"

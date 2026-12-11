@@ -48,6 +48,7 @@ public:
 #endif
 #include "core/MedianSampleBuffer.h"
 #include "motor_guard.h"
+#include "stillness.h"
 #include "core/DelayCall.h"
 #include <Wire.h>
 #include <hcr.h>
@@ -355,11 +356,13 @@ public:
   // Why Amidala mustn't restart or take a firmware update now, or nullptr.
   // While it updates a board over CAN (and the minute after, while the
   // board can still roll back), the board needs Amidala on the bus.
+  // And not while the droid moves: a restart cuts the motor commands at once
+  // (stillness.h). E-stop or switched-off motors don't count as moving.
   const char *restartBlocked() const {
 #if AMIDALA_HAS_CAN
     if (fCanUpdate.busy()) return "a board on CAN is being updated; wait until it finishes";
 #endif
-    return nullptr;
+    return fStill.why(millis(), !fMotorLock.allowsDriveEnable(), !fMotorLock.allowsDomeEnable());
   }
 #if AMIDALA_HAS_NATIVE_AUDIO
   // The sounds in /sounds on the SD card, scanned at boot.
@@ -836,6 +839,8 @@ private:
     AmidalaController &fCtrl;
   };
   Motion fMotion{*this};
+  // What moved lately, for restartBlocked(); sampled every animate().
+  stillness::Tracker fStill;
   // The power log's files, in POWER_LOG_DIR on the SD card.
   class SdLogStore : public dps::LogStore {
   public:

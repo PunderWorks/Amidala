@@ -327,8 +327,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {

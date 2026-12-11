@@ -841,6 +841,7 @@ void AmidalaController::pollCan(uint32_t nowMs) {
 
 void AmidalaController::animate() {
   refreshMotorTimeouts(millis());
+  fStill.sample(millis(), fMotion.driving(), fMotion.domeMoving());
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   // A BT trigger sending percent commands doesn't boost dome speed too.
   fDomeDrive->setAltTriggerBoost(params.btpct[0][0] == '\0', params.btpct[1][0] == '\0');

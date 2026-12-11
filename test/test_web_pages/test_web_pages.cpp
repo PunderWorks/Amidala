@@ -1207,6 +1207,13 @@ void test_restart_button_stops_when_amidala_refuses_to_restart() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (!refused) _pollForRestart(btn, span);"));
 }
 
+// The update page asks /api/restartcheck before uploading, so a droid that's
+// moving refuses before the upload, and a 409 reads as "Not updated".
+void test_update_page_checks_it_can_restart_first() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "/api/restartcheck"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "Not updated: "));
+}
+
 void test_update_page_offers_install_anyway_and_shows_the_board() {
     // The board check (ota_guard.h) refuses an image with no descriptor
     // unless the upload asks with ?force=1.
@@ -1802,6 +1809,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_info_json_contains_board_rev_and_mcu);
     RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
     RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);
+    RUN_TEST(test_update_page_checks_it_can_restart_first);
     RUN_TEST(test_network_page_uploads_and_starts_board_updates);
     RUN_TEST(test_restart_button_stops_when_amidala_refuses_to_restart);
     RUN_TEST(test_network_page_shows_the_motion_permit);
