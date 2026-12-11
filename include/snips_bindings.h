@@ -47,7 +47,8 @@ enum class Target : uint8_t {
   kButton,        // virtual button buttonFor(index), with press/long/alt/double
   kPercent,       // sends prefix + 0..100 (e.g. DM:PIEPCT42), see analog_percent.h
   kDomeFlick,     // rate: Alt + flick turns the dome, coasting to a stop (dome_flick.h);
-                  // inMin/inMax = start / full-speed rate, arg = glide in tenths of a second
+                  // inMin/inMax = start / full-speed rate; arg unused (it was the
+                  // glide time; top speed and friction are params.flicktop/flickfriction)
   kCount
 };
 
@@ -73,7 +74,7 @@ struct Binding {
   Source source = Source::kTrigger;
   Target target = Target::kNone;
   uint8_t arg = 0;     // kServo: channel; kDomePosition (tilt): range degrees;
-                       // kDomeFlick: glide, tenths of a second
+                       // kDomeFlick: unused
   int16_t inMin = 0;   // source units, mapped to 0
   int16_t inMax = 100; // source units, mapped to 1
   bool invert = false;
@@ -93,8 +94,7 @@ inline void defaultRange(Source source, int16_t *outMin, int16_t *outMax) {
 
 // Defaults the UI gives a new kDomeFlick binding.
 constexpr int16_t kFlickStartDps = 120;
-constexpr int16_t kFlickFullDps = 600;
-constexpr uint8_t kFlickGlideTenths = 15;
+constexpr int16_t kFlickFullDps = 400;
 
 inline bool isRate(Source source) {
   return source == Source::kRateX || source == Source::kRateY || source == Source::kRateZ;
@@ -125,11 +125,16 @@ inline bool sourceValue(Source source, const Snips::UplinkPacket &pkt, float *ou
   }
 }
 
-inline DomeFlick::Config flickConfig(const Binding &b) {
+// A flick binding's thresholds with the droid-wide top speed and friction
+// (percent, params.flicktop/flickfriction).
+inline DomeFlick::Config flickConfig(const Binding &b, uint8_t topPct = DomeFlick::kDefaultTopPct,
+                                     uint8_t frictionPct = DomeFlick::kDefaultFrictionPct) {
   DomeFlick::Config c;
   c.startDps = b.inMin;
   c.fullDps = b.inMax;
-  c.glideMs = (uint32_t)b.arg * 100;
+  c.top = (topPct < DomeFlick::kMinTopPct ? DomeFlick::kMinTopPct : topPct > 100 ? 100 : topPct) / 100.0f;
+  c.friction = (frictionPct < DomeFlick::kMinFrictionPct ? DomeFlick::kMinFrictionPct
+                : frictionPct > 100 ? 100 : frictionPct) / 100.0f;
   return c;
 }
 
@@ -304,6 +309,13 @@ struct Outputs {
 
 class Evaluator {
 public:
+  // The droid-wide flick top speed and friction, percent
+  // (params.flicktop/flickfriction). Set before evaluate()/flickSpeed().
+  void setFlickTuning(uint8_t topPct, uint8_t frictionPct) {
+    fFlickTop = topPct;
+    fFlickFriction = frictionPct;
+  }
+
   // Evaluates every binding for `side` against one uplink. altHeld picks
   // kPercent bindings' alt commands.
   void evaluate(uint8_t side, const Snips::UplinkPacket &pkt, uint32_t nowMs,
@@ -336,7 +348,7 @@ public:
           pressButton(i, v, nowMs, out);
           break;
         case Target::kDomeFlick:
-          if (isRate(b.source)) fFlick[i].feed(b.invert ? -raw : raw, altHeld, nowMs, flickConfig(b));
+          if (isRate(b.source)) fFlick[i].feed(b.invert ? -raw : raw, altHeld, nowMs, flickConfig(b, fFlickTop, fFlickFriction));
           break;
         case Target::kPercent: {
           // Alt pressed or let go mid-pull: closes one command, then opens
@@ -371,7 +383,7 @@ public:
         fFlick[i].stop();  // edited away mid-coast
         continue;
       }
-      float v = fFlick[i].speed(nowMs, flickConfig(b));
+      float v = fFlick[i].speed(nowMs, flickConfig(b, fFlickTop, fFlickFriction));
       if (fabsf(v) > fabsf(best)) best = v;
     }
     return best;
@@ -446,6 +458,8 @@ private:
   bool fHaveLast[kMaxBindings] = {};
   AnalogPercent::PrefixedStream fPercent[kMaxBindings];
   DomeFlick::Coaster fFlick[kMaxBindings];
+  uint8_t fFlickTop = DomeFlick::kDefaultTopPct;
+  uint8_t fFlickFriction = DomeFlick::kDefaultFrictionPct;
   char fScratch[AnalogPercent::kCommandLen];
 };
 

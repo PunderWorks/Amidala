@@ -97,7 +97,7 @@ void test_no_change_when_all_keys_present() {
         "wcbenable=n\nwcboct2=0\nwcboct3=0\nwcbpassword=\nwcbquantity=0\n"
         "wcbid=0\noutboundserial=0\nhcrlink=0\ndps1powers=15\ndps2powers=15\n"
         "powerlog=n\npowerloginterval=10\npowerlogmaxkb=4096\ncan=n\ncannode=10\ndpscan=n\n"
-        "mutebutton=0\nb9=n\ndbtimeout=300\ngesturetimeout=900\n"
+        "mutebutton=0\nflicktop=80\nflickfriction=33\nb9=n\ndbtimeout=300\ngesturetimeout=900\n"
         "drivemode1=Crowd,35,60,30\ndrivemode2=Normal,100,1,1\ndrivemode3=Smooth,100,30,15\n"
         "drivemodeboot=2\n"
         "pin1role=servo\npin2role=dout\npin3role=analog\npin4role=analog\n"

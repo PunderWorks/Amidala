@@ -490,6 +490,12 @@ void test_default_altdomestick_is_zero() {
     TEST_ASSERT_EQUAL(0, gDefaultParams.altdomestick);
 }
 
+void test_default_flick_top_and_friction() {
+    // dome_flick.h: 80 % top speed, a third of it lost per second (~3 s coast).
+    TEST_ASSERT_EQUAL(80, gDefaultParams.flicktop);
+    TEST_ASSERT_EQUAL(33, gDefaultParams.flickfriction);
+}
+
 void test_altbtn_and_altdomestick_are_distinct_addresses() {
     AmidalaParameters p;
     TEST_ASSERT_NOT_EQUAL((void*)&p.altbtn,       (void*)&p.altdomestick);
@@ -738,6 +744,7 @@ int main(int argc, char **argv) {
 
     RUN_TEST(test_default_altbtn_is_zero);
     RUN_TEST(test_default_altdomestick_is_zero);
+    RUN_TEST(test_default_flick_top_and_friction);
     RUN_TEST(test_altbtn_and_altdomestick_are_distinct_addresses);
 
     RUN_TEST(test_dout_array_does_not_overlap_str);

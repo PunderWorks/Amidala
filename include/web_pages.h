@@ -12940,7 +12940,8 @@ var BIND_SOURCES = ['Trigger', 'Tilt (pitch)', 'Tilt (roll)', 'Rotation X', 'Rot
 var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick'];
 var BIND_TARGET_BUTTON = 5, BIND_TARGET_SERVO = 4, BIND_TARGET_DOMEPOS = 3, BIND_TARGET_PERCENT = 6;
 // Dome flick (include/dome_flick.h): a rotation source; min/max are the
-// start and full-speed rates, a the glide in tenths of a second.
+// start and full-speed rates. Top speed and friction are droid-wide
+// settings (flicktop, flickfriction), shown on the flick's row.
 var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;
 var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
 
@@ -12978,11 +12979,10 @@ function editBinding(i, field, el) {
       return;
     }
   }
-  if (field === 'glide') { field = 'a'; v = Math.max(1, Math.min(100, Math.round(v * 10))); }
   b[field] = v;
   if (field === 't' && v === BIND_TARGET_FLICK) {
     if (b.src < 3) b.src = BIND_SOURCE_RATE_Z;  // a flick is a rotation
-    b.min = 120; b.max = 600; b.a = 15;
+    b.min = 120; b.max = 400; b.a = 0;
   } else if (field === 'src' && Number(b.t) === BIND_TARGET_FLICK) {
     // keep the flick's rates
   } else if (field === 'src') {
@@ -12991,6 +12991,17 @@ function editBinding(i, field, el) {
   if (field === 't' && v === BIND_TARGET_SERVO && !b.a) b.a = 1;
   if (field === 't' && v === BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
   saveBinding(i, b);
+}
+
+// Flick top speed / friction (params.flicktop, flickfriction): percent,
+// clamped like the firmware's cfg_flicktop/cfg_flickfriction.
+function saveFlickSetting(key, el, min) {
+  var v = Math.round(Number(el.value));
+  if (!isFinite(v)) return;
+  v = Math.max(min, Math.min(100, v));
+  el.value = v;
+  _cfg[key] = v;
+  saveGlobal(key, String(v));
 }
 
 function addBinding() {
@@ -13015,7 +13026,10 @@ function renderAnalogInputs() {
        'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
        'Its alt command, if set, is sent instead while the Alt button is held. ' +
        'Dome flick: hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
-       'slowing to a stop over the glide time. Press Alt again to stop it, or move the dome stick to take over.</div>';
+       'slowing under steady friction until it stops, so a harder flick spins faster and longer. ' +
+       'Top speed is a share of the fastest the dome stick can turn the dome (full stick with full boost); ' +
+       'friction is how much of that top speed it loses each second (33% coasts a top-speed flick about 3 seconds). ' +
+       'Press Alt again to stop it, or move the dome stick to take over.</div>';
   h += altButtonNote();
   var alt = activeAltButton() !== 0;
   var any = false;
@@ -13049,7 +13063,8 @@ function renderAnalogInputs() {
       h += '<span class="badge" title="Works while the Alt button is held">ALT</span>';
       h += '<label>starts at <input type="number" name="bind-' + i + '-min" min="1" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)">°/s</label>';
       h += '<label>full speed at <input type="number" name="bind-' + i + '-max" min="1" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">°/s</label>';
-      h += '<label>glide <input type="number" name="bind-' + i + '-glide" min="0.1" max="10" step="0.1" value="' + (b.a / 10) + '" onchange="editBinding(' + i + ',\'glide\',this)">s</label>';
+      h += '<label>top speed <input type="number" name="flicktop" min="10" max="100" value="' + (_cfg.flicktop || 80) + '" onchange="saveFlickSetting(\'flicktop\',this,10)">%</label>';
+      h += '<label>friction <input type="number" name="flickfriction" min="5" max="100" value="' + (_cfg.flickfriction || 33) + '" onchange="saveFlickSetting(\'flickfriction\',this,5)">%/s</label>';
     } else if (!(t === BIND_TARGET_DOMEPOS && src >= 3)) {
       h += '<label>from <input type="number" name="bind-' + i + '-min" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)"></label>';
       h += '<label>to <input type="number" name="bind-' + i + '-max" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">' + BIND_UNITS[src] + '</label>';

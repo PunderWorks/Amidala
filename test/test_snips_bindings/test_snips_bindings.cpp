@@ -517,7 +517,7 @@ void test_percent_outputs_never_overflow() {
 // ---- kDomeFlick ------------------------------------------------------------------
 
 static Binding flickBinding(uint8_t side) {
-    return make(side, Source::kRateZ, Target::kDomeFlick, kFlickStartDps, kFlickFullDps, kFlickGlideTenths);
+    return make(side, Source::kRateZ, Target::kDomeFlick, kFlickStartDps, kFlickFullDps, 0);
 }
 
 static Snips::UplinkPacket rateZ(float dps) {
@@ -538,15 +538,38 @@ static void flickOn(Evaluator &eval, const Binding *bindings, uint8_t side, floa
 void test_flick_binding_round_trips() {
     // The Controllers page fills in these same defaults (test_web_pages).
     TEST_ASSERT_EQUAL(120, kFlickStartDps);
-    TEST_ASSERT_EQUAL(600, kFlickFullDps);
-    TEST_ASSERT_EQUAL(15, kFlickGlideTenths);
+    TEST_ASSERT_EQUAL(400, kFlickFullDps);
     Binding b;
+    // An older line's glide time (arg 15) still parses; it's unused now.
     TEST_ASSERT_TRUE(parseBinding("1,5,7,15,120,600,0", &b));
     TEST_ASSERT_EQUAL(Target::kDomeFlick, b.target);
     DomeFlick::Config c = flickConfig(b);
     TEST_ASSERT_EQUAL_FLOAT(120, c.startDps);
     TEST_ASSERT_EQUAL_FLOAT(600, c.fullDps);
-    TEST_ASSERT_EQUAL(1500, c.glideMs);
+    TEST_ASSERT_EQUAL_FLOAT(0.80f, c.top);
+    TEST_ASSERT_EQUAL_FLOAT(0.33f, c.friction);
+}
+
+void test_flick_config_takes_and_clamps_the_droid_settings() {
+    Binding b = flickBinding(1);
+    DomeFlick::Config c = flickConfig(b, 60, 20);
+    TEST_ASSERT_EQUAL_FLOAT(0.60f, c.top);
+    TEST_ASSERT_EQUAL_FLOAT(0.20f, c.friction);
+    c = flickConfig(b, 0, 0);
+    TEST_ASSERT_EQUAL_FLOAT(DomeFlick::kMinTopPct / 100.0f, c.top);
+    TEST_ASSERT_EQUAL_FLOAT(DomeFlick::kMinFrictionPct / 100.0f, c.friction);
+    c = flickConfig(b, 250, 250);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, c.top);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, c.friction);
+}
+
+void test_evaluator_uses_the_flick_tuning() {
+    Binding bindings[kMaxBindings] = {flickBinding(1)};
+    Evaluator eval;
+    eval.setFlickTuning(100, 50);
+    flickOn(eval, bindings, 1, 800, true, 1000);   // past full: top speed
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, eval.flickSpeed(1020, bindings));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, eval.flickSpeed(2020, bindings));   // half lost in 1 s
 }
 
 void test_flick_binding_turns_the_dome_with_alt() {
@@ -554,8 +577,8 @@ void test_flick_binding_turns_the_dome_with_alt() {
     Evaluator eval;
     flickOn(eval, bindings, 1, 300, false, 1000);
     TEST_ASSERT_EQUAL_FLOAT(0, eval.flickSpeed(1030, bindings));
-    flickOn(eval, bindings, 1, 300, true, 2000);
-    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.5f, eval.flickSpeed(2020, bindings));
+    flickOn(eval, bindings, 1, 200, true, 2000);
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.4f, eval.flickSpeed(2020, bindings));   // half of the 80 % top
 }
 
 void test_flick_binding_invert_reverses() {
@@ -605,7 +628,7 @@ void test_fastest_flick_wins() {
     Evaluator eval;
     flickOn(eval, bindings, 1, 150, true, 1000);
     flickOn(eval, bindings, 0, -600, true, 1000);
-    TEST_ASSERT_FLOAT_WITHIN(0.02f, -1.0f, eval.flickSpeed(1020, bindings));
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, -0.8f, eval.flickSpeed(1020, bindings));
 }
 
 // ---- conflicts ---------------------------------------------------------------------
@@ -726,6 +749,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_percent_binding_alt_only_sends_only_with_alt);
     RUN_TEST(test_percent_outputs_never_overflow);
     RUN_TEST(test_flick_binding_round_trips);
+    RUN_TEST(test_flick_config_takes_and_clamps_the_droid_settings);
+    RUN_TEST(test_evaluator_uses_the_flick_tuning);
     RUN_TEST(test_flick_binding_turns_the_dome_with_alt);
     RUN_TEST(test_flick_binding_invert_reverses);
     RUN_TEST(test_flick_binding_ignores_non_rate_sources);

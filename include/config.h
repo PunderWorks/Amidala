@@ -182,6 +182,8 @@ private:
 
   bool cfg_altbtn(const char *cmd);
   bool cfg_altdomestick(const char *cmd);
+  bool cfg_flicktop(const char *cmd);
+  bool cfg_flickfriction(const char *cmd);
   bool cfg_mutebutton(const char *cmd);
   bool cfg_dbtimeout(const char *cmd);
   bool cfg_gesturetimeout(const char *cmd);
