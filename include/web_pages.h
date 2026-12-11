@@ -18162,6 +18162,15 @@ function saveSetting(key, value) {
     .catch(function(){ showToast('Couldn’t reach Amidala', true); });
 }
 
+// What Amidala's motion permit lets the boards on the bus move. A board
+// that moves things stops when its group is stopped, or when the permit
+// stops arriving.
+function permitText(p) {
+  if (!p.stopped.length) return '<span class="st-ok">everything may move</span>';
+  var all = p.stopped.length === 4;
+  return '<span class="st-bad">'+(all ? 'everything' : esc(p.stopped.join(', ')))+' stopped</span> ('+esc(p.reason)+')';
+}
+
 function settingsHtml(d) {
   var on = d.enabled;
   var h = '<div class="pw-sec">CAN bus</div>'
@@ -18175,7 +18184,8 @@ function settingsHtml(d) {
     var bus = d.bus.state;
     h += '<div class="lg-row"><label>Bus</label><span>'+esc(bus)
       + (d.bus.tx != null ? ' · '+d.bus.tx+' sent, '+d.bus.rx+' received' : '')+'</span></div>'
-      + '<div class="lg-row"><label>Amidala</label><span>'+esc(self)+'</span></div>';
+      + '<div class="lg-row"><label>Amidala</label><span>'+esc(self)+'</span></div>'
+    if (d.safety) h += '<div class="lg-row"><label>Motion permit</label><span>'+permitText(d.safety)+'</span></div>';
     if (bus === 'failed to start') h += '<div class="alert warn">The CAN driver didn’t start. Turn CAN off and on again, or restart Amidala.</div>';
     if (bus === 'bus off, recovering') h += '<div class="alert warn">Too many errors on the bus. Check the wiring and that each end of the bus has a terminator.</div>';
     if (self === 'ID conflict') h += '<div class="alert warn">Another board uses node '+d.node+'. Give Amidala a different node ID.</div>';

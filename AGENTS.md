@@ -41,6 +41,8 @@ DroneCAN on Amidala comes from the shared PunderWorks library, [PunderCAN](https
 
 CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Every firmware env lists PunderCAN, because every image carries a PunderWorks app descriptor (`src/app_identity.cpp`) for the Wi-Fi update's board check (`include/ota_guard.h`). But every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the linker leaves the V1 image only the descriptor and its scanner. Keep it that way: after touching CAN code, check that `xtensa-esp32s3-elf-nm -C` on the V1 `firmware.elf` shows no `canard` or `twai_` symbols, and no `punder_can` symbols besides `AppDescriptorScanner`, `appDescriptorValid` and `kMagicInv`.
 
+While CAN is on, Amidala broadcasts PunderCAN's motion permit (`SafetyPublisher`), worked out from `MotorLock` by `safetyPermitFrom()` in `include/can_safety.h`: an e-stop stops every group, and a power stop or switched-off motors stop drive and/or dome. CAN boards that move things stop when their group is stopped or the permit goes quiet. So a new reason to stop the droid belongs in `MotorLock` (or in `safetyPermitFrom()`), or CAN boards won't hear it.
+
 Every image's descriptor gives its board (`com.punderworks.amidala`) and the hardware range it runs on (`AMIDALA_HW_*` in `board.h`: V1 1.0-1.99, V2 2.0-2.99, V2 Lite 2.100-2.199). The version comes from `FIRMWARE_MAJOR`/`MINOR`/`PATCH` in `version.h`, and the git hash from `scripts/git_version.py`. Bump the version there; `FIRMWARE_VERSION` is built from the numbers.
 
 ## Web UI development
