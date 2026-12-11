@@ -117,31 +117,31 @@ own.
 
 ### P1.3 Drive modes with acceleration
 
-**Why.** Drive acceleration is hard-coded off: `#define SCALING false` in `include/drive_config.h`,
-applied once in `controller.cpp` around line 453. The only runtime speed control is `driveSpeedPct`
-and the speed step buttons (`include/drive_speed.h`). Builders want a gentle mode for crowds and a
-fast mode for open floors, each with its own ramp.
+**Why.** Drive acceleration was hard-coded off (`#define SCALING false`). Builders want a gentle mode for
+crowds and a full-speed one for open floors, each with its own ramp.
 
-**How.**
-- Add three named drive modes. Call them "Gentle", "Normal" and "Fast" (not RC's names). Each has a
-  max speed %, an acceleration scale and a deceleration scale. Reeltwo's
-  `TankDrive::setScaling/setThrottleAccelerationScale/setTurnAccelerationScale` (and a decel scale,
-  if Reeltwo has one) take them live.
-- Store them in `params`. Choose a boot mode. Add a "ramp on/off" setting that defaults to off, so
-  existing droids don't change behaviour on upgrade.
-- Add button actions "drive mode next" and "drive mode N" for XBee, Snips and BT. Use the existing
-  button action plumbing (`button_actions.h`, `button_dispatch.h`).
-- The speed step buttons keep working within the mode: the cap is the mode's max × `DriveSpeedCap`.
-  Decide that and test it.
-- Decel must never be slower than accel when e-stop or motor lock engages. A stop is immediate and
-  ignores ramping. Check how Reeltwo handles `stop()` with scaling on; it must be instant.
-- Show the current mode on Droid Control and in `/api/status`.
-- Put the mode table, selection and cap maths in a pure header (`drive_modes.h`) with tests.
+**How (done in #306).**
+- `include/drive_modes.h` (pure, tested). Three modes: `drivemode1-3=name,top%,speedup,slowdown`, and
+  `drivemodeboot=1-3`.
+  - Defaults: Crowd 35 %/60/30, Normal 100 %/instant (the boot mode, so upgrades drive as before),
+    Smooth 100 %/30/15.
+  - Smoothing is Reeltwo's TankDrive scale (1 is instant). Turning uses double the speed-up scale, as
+    the old fixed settings did.
+- The mode's top speed multiplies the speed-button cap (`driveModeFraction()` in `controller.h`), for
+  Roboteq's throttle pin too.
+- Stops never ramp: Reeltwo zeroes the motors on `stop()`, disable, hard stop and a lost stick.
+- Button action 16 (`kDriveMode`): choice 0 is the next mode, 1-3 picks one. It works on XBee, Snips,
+  BT and gestures.
+- Settings apply live. The current mode resets to the boot mode every boot.
+- Controllers page: a "Drive Modes" section and "Drive Mode" button actions. `drivemodecur` is in
+  `/api/config`.
+- `ACCELERATION_SCALE`, `DECELRATION_SCALE` and `SCALING` are gone from `drive_config.h`.
 
-**Done when.**
-- Tests cover mode switching, cap maths, and stop ignoring the ramp.
-- Settings apply live.
-- **Bench check:** wheels up; each mode ramps differently; e-stop stops instantly in every mode.
+**Bench check:** wheels up:
+- each mode ramps differently;
+- a mode button switches and the Monitor names the mode;
+- e-stop and motors-off stop instantly in Smooth and Crowd;
+- the speed buttons still step within a mode.
 
 ### P1.4 No updates or restores while moving
 

@@ -295,6 +295,12 @@ function actionOptions(sel) {
   h += opt('11,1',   'Drive Throttle Up',   sel);
   h += opt('11,0',   'Drive Throttle Down', sel);
   h += '</optgroup>';
+  h += '<optgroup label="Drive Modes">';
+  h += opt('16,0', 'Next Drive Mode', sel);
+  for (var dm = 1; dm <= 3; dm++) {
+    h += opt('16,' + dm, 'Drive Mode: ' + driveMode(dm).name, sel);
+  }
+  h += '</optgroup>';
   h += '<optgroup label="Dome">';
   h += opt('9,0', 'Random Mode Toggle', sel);
   h += opt('9,8', 'Abs-Stick Toggle',   sel);
@@ -336,6 +342,7 @@ function actToVal(act) {
   if (act.t === 13) return '13';
   if (act.t === 14) return '14';
   if (act.t === 15) return '15';
+  if (act.t === 16) return '16,' + (act.x || 0);
   return '0';
 }
 
@@ -375,6 +382,19 @@ function apiPost(key, value, cb) {
 }
 
 function saveGlobal(key, value) { apiPost(key, value); }
+
+// Drive modes (include/drive_modes.h): drivemode1-3 = "name,max,speedup,slowdown".
+var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
+function driveMode(n) {
+  var parts = String(_cfg['drivemode' + n] || DRIVE_MODE_DEFAULTS[n - 1]).split(',');
+  return {name: parts[0], max: +parts[1], up: +parts[2], down: +parts[3]};
+}
+function saveDriveMode(n) {
+  function val(f) { return document.getElementById('dm' + n + f).value.trim(); }
+  var value = [val('name'), val('max'), val('up'), val('down')].join(',');
+  _cfg['drivemode' + n] = value;
+  apiPost('drivemode' + n, value);
+}
 
 function saveBtn(n, lyr, sel) {
   var val = sel.value;
@@ -485,6 +505,33 @@ function renderButtons() {
   h += 'onchange="saveGlobal(\'drivespeedpct\',this.value)"> <span style="font-size:.7rem;color:var(--muted)">% of max, every boot starts here</span></div>';
   h += '<div class="row"><div class="row-label">Current Drive Speed</div>';
   h += '<span class="row-sel" id="drive-speed-cur">' + drvCur + '%</span> <span style="font-size:.7rem;color:var(--muted)">set by the speed buttons, back to the boot value on restart</span></div>';
+
+  // Drive modes: each has its own top speed (a share of the drive speed
+  // above) and smoothing. A "Drive Mode" button action switches between them.
+  h += '<div class="sec-hdr">Drive Modes</div>';
+  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Top speed is a share of the drive speed above. '
+     + 'Smoothing: 1 responds at once; higher numbers speed up or slow down more gently. '
+     + 'Stops (e-stop, motors off, a lost controller) are always instant.</div>';
+  for (var m = 1; m <= 3; m++) {
+    var dm = driveMode(m);
+    var on = 'onchange="saveDriveMode(' + m + ')"';
+    h += '<div class="row"><div class="row-label">Mode ' + m + '</div>';
+    h += '<input type="text" id="dm' + m + 'name" class="row-sel" maxlength="12" style="width:7em" value="' + escAttr(dm.name) + '" ' + on + '></div>';
+    h += '<div class="row"><div class="row-label">&nbsp;&nbsp;Top Speed</div>';
+    h += '<input type="number" id="dm' + m + 'max" class="row-sel" min="1" max="100" value="' + dm.max + '" ' + on + '> <span style="font-size:.7rem;color:var(--muted)">%</span></div>';
+    h += '<div class="row"><div class="row-label">&nbsp;&nbsp;Speed-up Smoothing</div>';
+    h += '<input type="number" id="dm' + m + 'up" class="row-sel" min="1" max="100" value="' + dm.up + '" ' + on + '> <span style="font-size:.7rem;color:var(--muted)">1-100</span></div>';
+    h += '<div class="row"><div class="row-label">&nbsp;&nbsp;Slow-down Smoothing</div>';
+    h += '<input type="number" id="dm' + m + 'down" class="row-sel" min="1" max="100" value="' + dm.down + '" ' + on + '> <span style="font-size:.7rem;color:var(--muted)">1-100</span></div>';
+  }
+  var bootMode = String(_cfg.drivemodeboot || 2);
+  h += '<div class="row"><div class="row-label">Drive Mode at Boot</div>';
+  h += '<select class="row-sel" onchange="saveGlobal(\'drivemodeboot\',this.value)">';
+  for (var b = 1; b <= 3; b++) h += opt(String(b), driveMode(b).name, bootMode);
+  h += '</select></div>';
+  var curMode = _cfg.drivemodecur || +bootMode;
+  h += '<div class="row"><div class="row-label">Current Drive Mode</div>';
+  h += '<span class="row-sel" id="drive-mode-cur">' + escAttr(driveMode(curMode).name) + '</span> <span style="font-size:.7rem;color:var(--muted)">set by the mode buttons, back to the boot mode on restart</span></div>';
 
   h += '<div class="sec-hdr">Button Assignments</div>';
   if (showAlt) h += '<div class="gest-note" style="font-size:.65rem;margin:0">Alt Press column active (Alt Button = ' + names[altbtn] + ').</div>';

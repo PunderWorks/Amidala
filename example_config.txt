@@ -376,6 +376,16 @@ b9=n
 #   double-press (default 300).
 dbtimeout=300
 
+# Drive modes: drivemode1-drivemode3=name,top speed %,speed-up smoothing,
+#   slow-down smoothing. Top speed is a share of the drive speed; smoothing
+#   1 responds at once, up to 100 for the gentlest. Stops are always instant.
+#   A button with action 16 switches mode: b=N,16 steps to the next mode,
+#   b=N,16,2 picks mode 2. drivemodeboot= is the mode every boot starts in.
+drivemode1=Crowd,35,60,30
+drivemode2=Normal,100,1,1
+drivemode3=Smooth,100,30,15
+drivemodeboot=2
+
 # lb=1,
 # lb=2,
 # lb=3,

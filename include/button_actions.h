@@ -47,7 +47,8 @@ struct ButtonAction {
     kEstop     = 12,  // E-stop, or resume if already e-stopped (no args)
     kMotorsToggle = 13,     // Switch foot and dome motors off/on together (no args)
     kDriveMotorsToggle = 14, // Switch only the foot motors off/on (no args)
-    kDomeMotorToggle = 15   // Switch only the dome motor off/on (no args)
+    kDomeMotorToggle = 15,  // Switch only the dome motor off/on (no args)
+    kDriveMode = 16         // Next drive mode (choice 0) or mode 1-3 (drive_modes.h)
   };
 
   // Sub-commands for kDomeCmd.  Stored in dome.subcmd.
@@ -103,6 +104,9 @@ struct ButtonAction {
     struct {
       uint8_t dir;       // 0 = down, 1 = up
     } throttlestep;
+    struct {
+      uint8_t choice;    // 0 = next mode, 1-3 = that mode
+    } drivemode;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).
@@ -216,6 +220,14 @@ struct ButtonAction {
       break;
     case kDomeMotorToggle:
       stream->print(F("Dome Motor On/Off"));
+      break;
+    case kDriveMode:
+      if (drivemode.choice == 0) {
+        stream->print(F("Next Drive Mode"));
+      } else {
+        stream->print(F("Drive Mode "));
+        stream->print(drivemode.choice);
+      }
       break;
     }
     if (action != kSerialStr && action != kI2CStr && serialid != 0) {

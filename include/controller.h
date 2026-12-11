@@ -209,6 +209,8 @@ public:
   // to the formula (clamping, a non-linear curve, etc.) can't land on only
   // one call site.
   //
+  // The drive mode's top speed (drive_modes.h) multiplies the cap.
+  //
   // fDriveAccelScale (0..1) is a Snips drive-accelerator binding's share of
   // that cap (see snips_bindings.h); 1 with none.
   //
@@ -228,9 +230,9 @@ public:
     if (fTankDrive) {
 #if DRIVE_SYSTEM == DRIVE_SYSTEM_ROBOTEQ_PWM || DRIVE_SYSTEM == DRIVE_SYSTEM_ROBOTEQ_PWM_SERIAL
       fTankDrive->setUseThrottle(params.controllertype != CONTROLLER_TYPE_SNIPS);
-      fTankDrive->setMaxSpeed(MAXIMUM_SPEED * (fDriveSpeed.currentPct() / 100.0f));
+      fTankDrive->setMaxSpeed(MAXIMUM_SPEED * driveModeFraction());
 #else
-      fTankDrive->setMaxSpeed(MAXIMUM_SPEED * (fDriveSpeed.currentPct() / 100.0f) * fDriveAccelScale);
+      fTankDrive->setMaxSpeed(MAXIMUM_SPEED * driveModeFraction() * fDriveAccelScale);
 #endif
     }
 #endif
@@ -246,6 +248,28 @@ public:
   inline void stepDriveSpeed(uint8_t dir) {
     fDriveSpeed.step(params.snipsThrottleStep, dir != 0);
     applyDriveSpeedPct();
+  }
+
+  // Drive modes (drive_modes.h). The current one starts from
+  // params.driveModeBoot every boot; mode buttons (ButtonAction::kDriveMode)
+  // move it. Applies the mode's top speed and smoothing to fTankDrive.
+  uint8_t currentDriveMode() const { return fDriveMode; }  // 0-based
+  void applyDriveMode() {
+#ifdef DRIVE_SYSTEM
+    if (!fTankDrive) return;
+    drive_modes::Ramp r = drive_modes::rampFor(params.driveModes[fDriveMode]);
+    fTankDrive->setThrottleAccelerationScale(r.throttleUp);
+    fTankDrive->setThrottleDecelerationScale(r.throttleDown);
+    fTankDrive->setTurnAccelerationScale(r.turnUp);
+    fTankDrive->setTurnDecelerationScale(r.turnDown);
+    fTankDrive->setScaling(r.scaling);
+#endif
+    applyDriveSpeedPct();
+  }
+  // choice 0 steps to the next mode, 1-3 picks one.
+  void selectDriveMode(uint8_t choice) {
+    fDriveMode = drive_modes::select(choice, fDriveMode);
+    applyDriveMode();
   }
 
   // The drive speed cap in effect right now (percentage of MAXIMUM_SPEED):
@@ -834,6 +858,10 @@ private:
   float fDriveAccelScale = 1.0f;
   // Current drive speed cap; starts from params.driveSpeedPct in setup().
   DriveSpeedCap fDriveSpeed;
+  uint8_t fDriveMode = drive_modes::kDefaultBootMode - 1;  // 0-based
+  float driveModeFraction() const {
+    return drive_modes::maxFraction(params.driveModes[fDriveMode], fDriveSpeed.currentPct());
+  }
   float fDomeAccelScale = 1.0f;
   // Dome heading a rotation-rate binding steers toward, when a binding last
   // steered the dome, and the last goToAngle() sent (it's rate-limited).

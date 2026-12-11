@@ -7,6 +7,7 @@
 
 #include "arduino_mock.h"
 #include "drive_config.h"
+#include "drive_modes.h"
 #include <unity.h>
 
 void setUp(void) {}
@@ -50,13 +51,12 @@ void test_speed_constants() {
     TEST_ASSERT_EQUAL_FLOAT(1.0f, DOME_MAXIMUM_SPEED);
 }
 
-void test_acceleration_constants() {
-    TEST_ASSERT_EQUAL(100, ACCELERATION_SCALE);
-    TEST_ASSERT_EQUAL(20,  DECELRATION_SCALE);
-}
-
-void test_scaling_disabled_by_default() {
-    TEST_ASSERT_FALSE(SCALING);
+// Drive acceleration moved from fixed defines (SCALING false) to drive
+// modes; the default boot mode keeps the old behaviour: no ramp.
+void test_default_boot_drive_mode_has_no_ramp() {
+    drive_modes::Mode boot = drive_modes::defaultMode(drive_modes::kDefaultBootMode - 1);
+    TEST_ASSERT_FALSE(drive_modes::rampFor(boot).scaling);
+    TEST_ASSERT_EQUAL_UINT8(100, boot.maxPct);
 }
 
 // ---- CHANNEL_MIXING derived from default drive system -----------------------
@@ -161,8 +161,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_dome_drive_default_selection);
 
     RUN_TEST(test_speed_constants);
-    RUN_TEST(test_acceleration_constants);
-    RUN_TEST(test_scaling_disabled_by_default);
+    RUN_TEST(test_default_boot_drive_mode_has_no_ramp);
     RUN_TEST(test_channel_mixing_false_for_roboteq_pwm);
 
     RUN_TEST(test_dome_position_defaults);

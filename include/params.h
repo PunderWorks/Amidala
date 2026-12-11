@@ -37,6 +37,7 @@
 #include "serial_assignment.h"
 #include "dps_wcb_route.h"
 #include "can_routes.h"
+#include "drive_modes.h"
 
 // ---- Audio hardware selection -----------------------------------------------
 // AUDIO_HW_NONE / AUDIO_HW_HCR, the values of audiohw below.
@@ -315,6 +316,10 @@ struct AmidalaParameters {
   // cap (AmidalaController::currentDriveSpeedPct(), see drive_speed.h),
   // never this, and nothing saves the current cap.
   uint8_t driveSpeedPct;
+  // Drive modes (drive_modes.h): drivemode1-drivemode3=name,max%,speedup,
+  // slowdown, and the one every boot starts in, drivemodeboot=1-3.
+  drive_modes::Mode driveModes[drive_modes::kCount];
+  uint8_t driveModeBoot;  // 1-based
   bool startup;
   bool rndon;
   bool ackon;
@@ -635,6 +640,8 @@ struct AmidalaParameters {
       snipsVolumeStep = 5;
       snipsThrottleStep = 10;
       driveSpeedPct = 100;
+      for (uint8_t i = 0; i < drive_modes::kCount; i++) driveModes[i] = drive_modes::defaultMode(i);
+      driveModeBoot = drive_modes::kDefaultBootMode;
       startup = true;
       rndon = true;
       rnd.setGesture("3");

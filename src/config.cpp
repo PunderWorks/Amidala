@@ -603,6 +603,10 @@ static bool parseButtonLine(const char *cmd, AmidalaParameters &params,
     b->throttlestep.dir = (uint8_t)args[2];
     b->serialid = (argcount >= 4) ? args[3] : 0;
     break;
+  case ButtonAction::kDriveMode:
+    b->drivemode.choice = (argcount >= 3) ? (uint8_t)args[2] : 0;
+    b->serialid = (argcount >= 4) ? args[3] : 0;
+    break;
   default:
     b->action = 0;
     break;
@@ -971,6 +975,10 @@ bool AmidalaConfig::cfg_gesture(const char *cmd) {
         b->throttlestep.dir = (uint8_t)args[1];
         b->serialid = (argcount >= 3) ? args[2] : 0;
         break;
+      case ButtonAction::kDriveMode:
+        b->drivemode.choice = (argcount >= 2) ? (uint8_t)args[1] : 0;
+        b->serialid = (argcount >= 3) ? args[2] : 0;
+        break;
       default:
         b->action = 0;
         break;
@@ -1025,6 +1033,26 @@ bool AmidalaConfig::cfg_drivespeedpct(const char *cmd) {
   // doesn't move the speed the droid is running at now -- the speed buttons
   // do that (AmidalaController::stepDriveSpeed()).
   return intparam(cmd, "drivespeedpct=", fController->params.driveSpeedPct, 0, 100);
+}
+// drivemode1-drivemode3=name,max%,speedup,slowdown (drive_modes.h). Applies
+// live when it's the mode the droid is in.
+bool AmidalaConfig::cfg_drivemode(const char *cmd) {
+  // startswith() moves cmd past "drivemode".
+  if (!startswith(cmd, "drivemode") || cmd[0] < '1' || cmd[0] > '0' + drive_modes::kCount || cmd[1] != '=')
+    return false;
+  uint8_t index = (uint8_t)(cmd[0] - '1');
+  if (!drive_modes::parse(cmd + 2, fController->params.driveModes[index])) {
+    if (fOutput)
+      fOutput->println(F("Drive mode rejected: use drivemode1-drivemode3=name,max%,speedup,slowdown, e.g. drivemode1=Crowd,35,60,30"));
+    return false;
+  }
+  if (index == fController->currentDriveMode()) fController->applyDriveMode();
+  return true;
+}
+bool AmidalaConfig::cfg_drivemodeboot(const char *cmd) {
+  // The boot mode only, like drivespeedpct: the mode buttons move the
+  // current one.
+  return intparam(cmd, "drivemodeboot=", fController->params.driveModeBoot, 1, drive_modes::kCount);
 }
 bool AmidalaConfig::cfg_startupem(const char *cmd) {
   return intparam(cmd, "startupem=", fController->params.startupem, 0, 4);
@@ -1677,6 +1705,8 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_snipsvolumestep,
     &AmidalaConfig::cfg_snipsthrottlestep,
     &AmidalaConfig::cfg_drivespeedpct,
+    &AmidalaConfig::cfg_drivemode,
+    &AmidalaConfig::cfg_drivemodeboot,
     &AmidalaConfig::cfg_startupem,
     &AmidalaConfig::cfg_startuplvl,
     &AmidalaConfig::cfg_ackem,
