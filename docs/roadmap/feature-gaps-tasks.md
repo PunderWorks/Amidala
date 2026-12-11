@@ -9,7 +9,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [x] P1.2 Motor controllers stop by themselves when Amidala goes quiet (#304, bench)
 - [x] P1.3 Drive modes (Crowd/Normal/Smooth by default) with live acceleration ramps (#306, bench)
 - [x] P1.4 Refuse updates and restarts while moving (#307, bench)
-- [ ] P1.5 Audit web motion controls; add a dead-man timeout where needed
+- [x] P1.5 Audit web motion controls (no hold-to-move controls today; found and fixed a stopped RoboClaw dome still moving on new requests, #308)
 
 ## Phase 2: Backup, restore and updates
 - [ ] P2.1 Config backup download and validated restore (split config parsing from applying first)
