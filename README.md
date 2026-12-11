@@ -60,7 +60,7 @@ Please reach out if you are interested in helping beta test.
 
 > **[Documentation Wiki →](https://github.com/PunderWorks/Amidala/wiki)**
 
-The wiki covers everything from first flash through full configuration. For a quick look at every available config key, see [example_config.txt](example_config.txt) — it's a complete annotated reference used on a real build. Although once you get set up initially, you won't need to look at this file again, as you can update every config option through the web UI.
+The wiki covers everything from first flash through full configuration. Every setting can be changed in the web UI.
 
 ---
 

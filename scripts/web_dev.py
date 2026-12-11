@@ -82,7 +82,7 @@ def _assign_sstr_ids(sstrs):
             nxt += 1
 
 
-# example_config.txt parser
+# Mock config parser (test/fixtures/dev_config.txt)
 # Mirrors the firmware's processConfig() so the dev server shows real data.
 # ---------------------------------------------------------------------------
 
@@ -198,7 +198,7 @@ def _derive_pin_lists(cfg):
     cfg["analogPins"] = [pin for pin, role in zip(cfg["assignablePins"], cfg["pinRoles"]) if role == "analog"]
 
 
-def parse_example_config(path):
+def parse_dev_config(path):
     """Read path and return a _config dict matching buildFullConfigJson()."""
     # Firmware defaults
     cfg = {
@@ -528,15 +528,15 @@ def parse_example_config(path):
 
 
 # ---------------------------------------------------------------------------
-# Config state — loaded from example_config.txt, mutated by POST /api/config
+# Config state — loaded from test/fixtures/dev_config.txt, mutated by POST /api/config
 # ---------------------------------------------------------------------------
 
-_EXAMPLE_CONFIG = os.path.join(_PROJECT_DIR, "example_config.txt")
-_config = parse_example_config(_EXAMPLE_CONFIG)
+_DEV_CONFIG = os.path.join(_PROJECT_DIR, "test", "fixtures", "dev_config.txt")
+_config = parse_dev_config(_DEV_CONFIG)
 
 # ---------------------------------------------------------------------------
 # Config backup and restore (include/config_restore.h). The mock keeps
-# config.txt and config.bak in memory, starting from example_config.txt.
+# config.txt and config.bak in memory, starting from test/fixtures/dev_config.txt.
 # It can't run the firmware's parser, so it checks keys only: a line is
 # accepted if its key (digits dropped) is one src/config.cpp handles.
 # ---------------------------------------------------------------------------
@@ -595,12 +595,12 @@ def _load_config_text(text):
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
-    fresh = parse_example_config(tmp)
+    fresh = parse_dev_config(tmp)
     _config.clear()
     _config.update(fresh)
 
 
-with open(_EXAMPLE_CONFIG, encoding="utf-8", errors="replace") as _f:
+with open(_DEV_CONFIG, encoding="utf-8", errors="replace") as _f:
     _config_files = {"current": _f.read(), "previous": None}
 
 _monitor = {

@@ -228,8 +228,8 @@ want to download a backup and restore one (after an SD card dies, or to clone a 
   page and this page.
 - `web_dev.py` mocks all of it in memory. It checks keys only, against the ones `config.cpp` handles.
 
-**Found:** `domeseekmin=`/`domeseekmax=` in `example_config.txt` have no handler, so they do nothing
-(and fail a strict restore); `params.domeseekmin/max` can't be set at all.
+**Found:** `params.domeseekmin`/`domeseekmax` have no config handler, so they can't be set (the old
+`example_config.txt` set them to no effect; it was replaced by a dev fixture in #318).
 
 **Bench check:**
 - download a backup, restore it: the droid restarts with the same settings;
