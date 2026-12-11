@@ -166,20 +166,25 @@ started while the droid moved cut the motor commands mid-move.
 - 3 s after stopping, it proceeds;
 - with E-stop on while a stick is held, it proceeds.
 
-### P1.5 Web dome and drive controls need someone holding them
+### P1.5 Web motion controls (audited)
 
-**Why.** Any browser control that moves the droid must stop when the button is released, or when the
-browser stops checking in (tab closed, phone asleep, Wi-Fi dropped).
+**Audit (2026-12-11).**
+- No web control drives the wheels.
+- Nothing on any page moves the dome only while held. Droid Control's dome tab sends finite moves
+  (`/api/dome`: face front, an angle, ±45°/±90°, home), STOP, and toggles (random, abs-stick).
+- The servo and gadget pages send serial strings. External boards hear e-stop through WCB and the
+  CAN motion permit.
+- So no dead-man timeout is needed today. P4.3's hold-to-turn dome must add one (a keepalive every
+  100-200 ms; stop after 300 ms without one).
 
-**How.** Audit `web/droid-control.html` and its endpoints for any control that starts motion. For each:
-- motion lasts only while held (pointerdown/up plus pointercancel/blur);
-- the browser sends a keepalive every 100-200 ms while held;
-- the firmware stops the motion if no keepalive arrives for 300 ms.
+**Found and fixed: #308.** The RoboClaw dome checked its enable flag only on the joystick path. A
+dome move asked for after an e-stop, dome-off or power stop (from the web page, a button or random
+mode) still drove the motor. Now:
+- every motor command is zero while disabled;
+- new moves are refused;
+- homing holds.
 
-Put the timeout tracker in a pure header and test it. If nothing on the page moves the droid today,
-write that in the PR and tick the task as "N/A, audited".
-
-**Done when.** The audit is written up, and either nothing moves or the dead-man timeout is tested.
+The Reeltwo PWM/Sabertooth dome wasn't affected.
 
 ## Phase 2: Backup, restore and updates
 
