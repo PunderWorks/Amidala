@@ -1269,6 +1269,18 @@ void test_restart_polling_is_shared() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "function _pollForRestart(btn, span) {\n  waitForRestart("));
 }
 
+// On a phone the page header didn't fit on one row and pushed E-Stop
+// partly off-screen on every page. Below 560px it wraps: BACK and the
+// controls on the first row, the title on its own row (common.css).
+void test_page_header_wraps_on_a_phone_so_estop_stays_on_screen() {
+    const char *pages[] = {WEB_PAGE_BACKUP, WEB_PAGE_UPDATE, WEB_PAGE_MONITOR, WEB_PAGE_DRIVE};
+    for (const char *page : pages) {
+        TEST_ASSERT_TRUE(contains(page, "@media (max-width: 560px)"));
+        TEST_ASSERT_TRUE(contains(page, ".page-header { flex-wrap: wrap;"));
+        TEST_ASSERT_TRUE(contains(page, ".page-title { order: 3; flex: 1 0 100%;"));
+    }
+}
+
 void test_info_json_contains_board_rev_and_mcu() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board_rev\":\"1.2\""));
@@ -1858,6 +1870,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_drive_page_has_drive_modes);
     RUN_TEST(test_backup_page_downloads_and_restores);
     RUN_TEST(test_restart_polling_is_shared);
+    RUN_TEST(test_page_header_wraps_on_a_phone_so_estop_stays_on_screen);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
     // buildInfoJson

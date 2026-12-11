@@ -71,6 +71,16 @@ button { cursor: pointer; font-family: inherit; }
   letter-spacing: .16em; color: var(--text); text-transform: uppercase;
 }
 
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
 main {
   max-width: 820px; margin: 0 auto; padding-top: 28px;
 }
