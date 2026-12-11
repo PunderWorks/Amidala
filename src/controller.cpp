@@ -743,7 +743,7 @@ void AmidalaController::pollDpsSerial(uint32_t nowMs) {
 #if AMIDALA_HAS_CAN
 void AmidalaController::pollDpsCan(uint32_t nowMs) {
   if (!params.dpscan) {
-    if (fCanBus.state() != TwaiCanBus::State::kOff) {
+    if (fCanBus.state() != punder_can::Esp32TwaiBus::State::kOff) {
       fDpsCan.stop();
       fCanBus.end();
       fConsole.println(F("Power boards on CAN: off"));
@@ -752,9 +752,12 @@ void AmidalaController::pollDpsCan(uint32_t nowMs) {
   }
   // A driver that failed to start stays failed until CAN is turned off and
   // on again, rather than being retried every loop.
-  if (fCanBus.state() == TwaiCanBus::State::kFailed) return;
-  if (fCanBus.state() == TwaiCanBus::State::kOff) {
-    if (!fCanBus.begin()) {
+  if (fCanBus.state() == punder_can::Esp32TwaiBus::State::kFailed) return;
+  if (fCanBus.state() == punder_can::Esp32TwaiBus::State::kOff) {
+    punder_can::Esp32TwaiConfig cfg;  // 1 Mbit/s, 80 % sample point (punderworksTiming)
+    cfg.txPin = CAN_TX_PIN;
+    cfg.rxPin = CAN_RX_PIN;
+    if (!fCanBus.begin(cfg)) {
       fConsole.println(F("Power boards on CAN: the CAN driver failed to start"));
       return;
     }
@@ -762,7 +765,7 @@ void AmidalaController::pollDpsCan(uint32_t nowMs) {
   }
   if (!fDpsCan.running() || fDpsCan.nodeId() != params.dpscannode)
     fDpsCan.start(params.dpscannode, &fCanBus, nowMs);
-  fCanBus.service();
+  fCanBus.service(nowMs);
   CanardCANFrame frame;
   // Bounded per loop, so a busy bus can't starve everything else.
   for (int i = 0; i < 32 && fCanBus.receive(&frame); i++) fDpsCan.onFrame(frame, nowMs);

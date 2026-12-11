@@ -94,7 +94,7 @@ private:
 #include "power_recorder.h"
 #include "board.h"
 #if AMIDALA_HAS_CAN
-#include "can_twai.h"
+#include "punder_can/esp32/esp32_twai_bus.h"
 #include "dps_can_link.h"
 #endif
 #include "recent_commands.h"
@@ -289,7 +289,7 @@ public:
 #if AMIDALA_HAS_CAN
   // The power boards on CAN (V2 and later), and the bus they're on.
   const dps::DpsCanLink &dpsCan() const { return fDpsCan; }
-  TwaiCanBus::State canState() const { return fCanBus.state(); }
+  punder_can::Esp32TwaiBus::State canState() const { return fCanBus.state(); }
 #endif
 
   // Opens, moves or releases the power boards' serial ports to match
@@ -721,7 +721,7 @@ private:
   // The power boards on CAN: the link (~5 KB with libcanard's pool, so in
   // PSRAM) and the TWAI driver it sends through.
   dps::DpsCanLink &fDpsCan;
-  TwaiCanBus fCanBus;
+  punder_can::Esp32TwaiBus fCanBus;
 #endif
   RecentCommands fCommands;
   // Whether the drive and dome are in use, for a power peak's context.

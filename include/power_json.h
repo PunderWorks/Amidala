@@ -140,7 +140,7 @@ struct PowerLinksInfo {
   // The rest of the CAN facts mean something only when canAvailable.
   bool canEnabled = false;           // params.dpscan
   uint8_t canNode = 0;               // params.dpscannode
-  const char *canState = "off";      // the bus (TwaiCanBus::stateName)
+  const char *canState = "off";      // the bus (punder_can::Esp32TwaiBus::stateName)
   uint8_t canBoards = 0;             // DPS boards heard from lately
   // The port each serial slot (power board 1/2) is set to, as printed on
   // the board (e.g. "Serial 2", or "WCB S3" behind a WCB), or nullptr when

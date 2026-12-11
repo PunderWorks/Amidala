@@ -1504,7 +1504,7 @@ static void handleApiPowerGet() {
     links.canAvailable = true;
     links.canEnabled = sCtrl->params.dpscan;
     links.canNode = sCtrl->params.dpscannode;
-    links.canState = TwaiCanBus::stateName(sCtrl->canState());
+    links.canState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
     links.canBoards = sCtrl->dpsCan().boardCount(millis());
 #endif
     static char wcbLabel[kDpsSerialSlots][32];  // "WCB W20S5 over the mesh", or "WCB (port not set)"

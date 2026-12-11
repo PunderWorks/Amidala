@@ -35,9 +35,9 @@ This firmware is intended to run on many different R2 builds with varying hardwa
 1. Create a feature branch, make your changes, then open a PR.
 2. Once a PR lands, delete the local feature branch. This repo always squash or rebase merges — `main` never gets a merge commit for the PR, so `git branch -d` (and `--merged` checks) won't recognize the branch as merged even though its content has landed. Confirm via `git log --oneline` (look for the PR's commit/title on `main`) or `gh pr view <branch> --json state`, then use `git branch -D <branch>` to remove it.
 
-## Generated DroneCAN code (V2 CAN)
+## CAN (V2): the PunderCAN library
 
-`third_party/dronecan/` (libcanard plus the DroneCAN types the DroidPowerSense CAN link uses) is generated: **never edit it by hand.** Change the pins or the type list in `scripts/gen_dronecan.py` and rerun it (`pip install empy==3.3.4 pexpect`, then `python3 scripts/gen_dronecan.py`). CI's `dronecan` job regenerates it and fails if the result differs from what's committed. The DPS vendor types come from the DroidPowerSense repo at a pinned commit; bump its `DroidPowerSense` pin when its `dsdl/` changes.
+DroneCAN on Amidala comes from the shared PunderWorks library, [PunderCAN](https://github.com/PunderWorks/PunderCAN): libcanard, the generated DroneCAN and PunderWorks vendor types (`punder_can/types.h`), and the ESP32 TWAI driver (`punder_can::Esp32TwaiBus`, 1 Mbit/s with the PunderWorks 80 % sample point). It is a `lib_deps` entry pinned to a release tag. **Don't copy or regenerate DroneCAN code in this repo**: a new message type or a driver fix goes into PunderCAN, gets tagged, and Amidala bumps its pin in `platformio.ini` (both `env:esp32s3-v2` and `env:native`, kept on the same tag).
 
 CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Only `env:esp32s3-v2` and the native test envs list the library in `lib_deps`, and every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the V1 image carries no CAN code. Keep it that way: check `xtensa-esp32s3-elf-nm` on the V1 `firmware.elf` shows no `canard`/`twai_` symbols after touching CAN code.
 
