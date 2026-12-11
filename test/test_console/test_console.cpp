@@ -43,8 +43,15 @@ void tearDown(void) {}
 
 // ---- CONSOLE_BUFFER_SIZE constant -------------------------------------------
 
-void test_console_buffer_size_is_64() {
-    TEST_ASSERT_EQUAL(64, CONSOLE_BUFFER_SIZE);
+// Regression: at 64, config.txt lines longer than 63 characters were cut at
+// boot -- a command with a long name or string lost its tail every restart.
+void test_console_buffer_holds_the_longest_config_lines() {
+    TEST_ASSERT_EQUAL(256, CONSOLE_BUFFER_SIZE);
+    // sstr=65535|<31-char name>|<99-char string>
+    TEST_ASSERT_EQUAL(142, kLongestSstrLine);
+    TEST_ASSERT_TRUE(CONSOLE_BUFFER_SIZE > kLongestSstrLine);
+    // wifipassword=<64 chars>
+    TEST_ASSERT_TRUE(CONSOLE_BUFFER_SIZE > 13 + 64);
 }
 
 // ---- Construction -----------------------------------------------------------
@@ -87,7 +94,7 @@ int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
 
-    RUN_TEST(test_console_buffer_size_is_64);
+    RUN_TEST(test_console_buffer_holds_the_longest_config_lines);
     RUN_TEST(test_console_constructs);
     RUN_TEST(test_console_is_print);
     RUN_TEST(test_set_minimal_does_not_crash);
