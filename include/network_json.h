@@ -14,6 +14,10 @@
 //              "image":{"board":"com.punderworks.droidpowersense","hw":"1.0-1.99",
 //                       "sw":"1.3.0","vcs":"1a2b3c4d","size":1048576}}}
 //
+//    "safety":{"stopped":["drive","dome"],"reason":"e-stop","timeout_ms":500,
+//              "sent":1200,"failed":0}
+//
+// `safety` is the motion permit Amidala broadcasts (can_safety.h).
 // `fits` (with an update object) is whether the staged image is for that
 // node; `image` is null when nothing is staged.
 //
@@ -29,6 +33,8 @@
 #include "punder_can/bus_monitor.h"
 #include "punder_can/node.h"
 #include "can_update.h"
+#include "can_safety.h"
+#include "punder_can/safety.h"
 
 namespace network_json {
 
@@ -71,6 +77,27 @@ inline const char *infoName(punder_can::NodeInfo::Info i) {
   }
 }
 
+inline void appendSafety(String &json, const punder_can::SafetyPublisher &p) {
+  using namespace punder_can::safety;
+  static const struct { uint8_t bit; const char *name; } kGroups[] = {
+      {kDrive, "drive"}, {kDome, "dome"}, {kBody, "body"}, {kOther, "other"}};
+  json += ",\"safety\":{\"stopped\":[";
+  bool first = true;
+  for (const auto &g : kGroups) {
+    if (!(p.stopped() & g.bit)) continue;
+    if (!first) json += ',';
+    first = false;
+    json += '"';
+    json += g.name;
+    json += '"';
+  }
+  char buf[120];
+  snprintf(buf, sizeof(buf), "],\"reason\":\"%s\",\"timeout_ms\":%u,\"sent\":%lu,\"failed\":%lu}",
+           can_safety::reasonName(p.reason()), (unsigned)p.timeout(), (unsigned long)p.stats().sent,
+           (unsigned long)p.stats().failed);
+  json += buf;
+}
+
 }  // namespace network_json
 
 // What the firmware knows about CAN beyond the node: its settings and the bus.
@@ -80,6 +107,7 @@ struct NetworkInfo {
   const char *busState = "off";  // punder_can::Esp32TwaiBus::stateName
   const punder_can::BusStats *bus = nullptr;
   const CanUpdate *update = nullptr;  // firmware updates over CAN
+  const punder_can::SafetyPublisher *safety = nullptr;  // the motion permit
 };
 
 namespace network_json {
@@ -163,6 +191,7 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
   }
   json += ']';
   if (info.update) appendUpdate(json, *info.update);
+  if (info.safety) appendSafety(json, *info.safety);
   json += '}';
   return json;
 }

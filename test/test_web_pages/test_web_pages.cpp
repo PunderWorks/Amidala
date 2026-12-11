@@ -1143,6 +1143,11 @@ void test_network_page_uploads_and_starts_board_updates() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (!n.fits || !n.online)"));
 }
 
+void test_network_page_shows_the_motion_permit() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "if (d.safety)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "everything may move"));
+}
+
 void test_restart_button_stops_when_amidala_refuses_to_restart() {
     // A 409 from /api/reboot (a board on CAN is being updated) must not
     // start polling /api/info, which would find Amidala up and reload,
@@ -1737,6 +1742,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);
     RUN_TEST(test_network_page_uploads_and_starts_board_updates);
     RUN_TEST(test_restart_button_stops_when_amidala_refuses_to_restart);
+    RUN_TEST(test_network_page_shows_the_motion_permit);
     RUN_TEST(test_info_json_drive_string_appears);
     RUN_TEST(test_info_json_null_drive_emits_null);
     RUN_TEST(test_info_json_ssid_appears);

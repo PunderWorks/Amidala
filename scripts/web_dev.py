@@ -800,6 +800,9 @@ _MOCK_SOUNDS = [
 # the bus while CAN is on.
 # Firmware updates over CAN (can_update.h): a staged image and a simulated
 # update that walks the Updater's states on a timer.
+# The CAN motion permit (can_safety.h): everything stops on an e-stop.
+_can_safety = {"estop": False}
+
 _can_update = {"image": None, "target": 0, "started": 0.0, "result": "none"}
 
 
@@ -845,6 +848,10 @@ def _network_json():
     for n in d["nodes"]:
         n["fits"] = bool(img and n.get("name") == img["board"] and n.get("hw", "").startswith("1."))
     d["update"] = _can_update_json()
+    if on:
+        stopped = ["drive", "dome", "body", "other"] if _can_safety["estop"] else []
+        d["safety"] = {"stopped": stopped, "reason": "e-stop" if stopped else "none",
+                       "timeout_ms": 500, "sent": 7380, "failed": 0}
     return d
 
 
@@ -1115,6 +1122,7 @@ class _Handler(SimpleHTTPRequestHandler):
             self._text("OK")
             return
         if path == "/api/estop":
+            _can_safety["estop"] = True
             print("  ESTOP!")
             _monitor["lines"].append({"t": "! EMERGENCY STOP", "c": "info"})
             for cmd in _config.get("estop_cmds", []):
@@ -1211,6 +1219,7 @@ class _Handler(SimpleHTTPRequestHandler):
             self._text("OK")
             return
         if path == "/api/resume":
+            _can_safety["estop"] = False
             print("  RESUME")
             _dps["powerstop"] = {"active": False, "trigger": "none", "circuit": 0,
                                  "drive_stopped": False, "dome": "running"}

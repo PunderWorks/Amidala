@@ -345,6 +345,7 @@ void AmidalaController::setup() {
   // Every CAN feature registers with the node once, here.
   if (!fDpsCan.attach(fCanNode)) fConsole.println(F("CAN: power boards didn't attach"));
   if (!fCanUpdate.attach(fCanNode)) fConsole.println(F("CAN: firmware updates didn't attach"));
+  fCanSafety.attach(fCanNode);
   fPower.manager().addLink(&fDpsCan);
 #endif
   fPower.setObserver(&fRecorder);
@@ -816,6 +817,10 @@ void AmidalaController::pollCan(uint32_t nowMs) {
   fDpsCan.setEnabled(params.dpscan);
   fDpsCan.tick(nowMs);
   fCanUpdate.tick(nowMs);
+  // The motion permit: every loop, so any change to fMotorLock goes out
+  // within one loop, and at 10 Hz besides.
+  updateCanSafety();
+  fCanSafety.tick(nowMs);
 }
 #endif
 

@@ -1515,6 +1515,7 @@ static void handleApiNetwork() {
     info.busState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
     info.bus = &sCtrl->canBusStats();
     info.update = &sCtrl->canUpdate();
+    info.safety = &sCtrl->canSafety();
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");

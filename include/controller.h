@@ -93,6 +93,8 @@ private:
 #include "punder_can/esp32/esp32_twai_bus.h"
 #include "dps_can_link.h"
 #include "can_update.h"
+#include "can_safety.h"
+#include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
@@ -256,6 +258,11 @@ public:
     domeEmergencyStop();
     for (uint8_t i = 0; i < params.estopCmdCount; i++)
       sendSerialString(params.EstopCmds[i].str);
+#if AMIDALA_HAS_CAN
+    // At once, not at the next loop: a caller may block the loop next (the
+    // Wi-Fi firmware upload does).
+    updateCanSafety();
+#endif
   }
 
   // Clears the e-stop and any power stop (a DroidPowerSense low battery or
@@ -295,6 +302,8 @@ public:
   const punder_can::BusStats &canBusStats() const { return fCanBus.stats(); }
   // Other boards' firmware updates over CAN (the Network page).
   CanUpdate &canUpdate() { return fCanUpdate; }
+  // The motion permit Amidala broadcasts on CAN (can_safety.h).
+  const punder_can::SafetyPublisher &canSafety() const { return fCanSafety; }
   // Runs the CAN bus once now: for a web handler that blocks the loop for
   // seconds (an image upload), so the node doesn't drop off the bus.
   void serviceCan() { pollCan(millis()); }
@@ -621,6 +630,12 @@ public:
   // loop, so a change applies live), moves its frames, and runs the CAN
   // features (the power boards while params.dpscan).
   void pollCan(uint32_t nowMs);
+  // Sets the CAN motion permit from fMotorLock; sends it at once if it
+  // changed.
+  void updateCanSafety() {
+    SafetyPermit p = safetyPermitFrom(fMotorLock);
+    fCanSafety.set(p.stopped, p.reason);
+  }
 #endif
   dps::DomeParkStatus domeParkStatus() const;
 
@@ -730,6 +745,7 @@ private:
   punder_can::AmidalaNode &fCanNode;
   dps::DpsCanLink &fDpsCan;
   CanUpdate &fCanUpdate;
+  punder_can::SafetyPublisher fCanSafety;
   punder_can::Esp32TwaiBus fCanBus;
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
