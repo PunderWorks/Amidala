@@ -395,7 +395,7 @@ def parse_example_config(path):
                 if len(p) > 7: sv["r"]   = int(p[7])
             continue
 
-        # Sound bank: sb=dir,numfiles[,r]  (r = random flag for VMusic)
+        # Sound bank: sb=dir,numfiles[,r]  (r = random order)
         if key == "sb":
             p = val.split(",")
             if len(p) >= 2:

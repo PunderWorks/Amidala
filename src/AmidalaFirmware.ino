@@ -95,9 +95,6 @@ void setup() {
 // pin the user assigned Hall to, which isn't known yet at this point.
 
   // XBee serial init omitted — XBee 3 uses SPI (see PR esp32-2).
-#ifdef VMUSIC_SERIAL
-  VMUSIC_SERIAL.begin(9600);
-#endif
   // DRIVE_SERIAL/DOME_DRIVE_SERIAL (AUX_SERIAL) and ROBOCLAW_SERIAL are no
   // longer opened here (issue #147) -- both are now begin()'d in
   // AmidalaController::setup() (src/controller.cpp), at the point where

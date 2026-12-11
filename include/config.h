@@ -6,9 +6,8 @@
 // applyServoConfig() which lives in src/servo.cpp so all servoDispatch
 // access stays in one file.
 //
-// readConfig() reads config.txt from either a VMusic2 USB board (when
-// VMUSIC_SERIAL is defined) or an SD card, feeding each character into any
-// object that provides process(char, bool).  It must remain header-only
+// readConfig() reads config.txt from the SD card, feeding each character into
+// any object that provides process(char, bool).  It must remain header-only
 // because it is a template function.
 //
 // Depends on: AmidalaController (via forward declaration only)
@@ -246,42 +245,6 @@ private:
 
 // ---- readConfig() -----------------------------------------------------------
 
-#ifdef VMUSIC_SERIAL
-// ============================================================
-// VMusic2 path
-// ============================================================
-
-#include <audio/VMusic.h>
-
-/// Bridges any Console's process(char, bool) method to the VMusic::Parser
-/// interface so parseTextFile() can feed characters into the config pipeline.
-template <typename Console>
-class VMusicConfigParser : public VMusic::Parser {
-public:
-    explicit VMusicConfigParser(Console& console) : fConsole(console) {}
-
-    virtual void process(char ch) override {
-        fConsole.process(ch, true);
-    }
-
-private:
-    Console& fConsole;
-};
-
-/// Read config.txt from the USB drive attached to the VMusic2 board.
-/// The VMusic object must already be initialised before calling.
-/// Returns true if the file was found and fully processed.
-template <typename Console>
-bool readConfig(VMusic& vm, Console& console) {
-    VMusicConfigParser<Console> parser(console);
-    return vm.parseTextFile(parser, "config.txt");
-}
-
-#else
-// ============================================================
-// SD card path
-// ============================================================
-
 #ifndef UNIT_TEST
 #  include "SD.h"
 #  include "SPI.h"
@@ -318,4 +281,3 @@ bool readConfig(Console& console) {
     return false;
 }
 
-#endif  // VMUSIC_SERIAL

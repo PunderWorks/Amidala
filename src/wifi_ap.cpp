@@ -766,11 +766,7 @@ static void handleApiInfo() {
 #else
     const char* dome = nullptr;
 #endif
-#ifdef VMUSIC_SERIAL
-    const char* audio = "vmusic";
-#else
-    const char* audio = "hcr";
-#endif
+    const char* audio = audioHwName(sCtrl->params.audiohw);
 
     // Which role (issue #147) actually occupies each reassignable physical
     // port right now -- lets web/monitor.html adapt to reassignment instead
@@ -1442,11 +1438,9 @@ static void handleApiConfigPost() {
     // identity field — it's applied live every animate() tick by
     // WCBClientController::poll(), no reboot needed.
     if (key == "wcbenable") {
-#ifndef VMUSIC_SERIAL
         if (sCtrl->params.wcbenable && !sCtrl->fWCB.isRunning()) {
             sCtrl->fWCB.begin(sCtrl->params, sCtrl->fConsole);
         }
-#endif
     } else if ((key == "wcboct2" || key == "wcboct3" || key == "wcbpassword" ||
                 key == "wcbquantity" || key == "wcbid") &&
                sCtrl->fWCB.isRunning()) {
