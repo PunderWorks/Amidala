@@ -1073,12 +1073,21 @@ void test_dps_can_params_parse_and_clamp() {
     memset(&p, 0, sizeof(p));
     TEST_ASSERT_TRUE(boolparam("dpscan=y", "dpscan=", p.dpscan));
     TEST_ASSERT_TRUE(p.dpscan);
-    TEST_ASSERT_TRUE(intparam("dpscannode=0", "dpscannode=", p.dpscannode, 1, 125));
-    TEST_ASSERT_EQUAL(1, p.dpscannode);
-    intparam("dpscannode=127", "dpscannode=", p.dpscannode, 1, 125);
-    TEST_ASSERT_EQUAL(125, p.dpscannode);
-    intparam("dpscannode=20", "dpscannode=", p.dpscannode, 1, 125);
-    TEST_ASSERT_EQUAL(20, p.dpscannode);
+    TEST_ASSERT_TRUE(boolparam("can=y", "can=", p.can));
+    TEST_ASSERT_TRUE(p.can);
+    TEST_ASSERT_FALSE(boolparam("cannode=5", "can=", p.can));  // not the same key
+    TEST_ASSERT_TRUE(intparam("cannode=0", "cannode=", p.cannode, 1, 125));
+    TEST_ASSERT_EQUAL(1, p.cannode);
+    intparam("cannode=127", "cannode=", p.cannode, 1, 125);
+    TEST_ASSERT_EQUAL(125, p.cannode);
+    intparam("cannode=20", "cannode=", p.cannode, 1, 125);
+    TEST_ASSERT_EQUAL(20, p.cannode);
+    // The old name still loads, so an existing config.txt keeps its node.
+    TEST_ASSERT_TRUE(parseCanNode("dpscannode=33", p.cannode));
+    TEST_ASSERT_EQUAL(33, p.cannode);
+    TEST_ASSERT_TRUE(parseCanNode("cannode=34", p.cannode));
+    TEST_ASSERT_EQUAL(34, p.cannode);
+    TEST_ASSERT_FALSE(parseCanNode("can=y", p.cannode));
 }
 
 void test_hcrlink_defaults_to_serial() {

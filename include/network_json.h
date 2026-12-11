@@ -1,0 +1,122 @@
+// network_json.h
+// JSON for the Network page (GET /api/network): Amidala's CAN settings, its
+// own node, the bus, and every other node it has heard (the node table of
+// punder_can::Node).
+//
+//   {"available":true,"enabled":true,"node":10,
+//    "self":{"state":"online","id":10},
+//    "bus":{"state":"running","tx":120,"rx":340,"tx_failed":0,"bus_off":0,"tec":0,"rec":0},
+//    "nodes":[{"id":61,"name":"com.punderworks.droidpowersense","online":true,
+//              "health":"ok","mode":"operational","uptime_s":42,
+//              "info":"known","sw":"1.2","vcs":"1a2b3c4d","hw":"1.0"}]}
+//
+// `available` is false on boards without CAN (V1), with nothing else. Pure,
+// so it's natively testable; relies on String already being visible
+// (Arduino's, or arduino_mock.h's in tests).
+#pragma once
+
+#include <stdint.h>
+#include <stdio.h>
+
+#include "monitor_buf.h"
+#include "punder_can/bus_monitor.h"
+#include "punder_can/node.h"
+
+namespace network_json {
+
+inline const char *healthName(uint8_t h) {
+  switch (h) {
+  case 0: return "ok";
+  case 1: return "warning";
+  case 2: return "error";
+  case 3: return "critical";
+  default: return "unknown";
+  }
+}
+
+inline const char *modeName(uint8_t m) {
+  switch (m) {
+  case 0: return "operational";
+  case 1: return "starting";
+  case 2: return "maintenance";
+  case 3: return "updating";
+  case 7: return "offline";
+  default: return "unknown";
+  }
+}
+
+inline const char *nodeStateName(punder_can::Node::State s) {
+  switch (s) {
+  case punder_can::Node::State::kListening: return "listening";
+  case punder_can::Node::State::kOnline: return "online";
+  case punder_can::Node::State::kIdConflict: return "ID conflict";
+  default: return "off";
+  }
+}
+
+inline const char *infoName(punder_can::NodeInfo::Info i) {
+  switch (i) {
+  case punder_can::NodeInfo::Info::kAsking: return "asking";
+  case punder_can::NodeInfo::Info::kKnown: return "known";
+  case punder_can::NodeInfo::Info::kNone: return "none";
+  default: return "unknown";
+  }
+}
+
+}  // namespace network_json
+
+// What the firmware knows about CAN beyond the node: its settings and the bus.
+struct NetworkInfo {
+  bool enabled = false;          // params.can
+  uint8_t nodeId = 0;            // params.cannode
+  const char *busState = "off";  // punder_can::Esp32TwaiBus::stateName
+  const punder_can::BusStats *bus = nullptr;
+};
+
+inline String buildNetworkJsonUnavailable() { return String("{\"available\":false}"); }
+
+inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &info) {
+  using namespace network_json;
+  String json;
+  json.reserve(256 + (size_t)node.nodeCapacity() * 200);
+  char buf[160];
+  snprintf(buf, sizeof(buf), "{\"available\":true,\"enabled\":%s,\"node\":%u,\"self\":{\"state\":\"%s\",\"id\":%u},",
+           info.enabled ? "true" : "false", (unsigned)info.nodeId, nodeStateName(node.state()),
+           (unsigned)node.nodeId());
+  json += buf;
+  json += "\"bus\":{\"state\":\"";
+  monJsonAppendEscaped(json, info.busState ? info.busState : "off");
+  json += "\"";
+  if (info.bus) {
+    const punder_can::BusStats &s = *info.bus;
+    snprintf(buf, sizeof(buf),
+             ",\"tx\":%lu,\"rx\":%lu,\"tx_failed\":%lu,\"bus_off\":%lu,\"tec\":%lu,\"rec\":%lu",
+             (unsigned long)s.txFrames, (unsigned long)s.rxFrames, (unsigned long)s.txFailed,
+             (unsigned long)s.busOff, (unsigned long)s.tec, (unsigned long)s.rec);
+    json += buf;
+  }
+  json += "},\"nodes\":[";
+  bool first = true;
+  // In ID order, so the list doesn't reshuffle as slots are reused.
+  for (unsigned id = 1; id <= 127; id++) {
+    const punder_can::NodeInfo *n = node.find((uint8_t)id);
+    if (!n) continue;
+    if (!first) json += ',';
+    first = false;
+    snprintf(buf, sizeof(buf),
+             "{\"id\":%u,\"online\":%s,\"health\":\"%s\",\"mode\":\"%s\",\"uptime_s\":%lu,\"info\":\"%s\"",
+             (unsigned)n->id, n->online ? "true" : "false", healthName(n->health), modeName(n->mode),
+             (unsigned long)n->uptimeS, infoName(n->info));
+    json += buf;
+    if (n->info == punder_can::NodeInfo::Info::kKnown || n->refreshing) {
+      json += ",\"name\":\"";
+      monJsonAppendEscaped(json, n->name);
+      snprintf(buf, sizeof(buf), "\",\"sw\":\"%u.%u\",\"vcs\":\"%08lx\",\"hw\":\"%u.%u\"", (unsigned)n->swMajor,
+               (unsigned)n->swMinor, (unsigned long)n->vcsCommit, (unsigned)n->hwMajor, (unsigned)n->hwMinor);
+      json += buf;
+    }
+    json += '}';
+  }
+  json += "]}";
+  return json;
+}

@@ -77,13 +77,16 @@ function canHtml(can) {
   var h = '<div class="pw-sec">CAN bus</div>'
     + '<div class="react">Talks to the power boards over the CAN bus as well as serial. Commands go over CAN while a board is on it.</div>'
     + '<div class="lg-row"><label for="can-on">Power boards on CAN</label><select id="can-on" onchange="saveSetting(\'dpscan\', this.value)">'
-    + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
-    + '<div class="lg-row"><label for="can-node">Amidala’s node ID</label><input id="can-node" type="number" min="1" max="125" value="'+can.node+'"'
-    + ' onchange="saveSetting(\'dpscannode\', this.value)"><span>1–125; the boards use 61 and 62</span></div>';
+    + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>';
+  if (!can.bus_on) {
+    if (on) h += '<div class="alert warn">CAN is off. Turn it on on the <a href="/network">Network</a> page.</div>';
+    return h;
+  }
   if (on) {
     var boards = can.boards === 1 ? '1 board' : can.boards+' boards';
-    h += '<div class="lg-row"><label>Bus</label><span>'+esc(can.state)+(can.state === 'running' ? ' · '+boards : '')+'</span></div>';
-    if (can.state === 'failed to start') h += '<div class="alert warn">The CAN driver didn’t start. Turn CAN off and on again, or restart Amidala.</div>';
+    h += '<div class="lg-row"><label>Bus</label><span>'+esc(can.state)+(can.state === 'running' ? ' · '+boards : '')
+      + ' · Amidala is node '+can.node+' (<a href="/network">Network</a>)</span></div>';
+    if (can.state === 'failed to start') h += '<div class="alert warn">The CAN driver didn’t start. Turn CAN off and on again on the <a href="/network">Network</a> page, or restart Amidala.</div>';
   }
   return h;
 }

@@ -52,6 +52,7 @@ inline String buildInfoJson(const char* drive, const char* dome,
     String json = "{";
     json += "\"version\":\""   FIRMWARE_VERSION "\",";
     json += "\"board\":\""     BOARD_NAME       "\",";
+    json += "\"can_available\":" + String(AMIDALA_HAS_CAN ? "true" : "false") + ",";
     json += "\"board_rev\":\"" BOARD_REV        "\",";
     json += "\"mcu\":\""       MCU_VARIANT      "\",";
     json += "\"date\":\"" __DATE__ "\",";
@@ -209,8 +210,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"powerlog\":\""     + String(p.powerlog ? "y" : "n")   + "\",";
     json += "\"powerloginterval\":" + String(p.powerloginterval)      + ",";
     json += "\"powerlogmaxkb\":"  + String(p.powerlogmaxkb)           + ",";
+    json += "\"can\":\""          + String(p.can ? "y" : "n")        + "\",";
+    json += "\"cannode\":"        + String(p.cannode)                 + ",";
     json += "\"dpscan\":\""       + String(p.dpscan ? "y" : "n")     + "\",";
-    json += "\"dpscannode\":"     + String(p.dpscannode)              + ",";
     json += "\"dps2powers\":"     + String(p.dps2powers)              + ",";
     json += "\"volumeChA\":"      + String(p.volumeChA)               + ",";
     json += "\"volumeChB\":"      + String(p.volumeChB)               + ",";

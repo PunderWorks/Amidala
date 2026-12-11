@@ -138,8 +138,9 @@ inline const char *policyTriggerName(PolicyTrigger t) {
 struct PowerLinksInfo {
   bool canAvailable = false;  // this board has a CAN transceiver
   // The rest of the CAN facts mean something only when canAvailable.
-  bool canEnabled = false;           // params.dpscan
-  uint8_t canNode = 0;               // params.dpscannode
+  bool canEnabled = false;           // params.dpscan: power boards on CAN
+  bool canBusOn = false;             // params.can: Amidala on the bus at all
+  uint8_t canNode = 0;               // params.cannode
   const char *canState = "off";      // the bus (punder_can::Esp32TwaiBus::stateName)
   uint8_t canBoards = 0;             // DPS boards heard from lately
   // The port each serial slot (power board 1/2) is set to, as printed on
@@ -278,6 +279,8 @@ inline String buildPowerJson(const PowerModel &model, const PowerSafetyPolicy &p
   if (links.canAvailable) {
     json += ",\"can\":{\"enabled\":";
     json += links.canEnabled ? "true" : "false";
+    json += ",\"bus_on\":";
+    json += links.canBusOn ? "true" : "false";
     json += ",\"node\":";
     json += String((unsigned)links.canNode);
     json += ",\"state\":";

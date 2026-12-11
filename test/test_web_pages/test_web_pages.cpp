@@ -948,10 +948,11 @@ void test_full_config_json_power_log_settings() {
 
 void test_full_config_json_dps_can_settings() {
     AmidalaParameters p = makeParams();
+    p.can = true;
+    p.cannode = 20;
     p.dpscan = true;
-    p.dpscannode = 20;
     String s = buildFullConfigJson(p);
-    TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpscan\":\"y\",\"dpscannode\":20,"));
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"can\":\"y\",\"cannode\":20,\"dpscan\":\"y\","));
 }
 
 void test_home_page_links_to_power() {
@@ -1123,10 +1124,22 @@ void test_info_json_contains_version_key() {
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"version\""));
 }
 
+void test_network_page_reads_the_network_api_and_saves_can_settings() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "/api/network"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "saveSetting(\\'can\\'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "saveSetting(\\'cannode\\'"));
+    // The Power page no longer edits Amidala's node ID; it points here.
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER, "dpscannode"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "href=\"/network\""));
+    // The home page shows the Network card only on a board with CAN.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "if (d.can_available) document.getElementById('net-card')"));
+}
+
 void test_info_json_contains_board_rev_and_mcu() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board_rev\":\"1.2\""));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"board\":\"V1\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"can_available\":false"));  // V1: no CAN
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"mcu\":\"ESP32-S3 N16R8\""));
 }
 
@@ -1696,6 +1709,7 @@ int main(int /*argc*/, char** /*argv*/) {
     // buildInfoJson
     RUN_TEST(test_info_json_contains_version_key);
     RUN_TEST(test_info_json_contains_board_rev_and_mcu);
+    RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
     RUN_TEST(test_info_json_drive_string_appears);
     RUN_TEST(test_info_json_null_drive_emits_null);
     RUN_TEST(test_info_json_ssid_appears);

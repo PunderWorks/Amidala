@@ -27,6 +27,9 @@
 #include "power_api.h"
 #include "power_json.h"
 #include "sound_json.h"
+#if AMIDALA_HAS_CAN
+#include "network_json.h"
+#endif
 #include "drive_config.h"
 #include "bt_gamepad.h"
 #include <BLEDevice.h>
@@ -969,7 +972,7 @@ static void handleApiConfigPost() {
     }
 
     // Amidala's own DroneCAN node ID can't be a power board's.
-    if (key == "dpscannode") {
+    if (key == "cannode") {
         uint8_t used = sCtrl->power().model().circuitUsingNode((uint8_t)value.toInt());
         if (used) {
             String why = "power board " + String(used) + " uses that node ID";
@@ -1492,6 +1495,22 @@ static void handleApiReboot() {
 
 // ---- DroidPowerSense boards (Power page) -------------------------------------
 
+// GET /api/network: CAN settings, the bus and the nodes on it
+// (network_json.h). The settings are saved through /api/config.
+static void handleApiNetwork() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+#if AMIDALA_HAS_CAN
+    NetworkInfo info;
+    info.enabled = sCtrl->params.can;
+    info.nodeId = sCtrl->params.cannode;
+    info.busState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
+    info.bus = &sCtrl->canBusStats();
+    sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
+#else
+    sServer.send(200, "application/json", "{\"available\":false}");
+#endif
+}
+
 // GET /api/sounds: the sound library (sound_json.h). POST rescans the card
 // first, after sounds are added or removed.
 static void handleApiSounds() {
@@ -1510,9 +1529,10 @@ static void handleApiPowerGet() {
 #if AMIDALA_HAS_CAN
     links.canAvailable = true;
     links.canEnabled = sCtrl->params.dpscan;
-    links.canNode = sCtrl->params.dpscannode;
+    links.canBusOn = sCtrl->params.can;
+    links.canNode = sCtrl->params.cannode;
     links.canState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
-    links.canBoards = sCtrl->dpsCan().boardCount(millis());
+    links.canBoards = sCtrl->dpsCan().boardCount();
 #endif
     static char wcbLabel[kDpsSerialSlots][32];  // "WCB W20S5 over the mesh", or "WCB (port not set)"
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
@@ -1613,7 +1633,7 @@ static void handleApiPowerPost() {
         sServer.arg("capacity").c_str(), sServer.arg("name").c_str(), sServer.arg("value").c_str(),
         millis(),
 #if AMIDALA_HAS_CAN
-        sCtrl->params.dpscan ? sCtrl->params.dpscannode : 0
+        sCtrl->params.can ? sCtrl->params.cannode : 0
 #else
         0
 #endif
@@ -1926,6 +1946,7 @@ static void handleDroidControl()        { sServer.send_P(200, "text/html", WEB_P
 static void handleConfigGadgets()       { sServer.send_P(200, "text/html", WEB_PAGE_GADGETS);         }
 static void handleSafety()             { sServer.send_P(200, "text/html", WEB_PAGE_SAFETY);           }
 static void handlePower()              { sServer.send_P(200, "text/html", WEB_PAGE_POWER);            }
+static void handleNetwork()            { sServer.send_P(200, "text/html", WEB_PAGE_NETWORK);          }
 static void handlePowerCircuit()       { sServer.send_P(200, "text/html", WEB_PAGE_POWER_CIRCUIT);    }
 static void handleComingSoon()          { sServer.send_P(200, "text/html", WEB_PAGE_COMING_SOON);     }
 static void handleDiagnostics()         { sServer.send_P(200, "text/html", WEB_PAGE_DIAGNOSTICS);      }
@@ -2329,6 +2350,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/droid-control",        HTTP_GET, handleDroidControl);
     sServer.on("/safety",               HTTP_GET,  handleSafety);
     sServer.on("/power",                HTTP_GET,  handlePower);
+    sServer.on("/network",              HTTP_GET,  handleNetwork);
     sServer.on("/power/circuit",        HTTP_GET,  handlePowerCircuit);
     sServer.on("/monitor",              HTTP_GET,  handleMonitor);
     sServer.on("/api/monitor",          HTTP_GET,  handleApiMonitorGet);
@@ -2343,6 +2365,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/resume", HTTP_POST, handleApiResume);
     sServer.on("/api/reboot", HTTP_POST, handleApiReboot);
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
+    sServer.on("/api/network", HTTP_GET, handleApiNetwork);
     sServer.on("/api/sounds", HTTP_GET,  handleApiSounds);
     sServer.on("/api/sounds", HTTP_POST, handleApiSounds);
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);

@@ -402,13 +402,15 @@ void AmidalaConfig::showCurrentConfiguration() {
       fOutput->println(F("Off"));
     }
 #if AMIDALA_HAS_CAN
-    fOutput->print(F("Power boards on CAN: "));
-    if (params.dpscan) {
+    fOutput->print(F("CAN: "));
+    if (params.can) {
       fOutput->print(F("On, node "));
-      fOutput->println(params.dpscannode);
+      fOutput->println(params.cannode);
     } else {
       fOutput->println(F("Off"));
     }
+    fOutput->print(F("Power boards on CAN: "));
+    fOutput->println(params.dpscan ? F("On") : F("Off"));
 #endif
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
       fOutput->print(F("Power board "));
@@ -1259,12 +1261,15 @@ bool AmidalaConfig::cfg_powerloginterval(const char *cmd) {
 bool AmidalaConfig::cfg_powerlogmaxkb(const char *cmd) {
   return intparam(cmd, "powerlogmaxkb=", fController->params.powerlogmaxkb, 256, 65535);
 }
-// Read every loop by AmidalaController::pollDpsCan(), so no setter.
+// Read every loop by AmidalaController::pollCan(), so no setters.
+bool AmidalaConfig::cfg_can(const char *cmd) {
+  return boolparam(cmd, "can=", fController->params.can);
+}
+bool AmidalaConfig::cfg_cannode(const char *cmd) {
+  return parseCanNode(cmd, fController->params.cannode);
+}
 bool AmidalaConfig::cfg_dpscan(const char *cmd) {
   return boolparam(cmd, "dpscan=", fController->params.dpscan);
-}
-bool AmidalaConfig::cfg_dpscannode(const char *cmd) {
-  return intparam(cmd, "dpscannode=", fController->params.dpscannode, 1, 125);
 }
 bool AmidalaConfig::cfg_wifion(const char *cmd) {
   return boolparam(cmd, "wifion=", fController->params.wifion);
@@ -1733,8 +1738,9 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_powerlog,
     &AmidalaConfig::cfg_powerloginterval,
     &AmidalaConfig::cfg_powerlogmaxkb,
+    &AmidalaConfig::cfg_can,
+    &AmidalaConfig::cfg_cannode,
     &AmidalaConfig::cfg_dpscan,
-    &AmidalaConfig::cfg_dpscannode,
     &AmidalaConfig::cfg_wifion,
     &AmidalaConfig::cfg_wifissid,
     &AmidalaConfig::cfg_wifipassword,
