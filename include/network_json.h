@@ -8,7 +8,14 @@
 //    "bus":{"state":"running","tx":120,"rx":340,"tx_failed":0,"bus_off":0,"tec":0,"rec":0},
 //    "nodes":[{"id":61,"name":"com.punderworks.droidpowersense","online":true,
 //              "health":"ok","mode":"operational","uptime_s":42,
-//              "info":"known","sw":"1.2","vcs":"1a2b3c4d","hw":"1.0"}]}
+//              "info":"known","sw":"1.2","vcs":"1a2b3c4d","hw":"1.0","fits":true}],
+//    "update":{"busy":false,"state":"done","result":"updated","target":61,
+//              "sent":1048576,"size":1048576,"refusal":"",
+//              "image":{"board":"com.punderworks.droidpowersense","hw":"1.0-1.99",
+//                       "sw":"1.3.0","vcs":"1a2b3c4d","size":1048576}}}
+//
+// `fits` (with an update object) is whether the staged image is for that
+// node; `image` is null when nothing is staged.
 //
 // `available` is false on boards without CAN (V1), with nothing else. Pure,
 // so it's natively testable; relies on String already being visible
@@ -21,6 +28,7 @@
 #include "monitor_buf.h"
 #include "punder_can/bus_monitor.h"
 #include "punder_can/node.h"
+#include "can_update.h"
 
 namespace network_json {
 
@@ -71,7 +79,42 @@ struct NetworkInfo {
   uint8_t nodeId = 0;            // params.cannode
   const char *busState = "off";  // punder_can::Esp32TwaiBus::stateName
   const punder_can::BusStats *bus = nullptr;
+  const CanUpdate *update = nullptr;  // firmware updates over CAN
 };
+
+namespace network_json {
+
+inline void appendUpdate(String &json, const CanUpdate &u) {
+  const punder_can::Updater &up = u.updater();
+  char buf[200];
+  snprintf(buf, sizeof(buf),
+           ",\"update\":{\"busy\":%s,\"state\":\"%s\",\"result\":\"%s\",\"target\":%u,\"sent\":%lu,\"size\":%lu,"
+           "\"refusal\":\"",
+           u.busy() ? "true" : "false", punder_can::Updater::stateName(up.state()),
+           punder_can::Updater::resultName(up.result()), (unsigned)up.target(), (unsigned long)up.sent(),
+           (unsigned long)up.size());
+  json += buf;
+  monJsonAppendEscaped(json, up.refusal());
+  json += "\",\"image\":";
+  const StagedImage &img = u.image();
+  if (!img.ready()) {
+    json += "null}";
+    return;
+  }
+  const punder_can::AppDescriptor &d = img.descriptor();
+  char board[punder_can::AppDescriptor::kBoardLen + 1];
+  memcpy(board, d.board, punder_can::AppDescriptor::kBoardLen);
+  board[punder_can::AppDescriptor::kBoardLen] = 0;
+  json += "{\"board\":\"";
+  monJsonAppendEscaped(json, board);
+  snprintf(buf, sizeof(buf), "\",\"hw\":\"%u.%u-%u.%u\",\"sw\":\"%u.%u.%u\",\"vcs\":\"%08lx\",\"size\":%lu}}",
+           (unsigned)d.hwMajor, (unsigned)d.hwMinorMin, (unsigned)d.hwMajor, (unsigned)d.hwMinorMax,
+           (unsigned)d.swMajor, (unsigned)d.swMinor, (unsigned)d.swPatch, (unsigned long)d.vcsCommit,
+           (unsigned long)img.size());
+  json += buf;
+}
+
+}  // namespace network_json
 
 inline String buildNetworkJsonUnavailable() { return String("{\"available\":false}"); }
 
@@ -115,8 +158,11 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
                (unsigned)n->swMinor, (unsigned long)n->vcsCommit, (unsigned)n->hwMajor, (unsigned)n->hwMinor);
       json += buf;
     }
+    if (info.update) json += info.update->fits(*n) ? ",\"fits\":true" : ",\"fits\":false";
     json += '}';
   }
-  json += "]}";
+  json += ']';
+  if (info.update) appendUpdate(json, *info.update);
+  json += '}';
   return json;
 }

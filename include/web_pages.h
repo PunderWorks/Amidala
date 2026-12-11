@@ -1065,11 +1065,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -1931,11 +1943,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -3368,11 +3392,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -4224,11 +4260,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -5111,11 +5159,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -5989,11 +6049,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -6912,11 +6984,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -8103,11 +8187,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -9190,11 +9286,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -10127,11 +10235,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -11080,11 +11200,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -12159,11 +12291,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -13836,11 +13980,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -15081,11 +15237,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -16194,11 +16362,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -17447,6 +17627,11 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .st-warn{color:#b7791f}
 .st-bad{color:#c53030}
 .empty{font-size:.72rem;color:var(--muted);padding:.6rem 0}
+.nodes button,.fw-row button{font-size:.66rem;padding:.25rem .6rem}
+.fw-row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}
+.alert.ok{border:1px solid var(--accent)}
+.fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
+.fw-bar div{height:100%;background:var(--accent);width:0}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -17460,6 +17645,12 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div id="settings"></div>
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
+  <div id="fw-sec" hidden>
+    <div class="pw-sec">Board firmware</div>
+    <div class="react">Upload a firmware image for a board on the bus, then press Update beside each board it’s for. Amidala checks the image is for that board and its hardware first.</div>
+    <div class="fw-row"><input id="fw-file" type="file" accept=".bin"><button id="fw-upload" onclick="uploadImage()">Upload</button><span id="fw-upmsg"></span></div>
+    <div id="fw-state"></div>
+  </div>
 </main>
 <script>
 /* Amidala web UI — edit-in-place widget + shared config page helpers.
@@ -17789,11 +17980,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -17988,6 +18191,15 @@ function statusHtml(n) {
   return '<span class="'+cls+'">'+esc(t)+'</span>';
 }
 
+function kb(n) { return n >= 1048576 ? (n/1048576).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; }
+
+// The Update button: for a board the staged image fits, while no update runs.
+function updateCell(d, n) {
+  if (!d.update || !d.update.image) return '';
+  if (!n.fits || !n.online) return '<td></td>';
+  return '<td><button'+(d.update.busy ? ' disabled' : '')+' onclick="startUpdate('+n.id+')">Update</button></td>';
+}
+
 function nodesHtml(d) {
   if (!d.enabled) return '<div class="empty">CAN is off.</div>';
   if (!d.nodes.length) return '<div class="empty">No other boards heard yet.</div>';
@@ -17997,11 +18209,76 @@ function nodesHtml(d) {
     var ver = n.sw ? esc(n.sw)+(n.vcs && n.vcs !== '00000000' ? ' <span class="full">'+esc(n.vcs)+'</span>' : '') : '—';
     return '<tr'+(n.online ? '' : ' class="off"')+'><td>'+n.id+'</td><td>'+esc(name)+full+'</td>'
       + '<td>'+ver+'</td><td>'+(n.hw ? esc(n.hw) : '—')+'</td>'
-      + '<td>'+statusHtml(n)+'</td><td>'+duration(n.uptime_s)+'</td></tr>';
+      + '<td>'+statusHtml(n)+'</td><td>'+duration(n.uptime_s)+'</td>'+updateCell(d, n)+'</tr>';
   }).join('');
-  return '<table class="nodes"><tr><th>ID</th><th>Board</th><th>Firmware</th><th>Hardware</th><th>Status</th><th>Up</th></tr>'
-    + rows + '</table>';
+  return '<table class="nodes"><tr><th>ID</th><th>Board</th><th>Firmware</th><th>Hardware</th><th>Status</th><th>Up</th>'
+    + (d.update && d.update.image ? '<th></th>' : '')+'</tr>' + rows + '</table>';
 }
+
+// The staged image and the update running (or the last one's result).
+function fwStateHtml(d) {
+  var u = d.update, h = '';
+  if (!u) return '';
+  if (u.image) {
+    var im = u.image;
+    h += '<div class="lg-row"><label>Image</label><span>'+esc(KNOWN[im.board] || im.board)+' '+esc(im.sw)
+      + ' · hardware '+esc(im.hw)+' · '+kb(im.size)+'</span>'
+      + (u.busy ? '' : ' <button onclick="clearImage()">Remove</button>')+'</div>';
+    if (d.enabled && !d.nodes.some(function(n){ return n.fits; }))
+      h += '<div class="react warn">No board on the bus takes this image.</div>';
+  }
+  if (u.state === 'idle') return h;
+  var pct = u.size ? Math.min(100, Math.round(u.sent*100/u.size)) : 0;
+  if (u.busy) {
+    var what = u.state === 'sending' ? 'sending, '+pct+' %' : u.state;
+    h += '<div class="lg-row"><label>Node '+u.target+'</label><span>'+esc(what)+'</span></div>'
+      + '<div class="fw-bar"><div style="width:'+pct+'%"></div></div>';
+    if (u.state === 'confirming')
+      h += '<div class="react">The board runs its new firmware. It keeps it once it has run for a while; until then Amidala stays on the bus and won’t restart or update itself.</div>';
+    else
+      h += '<div class="react">Keep Amidala and the board powered. Amidala won’t restart or update itself until this finishes.</div>';
+  } else if (u.result === 'updated') {
+    h += '<div class="alert ok">Node '+u.target+' updated.</div>';
+  } else if (u.result !== 'none') {
+    h += '<div class="alert warn">Node '+u.target+': '+esc(u.result)+(u.refusal ? ' ('+esc(u.refusal)+')' : '')+'.</div>';
+  }
+  return h;
+}
+
+function uploadImage() {
+  var f = document.getElementById('fw-file').files[0];
+  var msg = document.getElementById('fw-upmsg');
+  if (!f) { showToast('Choose a firmware file first', true); return; }
+  var fd = new FormData();
+  fd.append('image', f, f.name);
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/network/image');
+  xhr.upload.onprogress = function(e) {
+    if (e.lengthComputable) msg.textContent = 'Uploading, '+Math.round(e.loaded*100/e.total)+' %';
+  };
+  xhr.onload = function() {
+    msg.textContent = '';
+    if (xhr.status === 200) showToast('Image ready');
+    else showToast(xhr.responseText || 'Upload failed', true);
+    load();
+  };
+  xhr.onerror = function() { msg.textContent = ''; showToast('Couldn’t reach Amidala', true); };
+  xhr.send(fd);
+}
+
+function post(url, done) {
+  fetch(url, {method:'POST'}).then(function(r) {
+    if (r.ok) { if (done) showToast(done); load(); }
+    else r.text().then(function(t){ showToast(t || 'Failed', true); load(); });
+  }).catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+
+function startUpdate(id) {
+  if (!confirm('Update node '+id+'? It restarts into the new firmware.')) return;
+  post('/api/network/update?node='+id, 'Update started');
+}
+
+function clearImage() { post('/api/network/clear', 'Image removed'); }
 
 function render(d) {
   var st = document.getElementById('status');
@@ -18009,6 +18286,7 @@ function render(d) {
     st.textContent = 'This board has no CAN bus.';
     document.getElementById('settings').innerHTML = '';
     document.getElementById('nodes').innerHTML = '';
+    document.getElementById('fw-sec').hidden = true;
     return;
   }
   st.textContent = '';
@@ -18017,6 +18295,8 @@ function render(d) {
   var a = document.activeElement;
   if (!(a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') && el.contains(a))) el.innerHTML = settingsHtml(d);
   document.getElementById('nodes').innerHTML = nodesHtml(d);
+  document.getElementById('fw-sec').hidden = !d.update;
+  document.getElementById('fw-state').innerHTML = fwStateHtml(d);
 }
 
 function load() {
@@ -18863,11 +19143,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -20335,11 +20627,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -21451,11 +21755,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -22785,11 +23101,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {
@@ -23776,11 +24104,23 @@ function _doRestart(btn) {
   btn.disabled = true;
   btn.textContent = 'Restarting…';
   if (span) span.textContent = 'Restarting…';
-  fetch('/api/reboot', { method: 'POST' }).catch(function() {});
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (it's updating a board over CAN); it
+    // says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
   // Fixed grace delay before polling starts -- mirrors update.html's OTA
   // restart flow, giving the device a moment to actually begin rebooting
   // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { _pollForRestart(btn, span); }, 3000);
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
 }
 
 function _pollForRestart(btn, span) {

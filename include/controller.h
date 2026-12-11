@@ -92,6 +92,7 @@ private:
 #if AMIDALA_HAS_CAN
 #include "punder_can/esp32/esp32_twai_bus.h"
 #include "dps_can_link.h"
+#include "can_update.h"
 #include "punder_can/static_node.h"
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
@@ -292,7 +293,21 @@ public:
   const punder_can::Node &canNode() const { return fCanNode; }
   punder_can::Esp32TwaiBus::State canState() const { return fCanBus.state(); }
   const punder_can::BusStats &canBusStats() const { return fCanBus.stats(); }
+  // Other boards' firmware updates over CAN (the Network page).
+  CanUpdate &canUpdate() { return fCanUpdate; }
+  // Runs the CAN bus once now: for a web handler that blocks the loop for
+  // seconds (an image upload), so the node doesn't drop off the bus.
+  void serviceCan() { pollCan(millis()); }
 #endif
+  // Why Amidala mustn't restart or take a firmware update now, or nullptr.
+  // While it updates a board over CAN (and the minute after, while the
+  // board can still roll back), the board needs Amidala on the bus.
+  const char *restartBlocked() const {
+#if AMIDALA_HAS_CAN
+    if (fCanUpdate.busy()) return "a board on CAN is being updated; wait until it finishes";
+#endif
+    return nullptr;
+  }
 #if AMIDALA_HAS_NATIVE_AUDIO
   // The sounds in /sounds on the SD card, scanned at boot.
   const SoundLibrary &sounds() const { return fSounds; }
@@ -714,6 +729,7 @@ private:
   // TWAI driver it sends through.
   punder_can::AmidalaNode &fCanNode;
   dps::DpsCanLink &fDpsCan;
+  CanUpdate &fCanUpdate;
   punder_can::Esp32TwaiBus fCanBus;
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
