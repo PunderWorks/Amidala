@@ -18,6 +18,7 @@
 #include "board.h"
 #include "pin_assignment.h"
 #include "serial_assignment.h"
+#include "config_restore.h"
 
 class AmidalaController;
 class Print;
@@ -36,6 +37,12 @@ public:
 
   // Parse a single *key=value config command.  Returns true on success.
   bool processConfig(const char *cmd);
+
+  // Checks a whole config.txt (a backup being restored) without changing
+  // anything: every line goes through the same handlers as loading, but
+  // into a scratch copy of the params with every side effect skipped (see
+  // P()/applying()). Defined in src/config.cpp.
+  config_restore::Report checkConfigText(const char *text, size_t len);
 
   void showLoadEEPROM(bool load = false);
   void showCurrentConfiguration();
@@ -90,6 +97,16 @@ private:
   AmidalaController *fController = nullptr;
   Print *fOutput = nullptr;
   bool fLoadingConfigFile = false;  // see setLoadingConfigFile()
+  // Set only while checkConfigText() runs: the scratch params the handlers
+  // write instead of the live ones.
+  AmidalaParameters *fScratch = nullptr;
+
+  // What the handlers read and write: the live params, or the scratch copy
+  // while a file is being checked.
+  AmidalaParameters &P();
+  // False while checking a file: handlers then skip everything but writing
+  // P() -- no drive/dome setters, no restarts, no printing.
+  bool applying() const { return fScratch == nullptr; }
 
   // config.txt key dispatch (issue #171): processConfig() used to be one
   // large if/else-if chain matching every key, which grew large enough on
