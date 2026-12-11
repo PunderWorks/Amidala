@@ -1,4 +1,6 @@
 #include "controller.h"
+#include <esp_heap_caps.h>
+#include <new>
 #include "debug_file_logger.h"
 #include "xbee_link_key.h"
 
@@ -168,6 +170,7 @@ void AmidalaConfig::validateSerialPortAssignments() {
 }
 
 void AmidalaConfig::applyDomePositionParams() {
+  if (!applying()) return;
 #ifdef DOME_DRIVE
   AmidalaParameters &params = fController->params;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
@@ -641,13 +644,14 @@ static bool parseButtonLine(const char *cmd, AmidalaParameters &params,
 //
 // Each handler is a mechanical extraction of what used to be one branch (or
 // one `||`-chained arm) of the old chain -- same key string, same helper
-// call, same bounds, same side effects. A few keys' original branches had no
-// explicit `return true;` on their success path and relied on falling
-// through to the chain's single shared `return false;` at the very end --
-// preserved exactly below (noted per-function) rather than "fixed", since
-// wifi_ap.cpp's `POST /api/config` genuinely branches on this return value
-// today and changing it would be an observable behavior change out of scope
-// for this refactor.
+// call, same bounds, same side effects. Every handler returns true for a
+// line it accepted and false for one it doesn't own or rejects, so a whole
+// file can be checked line by line (checkConfigText()).
+//
+// Handlers write through P() and gate every side effect on applying():
+// normally P() is the live params and applying() is true; while
+// checkConfigText() runs, P() is a scratch copy and nothing else is
+// touched (config_restore.h).
 // ---------------------------------------------------------------------------
 
 // ---- Sound banks / servos / buttons ----------------------------------------
@@ -655,7 +659,7 @@ static bool parseButtonLine(const char *cmd, AmidalaParameters &params,
 bool AmidalaConfig::cfg_sb(const char *cmd) {
   if (!startswith(cmd, "sb="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (params.sbcount < params.getSoundBankCount()) {
     AmidalaParameters::SoundBank *sb = &params.SB[params.sbcount];
     char *dirname = sb->dir;
@@ -691,7 +695,7 @@ bool AmidalaConfig::cfg_sb(const char *cmd) {
 bool AmidalaConfig::cfg_s(const char *cmd) {
   if (!startswith(cmd, "s="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   uint8_t argcount;
   int args[10];
   memset(args, '\0', sizeof(args));
@@ -720,7 +724,7 @@ bool AmidalaConfig::cfg_s(const char *cmd) {
       maxpulse = s->minpulse;
       minpulse = s->maxpulse;
     }
-    applyServoConfig(num, minpulse, maxpulse, neutral);
+    if (applying()) applyServoConfig(num, minpulse, maxpulse, neutral);
     return true;
   }
   // Falls through to false on malformed input -- matches the original
@@ -731,25 +735,25 @@ bool AmidalaConfig::cfg_s(const char *cmd) {
 bool AmidalaConfig::cfg_b(const char *cmd) {
   if (!startswith(cmd, "b="))
     return false;
-  return parseButtonLine(cmd, fController->params, fController->params.B);
+  return parseButtonLine(cmd, P(), P().B);
 }
 
 bool AmidalaConfig::cfg_lb(const char *cmd) {
   if (!startswith(cmd, "lb="))
     return false;
-  return parseButtonLine(cmd, fController->params, fController->params.LB);
+  return parseButtonLine(cmd, P(), P().LB);
 }
 
 bool AmidalaConfig::cfg_ab(const char *cmd) {
   if (!startswith(cmd, "ab="))
     return false;
-  return parseButtonLine(cmd, fController->params, fController->params.AB);
+  return parseButtonLine(cmd, P(), P().AB);
 }
 
 bool AmidalaConfig::cfg_db(const char *cmd) {
   if (!startswith(cmd, "db="))
     return false;
-  return parseButtonLine(cmd, fController->params, fController->params.DB);
+  return parseButtonLine(cmd, P(), P().DB);
 }
 
 // ---- Serial strings / favorites / categories / safety commands ------------
@@ -757,7 +761,7 @@ bool AmidalaConfig::cfg_db(const char *cmd) {
 bool AmidalaConfig::cfg_sstr(const char *cmd) {
   if (!startswith(cmd, "sstr="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (params.serialcount >= params.getSerialStringCount())
     return true; // silently ignore when full
   SerialString *a = &params.Str[params.serialcount];
@@ -790,33 +794,25 @@ bool AmidalaConfig::cfg_sstr(const char *cmd) {
   // Track the highest ID seen so nextSstrId stays above it
   if (a->id >= params.nextSstrId)
     params.nextSstrId = a->id + 1;
-  // No explicit return on the success path in the original branch -- falls
-  // through to the chain's shared `return false;`. Preserved exactly:
-  // wifi_ap.cpp's POST /api/config genuinely returns an error response for
-  // a successful sstr= today, and changing that is out of scope here.
-  return false;
+  return true;
 }
 
 bool AmidalaConfig::cfg_fav(const char *cmd) {
   if (!startswith(cmd, "f="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   // Favorites: f=1,3,5 (comma-separated 1-based sstr indices)
   params.sstr_fav_cnt = parseSstrIndexList(cmd, params.sstr_favs, MAX_SSTR_FAVS);
-  // No explicit return in the original branch -- preserved fall-through to
-  // false (see cfg_sstr()'s comment).
-  return false;
+  return true;
 }
 
 bool AmidalaConfig::cfg_hidden(const char *cmd) {
   if (!startswith(cmd, "hidden="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   // Hidden: hidden=2,4 (comma-separated 1-based sstr indices hidden from Droid Control)
   params.sstr_hidden_cnt = parseSstrIndexList(cmd, params.sstr_hidden, MAX_SSTR_HIDDEN);
-  // No explicit return in the original branch -- preserved fall-through to
-  // false (see cfg_sstr()'s comment).
-  return false;
+  return true;
 }
 
 bool AmidalaConfig::cfg_sbind(const char *cmd) {
@@ -830,7 +826,7 @@ bool AmidalaConfig::cfg_sbind(const char *cmd) {
     return true;
   SnipsBindings::Binding b;
   if (SnipsBindings::parseBinding(end + 1, &b))
-    fController->params.sbind[n - 1] = b;
+    P().sbind[n - 1] = b;
   return true;
 }
 
@@ -839,7 +835,7 @@ bool AmidalaConfig::cfg_utility(const char *cmd) {
     return false;
   // Utility: utility=1,4 (comma-separated 1-based sstr indices never shown on
   // Snips controllers as the running sequence)
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   params.sstr_util_cnt = parseSstrIndexList(cmd, params.sstr_util, MAX_SSTR_UTIL);
   return true;
 }
@@ -847,7 +843,7 @@ bool AmidalaConfig::cfg_utility(const char *cmd) {
 bool AmidalaConfig::cfg_cat(const char *cmd) {
   if (!startswith(cmd, "cat="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   // Category: cat=Name|1,3,5
   if (params.sstr_cat_count >= MAX_SSTR_CATS) return true;
   const char* val = cmd; // past "cat="
@@ -860,39 +856,31 @@ bool AmidalaConfig::cfg_cat(const char *cmd) {
   cat->name[nlen] = '\0';
   cat->cnt = parseSstrIndexList(pipe + 1, cat->idx, MAX_SSTR_CAT_ENTRIES);
   params.sstr_cat_count++;
-  // The original branch returns true on its two early-exit paths above
-  // (table full, malformed/no '|') but falls through to false here on a
-  // genuinely successful parse -- preserved exactly, not "fixed" (see
-  // cfg_sstr()'s comment).
-  return false;
+  return true;
 }
 
 bool AmidalaConfig::cfg_estopstr(const char *cmd) {
   if (!startswith(cmd, "estopstr="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (params.estopCmdCount < MAX_SAFETY_CMDS && *cmd) {
     strncpy(params.EstopCmds[params.estopCmdCount].str, cmd, sizeof(AmidalaParameters::SafetyCmd::str) - 1);
     params.EstopCmds[params.estopCmdCount].str[sizeof(AmidalaParameters::SafetyCmd::str) - 1] = '\0';
     params.estopCmdCount++;
   }
-  // No explicit return in the original branch -- preserved fall-through to
-  // false (see cfg_sstr()'s comment).
-  return false;
+  return true;
 }
 
 bool AmidalaConfig::cfg_resumestr(const char *cmd) {
   if (!startswith(cmd, "resumestr="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (params.resumeCmdCount < MAX_SAFETY_CMDS && *cmd) {
     strncpy(params.ResumeCmds[params.resumeCmdCount].str, cmd, sizeof(AmidalaParameters::SafetyCmd::str) - 1);
     params.ResumeCmds[params.resumeCmdCount].str[sizeof(AmidalaParameters::SafetyCmd::str) - 1] = '\0';
     params.resumeCmdCount++;
   }
-  // No explicit return in the original branch -- preserved fall-through to
-  // false (see cfg_sstr()'s comment).
-  return false;
+  return true;
 }
 
 // ---- Gestures ---------------------------------------------------------------
@@ -900,7 +888,7 @@ bool AmidalaConfig::cfg_resumestr(const char *cmd) {
 bool AmidalaConfig::cfg_gesture(const char *cmd) {
   if (!startswith(cmd, "g="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   char gesture[MAX_GESTURE_LENGTH + 1];
   char *gesture_end = &gesture[sizeof(gesture) - 1];
   char *gest = gesture;
@@ -1000,43 +988,43 @@ bool AmidalaConfig::cfg_gesture(const char *cmd) {
 bool AmidalaConfig::cfg_audiohw(const char *cmd) {
   if (!startswith(cmd, "audiohw="))
     return false;
-  return parseAudioHw(cmd, fController->params.audiohw);
+  return parseAudioHw(cmd, P().audiohw);
 }
 
 // ---- Simple scalar settings (single key -> single params field) ------------
 
 bool AmidalaConfig::cfg_acktype(const char *cmd) {
-  return charparam(cmd, "acktype=", "gadsr", fController->params.acktype);
+  return charparam(cmd, "acktype=", "gadsr", P().acktype);
 }
 bool AmidalaConfig::cfg_b9(const char *cmd) {
-  return charparam(cmd, "b9=", "ynksdb", fController->params.b9);
+  return charparam(cmd, "b9=", "ynksdb", P().b9);
 }
 bool AmidalaConfig::cfg_volume(const char *cmd) {
-  return intparam(cmd, "volume=", fController->params.volume, 0, 100);
+  return intparam(cmd, "volume=", P().volume, 0, 100);
 }
 bool AmidalaConfig::cfg_volumeChA(const char *cmd) {
-  return intparam(cmd, "volumeChA=", fController->params.volumeChA, 0, 100);
+  return intparam(cmd, "volumeChA=", P().volumeChA, 0, 100);
 }
 bool AmidalaConfig::cfg_volumeChB(const char *cmd) {
-  return intparam(cmd, "volumeChB=", fController->params.volumeChB, 0, 100);
+  return intparam(cmd, "volumeChB=", P().volumeChB, 0, 100);
 }
 bool AmidalaConfig::cfg_volumewheel(const char *cmd) {
-  return intparam(cmd, "volumewheel=", fController->params.volumewheel, 0, 4);
+  return intparam(cmd, "volumewheel=", P().volumewheel, 0, 4);
 }
 bool AmidalaConfig::cfg_altvolumewheel(const char *cmd) {
-  return intparam(cmd, "altvolumewheel=", fController->params.altvolumewheel, 0, 4);
+  return intparam(cmd, "altvolumewheel=", P().altvolumewheel, 0, 4);
 }
 bool AmidalaConfig::cfg_snipsvolumestep(const char *cmd) {
-  return intparam(cmd, "snipsvolumestep=", fController->params.snipsVolumeStep, 1, 100);
+  return intparam(cmd, "snipsvolumestep=", P().snipsVolumeStep, 1, 100);
 }
 bool AmidalaConfig::cfg_snipsthrottlestep(const char *cmd) {
-  return intparam(cmd, "snipsthrottlestep=", fController->params.snipsThrottleStep, 1, 100);
+  return intparam(cmd, "snipsthrottlestep=", P().snipsThrottleStep, 1, 100);
 }
 bool AmidalaConfig::cfg_drivespeedpct(const char *cmd) {
   // The boot value only: setup() starts the current cap from it. Changing it
   // doesn't move the speed the droid is running at now -- the speed buttons
   // do that (AmidalaController::stepDriveSpeed()).
-  return intparam(cmd, "drivespeedpct=", fController->params.driveSpeedPct, 0, 100);
+  return intparam(cmd, "drivespeedpct=", P().driveSpeedPct, 0, 100);
 }
 // drivemode1-drivemode3=name,max%,speedup,slowdown (drive_modes.h). Applies
 // live when it's the mode the droid is in.
@@ -1045,117 +1033,117 @@ bool AmidalaConfig::cfg_drivemode(const char *cmd) {
   if (!startswith(cmd, "drivemode") || cmd[0] < '1' || cmd[0] > '0' + drive_modes::kCount || cmd[1] != '=')
     return false;
   uint8_t index = (uint8_t)(cmd[0] - '1');
-  if (!drive_modes::parse(cmd + 2, fController->params.driveModes[index])) {
+  if (!drive_modes::parse(cmd + 2, P().driveModes[index])) {
     if (fOutput)
       fOutput->println(F("Drive mode rejected: use drivemode1-drivemode3=name,max%,speedup,slowdown, e.g. drivemode1=Crowd,35,60,30"));
     return false;
   }
-  if (index == fController->currentDriveMode()) fController->applyDriveMode();
+  if (applying() && index == fController->currentDriveMode()) fController->applyDriveMode();
   return true;
 }
 bool AmidalaConfig::cfg_drivemodeboot(const char *cmd) {
   // The boot mode only, like drivespeedpct: the mode buttons move the
   // current one.
-  return intparam(cmd, "drivemodeboot=", fController->params.driveModeBoot, 1, drive_modes::kCount);
+  return intparam(cmd, "drivemodeboot=", P().driveModeBoot, 1, drive_modes::kCount);
 }
 bool AmidalaConfig::cfg_startupem(const char *cmd) {
-  return intparam(cmd, "startupem=", fController->params.startupem, 0, 4);
+  return intparam(cmd, "startupem=", P().startupem, 0, 4);
 }
 bool AmidalaConfig::cfg_startuplvl(const char *cmd) {
-  return intparam(cmd, "startuplvl=", fController->params.startuplvl, 0, 1);
+  return intparam(cmd, "startuplvl=", P().startuplvl, 0, 1);
 }
 bool AmidalaConfig::cfg_ackem(const char *cmd) {
-  return intparam(cmd, "ackem=", fController->params.ackem, 0, 4);
+  return intparam(cmd, "ackem=", P().ackem, 0, 4);
 }
 bool AmidalaConfig::cfg_acklvl(const char *cmd) {
-  return intparam(cmd, "acklvl=", fController->params.acklvl, 0, 1);
+  return intparam(cmd, "acklvl=", P().acklvl, 0, 1);
 }
 bool AmidalaConfig::cfg_mindelay(const char *cmd) {
-  return intparam(cmd, "mindelay=", fController->params.mindelay, 0, 1000);
+  return intparam(cmd, "mindelay=", P().mindelay, 0, 1000);
 }
 bool AmidalaConfig::cfg_maxdelay(const char *cmd) {
-  return intparam(cmd, "maxdelay=", fController->params.maxdelay, 0, 1000);
+  return intparam(cmd, "maxdelay=", P().maxdelay, 0, 1000);
 }
 bool AmidalaConfig::cfg_rvrmin(const char *cmd) {
-  return intparam(cmd, "rvrmin=", fController->params.rvrmin, 0, 100);
+  return intparam(cmd, "rvrmin=", P().rvrmin, 0, 100);
 }
 bool AmidalaConfig::cfg_rvrmax(const char *cmd) {
-  return intparam(cmd, "rvrmax=", fController->params.rvrmax, 900, 1023);
+  return intparam(cmd, "rvrmax=", P().rvrmax, 900, 1023);
 }
 bool AmidalaConfig::cfg_rvlmin(const char *cmd) {
-  return intparam(cmd, "rvlmin=", fController->params.rvlmin, 0, 100);
+  return intparam(cmd, "rvlmin=", P().rvlmin, 0, 100);
 }
 bool AmidalaConfig::cfg_rvlmax(const char *cmd) {
-  return intparam(cmd, "rvlmax=", fController->params.rvlmax, 900, 1023);
+  return intparam(cmd, "rvlmax=", P().rvlmax, 900, 1023);
 }
 bool AmidalaConfig::cfg_minpulse(const char *cmd) {
-  return intparam(cmd, "minpulse=", fController->params.minpulse, 0, 2500);
+  return intparam(cmd, "minpulse=", P().minpulse, 0, 2500);
 }
 bool AmidalaConfig::cfg_maxpulse(const char *cmd) {
-  return intparam(cmd, "maxpulse=", fController->params.maxpulse, 0, 2500);
+  return intparam(cmd, "maxpulse=", P().maxpulse, 0, 2500);
 }
 bool AmidalaConfig::cfg_rcchn(const char *cmd) {
-  return intparam(cmd, "rcchn=", fController->params.rcchn, 6, 8);
+  return intparam(cmd, "rcchn=", P().rcchn, 6, 8);
 }
 bool AmidalaConfig::cfg_rcd(const char *cmd) {
-  return intparam(cmd, "rcd=", fController->params.rcd, 1, 50);
+  return intparam(cmd, "rcd=", P().rcd, 1, 50);
 }
 bool AmidalaConfig::cfg_rcj(const char *cmd) {
-  return intparam(cmd, "rcj=", fController->params.rcj, 1, 40);
+  return intparam(cmd, "rcj=", P().rcj, 1, 40);
 }
 bool AmidalaConfig::cfg_myi2c(const char *cmd) {
-  return intparam(cmd, "myi2c=", fController->params.myi2c, 0, 100);
+  return intparam(cmd, "myi2c=", P().myi2c, 0, 100);
 }
 bool AmidalaConfig::cfg_serialbaud(const char *cmd) {
-  return intparam(cmd, "serialbaud=", fController->params.serialbaud, 300, 115200);
+  return intparam(cmd, "serialbaud=", P().serialbaud, 300, 115200);
 }
 bool AmidalaConfig::cfg_serialdelim(const char *cmd) {
-  return intparam(cmd, "serialdelim=", fController->params.serialdelim, 0, 255);
+  return intparam(cmd, "serialdelim=", P().serialdelim, 0, 255);
 }
 bool AmidalaConfig::cfg_serialeol(const char *cmd) {
-  return intparam(cmd, "serialeol=", fController->params.serialeol, 0, 255);
+  return intparam(cmd, "serialeol=", P().serialeol, 0, 255);
 }
 bool AmidalaConfig::cfg_fst(const char *cmd) {
-  return intparam(cmd, "fst=", fController->params.fst, 1000, 3000);
+  return intparam(cmd, "fst=", P().fst, 1000, 3000);
 }
 bool AmidalaConfig::cfg_j1adjv(const char *cmd) {
-  return intparam(cmd, "j1adjv=", fController->params.j1adjv, 0, 80);
+  return intparam(cmd, "j1adjv=", P().j1adjv, 0, 80);
 }
 bool AmidalaConfig::cfg_j1adjh(const char *cmd) {
-  return intparam(cmd, "j1adjh=", fController->params.j1adjh, 0, 80);
+  return intparam(cmd, "j1adjh=", P().j1adjh, 0, 80);
 }
 bool AmidalaConfig::cfg_rnd(const char *cmd) {
-  return gestureparam(cmd, "rnd=", fController->params.rnd);
+  return gestureparam(cmd, "rnd=", P().rnd);
 }
 bool AmidalaConfig::cfg_ackgest(const char *cmd) {
-  return gestureparam(cmd, "ackgest=", fController->params.ackgest);
+  return gestureparam(cmd, "ackgest=", P().ackgest);
 }
 bool AmidalaConfig::cfg_slowgest(const char *cmd) {
-  return gestureparam(cmd, "slowgest=", fController->params.slowgest);
+  return gestureparam(cmd, "slowgest=", P().slowgest);
 }
 bool AmidalaConfig::cfg_domegest(const char *cmd) {
-  return gestureparam(cmd, "domegest=", fController->params.domegest);
+  return gestureparam(cmd, "domegest=", P().domegest);
 }
 bool AmidalaConfig::cfg_startup(const char *cmd) {
-  return boolparam(cmd, "startup=", fController->params.startup);
+  return boolparam(cmd, "startup=", P().startup);
 }
 bool AmidalaConfig::cfg_rndon(const char *cmd) {
-  return boolparam(cmd, "rndon=", fController->params.rndon);
+  return boolparam(cmd, "rndon=", P().rndon);
 }
 bool AmidalaConfig::cfg_ackon(const char *cmd) {
-  return boolparam(cmd, "ackon=", fController->params.ackon);
+  return boolparam(cmd, "ackon=", P().ackon);
 }
 bool AmidalaConfig::cfg_mix12(const char *cmd) {
-  return boolparam(cmd, "mix12=", fController->params.mix12);
+  return boolparam(cmd, "mix12=", P().mix12);
 }
 bool AmidalaConfig::cfg_autocorrect(const char *cmd) {
-  return boolparam(cmd, "auto=", fController->params.autocorrect);
+  return boolparam(cmd, "auto=", P().autocorrect);
 }
 bool AmidalaConfig::cfg_goslow(const char *cmd) {
-  return boolparam(cmd, "goslow=", fController->params.goslow);
+  return boolparam(cmd, "goslow=", P().goslow);
 }
 bool AmidalaConfig::cfg_domech6(const char *cmd) {
-  return boolparam(cmd, "domech6=", fController->params.domech6);
+  return boolparam(cmd, "domech6=", P().domech6);
 }
 
 // ---- XBee addresses -----------------------------------------------------
@@ -1163,14 +1151,14 @@ bool AmidalaConfig::cfg_domech6(const char *cmd) {
 bool AmidalaConfig::cfg_xbr(const char *cmd) {
   if (!startswith(cmd, "xbr="))
     return false;
-  fController->params.xbr = strtoul(cmd, NULL, 16);
+  P().xbr = strtoul(cmd, NULL, 16);
   return true;
 }
 
 bool AmidalaConfig::cfg_xbl(const char *cmd) {
   if (!startswith(cmd, "xbl="))
     return false;
-  fController->params.xbl = strtoul(cmd, NULL, 16);
+  P().xbl = strtoul(cmd, NULL, 16);
   return true;
 }
 
@@ -1183,10 +1171,10 @@ bool AmidalaConfig::cfg_xbeekey(const char *cmd) {
     return false;
   char hex[XBeeLinkKey::kHexLength + 1];
   if (XBeeLinkKey::storedHex(cmd, hex)) {
-    strncpy(fController->params.xbeekey, hex, sizeof(fController->params.xbeekey) - 1);
-    fController->params.xbeekey[sizeof(fController->params.xbeekey) - 1] = '\0';
+    strncpy(P().xbeekey, hex, sizeof(P().xbeekey) - 1);
+    P().xbeekey[sizeof(P().xbeekey) - 1] = '\0';
   } else {
-    fController->params.xbeekey[0] = '\0';
+    P().xbeekey[0] = '\0';
   }
   return true;
 }
@@ -1195,50 +1183,50 @@ bool AmidalaConfig::cfg_xbeekey(const char *cmd) {
 // A UI-facing declaration of what hardware is in use -- does not gate
 // dispatch, which stays capability-driven (see params.h).
 bool AmidalaConfig::cfg_controllertype(const char *cmd) {
-  if (!intparam(cmd, "controllertype=", fController->params.controllertype,
+  if (!intparam(cmd, "controllertype=", P().controllertype,
                 CONTROLLER_TYPE_XBEE, CONTROLLER_TYPE_RC))
     return false;
   // Picks what the Roboteq throttle pin carries (see applyDriveSpeedPct());
   // a no-op before setup() constructs fTankDrive.
-  fController->applyDriveSpeedPct();
+  if (applying()) fController->applyDriveSpeedPct();
   return true;
 }
 
 // ---- Alt/mute buttons, double-press, BT, WCB, WiFi --------------------------
 
 bool AmidalaConfig::cfg_altbtn(const char *cmd) {
-  return intparam(cmd, "altbtn=", fController->params.altbtn, 0, MAX_BUTTONS);
+  return intparam(cmd, "altbtn=", P().altbtn, 0, MAX_BUTTONS);
 }
 bool AmidalaConfig::cfg_altdomestick(const char *cmd) {
-  return intparam(cmd, "altdomestick=", fController->params.altdomestick, 0, 1);
+  return intparam(cmd, "altdomestick=", P().altdomestick, 0, 1);
 }
 bool AmidalaConfig::cfg_mutebutton(const char *cmd) {
-  return intparam(cmd, "mutebutton=", fController->params.mutebutton, 0, MAX_BUTTONS);
+  return intparam(cmd, "mutebutton=", P().mutebutton, 0, MAX_BUTTONS);
 }
 bool AmidalaConfig::cfg_flicktop(const char *cmd) {
-  return intparam(cmd, "flicktop=", fController->params.flicktop, DomeFlick::kMinTopPct, 100);
+  return intparam(cmd, "flicktop=", P().flicktop, DomeFlick::kMinTopPct, 100);
 }
 bool AmidalaConfig::cfg_flickfriction(const char *cmd) {
-  return intparam(cmd, "flickfriction=", fController->params.flickfriction,
+  return intparam(cmd, "flickfriction=", P().flickfriction,
                   DomeFlick::kMinFrictionPct, 100);
 }
 bool AmidalaConfig::cfg_dbtimeout(const char *cmd) {
-  return intparam(cmd, "dbtimeout=", fController->params.dbtimeout, 0, 5000);
+  return intparam(cmd, "dbtimeout=", P().dbtimeout, 0, 5000);
 }
 bool AmidalaConfig::cfg_gesturetimeout(const char *cmd) {
-  return intparam(cmd, "gesturetimeout=", fController->params.gesturetimeout, 200, 5000);
+  return intparam(cmd, "gesturetimeout=", P().gesturetimeout, 200, 5000);
 }
 bool AmidalaConfig::cfg_auxserial3(const char *cmd) {
-  return boolparam(cmd, "auxserial3=", fController->params.auxserial3);
+  return boolparam(cmd, "auxserial3=", P().auxserial3);
 }
 bool AmidalaConfig::cfg_btcontrolleron(const char *cmd) {
-  return boolparam(cmd, "btcontrolleron=", fController->params.btcontrolleron);
+  return boolparam(cmd, "btcontrolleron=", P().btcontrolleron);
 }
 bool AmidalaConfig::cfg_btpct(const char *cmd) {
   // btl2pct= / btr2pct=: a trigger's percent-command prefix, empty for a
   // button; btl2altpct= / btr2altpct=: the one with Alt held, empty for the
   // same. An invalid prefix is ignored (the web API refuses it first).
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   char *dest;
   if (startswith(cmd, "btl2pct=")) dest = params.btpct[0];
   else if (startswith(cmd, "btr2pct=")) dest = params.btpct[1];
@@ -1251,88 +1239,88 @@ bool AmidalaConfig::cfg_btpct(const char *cmd) {
 bool AmidalaConfig::cfg_btaddr(const char *cmd) {
   if (!startswith(cmd, "btaddr="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   strncpy(params.btaddr, cmd, sizeof(params.btaddr) - 1);
   params.btaddr[sizeof(params.btaddr) - 1] = '\0';
   return true;
 }
 bool AmidalaConfig::cfg_wcbenable(const char *cmd) {
-  return boolparam(cmd, "wcbenable=", fController->params.wcbenable);
+  return boolparam(cmd, "wcbenable=", P().wcbenable);
 }
 bool AmidalaConfig::cfg_wcboct2(const char *cmd) {
   if (!startswith(cmd, "wcboct2="))
     return false;
-  fController->params.wcboct2 = (uint8_t)strtoul(cmd, NULL, 16);
+  P().wcboct2 = (uint8_t)strtoul(cmd, NULL, 16);
   return true;
 }
 bool AmidalaConfig::cfg_wcboct3(const char *cmd) {
   if (!startswith(cmd, "wcboct3="))
     return false;
-  fController->params.wcboct3 = (uint8_t)strtoul(cmd, NULL, 16);
+  P().wcboct3 = (uint8_t)strtoul(cmd, NULL, 16);
   return true;
 }
 bool AmidalaConfig::cfg_wcbpassword(const char *cmd) {
   if (!startswith(cmd, "wcbpassword="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   strncpy(params.wcbpassword, cmd, sizeof(params.wcbpassword) - 1);
   params.wcbpassword[sizeof(params.wcbpassword) - 1] = '\0';
   return true;
 }
 bool AmidalaConfig::cfg_wcbquantity(const char *cmd) {
-  return intparam(cmd, "wcbquantity=", fController->params.wcbquantity, 0, 19);
+  return intparam(cmd, "wcbquantity=", P().wcbquantity, 0, 19);
 }
 bool AmidalaConfig::cfg_wcbid(const char *cmd) {
-  return intparam(cmd, "wcbid=", fController->params.wcbid, 0, 20);
+  return intparam(cmd, "wcbid=", P().wcbid, 0, 20);
 }
 bool AmidalaConfig::cfg_outboundserial(const char *cmd) {
-  return intparam(cmd, "outboundserial=", fController->params.outboundserial, 0, 1);
+  return intparam(cmd, "outboundserial=", P().outboundserial, 0, 1);
 }
 bool AmidalaConfig::cfg_hcrlink(const char *cmd) {
-  return intparam(cmd, "hcrlink=", fController->params.hcrlink, 0, 1);
+  return intparam(cmd, "hcrlink=", P().hcrlink, 0, 1);
 }
 // Read live by AmidalaController::animatePower() every tick, so no setter.
 bool AmidalaConfig::cfg_dps1powers(const char *cmd) {
-  return intparam(cmd, "dps1powers=", fController->params.dps1powers, 0, 15);
+  return intparam(cmd, "dps1powers=", P().dps1powers, 0, 15);
 }
 bool AmidalaConfig::cfg_dps2powers(const char *cmd) {
-  return intparam(cmd, "dps2powers=", fController->params.dps2powers, 0, 15);
+  return intparam(cmd, "dps2powers=", P().dps2powers, 0, 15);
 }
 // The power log settings are read every tick by animatePower(), so no setter.
 bool AmidalaConfig::cfg_powerlog(const char *cmd) {
-  return boolparam(cmd, "powerlog=", fController->params.powerlog);
+  return boolparam(cmd, "powerlog=", P().powerlog);
 }
 bool AmidalaConfig::cfg_powerloginterval(const char *cmd) {
-  return intparam(cmd, "powerloginterval=", fController->params.powerloginterval, 5, 60);
+  return intparam(cmd, "powerloginterval=", P().powerloginterval, 5, 60);
 }
 bool AmidalaConfig::cfg_powerlogmaxkb(const char *cmd) {
-  return intparam(cmd, "powerlogmaxkb=", fController->params.powerlogmaxkb, 256, 65535);
+  return intparam(cmd, "powerlogmaxkb=", P().powerlogmaxkb, 256, 65535);
 }
 // Read every loop by AmidalaController::pollCan(), so no setters.
 bool AmidalaConfig::cfg_can(const char *cmd) {
-  return boolparam(cmd, "can=", fController->params.can);
+  return boolparam(cmd, "can=", P().can);
 }
 bool AmidalaConfig::cfg_cannode(const char *cmd) {
-  return parseCanNode(cmd, fController->params.cannode);
+  return parseCanNode(cmd, P().cannode);
 }
 // canroute1-canroute8: "node,prefix", or empty (can_routes.h).
 bool AmidalaConfig::cfg_canroute(const char *cmd) {
-  can_routes::Setting s = can_routes::applySetting(cmd, fController->params.canRoutes);
+  can_routes::Setting s = can_routes::applySetting(cmd, P().canRoutes);
   if (s == can_routes::Setting::kBad && fOutput)
     fOutput->println(F("CAN route rejected: use canroute1-canroute8=node,prefix, e.g. canroute1=30,BD:"));
   return s == can_routes::Setting::kOk;
 }
 
 bool AmidalaConfig::cfg_dpscan(const char *cmd) {
-  return boolparam(cmd, "dpscan=", fController->params.dpscan);
+  return boolparam(cmd, "dpscan=", P().dpscan);
 }
 bool AmidalaConfig::cfg_wifion(const char *cmd) {
-  return boolparam(cmd, "wifion=", fController->params.wifion);
+  return boolparam(cmd, "wifion=", P().wifion);
 }
 bool AmidalaConfig::cfg_wifissid(const char *cmd) {
   if (!startswith(cmd, "wifissid="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   strncpy(params.wifiSSID, cmd, sizeof(params.wifiSSID) - 1);
   params.wifiSSID[sizeof(params.wifiSSID) - 1] = '\0';
   return true;
@@ -1340,13 +1328,13 @@ bool AmidalaConfig::cfg_wifissid(const char *cmd) {
 bool AmidalaConfig::cfg_wifipassword(const char *cmd) {
   if (!startswith(cmd, "wifipassword="))
     return false;
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   strncpy(params.wifiPassword, cmd, sizeof(params.wifiPassword) - 1);
   params.wifiPassword[sizeof(params.wifiPassword) - 1] = '\0';
   return true;
 }
 bool AmidalaConfig::cfg_wifichannel(const char *cmd) {
-  return intparam(cmd, "wifichannel=", fController->params.wifichannel, 1, 13);
+  return intparam(cmd, "wifichannel=", P().wifichannel, 1, 13);
 }
 
 // debugmode applies live -- no restart needed, see debug_file_logger.h.
@@ -1355,10 +1343,10 @@ bool AmidalaConfig::cfg_wifichannel(const char *cmd) {
 // from config.txt; this handles every change after that (web UI or the
 // Monitor page's command line).
 bool AmidalaConfig::cfg_debugmode(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!boolparam(cmd, "debugmode=", params.debugmode))
     return false;
-  debugFileLogger().setEnabled(params.debugmode);
+  if (applying()) debugFileLogger().setEnabled(params.debugmode);
   return true;
 }
 
@@ -1373,7 +1361,7 @@ bool AmidalaConfig::cfg_pinrole(const char *cmd) {
     char match[16];
     snprintf(match, sizeof(match), "pin%urole=", (unsigned)pin);
     if (strncmp(cmd, match, strlen(match)) == 0)
-      return applyPinRoleParam(fController->params, cmd, match, pin, fOutput, fLoadingConfigFile);
+      return applyPinRoleParam(P(), cmd, match, pin, fOutput, fLoadingConfigFile);
   }
   return false;
 }
@@ -1381,10 +1369,10 @@ bool AmidalaConfig::cfg_pinrole(const char *cmd) {
 // ---- Reassignable dome/drive serial ports (issue #147) ----------------------
 
 bool AmidalaConfig::cfg_domeserialport(const char *cmd) {
-  return applySerialPortParam(fController->params, cmd, "domeserialport=", SerialConsumer::kDome, fOutput, fLoadingConfigFile);
+  return applySerialPortParam(P(), cmd, "domeserialport=", SerialConsumer::kDome, fOutput, fLoadingConfigFile);
 }
 bool AmidalaConfig::cfg_driveserialport(const char *cmd) {
-  return applySerialPortParam(fController->params, cmd, "driveserialport=", SerialConsumer::kDrive, fOutput, fLoadingConfigFile);
+  return applySerialPortParam(P(), cmd, "driveserialport=", SerialConsumer::kDrive, fOutput, fLoadingConfigFile);
 }
 
 // ---- DroidPowerSense power boards on serial ----------------------------------
@@ -1394,7 +1382,7 @@ bool AmidalaConfig::cfg_dpsport(const char *cmd) {
   static const char *const kKeys[kDpsSerialSlots] = {"dpsport1=", "dpsport2="};
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
     if (!startswith(cmd, kKeys[i])) continue;
-    AmidalaParameters &params = fController->params;
+    AmidalaParameters &params = P();
     OptionalSerialPort port;
     if (!optionalSerialPortFromString(cmd, &port)) {
       if (fOutput) fOutput->println(F("power board port rejected: unrecognized port"));
@@ -1406,7 +1394,7 @@ bool AmidalaConfig::cfg_dpsport(const char *cmd) {
       if (fOutput) { fOutput->print(F("power board port rejected: ")); fOutput->println(r.reason); }
       return false;
     }
-    if (!fLoadingConfigFile) fController->applyDpsSerialPorts();
+    if (applying() && !fLoadingConfigFile) fController->applyDpsSerialPorts();
     return true;
   }
   return false;
@@ -1426,8 +1414,8 @@ bool AmidalaConfig::cfg_dpswcb(const char *cmd) {
       }
       dps::formatWcbRoute(route, sizeof(route), r);
     }
-    memcpy(fController->params.dpsWcb[i], route, sizeof(route));
-    if (!fLoadingConfigFile) fController->applyDpsSerialPorts();
+    memcpy(P().dpsWcb[i], route, sizeof(route));
+    if (applying() && !fLoadingConfigFile) fController->applyDpsSerialPorts();
     return true;
   }
   return false;
@@ -1436,8 +1424,8 @@ bool AmidalaConfig::cfg_dpswcb(const char *cmd) {
 bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
   static const char *const kKeys[kDpsSerialSlots] = {"dpsbaud1=", "dpsbaud2="};
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
-    if (!intparam(cmd, kKeys[i], fController->params.dpsBaud[i], kDpsMinBaud, kDpsMaxBaud)) continue;
-    if (!fLoadingConfigFile) fController->applyDpsSerialPorts();
+    if (!intparam(cmd, kKeys[i], P().dpsBaud[i], kDpsMinBaud, kDpsMaxBaud)) continue;
+    if (applying() && !fLoadingConfigFile) fController->applyDpsSerialPorts();
     return true;
   }
   return false;
@@ -1448,6 +1436,7 @@ bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
 bool AmidalaConfig::cfg_reboot(const char *cmd) {
   if (strcmp(cmd, "reboot") != 0)
     return false;
+  if (!applying()) return true;  // checking a file: a reboot line is fine
   if (const char *why = fController->restartBlocked()) {
     fOutput->print(F("Not restarting: "));
     fOutput->println(why);
@@ -1460,24 +1449,24 @@ bool AmidalaConfig::cfg_reboot(const char *cmd) {
 // ---- Dome/RoboClaw settings (formerly processDomeConfig()) -----------------
 
 bool AmidalaConfig::cfg_domeimu(const char *cmd) {
-  return boolparam(cmd, "domeimu=", fController->params.domeimu);
+  return boolparam(cmd, "domeimu=", P().domeimu);
 }
 
 bool AmidalaConfig::cfg_domeflip(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!boolparam(cmd, "domeflip=", params.domeflip))
     return false;
   // domeDrive is still null when config.txt is parsed at boot (it's
   // constructed later in AmidalaController::setup(), which re-applies
   // params.domeflip to it once it exists) -- only a live post-boot change
   // needs to apply it here immediately.
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     fController->fDomeDrive->setInverted(params.domeflip);
   return true;
 }
 
 bool AmidalaConfig::cfg_domespeed(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domespeed=", params.domespeed, 0, 100))
     return false;
   // setMaxSpeed()/setMaxSpeedPct() expect a 0.0-1.0 fraction, not the raw
@@ -1486,7 +1475,7 @@ bool AmidalaConfig::cfg_domespeed(const char *cmd) {
   // wrapper; other dome-drive variants only have the base setMaxSpeed().
   // domeDrive is null when config.txt is parsed at boot -- setup() applies
   // params.domespeed to the drive once it's constructed, so skip here.
-  if (fController->fDomeDrive) {
+  if (applying() && fController->fDomeDrive) {
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setMaxSpeedPct(float(params.domespeed) / 100.0f);
 #else
@@ -1501,9 +1490,9 @@ bool AmidalaConfig::cfg_domepos(const char *cmd) {
   if (!sintparam(cmd, "domepos=", sintarg))
     return false;
 #ifdef RDH_SERIAL
-  Serial.print("NEWPOS: ");
-  Serial.println(sintarg);
-  fController->fAutoDome.setAbsolutePosition(sintarg);
+  if (applying()) Serial.print("NEWPOS: ");
+  if (applying()) Serial.println(sintarg);
+  if (applying()) fController->fAutoDome.setAbsolutePosition(sintarg);
   return true;
 #else
   return false;
@@ -1515,9 +1504,9 @@ bool AmidalaConfig::cfg_domepos2(const char *cmd) {
   if (!sintparam2(cmd, "domepos=", sintarg, sintarg2))
     return false;
 #ifdef RDH_SERIAL
-  Serial.print("NEWPOS: ");
-  Serial.println(sintarg);
-  fController->fAutoDome.setAbsolutePosition(sintarg, sintarg2);
+  if (applying()) Serial.print("NEWPOS: ");
+  if (applying()) Serial.println(sintarg);
+  if (applying()) fController->fAutoDome.setAbsolutePosition(sintarg, sintarg2);
   return true;
 #else
   return false;
@@ -1529,9 +1518,9 @@ bool AmidalaConfig::cfg_domerpos(const char *cmd) {
   if (!sintparam(cmd, "domerpos=", sintarg))
     return false;
 #ifdef RDH_SERIAL
-  Serial.print("NEWPOS: ");
-  Serial.println(sintarg);
-  fController->fAutoDome.setRelativePosition(sintarg);
+  if (applying()) Serial.print("NEWPOS: ");
+  if (applying()) Serial.println(sintarg);
+  if (applying()) fController->fAutoDome.setRelativePosition(sintarg);
   return true;
 #else
   return false;
@@ -1543,9 +1532,9 @@ bool AmidalaConfig::cfg_domerpos2(const char *cmd) {
   if (!sintparam2(cmd, "domerpos=", sintarg, sintarg2))
     return false;
 #ifdef RDH_SERIAL
-  Serial.print("NEWPOS: ");
-  Serial.println(sintarg);
-  fController->fAutoDome.setRelativePosition(sintarg, sintarg2);
+  if (applying()) Serial.print("NEWPOS: ");
+  if (applying()) Serial.println(sintarg);
+  if (applying()) fController->fAutoDome.setRelativePosition(sintarg, sintarg2);
   return true;
 #else
   return false;
@@ -1553,63 +1542,63 @@ bool AmidalaConfig::cfg_domerpos2(const char *cmd) {
 }
 
 bool AmidalaConfig::cfg_domehome(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domehome=", params.domehome, 0, 360))
     return false;
 #ifdef RDH_SERIAL
-  fController->fAutoDome.setDomeHomePosition(params.domehome);
+  if (applying()) fController->fAutoDome.setDomeHomePosition(params.domehome);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_domemode(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domemode=", params.domemode, 1, 5))
     return false;
 #ifdef RDH_SERIAL
-  fController->fAutoDome.setDomeDefaultMode(params.domemode);
+  if (applying()) fController->fAutoDome.setDomeDefaultMode(params.domemode);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_domeseekr(const char *cmd) {
-  if (!intparam(cmd, "domeseekr=", fController->params.domeseekr, 1, 180))
+  if (!intparam(cmd, "domeseekr=", P().domeseekr, 1, 180))
     return false;
   applyDomePositionParams();
   return true;
 }
 bool AmidalaConfig::cfg_domeseekl(const char *cmd) {
-  if (!intparam(cmd, "domeseekl=", fController->params.domeseekl, 1, 180))
+  if (!intparam(cmd, "domeseekl=", P().domeseekl, 1, 180))
     return false;
   applyDomePositionParams();
   return true;
 }
 bool AmidalaConfig::cfg_domefudge(const char *cmd) {
-  if (!intparam(cmd, "domefudge=", fController->params.domefudge, 1, 45))
+  if (!intparam(cmd, "domefudge=", P().domefudge, 1, 45))
     return false;
   applyDomePositionParams();
   return true;
 }
 bool AmidalaConfig::cfg_domespeedhome(const char *cmd) {
-  if (!intparam(cmd, "domespeedhome=", fController->params.domespeedhome, 1, 100))
+  if (!intparam(cmd, "domespeedhome=", P().domespeedhome, 1, 100))
     return false;
   applyDomePositionParams();
   return true;
 }
 bool AmidalaConfig::cfg_domespeedseek(const char *cmd) {
-  if (!intparam(cmd, "domespeedseek=", fController->params.domespeedseek, 1, 100))
+  if (!intparam(cmd, "domespeedseek=", P().domespeedseek, 1, 100))
     return false;
   applyDomePositionParams();
   return true;
 }
 bool AmidalaConfig::cfg_domespeedmin(const char *cmd) {
-  if (!intparam(cmd, "domespeedmin=", fController->params.domespeedmin, 0, 30))
+  if (!intparam(cmd, "domespeedmin=", P().domespeedmin, 0, 30))
     return false;
   applyDomePositionParams();
   return true;
 }
 bool AmidalaConfig::cfg_domedecelzone(const char *cmd) {
-  if (!intparam(cmd, "domedecelzone=", fController->params.domedecelzone, 5, 90))
+  if (!intparam(cmd, "domedecelzone=", P().domedecelzone, 5, 90))
     return false;
   applyDomePositionParams();
   return true;
@@ -1622,69 +1611,69 @@ bool AmidalaConfig::cfg_domedecelzone(const char *cmd) {
 // once it exists) -- only a live post-boot change needs to apply here.
 
 bool AmidalaConfig::cfg_domercaddr(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domercaddr=", params.domercaddr, 128, 135))
     return false;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setAddress(params.domercaddr);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_domercchan(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domercchan=", params.domercchan, 1, 2))
     return false;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setChannel(params.domercchan);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_domercqpps(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domercqpps=", params.domercqpps, 1, 65535))
     return false;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setQPPS(params.domercqpps);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_domefront(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domefront=", params.domefront, 0, 359))
     return false;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setFrontOffset(params.domefront);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_domestall(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!intparam(cmd, "domestall=", params.domestall, 100, 5000))
     return false;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setStallTimeout(params.domestall);
 #endif
   return true;
 }
 
 bool AmidalaConfig::cfg_drivecenter(const char *cmd) {
-  return boolparam(cmd, "drivecenter=", fController->params.drivecenter);
+  return boolparam(cmd, "drivecenter=", P().drivecenter);
 }
 bool AmidalaConfig::cfg_domeerrlog(const char *cmd) {
-  AmidalaParameters &params = fController->params;
+  AmidalaParameters &params = P();
   if (!boolparam(cmd, "domeerrlog=", params.domeerrlog))
     return false;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-  if (fController->fDomeDrive)
+  if (applying() && fController->fDomeDrive)
     static_cast<DomeDriveRoboClaw*>(fController->fDomeDrive)->setErrorLogging(params.domeerrlog);
 #endif
   return true;
@@ -1829,4 +1818,46 @@ bool AmidalaConfig::processConfig(const char *cmd) {
       return true;
   }
   return false;
+}
+
+AmidalaParameters &AmidalaConfig::P() {
+  return fScratch ? *fScratch : fController->params;
+}
+
+namespace {
+// Swallows whatever the handlers print while a file is checked.
+class NullPrint : public Print {
+public:
+  size_t write(uint8_t) override { return 1; }
+  size_t write(const uint8_t *, size_t n) override { return n; }
+};
+}  // namespace
+
+config_restore::Report AmidalaConfig::checkConfigText(const char *text,
+                                                      size_t len) {
+  // A zeroed scratch copy, in PSRAM like the live one (it's ~70 KB). The
+  // handlers only write fields here, so it never needs params.init().
+  void *mem = heap_caps_calloc(1, sizeof(AmidalaParameters), MALLOC_CAP_SPIRAM);
+  if (mem == nullptr) {
+    config_restore::Report r;
+    r.outOfMemory = true;
+    return r;
+  }
+  AmidalaParameters *scratch = new (mem) AmidalaParameters();
+  NullPrint quiet;
+  Print *savedOutput = fOutput;
+  const bool savedLoading = fLoadingConfigFile;
+  fScratch = scratch;
+  fOutput = &quiet;
+  // As at boot: file order isn't dependency order, so conflict checks wait
+  // for the validate*() sweeps the restart runs.
+  fLoadingConfigFile = true;
+  config_restore::Report r = config_restore::check(
+      text, len, CONSOLE_BUFFER_SIZE - 1,
+      [this](const char *line) { return processConfig(line); });
+  fLoadingConfigFile = savedLoading;
+  fOutput = savedOutput;
+  fScratch = nullptr;
+  heap_caps_free(mem);
+  return r;
 }

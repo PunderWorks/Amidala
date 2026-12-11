@@ -1451,6 +1451,15 @@ static void handleApiConfigPost() {
         }
     }
 
+    // Keys that are lists in config.txt (one line per entry) have their own
+    // keys above (sstr_N, sstr_favs, estopstr_N, ...); the generic path
+    // rewrites a single line, so it would drop the rest of the list.
+    if (key == "sstr" || key == "f" || key == "hidden" || key == "cat" ||
+        key == "estopstr" || key == "resumestr") {
+        sServer.send(400, "text/plain", "unknown setting: " + key);
+        return;
+    }
+
     // Generic key=value — delegate to processConfig
     String cmd = key + "=" + value;
     if (!sCtrl->fConfig.processConfig(cmd.c_str())) {
