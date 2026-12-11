@@ -106,6 +106,7 @@ inline String buildInfoJson(const char* drive, const char* dome,
 //   {t:9, x:SUBCMD}     for kDomeCmd
 //   {t:10,x:DIR,y:TGT}  for kVolumeStep
 //   {t:11,x:DIR}        for kThrottleStep
+//   {t:16,x:CHOICE}     for kDriveMode (0 next, 1-3 that mode)
 // ---------------------------------------------------------------------------
 inline String buttonActionJson(const ButtonAction& b) {
     String j = "{\"t\":";
@@ -127,6 +128,9 @@ inline String buttonActionJson(const ButtonAction& b) {
         break;
     case ButtonAction::kThrottleStep:
         j += ",\"x\":"; j += String(b.throttlestep.dir);
+        break;
+    case ButtonAction::kDriveMode:
+        j += ",\"x\":"; j += String(b.drivemode.choice);
         break;
     default: break;
     }
@@ -233,6 +237,14 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"snipsvolumestep\":"   + String(p.snipsVolumeStep)      + ",";
     json += "\"snipsthrottlestep\":" + String(p.snipsThrottleStep)    + ",";
     json += "\"drivespeedpct\":"     + String(p.driveSpeedPct)        + ",";
+    // drivemode1-drivemode3 as config.txt has them (drive_modes.h). Names
+    // can't hold a quote or backslash, so they need no escaping.
+    for (uint8_t i = 0; i < drive_modes::kCount; i++) {
+        char mode[40];
+        drive_modes::format(p.driveModes[i], mode, sizeof(mode));
+        json += "\"drivemode" + String(i + 1) + "\":\"" + mode + "\",";
+    }
+    json += "\"drivemodeboot\":"     + String(p.driveModeBoot)        + ",";
     json += "\"startupem\":"      + String(p.startupem)               + ",";
     json += "\"startuplvl\":"     + String(p.startuplvl)              + ",";
     json += "\"ackem\":"          + String(p.ackem)                   + ",";
@@ -476,6 +488,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         case ButtonAction::kThrottleStep:
             json += ",\"x\":"; json += String(p.G[gi].action.throttlestep.dir);
             break;
+        case ButtonAction::kDriveMode:
+            json += ",\"x\":"; json += String(p.G[gi].action.drivemode.choice);
+            break;
         default: break;
         }
         json += "}";
@@ -594,13 +609,20 @@ inline String buildFullConfigJson(const AmidalaParameters& p, const String& gadg
 
 // Overload that also includes drivespeedcur -- the drive speed cap in effect
 // right now (AmidalaController::currentDriveSpeedPct()), as opposed to
-// drivespeedpct, the configured boot value. The Controllers page shows both.
+// drivespeedpct, the configured boot value -- and drivemodecur, the drive
+// mode the droid is in now (1-3), as opposed to drivemodeboot. The
+// Controllers page shows both.
 inline String buildFullConfigJson(const AmidalaParameters& p, const String& gadgetsCfgJson,
-                                   uint8_t userSstrCnt, uint8_t driveSpeedCurPct) {
+                                   uint8_t userSstrCnt, uint8_t driveSpeedCurPct,
+                                   uint8_t driveModeCur = 0) {
     String j = buildFullConfigJson(p, gadgetsCfgJson, userSstrCnt);
     j = j.substring(0, j.length() - 1);
     j += ",\"drivespeedcur\":";
     j += String(driveSpeedCurPct);
+    if (driveModeCur >= 1 && driveModeCur <= drive_modes::kCount) {
+        j += ",\"drivemodecur\":";
+        j += String(driveModeCur);
+    }
     j += "}";
     return j;
 }

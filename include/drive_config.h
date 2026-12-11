@@ -44,15 +44,8 @@
 #define MAXIMUM_GUEST_SPEED 0.5f  // percentage 0.0 - 1.0. default 30%
 #define DOME_MAXIMUM_SPEED  1.0f  // percentage 0.0 - 1.0. default 100%
 
-// Scale value of 1 means instant. Scale value of 100 means that the throttle
-// will increase 1/100 every 25ms
-#define ACCELERATION_SCALE 100
-// Scale value of 1 means instant. Scale value of 20 means that the throttle
-// will decrease 1/20 every 25ms
-#define DECELRATION_SCALE  20
-
-// Set to true if acceleration/deceleration should be applied
-#define SCALING false
+// Drive acceleration and deceleration are per drive mode now, set at run
+// time (drive_modes.h, config keys drivemode1-drivemode3).
 
 // ---- Dome motion defaults ---------------------------------------------------
 

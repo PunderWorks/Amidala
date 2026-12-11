@@ -596,6 +596,10 @@ static String buttonActionStr(const ButtonAction& b) {
         s += "," + String(b.throttlestep.dir);
         if (b.serialid) s += "," + String(b.serialid);
         break;
+    case ButtonAction::kDriveMode:
+        s += "," + String(b.drivemode.choice);
+        if (b.serialid) s += "," + String(b.serialid);
+        break;
     default:
         if (b.serialid) s += "," + String(b.serialid);
         break;
@@ -660,6 +664,13 @@ static void parseButtonAction(ButtonAction& b, const String& value) {
         b.action = type;
         int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
         if (c1 > 0) b.throttlestep.dir = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
+        if (c2 > 0) b.serialid = (uint16_t)value.substring(c2 + 1).toInt();
+        break;
+    }
+    case ButtonAction::kDriveMode: {
+        b.action = type;
+        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
+        if (c1 > 0) b.drivemode.choice = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
         if (c2 > 0) b.serialid = (uint16_t)value.substring(c2 + 1).toInt();
         break;
     }
@@ -831,7 +842,7 @@ static void handleApiConfigGet() {
     if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
     sServer.send(200, "application/json",
         buildFullConfigJson(sCtrl->params, buildGadgetsCfgJson(), sUserSerialCount,
-                            sCtrl->currentDriveSpeedPct()));
+                            sCtrl->currentDriveSpeedPct(), sCtrl->currentDriveMode() + 1));
 }
 
 static void setSerialStringFields(SerialString& s, const char* val) {
@@ -1417,6 +1428,15 @@ static void handleApiConfigPost() {
             } else {
                 sServer.send(400, "text/plain", "index out of range or empty");
             }
+            return;
+        }
+    }
+
+    // Likewise a drive mode the parser rejects.
+    if (key.length() == 10 && key.startsWith("drivemode")) {
+        drive_modes::Mode m;
+        if (!drive_modes::parse(value.c_str(), m)) {
+            sServer.send(400, "text/plain", "use name,top speed %,speed-up smoothing,slow-down smoothing (name up to 12 characters; 1-100 each)");
             return;
         }
     }

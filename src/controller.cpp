@@ -462,13 +462,11 @@ void AmidalaController::setup() {
   // the speed buttons moved it last session. Button steps change only the
   // current cap (fDriveSpeed), never the boot value, and aren't saved.
   fDriveSpeed.reset(params.driveSpeedPct);
-  applyDriveSpeedPct();
-  fTankDrive->setThrottleAccelerationScale(ACCELERATION_SCALE);
-  fTankDrive->setThrottleDecelerationScale(DECELRATION_SCALE);
-  fTankDrive->setTurnAccelerationScale(ACCELERATION_SCALE * 2);
-  fTankDrive->setTurnDecelerationScale(DECELRATION_SCALE);
+  // Likewise the drive mode (drive_modes.h): its top speed and smoothing.
+  fDriveMode = (uint8_t)(params.driveModeBoot - 1);
+  if (fDriveMode >= drive_modes::kCount) fDriveMode = drive_modes::kDefaultBootMode - 1;
+  applyDriveMode();
   fTankDrive->setGuestSpeedModifier(MAXIMUM_GUEST_SPEED);
-  fTankDrive->setScaling(SCALING);
   fTankDrive->setChannelMixing(CHANNEL_MIXING);
 
 #ifdef DOME_DRIVE

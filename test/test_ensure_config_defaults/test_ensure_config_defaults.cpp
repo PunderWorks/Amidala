@@ -98,6 +98,8 @@ void test_no_change_when_all_keys_present() {
         "wcbid=0\noutboundserial=0\nhcrlink=0\ndps1powers=15\ndps2powers=15\n"
         "powerlog=n\npowerloginterval=10\npowerlogmaxkb=4096\ncan=n\ncannode=10\ndpscan=n\n"
         "mutebutton=0\nb9=n\ndbtimeout=300\ngesturetimeout=900\n"
+        "drivemode1=Crowd,35,60,30\ndrivemode2=Normal,100,1,1\ndrivemode3=Smooth,100,30,15\n"
+        "drivemodeboot=2\n"
         "pin1role=servo\npin2role=dout\npin3role=analog\npin4role=analog\n"
         "pin5role=dout\npin6role=servo\npin39role=servo\npin40role=dout\n"
         "pin41role=hall\npin42role=servo\npin47role=dout\n"
@@ -111,6 +113,20 @@ void test_no_change_when_all_keys_present() {
 
 // ---------------------------------------------------------------------------
 // Missing keys get appended with the CURRENT in-memory value
+
+void test_appends_missing_drive_modes() {
+    seedFile("volumeChA=1\n");
+    AmidalaParameters p = makeParams();
+    // makeParams() zeroes params rather than running init().
+    for (uint8_t i = 0; i < drive_modes::kCount; i++) p.driveModes[i] = drive_modes::defaultMode(i);
+    p.driveModes[0] = {"Parade", 40, 50, 25};
+    p.driveModeBoot = 1;
+    TEST_ASSERT_TRUE(ensureConfigDefaults(p));
+    std::string got = configTxt();
+    TEST_ASSERT_TRUE(got.find("drivemode1=Parade,40,50,25\n") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("drivemode2=Normal,100,1,1\n") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("drivemodeboot=1\n") != std::string::npos);
+}
 
 void test_appends_missing_bool_key_as_y_or_n() {
     seedFile("volumeChA=1\nvolumeChB=2\nauxserial3=n\ndomedecelzone=5\ndomeimu=y\n"
@@ -262,6 +278,7 @@ int main(int argc, char** argv) {
 
     RUN_TEST(test_no_change_when_all_keys_present);
 
+    RUN_TEST(test_appends_missing_drive_modes);
     RUN_TEST(test_appends_missing_bool_key_as_y_or_n);
     RUN_TEST(test_appends_missing_int_key_with_current_value);
     RUN_TEST(test_appends_missing_string_key_with_current_value);

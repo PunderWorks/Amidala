@@ -69,6 +69,11 @@ void AmidalaConsole::process(ButtonAction &button) {
   case button.kThrottleStep:
     fController->stepDriveSpeed(button.throttlestep.dir);
     break;
+  case button.kDriveMode:
+    fController->selectDriveMode(button.drivemode.choice);
+    print(F("Drive mode: "));
+    println(fController->params.driveModes[fController->currentDriveMode()].name);
+    break;
   case button.kEstop:
     println(fController->isEstopActive() ? "RESUME (button)" : "! EMERGENCY STOP (button)");
     fController->toggleEstop();

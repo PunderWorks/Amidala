@@ -1111,6 +1111,29 @@ void test_full_config_json_reports_boot_and_current_drive_speed() {
     TEST_ASSERT_EQUAL('}', s[strlen(s) - 1]);
 }
 
+void test_full_config_json_reports_drive_modes() {
+    AmidalaParameters p = makeParams();
+    // makeParams() zeroes params rather than running init().
+    for (uint8_t i = 0; i < drive_modes::kCount; i++) p.driveModes[i] = drive_modes::defaultMode(i);
+    p.driveModes[0] = {"Parade", 40, 50, 25};
+    p.driveModeBoot = 3;
+    String json = buildFullConfigJson(p, "[]", 0, 90, 1);
+    const char* s = json.c_str();
+    TEST_ASSERT_TRUE(contains(s, "\"drivemode1\":\"Parade,40,50,25\","));
+    TEST_ASSERT_TRUE(contains(s, "\"drivemode2\":\"Normal,100,1,1\","));
+    TEST_ASSERT_TRUE(contains(s, "\"drivemode3\":\"Smooth,100,30,15\","));
+    TEST_ASSERT_TRUE(contains(s, "\"drivemodeboot\":3,"));
+    TEST_ASSERT_TRUE(contains(s, "\"drivemodecur\":1}"));
+    // Without a current mode (the plain overload), none is reported.
+    TEST_ASSERT_FALSE(contains(buildFullConfigJson(p, "[]", 0, 90).c_str(), "drivemodecur"));
+}
+
+void test_controllers_page_has_drive_modes() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Drive Modes"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "drivemodecur"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Next Drive Mode"));
+}
+
 void test_controllers_page_shows_boot_and_current_drive_speed() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Drive Speed at Boot"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Current Drive Speed"));
@@ -1530,6 +1553,14 @@ void test_buttonActionJson_kThrottleStep_emits_dir_only() {
     TEST_ASSERT_FALSE(contains(j.c_str(), "\"y\""));
 }
 
+void test_buttonActionJson_kDriveMode_emits_choice() {
+    ButtonAction b = makeAction(ButtonAction::kDriveMode);
+    b.drivemode.choice = 2;
+    String j = buttonActionJson(b);
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"t\":16"));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"x\":2"));
+}
+
 void test_buttonActionJson_motor_toggles_emit_type_only() {
     uint8_t types[] = {ButtonAction::kMotorsToggle, ButtonAction::kDriveMotorsToggle,
                        ButtonAction::kDomeMotorToggle};
@@ -1763,6 +1794,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_sstr_user_cnt_zero);
     RUN_TEST(test_full_config_json_reports_boot_and_current_drive_speed);
     RUN_TEST(test_controllers_page_shows_boot_and_current_drive_speed);
+    RUN_TEST(test_full_config_json_reports_drive_modes);
+    RUN_TEST(test_controllers_page_has_drive_modes);
 
     // buildInfoJson
     RUN_TEST(test_info_json_contains_version_key);
@@ -1807,6 +1840,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_buttonActionJson_kDomeCmd_front_subcmd);
     RUN_TEST(test_buttonActionJson_kVolumeStep_emits_dir_and_target);
     RUN_TEST(test_buttonActionJson_kThrottleStep_emits_dir_only);
+    RUN_TEST(test_buttonActionJson_kDriveMode_emits_choice);
     RUN_TEST(test_buttonActionJson_wraps_in_braces);
     RUN_TEST(test_buttonActionJson_motor_toggles_emit_type_only);
 

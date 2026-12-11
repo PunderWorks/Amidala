@@ -7,7 +7,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 ## Phase 1: Safety hardening
 - [x] P1.1 Loop watchdog and reset reason on Diagnostics (#303, bench)
 - [x] P1.2 Motor controllers stop by themselves when Amidala goes quiet (#304, bench)
-- [ ] P1.3 Drive modes (Gentle/Normal/Fast) with live acceleration ramps
+- [x] P1.3 Drive modes (Crowd/Normal/Smooth by default) with live acceleration ramps (#306, bench)
 - [ ] P1.4 Refuse updates and restores while moving, and lock the motors during them
 - [ ] P1.5 Audit web motion controls; add a dead-man timeout where needed
 

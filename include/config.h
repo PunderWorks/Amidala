@@ -139,6 +139,8 @@ private:
   bool cfg_snipsvolumestep(const char *cmd);
   bool cfg_snipsthrottlestep(const char *cmd);
   bool cfg_drivespeedpct(const char *cmd);
+  bool cfg_drivemode(const char *cmd);
+  bool cfg_drivemodeboot(const char *cmd);
   bool cfg_startupem(const char *cmd);
   bool cfg_startuplvl(const char *cmd);
   bool cfg_ackem(const char *cmd);

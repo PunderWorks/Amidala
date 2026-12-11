@@ -31,6 +31,7 @@ void test_action_type_constants() {
     TEST_ASSERT_EQUAL(13, ButtonAction::kMotorsToggle);
     TEST_ASSERT_EQUAL(14, ButtonAction::kDriveMotorsToggle);
     TEST_ASSERT_EQUAL(15, ButtonAction::kDomeMotorToggle);
+    TEST_ASSERT_EQUAL(16, ButtonAction::kDriveMode);
 }
 
 // ---- DomeCmdType sub-command constants --------------------------------------
@@ -439,6 +440,19 @@ void test_print_throttle_step_down() {
     TEST_ASSERT_NOT_NULL(strstr(out.buf, "Down"));
 }
 
+void test_print_drive_mode() {
+    ButtonAction b;
+    memset(&b, 0, sizeof(b));
+    b.action = ButtonAction::kDriveMode;
+    StringPrint next;
+    b.printDescription(&next);
+    TEST_ASSERT_NOT_NULL(strstr(next.buf, "Next Drive Mode"));
+    b.drivemode.choice = 3;
+    StringPrint three;
+    b.printDescription(&three);
+    TEST_ASSERT_NOT_NULL(strstr(three.buf, "Drive Mode 3"));
+}
+
 static void assertDescription(uint8_t action, const char* expected) {
     ButtonAction b;
     memset(&b, 0, sizeof(b));
@@ -556,6 +570,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_print_alt_volume_step);
     RUN_TEST(test_print_throttle_step_up);
     RUN_TEST(test_print_throttle_step_down);
+    RUN_TEST(test_print_drive_mode);
     RUN_TEST(test_print_motor_toggles);
     RUN_TEST(test_print_appends_serial_string_for_non_serial_actions);
     RUN_TEST(test_print_does_not_append_serial_for_serial_action);

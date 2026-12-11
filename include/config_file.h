@@ -105,6 +105,11 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         snprintf(buf, sizeof(buf), "%02X", v);
         return String(buf);
     };
+    auto fmtMode = [&params](uint8_t i) {
+        char buf[40];
+        drive_modes::format(params.driveModes[i], buf, sizeof(buf));
+        return String(buf);
+    };
     const DefaultableConfigKey keys[] = {
         {"controllertype=", String(params.controllertype)},
         {"volumeChA=",      String(params.volumeChA)},
@@ -144,6 +149,10 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"b9=",             String(params.b9)},
         {"dbtimeout=",      String(params.dbtimeout)},
         {"gesturetimeout=", String(params.gesturetimeout)},
+        {"drivemode1=",     fmtMode(0)},
+        {"drivemode2=",     fmtMode(1)},
+        {"drivemode3=",     fmtMode(2)},
+        {"drivemodeboot=",  String(params.driveModeBoot)},
         {"domeserialport=",  String(serialPortToString(params.domeSerialPort))},
         {"driveserialport=", String(serialPortToString(params.driveSerialPort))},
         {"dpsport1=",        String(optionalSerialPortToString(params.dpsPort[0]))},

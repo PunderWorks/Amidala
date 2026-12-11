@@ -221,6 +221,12 @@ def parse_example_config(path):
         "snipsthrottlestep": 10,
         "drivespeedpct":     100,
         "drivespeedcur":     70,
+        # Drive modes (include/drive_modes.h): name,max%,speedup,slowdown.
+        "drivemode1":    "Crowd,35,60,30",
+        "drivemode2":    "Normal,100,1,1",
+        "drivemode3":    "Smooth,100,30,15",
+        "drivemodeboot": 2,
+        "drivemodecur":  1,
         "startupem":     0,
         "startuplvl":    0,
         "ackem":         0,
@@ -346,7 +352,7 @@ def parse_example_config(path):
                   "altbtn", "mutebutton", "altdomestick",
                   "startupem", "startuplvl", "ackem", "acklvl",
                   "volumeChA", "volumeChB", "volumewheel", "altvolumewheel",
-                  "snipsvolumestep", "snipsthrottlestep", "drivespeedpct",
+                  "snipsvolumestep", "snipsthrottlestep", "drivespeedpct", "drivemodeboot",
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
                   "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
                   "powerloginterval", "powerlogmaxkb", "cannode"}
@@ -355,7 +361,7 @@ def parse_example_config(path):
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "can", "dpscan",
-                  "dpswcb1", "dpswcb2"}
+                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -1467,6 +1473,16 @@ class _Handler(SimpleHTTPRequestHandler):
             return
 
         # domeserialport / driveserialport — mirrors serial_assignment.h's
+        # A drive mode the firmware's parser (drive_modes.h) would reject.
+        if re.match(r"^drivemode[1-3]$", key):
+            p = value.split(",")
+            ok = (len(p) == 4 and 1 <= len(p[0]) <= 12 and all(" " <= c <= "~" and c not in '"\\' for c in p[0])
+                  and all(x.isdigit() for x in p[1:]) and 1 <= int(p[1]) <= 100
+                  and 1 <= int(p[2]) <= 100 and 1 <= int(p[3]) <= 100) if len(p) == 4 else False
+            if not ok:
+                self._text("use name,top speed %,speed-up smoothing,slow-down smoothing (name up to 12 characters; 1-100 each)", 400)
+                return
+
         # applySerialPortChange(): with both subsystems using a serial link,
         # picking the other one's port SWAPS the two.
         if key in ("domeserialport", "driveserialport") and value in ("serial1", "serial2"):
@@ -1588,6 +1604,7 @@ class _Handler(SimpleHTTPRequestHandler):
                         if t == 9 and len(nums) > 1:    act["x"] = nums[1]
                         if t == 10 and len(nums) > 2:   act["x"] = nums[1]; act["y"] = nums[2]  # kVolumeStep
                         if t == 11 and len(nums) > 1:   act["x"] = nums[1]  # kThrottleStep
+                        if t == 16:                     act["x"] = nums[1] if len(nums) > 1 else 0  # kDriveMode
                         _config["buttons"][n][lyr] = act
             self._text("OK")
             return
