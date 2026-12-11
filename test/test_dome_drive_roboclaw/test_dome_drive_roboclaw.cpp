@@ -1083,6 +1083,53 @@ void test_goToAngle_ignored_when_not_homed() {
     TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateManual, drive.getStateForTest());
 }
 
+// Regression: the dome's enable flag (cleared by e-stop, the dome motor
+// switch and power stops) was only checked on the joystick path, so a move
+// started afterwards -- the web UI's Face Front, a dome button, random mode
+// -- still drove the motor.
+void test_disabled_dome_never_drives_the_motor() {
+    auto drive = make_drive();
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.setTicksPerRevForTest(1200);
+    drive.setEnable(false);
+    drive.goToAngle(90);
+    drive.animate();
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, drive.getLastCommandedSpeed());
+}
+
+void test_disabled_dome_refuses_new_moves() {
+    auto drive = make_drive();
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.setTicksPerRevForTest(1200);
+    drive.setEnable(false);
+    drive.goToAngle(90);
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateHomed, drive.getStateForTest());
+    drive.toggleRandomMode();
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateHomed, drive.getStateForTest());
+    drive.toggleAbsoluteStickMode();
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateHomed, drive.getStateForTest());
+    drive.startCalibration();
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateHomed, drive.getStateForTest());
+    // Enabled again, the same request moves it.
+    drive.setEnable(true);
+    drive.goToAngle(90);
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateGoToAngle, drive.getStateForTest());
+}
+
+void test_disabled_dome_pauses_homing_instead_of_timing_out() {
+    auto drive = make_drive();
+    drive.startHoming();  // at mock millis 0
+    drive.setEnable(false);
+    mock_millis_value = 600000;  // far past the homing timeout
+    drive.animate();
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateHoming, drive.getStateForTest());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, drive.getLastCommandedSpeed());
+    drive.setEnable(true);
+    drive.animate();  // the timeout counts from where it paused
+    TEST_ASSERT_EQUAL(DomeDriveRoboClaw::kStateHoming, drive.getStateForTest());
+    TEST_ASSERT_TRUE(drive.getLastCommandedSpeed() != 0.0f);
+}
+
 void test_goToAngle_ignored_when_not_calibrated() {
     auto drive = make_drive();
     drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
@@ -1453,6 +1500,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_getCurrentDegrees_default_is_zero);
     RUN_TEST(test_goToAngle_ignored_when_not_homed);
     RUN_TEST(test_goToAngle_ignored_when_not_calibrated);
+    RUN_TEST(test_disabled_dome_never_drives_the_motor);
+    RUN_TEST(test_disabled_dome_refuses_new_moves);
+    RUN_TEST(test_disabled_dome_pauses_homing_instead_of_timing_out);
     RUN_TEST(test_goToAngle_sets_state_and_target);
     RUN_TEST(test_goToAngle_normalizes_360_to_zero);
     RUN_TEST(test_goToAngle_normalizes_negative_to_positive);
