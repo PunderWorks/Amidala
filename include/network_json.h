@@ -17,6 +17,9 @@
 //    "safety":{"stopped":["drive","dome"],"reason":"e-stop","timeout_ms":500,
 //              "sent":1200,"failed":0}
 //
+//    "routes":["30,BD:","","","","","","",""]
+//
+// `routes` are canroute1-canroute8 (can_routes.h), "" when unused.
 // `safety` is the motion permit Amidala broadcasts (can_safety.h).
 // `fits` (with an update object) is whether the staged image is for that
 // node; `image` is null when nothing is staged.
@@ -34,6 +37,7 @@
 #include "punder_can/node.h"
 #include "can_update.h"
 #include "can_safety.h"
+#include "can_routes.h"
 #include "punder_can/safety.h"
 
 namespace network_json {
@@ -108,6 +112,7 @@ struct NetworkInfo {
   const punder_can::BusStats *bus = nullptr;
   const CanUpdate *update = nullptr;  // firmware updates over CAN
   const punder_can::SafetyPublisher *safety = nullptr;  // the motion permit
+  const can_routes::Route *routes = nullptr;  // kMaxRoutes of them: commands over CAN
 };
 
 namespace network_json {
@@ -192,6 +197,19 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
   json += ']';
   if (info.update) appendUpdate(json, *info.update);
   if (info.safety) appendSafety(json, *info.safety);
+  if (info.routes) {
+    // Every slot, in order, so the page edits canroute<N> by position.
+    json += ",\"routes\":[";
+    for (uint8_t i = 0; i < can_routes::kMaxRoutes; i++) {
+      char route[24];
+      can_routes::formatRoute(info.routes[i], route, sizeof(route));
+      if (i) json += ',';
+      json += '"';
+      json += route;  // parsed: no quotes or backslashes
+      json += '"';
+    }
+    json += ']';
+  }
   json += '}';
   return json;
 }

@@ -311,6 +311,7 @@ def parse_example_config(path):
         "can":           "n",
         "cannode":       10,
         "dpscan":        "n",
+        **{"canroute%d" % i: ("30,BD:" if i == 1 else "") for i in range(1, 9)},
         # Power boards on serial (serial_assignment.h). The firmware default
         # is none; the mock's circuit 2 board is on serial slot 1, so put it
         # on Serial 2 (the RoboClaw dome holds Serial 1).
@@ -848,6 +849,7 @@ def _network_json():
     for n in d["nodes"]:
         n["fits"] = bool(img and n.get("name") == img["board"] and n.get("hw", "").startswith("1."))
     d["update"] = _can_update_json()
+    d["routes"] = [_config.get("canroute%d" % i, "") for i in range(1, 9)]
     if on:
         stopped = ["drive", "dome", "body", "other"] if _can_safety["estop"] else []
         d["safety"] = {"stopped": stopped, "reason": "e-stop" if stopped else "none",

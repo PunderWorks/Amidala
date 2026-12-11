@@ -583,6 +583,21 @@ void test_full_config_json_dps_serial_ports() {
     TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport1\":\"wcb\",\"dpsbaud1\":115200,\"dpswcb1\":\"W2S3\""));
 }
 
+void test_full_config_json_can_routes() {
+    AmidalaParameters p = makeParams();
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"canroute1\":\"\""));
+    can_routes::parseRoute("30,BD:", p.canRoutes[0]);
+    s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"canroute1\":\"30,BD:\""));
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"canroute8\":\"\""));
+}
+
+void test_network_page_edits_can_routes() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "saveSetting('canroute'+row.dataset.i"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "id=\"cmd-sec\""));
+}
+
 // Power boards pick a port on the Serial Ports page: never one a motor link
 // or the other board holds, and a motor link isn't offered a board's port.
 void test_serial_ports_page_has_power_board_rows() {
@@ -1743,6 +1758,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_network_page_uploads_and_starts_board_updates);
     RUN_TEST(test_restart_button_stops_when_amidala_refuses_to_restart);
     RUN_TEST(test_network_page_shows_the_motion_permit);
+    RUN_TEST(test_full_config_json_can_routes);
+    RUN_TEST(test_network_page_edits_can_routes);
     RUN_TEST(test_info_json_drive_string_appears);
     RUN_TEST(test_info_json_null_drive_emits_null);
     RUN_TEST(test_info_json_ssid_appears);

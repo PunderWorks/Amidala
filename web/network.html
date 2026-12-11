@@ -37,6 +37,11 @@
   <div id="settings"></div>
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
+  <div id="cmd-sec" hidden>
+    <div class="pw-sec">Commands over CAN</div>
+    <div class="react">Amidala sends a command to a board over CAN when it starts with that board’s prefix, such as BD: for the body controller. Anything else, or a command for a board that’s off the bus, goes over the WCB or serial as before.</div>
+    <div id="routes"></div>
+  </div>
   <div id="fw-sec" hidden>
     <div class="pw-sec">Board firmware</div>
     <div class="react">Upload a firmware image for a board on the bus, then press Update beside each board it’s for. Amidala checks the image is for that board and its hardware first.</div>
@@ -120,6 +125,33 @@ function statusHtml(n) {
   return '<span class="'+cls+'">'+esc(t)+'</span>';
 }
 
+// canroute<N>: "node,prefix", or "" when unused. Edited by position.
+function routesHtml(d) {
+  var rows = d.routes.map(function(r, i) {
+    var at = r.indexOf(',');
+    var node = at > 0 ? r.slice(0, at) : '', prefix = at > 0 ? r.slice(at + 1) : '';
+    return '<div class="lg-row route" data-i="'+(i+1)+'"><label>Route '+(i+1)+'</label>'
+      + '<input class="rt-node" type="number" min="1" max="127" placeholder="node" value="'+esc(node)+'" onchange="saveRoute(this)">'
+      + '<input class="rt-prefix" type="text" maxlength="15" placeholder="prefix, e.g. BD:" value="'+esc(prefix)+'" onchange="saveRoute(this)"></div>';
+  });
+  return rows.join('');
+}
+
+function saveRoute(el) {
+  var row = el.closest('.route');
+  var node = row.querySelector('.rt-node').value.trim();
+  var prefix = row.querySelector('.rt-prefix').value.trim();
+  if ((node === '') !== (prefix === '')) return;  // wait for both, or both cleared
+  saveSetting('canroute'+row.dataset.i, node === '' ? '' : node+','+prefix);
+}
+
+// The prefixes routed to this node, for the node table.
+function prefixesFor(d, id) {
+  if (!d.routes) return [];
+  return d.routes.filter(function(r){ return r && parseInt(r, 10) === id; })
+    .map(function(r){ return r.slice(r.indexOf(',') + 1); });
+}
+
 function kb(n) { return n >= 1048576 ? (n/1048576).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; }
 
 // The Update button: for a board the staged image fits, while no update runs.
@@ -135,6 +167,8 @@ function nodesHtml(d) {
   var rows = d.nodes.map(function(n) {
     var name = n.name ? (KNOWN[n.name] || n.name) : (n.info === 'none' ? 'Didn’t say' : 'Asking…');
     var full = n.name && KNOWN[n.name] ? '<span class="full">'+esc(n.name)+'</span>' : '';
+    var px = prefixesFor(d, n.id);
+    if (px.length) full += '<span class="full">commands: '+esc(px.join(' '))+'</span>';
     var ver = n.sw ? esc(n.sw)+(n.vcs && n.vcs !== '00000000' ? ' <span class="full">'+esc(n.vcs)+'</span>' : '') : '—';
     return '<tr'+(n.online ? '' : ' class="off"')+'><td>'+n.id+'</td><td>'+esc(name)+full+'</td>'
       + '<td>'+ver+'</td><td>'+(n.hw ? esc(n.hw) : '—')+'</td>'
@@ -216,6 +250,7 @@ function render(d) {
     document.getElementById('settings').innerHTML = '';
     document.getElementById('nodes').innerHTML = '';
     document.getElementById('fw-sec').hidden = true;
+    document.getElementById('cmd-sec').hidden = true;
     return;
   }
   st.textContent = '';
@@ -225,6 +260,11 @@ function render(d) {
   if (!(a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') && el.contains(a))) el.innerHTML = settingsHtml(d);
   document.getElementById('nodes').innerHTML = nodesHtml(d);
   document.getElementById('fw-sec').hidden = !d.update;
+  var cmd = document.getElementById('cmd-sec');
+  cmd.hidden = !d.routes;
+  var rt = document.getElementById('routes');
+  var a2 = document.activeElement;
+  if (d.routes && !(a2 && rt.contains(a2))) rt.innerHTML = routesHtml(d);
   document.getElementById('fw-state').innerHTML = fwStateHtml(d);
 }
 

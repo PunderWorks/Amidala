@@ -94,6 +94,8 @@ private:
 #include "dps_can_link.h"
 #include "can_update.h"
 #include "can_safety.h"
+#include "can_commands.h"
+#include "can_routes.h"
 #include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 #endif
@@ -632,6 +634,10 @@ public:
   void pollCan(uint32_t nowMs);
   // Sets the CAN motion permit from fMotorLock; sends it at once if it
   // changed.
+  static bool sendCanCommand(void *ctx, uint8_t node, const char *text) {
+    AmidalaController *self = static_cast<AmidalaController *>(ctx);
+    return self->fCanCommands.send(self->fCanNode, node, text);
+  }
   void updateCanSafety() {
     SafetyPermit p = safetyPermitFrom(fMotorLock);
     fCanSafety.set(p.stopped, p.reason);
@@ -675,7 +681,23 @@ public:
 
   void writeEol() { writeEolTo(SERIAL, params.serialeol); }
 
+  // A CAN command was sent to `node` (outcome nullptr), or came to
+  // something worth showing (no answer, refused, a reply). For the monitor.
+  void (*fCanTxLog)(uint8_t node, const char *text, const char *outcome) = nullptr;
+
   void sendSerialString(const char *str) {
+#if AMIDALA_HAS_CAN
+    // Pieces with a CAN route go to their board over CAN (can_routes.h);
+    // the rest, if any, go on below as before.
+    char rest[256];
+    if (params.can && can_routes::anyRoute(params.canRoutes, can_routes::kMaxRoutes) && strlen(str) < sizeof(rest)) {
+      if (can_routes::routeCommand(str, (char)params.serialdelim, params.canRoutes, can_routes::kMaxRoutes,
+                                   sendCanCommand, this, rest, sizeof(rest))) {
+        if (!rest[0]) return;
+        str = rest;
+      }
+    }
+#endif
     bool wentToMesh = fWCB.routeOutbound(str, params.outboundserial == 1, params.serialdelim);
     if (!wentToMesh)
       sendSerialStringTo(SERIAL, str, params.serialdelim, params.serialeol);
@@ -746,6 +768,7 @@ private:
   dps::DpsCanLink &fDpsCan;
   CanUpdate &fCanUpdate;
   punder_can::SafetyPublisher fCanSafety;
+  CanCommands fCanCommands;
   punder_can::Esp32TwaiBus fCanBus;
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO

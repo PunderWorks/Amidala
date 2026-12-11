@@ -411,6 +411,14 @@ void AmidalaConfig::showCurrentConfiguration() {
     }
     fOutput->print(F("Power boards on CAN: "));
     fOutput->println(params.dpscan ? F("On") : F("Off"));
+    for (uint8_t i = 0; i < can_routes::kMaxRoutes; i++) {
+      if (!params.canRoutes[i].node) continue;
+      fOutput->print(F("CAN commands: node "));
+      fOutput->print(params.canRoutes[i].node);
+      fOutput->print(F(" gets "));
+      fOutput->print(params.canRoutes[i].prefix);
+      fOutput->println(F("..."));
+    }
 #endif
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
       fOutput->print(F("Power board "));
@@ -1268,6 +1276,14 @@ bool AmidalaConfig::cfg_can(const char *cmd) {
 bool AmidalaConfig::cfg_cannode(const char *cmd) {
   return parseCanNode(cmd, fController->params.cannode);
 }
+// canroute1-canroute8: "node,prefix", or empty (can_routes.h).
+bool AmidalaConfig::cfg_canroute(const char *cmd) {
+  can_routes::Setting s = can_routes::applySetting(cmd, fController->params.canRoutes);
+  if (s == can_routes::Setting::kBad && fOutput)
+    fOutput->println(F("CAN route rejected: use canroute1-canroute8=node,prefix, e.g. canroute1=30,BD:"));
+  return s == can_routes::Setting::kOk;
+}
+
 bool AmidalaConfig::cfg_dpscan(const char *cmd) {
   return boolparam(cmd, "dpscan=", fController->params.dpscan);
 }
@@ -1745,6 +1761,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_can,
     &AmidalaConfig::cfg_cannode,
     &AmidalaConfig::cfg_dpscan,
+    &AmidalaConfig::cfg_canroute,
     &AmidalaConfig::cfg_wifion,
     &AmidalaConfig::cfg_wifissid,
     &AmidalaConfig::cfg_wifipassword,

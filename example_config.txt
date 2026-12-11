@@ -236,6 +236,12 @@ cannode=10
 # Power boards on CAN: dpscan=y to talk to them over the CAN bus (needs
 # can=y), off by default. Set on the Power page; applies without a restart.
 dpscan=n
+# Commands over CAN: canroute1-canroute8, each "node,prefix". A command
+# starting with the prefix goes to that node over CAN, e.g. canroute1=30,BD:
+# sends every BD: command to the body controller at node 30. A command with
+# no route, or whose board is off the bus, goes over WCB/serial as before.
+# Set on the Network page; apply without a restart.
+canroute1=
 # The power log on the SD card (/powerlog): y to record each circuit's
 # current every powerloginterval seconds (5-60) and every session peak, with
 # what was running. All the power logs together stay under powerlogmaxkb KB

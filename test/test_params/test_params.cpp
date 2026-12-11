@@ -140,6 +140,7 @@ void test_default_power_boards_on_can_are_off() {
     TEST_ASSERT_FALSE(gDefaultParams.can);
     TEST_ASSERT_EQUAL(10, gDefaultParams.cannode);
     TEST_ASSERT_FALSE(gDefaultParams.dpscan);
+    for (uint8_t i = 0; i < can_routes::kMaxRoutes; i++) TEST_ASSERT_EQUAL_UINT8(0, gDefaultParams.canRoutes[i].node);
 }
 
 void test_default_wifichannel() {
