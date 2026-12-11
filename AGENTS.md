@@ -39,7 +39,9 @@ This firmware is intended to run on many different R2 builds with varying hardwa
 
 DroneCAN on Amidala comes from the shared PunderWorks library, [PunderCAN](https://github.com/PunderWorks/PunderCAN): libcanard, the generated DroneCAN and PunderWorks vendor types (`punder_can/types.h`), and the ESP32 TWAI driver (`punder_can::Esp32TwaiBus`, 1 Mbit/s with the PunderWorks 80 % sample point). It is a `lib_deps` entry pinned to a release tag. **Don't copy or regenerate DroneCAN code in this repo**: a new message type or a driver fix goes into PunderCAN, gets tagged, and Amidala bumps its pin in `platformio.ini` (both `env:esp32s3-v2` and `env:native`, kept on the same tag).
 
-CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Only `env:esp32s3-v2` (and `env:esp32s3-v2lite`, which extends it) and the native test envs list the library in `lib_deps`, and every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the V1 image carries no CAN code. Keep it that way: check `xtensa-esp32s3-elf-nm` on the V1 `firmware.elf` shows no `canard`/`twai_` symbols after touching CAN code.
+CAN exists on V2 and later only (`AMIDALA_HAS_CAN` in `include/board.h`). Every firmware env lists PunderCAN, because every image carries a PunderWorks app descriptor (`src/app_identity.cpp`) for the Wi-Fi update's board check (`include/ota_guard.h`). But every CAN source is wrapped in `#if AMIDALA_HAS_CAN`, so the linker leaves the V1 image only the descriptor and its scanner. Keep it that way: after touching CAN code, check that `xtensa-esp32s3-elf-nm -C` on the V1 `firmware.elf` shows no `canard` or `twai_` symbols, and no `punder_can` symbols besides `AppDescriptorScanner`, `appDescriptorValid` and `kMagicInv`.
+
+Every image's descriptor gives its board (`com.punderworks.amidala`) and the hardware range it runs on (`AMIDALA_HW_*` in `board.h`: V1 1.0-1.99, V2 2.0-2.99, V2 Lite 2.100-2.199). The version comes from `FIRMWARE_MAJOR`/`MINOR`/`PATCH` in `version.h`, and the git hash from `scripts/git_version.py`. Bump the version there; `FIRMWARE_VERSION` is built from the numbers.
 
 ## Web UI development
 

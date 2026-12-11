@@ -30,6 +30,8 @@
 #if AMIDALA_HAS_CAN
 #include "network_json.h"
 #endif
+#include "app_identity.h"
+#include "ota_guard.h"
 #include "drive_config.h"
 #include "bt_gamepad.h"
 #include <BLEDevice.h>
@@ -1876,10 +1878,18 @@ static void handleApiMonitorPost() {
 // OTA partition (ota_0 / ota_1) and switches the boot slot on completion.
 // This requires the OTA partition layout (partitions/ota_16MB.csv).
 
+// Checks the upload's app descriptor before it becomes the boot image
+// (ota_guard.h). Its refusal, if any, is what handleUpdatePost() reports.
+static OtaImageGuard sOtaGuard(kAmidalaAppDesc, AMIDALA_HW_MINOR);
+static const char *sOtaRefusal = nullptr;
+
 static void handleUpdateUpload() {
     HTTPUpload& upload = sServer.upload();
     if (upload.status == UPLOAD_FILE_START) {
         monAppend("OTA: upload started", 'i');
+        // ?force=1: "Install anyway" for an image with no descriptor.
+        sOtaGuard.begin(sServer.arg("force") == "1");
+        sOtaRefusal = nullptr;
         // E-stop as soon as the flash upload begins (issue #152) --
         // sServer.handleClient() blocks synchronously reading this upload's
         // chunks for the whole request, so AnimatedEvent::process()'s other
@@ -1893,11 +1903,18 @@ static void handleUpdateUpload() {
             triggerResume();  // nothing is actually happening -- don't leave it e-stopped
         }
     } else if (upload.status == UPLOAD_FILE_WRITE) {
+        sOtaGuard.feed(upload.buf, upload.currentSize);
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
             monAppend("OTA: write error", 'i');
         }
     } else if (upload.status == UPLOAD_FILE_END) {
-        if (Update.end(true)) {
+        sOtaRefusal = sOtaGuard.verdict();
+        if (sOtaRefusal) {
+            // Written to the inactive slot but never made the boot image.
+            Update.abort();
+            monAppend((String("OTA: refused: ") + sOtaRefusal).c_str(), 'i');
+            triggerResume();
+        } else if (Update.end(true)) {
             monAppend("OTA: flash complete, restarting", 'i');
             // Resume before restarting (issue #152) -- this board is about
             // to reboot into new firmware regardless (see
@@ -1912,7 +1929,9 @@ static void handleUpdateUpload() {
 }
 
 static void handleUpdatePost() {
-    if (Update.hasError()) {
+    if (sOtaRefusal) {
+        sServer.send(409, "text/plain", sOtaRefusal);
+    } else if (Update.hasError()) {
         sServer.send(500, "text/plain", "UPDATE FAILED: see serial monitor");
     } else {
         sServer.sendHeader("Connection", "close");

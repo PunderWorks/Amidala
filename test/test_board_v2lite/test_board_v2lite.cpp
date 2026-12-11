@@ -20,6 +20,15 @@ void test_board_identity() {
     TEST_ASSERT_EQUAL_STRING("Serial 3", MAIN_SERIAL_LABEL);
 }
 
+void test_hardware_id_is_its_own_range() {
+    // V2 Lite's minors (100-199) don't overlap V2's (0-99), so the Wi-Fi
+    // update's board check (ota_guard.h) can tell their images apart.
+    TEST_ASSERT_EQUAL(2, AMIDALA_HW_MAJOR);
+    TEST_ASSERT_EQUAL(100, AMIDALA_HW_MINOR);
+    TEST_ASSERT_EQUAL(100, AMIDALA_HW_MINOR_MIN);
+    TEST_ASSERT_EQUAL(199, AMIDALA_HW_MINOR_MAX);
+}
+
 void test_lite_has_can_but_no_native_audio() {
     TEST_ASSERT_EQUAL(1, AMIDALA_HAS_CAN);
     TEST_ASSERT_EQUAL(0, AMIDALA_HAS_NATIVE_AUDIO);
@@ -84,6 +93,7 @@ int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
     RUN_TEST(test_board_identity);
+    RUN_TEST(test_hardware_id_is_its_own_range);
     RUN_TEST(test_lite_has_can_but_no_native_audio);
     RUN_TEST(test_pool_is_the_servo_and_hall_headers);
     RUN_TEST(test_gp_headers_are_not_offered);
