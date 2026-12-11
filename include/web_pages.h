@@ -1067,8 +1067,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -1945,8 +1945,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -3394,8 +3394,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -4262,8 +4262,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -5161,8 +5161,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -6051,8 +6051,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -6986,8 +6986,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -8189,8 +8189,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -9288,8 +9288,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -10237,8 +10237,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -11202,8 +11202,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -12293,8 +12293,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -14029,8 +14029,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -15286,8 +15286,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -16411,8 +16411,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -18034,8 +18034,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -19245,8 +19245,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -20729,8 +20729,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -21857,8 +21857,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -22027,7 +22027,14 @@ flashBtn.onclick = function() {
     'Do NOT power off the droid during the update.\n\nPress OK to begin flashing.'
   );
   if (!ok) return;
-  startUpload();
+  // Ask first whether Amidala can restart now (it can't while the droid
+  // moves or a board on CAN updates), so a refusal comes before the upload.
+  fetch('/api/restartcheck', { cache: 'no-store' }).then(function(r) {
+    if (r.status !== 409) { startUpload(); return; }
+    return r.text().then(function(t) {
+      alert('Not updating yet: ' + t);
+    });
+  }).catch(function() { startUpload(); });
 };
 
 function setPhase(label, pct, busy) {
@@ -22048,7 +22055,9 @@ function startUpload() {
   };
   xhr.onload = function() {
     if (xhr.status !== 200 || xhr.responseText.trim() !== 'OK') {
-      setPhase('Update failed: ' + xhr.responseText.trim(), prog.value, false);
+      // 409: refused before anything was written; the old firmware stays.
+      var why = xhr.status === 409 ? 'Not updated: ' : 'Update failed: ';
+      setPhase(why + xhr.responseText.trim(), prog.value, false);
       prog.classList.remove('busy');
       return;
     }
@@ -23204,8 +23213,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {
@@ -24217,8 +24226,8 @@ function _doRestart(btn) {
   if (span) span.textContent = 'Restarting…';
   var refused = false;
   fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (it's updating a board over CAN); it
-    // says why. Polling /api/info would find it up and wrongly reload.
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
     if (r.status !== 409) return;
     refused = true;
     return r.text().then(function(t) {

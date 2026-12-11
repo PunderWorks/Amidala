@@ -143,28 +143,28 @@ crowds and a full-speed one for open floors, each with its own ramp.
 - e-stop and motors-off stop instantly in Smooth and Crowd;
 - the speed buttons still step within a mode.
 
-### P1.4 No updates or restores while moving
+### P1.4 No updates or restarts while moving
 
-**Why.** `AmidalaController::restartBlocked()` (`include/controller.h:316`) only blocks during a CAN
-update. A Wi-Fi firmware update or reboot started while the droid moves cuts the motor commands
-partway.
+**Why.** `restartBlocked()` only blocked during a CAN update. A Wi-Fi firmware update or a restart
+started while the droid moved cut the motor commands mid-move.
 
-**How.**
-- Extend `restartBlocked()`: block when the drive or dome has a non-zero command, or a dome auto
-  move or homing is running. Return a clear reason ("the droid is moving; stop it first").
-- When an update or restore is accepted, stop the motors first and keep them stopped, using a
-  `MotorLock` reason (e.g. "updating"). The CAN permit then also stops CAN boards. Release the lock
-  if the upload fails.
-- Put the "is it still?" decision in a pure function that takes the drive and dome state and returns
-  a reason. Test it.
-- The web UI already shows `restartBlocked` reasons for reboot and update (409 handling in
-  `edit.js` `_doRestart`, and on the update page). Check that both show the new reason.
-- P2.1 (config restore) uses the same gate.
+**How (done in #307).**
+- `include/stillness.h` (pure, tested): a tracker the loop samples with `Motion::driving()` (the
+  drive stick past its deadzone) and `Motion::domeMoving()`. The droid is still once nothing has
+  moved for 3 s, which covers a smoothed drive mode easing to a stop.
+- A part whose motors are locked (e-stop, switched off, power stop) never blocks, so pressing E-stop
+  is always a way through, even with a drifting stick.
+- `restartBlocked()` returns its reason. That gates `/update`, `/api/reboot`, the `reboot` command
+  and the CAN-update rules already in place.
+- `GET /api/restartcheck` (200, or 409 with the reason) lets the update page refuse before
+  uploading. A 409 reads "Not updated: …".
+- Motors during an accepted update: unchanged. The OTA upload already triggers an e-stop, which
+  `MotorLock` and the CAN motion permit carry to every board. P2.1's restore must use the same gate.
 
-**Done when.**
-- Tests cover the stillness check and the new lock reason in `safetyPermitFrom()`.
-- **Bench check:** starting an update while driving is refused; when stopped, it proceeds and the
-  motors stay locked until the restart.
+**Bench check:**
+- driving or turning the dome refuses an update or restart with the reason;
+- 3 s after stopping, it proceeds;
+- with E-stop on while a stick is held, it proceeds.
 
 ### P1.5 Web dome and drive controls need someone holding them
 

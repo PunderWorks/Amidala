@@ -1522,6 +1522,14 @@ static void handleApiResume() {
 // handleUpdatePost() above): flush a 200 with Connection: close, give it a
 // moment to actually go out, then restart. Refused (409) while a board on
 // CAN is being updated (AmidalaController::restartBlocked()).
+// GET /api/restartcheck: 200, or 409 with why Amidala can't restart (or take
+// a firmware update) now. The update page asks before uploading.
+static void handleApiRestartCheck() {
+    const char *why = sCtrl ? sCtrl->restartBlocked() : nullptr;
+    if (why) sServer.send(409, "text/plain", why);
+    else sServer.send(200, "text/plain", "OK");
+}
+
 static void handleApiReboot() {
     if (sCtrl) {
         if (const char *why = sCtrl->restartBlocked()) {
@@ -2540,6 +2548,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/estop",  HTTP_POST, handleApiEstop);
     sServer.on("/api/resume", HTTP_POST, handleApiResume);
     sServer.on("/api/reboot", HTTP_POST, handleApiReboot);
+    sServer.on("/api/restartcheck", HTTP_GET, handleApiRestartCheck);
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
     sServer.on("/api/network", HTTP_GET, handleApiNetwork);
 #if AMIDALA_HAS_CAN
