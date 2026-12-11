@@ -386,7 +386,10 @@ void test_percent_binding_tick_flushes_the_latest_value() {
     TEST_ASSERT_EQUAL(0, out.percentCount);
     eval.tick(1050, bindings, &out);
     TEST_ASSERT_EQUAL(1, out.percentCount);
-    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.6f), pctOf(out.percents[0]));
+    // The latest value, smoothed (analog_percent.h).
+    AnalogPercent::Smoother ref;
+    ref.update(0.3f, 1000);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(ref.update(0.6f, 1020)), pctOf(out.percents[0]));
 }
 
 void test_percent_binding_sends_zero_on_disconnect() {
@@ -426,8 +429,12 @@ void test_two_percent_bindings_on_one_trigger_are_independent() {
     eval.evaluate(0, trig(70), 10, bindings, &out);   // both inside their windows
     eval.tick(50, bindings, &out);
     TEST_ASSERT_EQUAL(2, out.percentCount);
-    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.7f), pctOf(out.percents[0]));
-    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.3f), pctOf(out.percents[1]));
+    // Each smoothed on its own (analog_percent.h).
+    AnalogPercent::Smoother up, down;
+    up.update(0.5f, 0);
+    down.update(0.5f, 0);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(up.update(0.7f, 10)), pctOf(out.percents[0]));
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(down.update(0.3f, 10)), pctOf(out.percents[1]));
 }
 
 void test_percent_binding_closes_when_edited() {

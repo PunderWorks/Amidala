@@ -8,6 +8,9 @@
 // The dome moves its panels to the newest value it gets, so:
 //   - a resting trigger reads exactly 0 (dead zone) and full travel reads
 //     exactly 100 (snap), so the panels can close and open all the way;
+//   - travel in between is smoothed (Smoother, kSmoothingMs) so a noisy
+//     trigger doesn't make the panels twitch; rest and full travel aren't,
+//     so letting go still closes at once;
 //   - a value is sent only when it moves by kDeadband or more (or reaches
 //     0 or 100), and at most once per kMinIntervalMs per stream, with the
 //     latest value sent at the end of each window so the final position
@@ -31,6 +34,9 @@ constexpr float kDeadZone = 0.05f;  // at or below: 0
 constexpr float kFullAt = 0.95f;    // at or above: 100
 constexpr int kDeadband = 2;
 constexpr uint32_t kMinIntervalMs = 50;  // ~20 Hz per stream
+// Time constant of the travel smoothing: a step change is ~63 % through
+// after this long and ~95 % after three times it.
+constexpr float kSmoothingMs = 100.0f;
 
 // Prefix storage, NUL included: "DM:WAVEPCT" is 10.
 constexpr size_t kPrefixLen = 16;
@@ -76,6 +82,33 @@ inline bool setPrefix(char *out, const char *s) {
 inline int formatCommand(char *buf, size_t size, const char *prefix, int pct) {
   return snprintf(buf, size, "%s%d", prefix, pct);
 }
+
+// Exponential moving average of the travel (0..1), by elapsed time rather
+// than per sample, so it smooths the same whether it's fed every loop
+// (Bluetooth) or once per uplink (Snips). Rest (dead zone) and full travel
+// pass straight through: the panels close and open fully without lag.
+class Smoother {
+public:
+  float update(float v, uint32_t nowMs) {
+    if (!(v > kDeadZone) || v >= kFullAt || !fPrimed) {
+      fValue = (v > kDeadZone) ? v : 0.0f;  // NaN reads as rest
+      fPrimed = v > kDeadZone && v < kFullAt;
+      fMs = nowMs;
+      return fValue;
+    }
+    float dt = (float)(uint32_t)(nowMs - fMs);
+    fMs = nowMs;
+    fValue += (v - fValue) * (dt / (kSmoothingMs + dt));
+    return fValue;
+  }
+
+  void reset() { *this = Smoother(); }
+
+private:
+  float fValue = 0;
+  uint32_t fMs = 0;
+  bool fPrimed = false;  // fValue holds a smoothed in-between value
+};
 
 class Stream {
 public:
@@ -174,6 +207,7 @@ public:
     if (strcmp(prefix, fPrefix) != 0) {
       // Changed or cleared: close what the old command opened first.
       int pct = fStream.release();
+      fSmooth.reset();
       char old[kPrefixLen];
       memcpy(old, fPrefix, sizeof(old));
       if (!setPrefix(fPrefix, prefix)) fPrefix[0] = '\0';
@@ -183,7 +217,13 @@ public:
       }
     }
     if (!fPrefix[0]) return false;
-    int pct = live ? fStream.update(toPercent(v), nowMs) : fStream.release();
+    int pct;
+    if (live) {
+      pct = fStream.update(toPercent(fSmooth.update(v, nowMs)), nowMs);
+    } else {
+      fSmooth.reset();
+      pct = fStream.release();
+    }
     if (pct < 0 && live) pct = fStream.tick(nowMs);
     if (pct < 0) return false;
     formatCommand(cmd, kCommandLen, fPrefix, pct);
@@ -203,6 +243,7 @@ public:
   // the command, so the next step() starts fresh.
   bool release(char *cmd) {
     int pct = fStream.release();
+    fSmooth.reset();
     bool r = pct >= 0 && fPrefix[0];
     if (r) formatCommand(cmd, kCommandLen, fPrefix, pct);
     fPrefix[0] = '\0';
@@ -212,6 +253,7 @@ public:
 private:
   char fPrefix[kPrefixLen] = {};
   Stream fStream;
+  Smoother fSmooth;
 };
 
 }  // namespace AnalogPercent
