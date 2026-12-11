@@ -7,10 +7,12 @@
 // Also the double-press and L1 trigger guards (harnesses that mirror
 // AmidalaController::noteMuteBtnUp and DomeController::process()).
 
-#include "arduino_mock.h"
-#include "audio.h"
+// Standard headers before arduino_mock.h, whose min/max macros break
+// libstdc++ (Linux CI) when <vector> comes after them.
 #include <string>
 #include <vector>
+#include "arduino_mock.h"
+#include "audio.h"
 #include <unity.h>
 
 // ---- Fake HCR port ----------------------------------------------------------
