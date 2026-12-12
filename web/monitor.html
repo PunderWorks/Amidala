@@ -26,6 +26,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
 .tbtn:hover{border-color:var(--accent);color:var(--accent)}
 .tbtn.on{border-color:var(--accent);background:rgba(143,45,59,.06)}
 .tsep{width:1px;height:1.6rem;background:var(--border);flex-shrink:0;margin:0 .1rem;align-self:center}
+/* On a phone the toolbar wraps, and a divider was left dangling at a row's end. */
+@media (max-width:560px){.tsep{display:none}}
 .log{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:.6rem 16px;
      font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;
      line-height:1.65;background:#1a1a1a;min-height:0}

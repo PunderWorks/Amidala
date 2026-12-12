@@ -199,6 +199,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {

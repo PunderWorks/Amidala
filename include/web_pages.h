@@ -122,7 +122,8 @@ header{text-align:center;margin-top:8px;}
 .scar-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block;}
 .scar-line{width:3px;height:16px;border-radius:2px;background:var(--accent);display:inline-block;}
 h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.34em;color:var(--text);text-indent:.34em;}
-.build-meta{margin:16px 0 0;font:500 12px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.26em;color:var(--muted);}
+.build-meta{margin:16px 0 0;font:500 12px/1.6 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.26em;color:var(--muted);}
+.build-meta span{white-space:nowrap;}
 
 /* Build strip */
 .strip{margin:34px 0 8px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:20px 0;}
@@ -369,8 +370,16 @@ Promise.all([
   fetch('/api/config').then(function(r){return r.json();})
 ]).then(function(res) {
   var d = res[0], cfg = res[1];
-  document.getElementById('build-meta').textContent =
-    'v'+d.version+' · '+d.mcu+' · '+(d.board ? d.board+' ' : '')+'r'+d.board_rev+' · '+d.date;
+  // Each item is kept whole, so a phone wraps the line between items rather
+  // than inside one ("ESP32-S3 / N16R8").
+  var meta = document.getElementById('build-meta');
+  meta.textContent = '';
+  ['v'+d.version, d.mcu, (d.board ? d.board+' ' : '')+'r'+d.board_rev, d.date].forEach(function(t, i) {
+    if (i) meta.append(' · ');
+    var sp = document.createElement('span');
+    sp.textContent = t;
+    meta.append(sp);
+  });
   if (d.can_available) document.getElementById('net-card').style.display = '';
   document.getElementById('bi-dr').textContent = d.drive || 'none';
   document.getElementById('bi-do').textContent = d.dome  || 'none';
@@ -679,6 +688,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -1608,6 +1623,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -3116,6 +3137,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -4034,6 +4061,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -4985,6 +5018,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -5925,6 +5964,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -6869,6 +6914,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -7013,6 +7064,15 @@ footer a:hover { opacity: 1; }
 .row-sel{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
 .row-sel:focus{outline:none;border-color:var(--accent)}
 .row-note{font-size:.7rem;color:var(--muted)}
+/* A unit (%, 1-100) gets a fixed width, so the inputs beside them end
+   together; a longer note goes under the field on a phone, where beside it
+   it squeezed the field to a few characters. */
+.row-unit{flex:0 0 2.6rem}
+.cur-val{flex:1;font:500 .85rem/1.2 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);padding:.3rem 0}
+@media (max-width:560px){
+  .row.long-note{flex-wrap:wrap;row-gap:.3rem}
+  .row.long-note .row-note{flex:1 0 100%;padding-left:calc(160px + .5rem)}
+}
 .drive-note{font-size:.65rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
 </style>
 </head>
@@ -7573,9 +7633,10 @@ function saveDriveMode(n) {
 }
 
 function numberRow(label, id, min, max, value, onchange, note) {
-  return '<div class="row"><div class="row-label">' + label + '</div>' +
+  var unit = note && note.length <= 6;
+  return '<div class="row' + (note && !unit ? ' long-note' : '') + '"><div class="row-label">' + label + '</div>' +
          '<input type="number" id="' + id + '" class="row-sel" min="' + min + '" max="' + max + '" value="' + value + '" ' + onchange + '>' +
-         (note ? ' <span class="row-note">' + note + '</span>' : '') + '</div>';
+         (note ? ' <span class="row-note' + (unit ? ' row-unit' : '') + '">' + note + '</span>' : '') + '</div>';
 }
 
 function render() {
@@ -7598,8 +7659,8 @@ function render() {
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
                  'onchange="apiPost(\'drivespeedpct\',this.value)"', '% of max, every boot starts here');
-  h += '<div class="row"><div class="row-label">Current Drive Speed</div>';
-  h += '<span class="row-sel" id="drive-speed-cur">' + drvCur + '%</span> <span class="row-note">set by the speed buttons, back to the boot value on restart</span></div>';
+  h += '<div class="row long-note"><div class="row-label">Current Drive Speed</div>';
+  h += '<span class="cur-val" id="drive-speed-cur">' + drvCur + '%</span> <span class="row-note">set by the speed buttons, back to the boot value on restart</span></div>';
 
   // Each mode has its own top speed (a share of the drive speed above) and
   // smoothing. A "Drive Mode" button action switches between them.
@@ -7623,8 +7684,8 @@ function render() {
   for (var b = 1; b <= 3; b++) h += opt(String(b), escAttr(driveMode(b).name), bootMode);
   h += '</select></div>';
   var curMode = _cfg.drivemodecur || +bootMode;
-  h += '<div class="row"><div class="row-label">Current Drive Mode</div>';
-  h += '<span class="row-sel" id="drive-mode-cur">' + escAttr(driveMode(curMode).name) + '</span> <span class="row-note">set by the mode buttons, back to the boot mode on restart</span></div>';
+  h += '<div class="row long-note"><div class="row-label">Current Drive Mode</div>';
+  h += '<span class="cur-val" id="drive-mode-cur">' + escAttr(driveMode(curMode).name) + '</span> <span class="row-note">set by the mode buttons, back to the boot mode on restart</span></div>';
 
   document.getElementById('main').innerHTML = h + '</div>';
 }
@@ -7901,6 +7962,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -9172,6 +9239,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -10332,6 +10405,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -11364,6 +11443,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -12384,6 +12469,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -13475,6 +13566,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -13618,23 +13715,23 @@ footer a:hover { opacity: 1; }
 .ctrl-type-sel:focus{outline:none;border-color:var(--accent)}
 .ctrl-type-note{max-width:820px;margin:0 auto;font-size:.72rem;color:var(--muted);padding:.6rem 1rem;border-bottom:1px solid var(--border);line-height:1.6}
 .ctrl-section{max-width:820px;margin:0 auto}
-.row{display:flex;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--border);gap:.5rem}
+.row{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--border);gap:.5rem}
 .row-label{flex:0 0 130px;font-size:.78rem;color:var(--muted)}
-.row-sel{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
+.row-sel{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
 .row-sel:focus{outline:none;border-color:var(--accent)}
 .badge{display:inline-block;font-size:.55rem;background:var(--accent);color:#fff;padding:.05rem .3rem;border-radius:2px;vertical-align:middle;margin-left:.3rem}
 .btn-card{max-width:820px;margin:0 auto;border-bottom:1px solid var(--border);padding:.5rem 0 .4rem}
 .btn-title{font-size:.78rem;color:var(--text);margin-bottom:.3rem}
 .lyr-row{display:flex;align-items:center;margin:.15rem 0}
 .lyr-label{flex:0 0 80px;font-size:.68rem;color:var(--muted)}
-.act-sel{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
+.act-sel{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
 .act-sel:focus{outline:none;border-color:var(--accent)}
 .gest-note{max-width:820px;margin:0 auto;font-size:.72rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
 .gest-row{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.6rem}
 .gest-seq{flex:0 0 72px;font-size:.88rem;letter-spacing:.12em;color:var(--accent);font-family:ui-monospace,'SF Mono',Menlo,monospace}
 .gest-del{background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:.15rem .45rem;font-size:.7rem;flex-shrink:0;border-radius:3px;transition:border-color .15s,color .15s}
 .gest-del:hover{color:var(--danger);border-color:var(--danger)}
-.add-form{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.7rem 0;gap:.5rem;border-bottom:1px solid var(--border)}
+.add-form{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;padding:.7rem 0;gap:.5rem;border-bottom:1px solid var(--border)}
 .add-form input{flex:0 0 80px;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;border-radius:4px}
 .add-form input:focus{outline:none;border-color:var(--accent)}
 .add-btn{background:none;border:1px solid var(--border);color:var(--text);cursor:pointer;padding:.3rem .9rem;font-size:.72rem;flex-shrink:0;border-radius:4px;transition:border-color .15s,color .15s}
@@ -14937,7 +15034,7 @@ function renderGestures() {
   h += opt('1500', '1500 ms', String(gt));
   h += opt('2000', '2000 ms', String(gt));
   h += '</select></div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0 0 8px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div>';
+  h += '<div class="gest-note" style="font-size:.65rem;margin:0 auto 8px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div>';
   h += '<div class="gest-note">';
   h += '<b>Joystick grid positions:</b><br>';
   h += '1=up-left &nbsp;&nbsp;&nbsp; 2=up-center &nbsp;&nbsp; 3=up-right<br>';
@@ -14958,7 +15055,7 @@ function renderGestures() {
   h += '<div class="add-form">';
   h += '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8">';
   h += '<button class="add-btn" id="capture-btn" onclick="startCapture()">Capture Gesture</button>';
-  h += '<select id="new-act" class="act-sel" style="flex:1">' + actionOptions('0') + '</select>';
+  h += '<select id="new-act" class="act-sel" style="flex:1 1 180px">' + actionOptions('0') + '</select>';
   h += '<button class="add-btn" id="add-btn-main" onclick="addGest()">Add</button>';
   h += '</div>';
   h += '<div class="capture-status" id="capture-status" style="display:none"></div>';
@@ -15237,6 +15334,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -16580,6 +16683,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -17668,6 +17777,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -17807,7 +17922,7 @@ footer a:hover { opacity: 1; }
 <style>
 /* Shared by the Power page and its per-circuit detail page. */
 main{max-width:980px;margin:0 auto}
-.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin-top:14px}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;margin-top:14px}
 .pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
 .pw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
 .pw-title{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
@@ -17883,7 +17998,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .ch-legend i.volt{border-top:2px dashed var(--muted)}
 .ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
 .ranges{display:flex;gap:6px}
-.ranges .btn{padding:.25rem .6rem;font-size:.62rem}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}
 .ranges .btn.on{border-color:var(--accent);color:var(--accent)}
 .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
@@ -19318,6 +19433,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -19457,7 +19578,7 @@ footer a:hover { opacity: 1; }
 <style>
 /* Shared by the Power page and its per-circuit detail page. */
 main{max-width:980px;margin:0 auto}
-.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin-top:14px}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;margin-top:14px}
 .pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
 .pw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
 .pw-title{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
@@ -19533,7 +19654,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .ch-legend i.volt{border-top:2px dashed var(--muted)}
 .ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
 .ranges{display:flex;gap:6px}
-.ranges .btn{padding:.25rem .6rem;font-size:.62rem}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}
 .ranges .btn.on{border-color:var(--accent);color:var(--accent)}
 .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
@@ -20585,6 +20706,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -20724,7 +20851,7 @@ footer a:hover { opacity: 1; }
 <style>
 /* Shared by the Power page and its per-circuit detail page. */
 main{max-width:980px;margin:0 auto}
-.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin-top:14px}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;margin-top:14px}
 .pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
 .pw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
 .pw-title{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
@@ -20800,7 +20927,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .ch-legend i.volt{border-top:2px dashed var(--muted)}
 .ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
 .ranges{display:flex;gap:6px}
-.ranges .btn{padding:.25rem .6rem;font-size:.62rem}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}
 .ranges .btn.on{border-color:var(--accent);color:var(--accent)}
 .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
@@ -22180,6 +22307,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -22334,6 +22467,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
 .tbtn:hover{border-color:var(--accent);color:var(--accent)}
 .tbtn.on{border-color:var(--accent);background:rgba(143,45,59,.06)}
 .tsep{width:1px;height:1.6rem;background:var(--border);flex-shrink:0;margin:0 .1rem;align-self:center}
+/* On a phone the toolbar wraps, and a divider was left dangling at a row's end. */
+@media (max-width:560px){.tsep{display:none}}
 .log{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:.6rem 16px;
      font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;
      line-height:1.65;background:#1a1a1a;min-height:0}
@@ -23362,6 +23497,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -24521,6 +24662,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
@@ -25699,6 +25846,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -26119,6 +26272,12 @@ main {
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
 /* ---- toast ---- */
 
 .toast {
@@ -26260,6 +26419,7 @@ footer a:hover { opacity: 1; }
 .pin-led.high{color:#2a8a2a}
 .pin-led.low{color:var(--border)}
 .pin-state{font:500 12px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.08em;flex-shrink:0;min-width:2.5rem}
+.pin-state{text-align:right}
 .pin-state.high{color:#2a8a2a}
 .pin-state.low{color:var(--muted)}
 .ain-val{font:500 14px/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
@@ -27173,6 +27333,12 @@ main {
   transition: color .15s, border-color .15s;
 }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
 
 /* ---- toast ---- */
 
