@@ -17,7 +17,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 
 ## UI polish
 - [x] U1 Droid Control first on the home page on phones (#322)
-- [ ] U2 Audit every page on desktop and phone, as it loads and while editing (screenshots with `scripts/ui_screenshot.mjs`); fix in grouped PRs
+- [x] U2 Audit every page on desktop and phone, as it loads and while editing (screenshots with `scripts/ui_screenshot.mjs`); fix in grouped PRs
 
 ## Phase 3: Servos, lighting and accessories
 - [ ] D3 Decision (Jessica): main board, CAN accessory boards, or both
@@ -35,5 +35,6 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work
 - [ ] P4.4 Named dome presets
 
-## Phase 5: Optional
-- [ ] P5.1 Hardware-free UI preview on the website
+## Phase 5: Amidala on the PunderWorks site (not optional)
+- [ ] P5.1 Amidala feature page on punderworks.com: the experience and UI, section by section, with screenshots and a full feature list
+- [ ] P5.2 Live UI demo (the web UI with a mocked API, no hardware), linked from the feature page
