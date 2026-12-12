@@ -612,6 +612,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -855,6 +879,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -868,6 +893,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -1515,6 +1541,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -1758,6 +1808,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -1771,6 +1822,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -2354,6 +2406,13 @@ function renderXbeeATPanel() {
   var panel = document.getElementById('xbee-at-panel');
   if (!panel) return;
   var html = '<div class="section-label">XBee Module</div>';
+  // Said once here rather than in every row: beside each value, the long text
+  // squeezed the labels onto two lines on a phone.
+  var bool = function(v) { return v === true || v === false; };
+  if (_xbeeAT.panid === null || !bool(_xbeeAT.isCoordinator) || !bool(_xbeeAT.encrypted) ||
+      (_xbeeAT.isCoordinator === true && (_xbeeAT.joinWindow === null || isNaN(_xbeeAT.joinWindow)))) {
+    html += '<div class="xbee-na" style="font-size:.78rem;color:var(--muted);padding:.7rem 0 .2rem">The XBee isn\u2019t answering: check its wiring and power.</div>';
+  }
 
   // Same edit-in-place row as every other setting on this page (display
   // value, pencil -> input + SAVE/cancel), built with the shared buildRow()
@@ -2366,17 +2425,17 @@ function renderXbeeATPanel() {
       .replace('onclick="doSave(this)"', 'onclick="saveXbeePanId(this)"');
   } else {
     html += '<div class="row"><div class="row-label">PAN ID</div>'
-          + '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div></div>';
+          + '<div class="rv" style="color:var(--muted)">Unavailable</div></div>';
   }
 
-  html += '<div class="row"><div class="row-label">Role</div>';
+  html += '<div class="row' + (bool(_xbeeAT.isCoordinator) ? ' long-val' : '') + '"><div class="row-label">Role</div>';
   if (_xbeeAT.isCoordinator === true) {
     html += '<div class="rv">Amidala XBee is set as the coordinator</div>';
   } else if (_xbeeAT.isCoordinator === false) {
     html += '<div class="rv">Not configured as coordinator</div>'
           + '<div class="ri"><button class="be-action" onclick="setXbeeCoordinator()">Set as Coordinator</button></div>';
   } else {
-    html += '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div>';
+    html += '<div class="rv" style="color:var(--muted)">Unavailable</div>';
   }
   html += '</div>';
   html += '<div id="xbee-coordinator-status" style="font-size:.72rem;color:var(--muted);padding:0 0 .5rem"></div>';
@@ -2388,9 +2447,9 @@ function renderXbeeATPanel() {
   // controllers whose addresses are set above, and with encryption on only
   // radios holding the link key can join.
   if (_xbeeAT.isCoordinator === true) {
-    html += '<div class="row"><div class="row-label">Joining</div>';
+    html += '<div class="row' + (_xbeeAT.joinWindow !== null && !isNaN(_xbeeAT.joinWindow) ? ' long-val' : '') + '"><div class="row-label">Joining</div>';
     if (_xbeeAT.joinWindow === null || isNaN(_xbeeAT.joinWindow)) {
-      html += '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div>';
+      html += '<div class="rv" style="color:var(--muted)">Unavailable</div>';
     } else {
       html += '<div class="rv">' + xbeeJoinWindowText(_xbeeAT.joinWindow) + '</div>';
       if (_xbeeAT.joinWindow !== 0xFF) {
@@ -2405,14 +2464,14 @@ function renderXbeeATPanel() {
   // same way as on a Snips controller, and sent before EE=1 so the network
   // never comes up encrypted with the public all-zero key. KY is write-only
   // on the module, so what's shown is the droid's own copy of it.
-  html += '<div class="row"><div class="row-label">Encryption</div>';
+  html += '<div class="row' + (bool(_xbeeAT.encrypted) ? ' long-val' : '') + '"><div class="row-label">Encryption</div>';
   if (_xbeeAT.encrypted === true) {
     html += '<div class="rv">On</div>'
           + '<div class="ri"><button class="be-action" onclick="disableXbeeEncryption()">Turn Off</button></div>';
   } else if (_xbeeAT.encrypted === false) {
     html += '<div class="rv">Off &#8212; set a link key to turn it on</div>';
   } else {
-    html += '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div>';
+    html += '<div class="rv" style="color:var(--muted)">Unavailable</div>';
   }
   html += '</div>';
   if (_xbeeAT.encrypted !== null) {
@@ -2989,6 +3048,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -3232,6 +3315,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -3245,6 +3329,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -3882,6 +3967,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -4125,6 +4234,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -4138,6 +4248,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -4806,6 +4917,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -5049,6 +5184,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -5062,6 +5198,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -5721,6 +5858,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -5964,6 +6125,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -5977,6 +6139,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -6638,6 +6801,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -6891,6 +7078,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -6904,6 +7092,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -7645,6 +7834,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -7841,8 +8054,8 @@ footer a:hover { opacity: 1; }
 .ss-fields input{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.82rem;box-sizing:border-box;border-radius:4px}
 .ss-fields input:focus{outline:none;border-color:var(--accent)}
 .ss-fields input.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.75rem}
-.ss-checkrow{display:flex;gap:1rem;align-items:center;margin-top:.1rem}
-.ss-checkrow label{display:flex;align-items:center;gap:.35rem;font-size:.78rem;color:var(--text);cursor:pointer}
+.ss-checkrow{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-top:.1rem}
+.ss-checkrow label{display:flex;align-items:center;gap:.35rem;font-size:.78rem;color:var(--text);cursor:pointer;white-space:nowrap}
 .ss-checkrow input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
 .ss-acts{display:flex;gap:.1rem;flex-shrink:0;padding-top:.1rem}
 .be,.bs,.bc,.bd{background:none;border:none;color:var(--muted);font-size:1rem;padding:.2rem .4rem;opacity:.7;cursor:pointer}
@@ -7931,6 +8144,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -7944,6 +8158,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -8889,6 +9104,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -9159,6 +9398,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -9172,6 +9412,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -10023,6 +10264,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -10218,6 +10483,24 @@ td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor
 .be:hover,.bs:hover,.bc:hover{opacity:1;color:var(--accent)}
 .rev-yes{color:var(--accent)}
 .rev-no{color:var(--muted)}
+/* A phone can't fit eight columns: show each channel as a card, its number as
+   the heading, the edit buttons beside it, and the values in a grid of
+   labelled cells. */
+@media (max-width:560px){
+  .tbl-wrap{overflow:visible}
+  thead{display:none}
+  table,tbody{display:block}
+  tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;padding:.8rem 0;border-bottom:1px solid var(--border);position:relative}
+  td{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;text-align:left;font-size:.85rem}
+  td::before{content:attr(data-l);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  td:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:6px;text-align:left;font-size:.9rem;color:var(--text)}
+  td:first-child::before{font-size:.9rem;letter-spacing:.04em;text-transform:none;color:var(--text)}
+  td.act{position:absolute;top:.55rem;right:0;flex-direction:row;gap:4px}
+  td.act::before{content:none}
+  td input[type=number]{width:100%}
+  td input[type=checkbox]{width:1.3rem;height:1.3rem}
+  .be,.bs,.bc{font-size:1.15rem;padding:.3rem .55rem}
+}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -10283,6 +10566,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -10296,6 +10580,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -10743,29 +11028,31 @@ function render() {
   var h = '<div class="section-label">Servo Channels</div><div class="tbl-wrap"><table><thead><tr>' +
     '<th>#</th><th>Min</th><th>Max</th><th>Neutral</th><th>Deadzone</th><th>Trim</th><th>Speed</th><th>Reversed</th><th></th>' +
     '</tr></thead><tbody>';
+  // data-l names each cell, for the phone layout, where the header row is
+  // hidden and each channel is a small card of labelled values.
+  function td(label, body, cls) {
+    return '<td data-l="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + body + '</td>';
+  }
+  function num(id, v, min, max) {
+    return '<input type="number" id="' + id + '" value="' + v + '" min="' + min + '" max="' + max + '">';
+  }
   for (var i = 0; i < _d.length; i++) {
     var s = _d[i];
     if (i === _ed) {
-      h += '<tr>' +
-        '<td>'+(i+1)+'</td>' +
-        '<td><input type="number" id="emin" value="'+s.min+'" min="0" max="180"></td>' +
-        '<td><input type="number" id="emax" value="'+s.max+'" min="0" max="180"></td>' +
-        '<td><input type="number" id="en"   value="'+s.n+'"   min="0" max="180"></td>' +
-        '<td><input type="number" id="ed"   value="'+s.d+'"   min="0" max="180"></td>' +
-        '<td><input type="number" id="et"   value="'+s.t+'"   min="-180" max="180"></td>' +
-        '<td><input type="number" id="esp"  value="'+s.sp+'"  min="1"  max="100"></td>' +
-        '<td><input type="checkbox" id="er"'+(s.r?' checked':'')+'></td>' +
-        '<td class="act">' +
-          '<button class="bs" onclick="saveRow('+i+')" title="Save">&#10003;</button>' +
-          '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>' +
-        '</td></tr>';
+      h += '<tr>' + td('Servo', i+1) +
+        td('Min', num('emin', s.min, 0, 180)) + td('Max', num('emax', s.max, 0, 180)) +
+        td('Neutral', num('en', s.n, 0, 180)) + td('Deadzone', num('ed', s.d, 0, 180)) +
+        td('Trim', num('et', s.t, -180, 180)) + td('Speed', num('esp', s.sp, 1, 100)) +
+        td('Reversed', '<input type="checkbox" id="er"' + (s.r ? ' checked' : '') + '>') +
+        td('', '<button class="bs" onclick="saveRow(' + i + ')" title="Save">&#10003;</button>' +
+               '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>', 'act') +
+        '</tr>';
     } else {
-      h += '<tr>' +
-        '<td>'+(i+1)+'</td>' +
-        '<td>'+s.min+'</td><td>'+s.max+'</td><td>'+s.n+'</td>' +
-        '<td>'+s.d+'</td><td>'+s.t+'</td><td>'+s.sp+'</td>' +
-        '<td class="'+(s.r?'rev-yes':'rev-no')+'">'+(s.r?'Yes':'No')+'</td>' +
-        '<td class="act"><button class="be" onclick="editRow('+i+')" title="Edit">&#9998;</button></td>' +
+      h += '<tr>' + td('Servo', i+1) +
+        td('Min', s.min) + td('Max', s.max) + td('Neutral', s.n) + td('Deadzone', s.d) +
+        td('Trim', s.t) + td('Speed', s.sp) +
+        td('Reversed', s.r ? 'Yes' : 'No', s.r ? 'rev-yes' : 'rev-no') +
+        td('', '<button class="be" onclick="editRow(' + i + ')" title="Edit">&#9998;</button>', 'act') +
         '</tr>';
     }
   }
@@ -11008,6 +11295,30 @@ main {
   min-width: 80px;
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
+
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
 
 /* edit / save / cancel */
 .be {
@@ -11257,6 +11568,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -11270,6 +11582,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -12004,6 +12317,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -12247,6 +12584,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -12260,6 +12598,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -13068,6 +13407,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -13363,6 +13726,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -13376,6 +13740,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -14805,6 +15170,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -15100,6 +15489,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -15113,6 +15503,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -16121,6 +16512,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -16382,6 +16797,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -16395,6 +16811,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -17183,6 +17600,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -17532,6 +17973,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -17545,6 +17987,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -18807,6 +19250,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -19180,6 +19647,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -19193,6 +19661,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -20048,6 +20517,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -20416,6 +20909,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -20429,6 +20923,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -21617,6 +22112,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -21925,6 +22444,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -21938,6 +22458,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -22774,6 +23295,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -23099,6 +23644,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -23112,6 +23658,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -23907,6 +24454,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -24206,6 +24777,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -24219,6 +24791,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -25058,6 +25631,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -25454,6 +26051,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -25709,6 +26330,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -25722,6 +26344,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');
@@ -26483,6 +27106,30 @@ main {
 }
 .ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
 
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
 /* edit / save / cancel */
 .be {
   background: none; border: none; padding: 4px; color: var(--muted);
@@ -26751,6 +27398,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -26764,6 +27412,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');

@@ -50,6 +50,7 @@ function startEdit(btn) {
   var row = btn.closest('.row');
   var inp = row.querySelector('input,select');
   inp.dataset.orig = inp.value;
+  row.classList.add('editing');
   row.querySelector('.rv').hidden = true;
   row.querySelector('.ri').hidden = false;
   var note = row.querySelector('.edit-note');
@@ -63,6 +64,7 @@ function startEdit(btn) {
 // touch the input's value -- callers decide separately whether to revert it
 // (doCancel) or leave it as-is (doSave, after a successful save).
 function _closeEditUI(row) {
+  row.classList.remove('editing');
   row.querySelector('.rv').hidden = false;
   row.querySelector('.ri').hidden = true;
   var note = row.querySelector('.edit-note');

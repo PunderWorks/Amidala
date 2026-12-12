@@ -1340,6 +1340,42 @@ void test_every_page_keeps_hidden_elements_hidden() {
     }
 }
 
+// U2 audit: on a phone, editing a setting put the input, SAVE and cancel
+// beside the label, and they didn't fit (SAVE cut off at the edge, cancel
+// dropped under the label). While a row is edited it gets .editing, and on a
+// narrow screen the label takes its own line.
+void test_settings_rows_stack_while_editing_on_a_phone() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "row.classList.add('editing');"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "row.classList.remove('editing');"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, ".row.editing .row-label { flex: 1 0 100%; }"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, ".row.long-val .row-label { flex: 1 0 100%; }"));
+}
+
+// Eight columns don't fit a phone, and the edit buttons were off screen: each
+// channel becomes a card of labelled cells there.
+void test_servos_page_shows_channels_as_cards_on_a_phone() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td{display:flex;flex-direction:column;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td::before{content:attr(data-l);"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td('Deadzone', num('ed', s.d, 0, 180))"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td('Reversed', s.r ? 'Yes' : 'No'"));
+}
+
+void test_command_editor_keeps_checkbox_labels_whole() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS,
+        ".ss-checkrow label{display:flex;align-items:center;gap:.35rem;font-size:.78rem;"
+        "color:var(--text);cursor:pointer;white-space:nowrap}"));
+}
+
+// "Unavailable - check XBee wiring/power" beside each value squeezed the labels;
+// it's now said once, under the section label.
+void test_connectivity_says_once_that_the_xbee_is_not_answering() {
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "Unavailable \u2014 check XBee"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY,
+        "The XBee isn\\u2019t answering: check its wiring and power."));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY,
+        "(bool(_xbeeAT.isCoordinator) ? ' long-val' : '')"));
+}
+
 void test_update_page_shows_release_notes() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"notes-box\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_UPDATE, "id=\"new-notes\""));
@@ -1946,6 +1982,10 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_home_puts_droid_control_first_on_phones);
     RUN_TEST(test_home_shows_updated_banner);
     RUN_TEST(test_every_page_keeps_hidden_elements_hidden);
+    RUN_TEST(test_settings_rows_stack_while_editing_on_a_phone);
+    RUN_TEST(test_servos_page_shows_channels_as_cards_on_a_phone);
+    RUN_TEST(test_command_editor_keeps_checkbox_labels_whole);
+    RUN_TEST(test_connectivity_says_once_that_the_xbee_is_not_answering);
     RUN_TEST(test_update_page_shows_release_notes);
     RUN_TEST(test_controllers_page_keeps_drive_mode_actions_only);
 
