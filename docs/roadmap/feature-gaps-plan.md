@@ -290,6 +290,12 @@ probably have layout problems that only show at phone width or once an editor is
 - List the problems in one report, then fix them in a few grouped PRs, each with before/after
   screenshots.
 
+**Done (2026-12-11).** Desktop held up; phones didn't. #325 fixed an empty What's-new bar on the
+home page, #326 made editing work on a phone (the shared edit row, Servos as cards, the command
+editor, XBee status) and #327 stopped Power, Droid Control's tabs, Controllers, Foot Drive and
+Monitor running off the screen. Left alone: the light-theme toggle's faint border, and RC Radio's
+two near-identical info boxes.
+
 ## Phase 3: Servos, lighting, accessories
 
 ### D3 Decision (Jessica): where servo controllers and lighting live
@@ -399,11 +405,41 @@ Named dome angles ("front", "left 90") with import and export. "Move to preset" 
 from buttons, routines and serial. Needs a homed encoder dome (Roboclaw); hidden otherwise. Homing
 and stall timeouts already exist (`kHomingTimeoutMs`, `setStallTimeout`). Reuse them.
 
-## Phase 5: Optional
+## Phase 5: Amidala on the PunderWorks site
 
-- **P5.1 UI preview on the website.** Build `web/` statically with a JavaScript mock of the API
-  (ported from `scripts/web_dev.py`) and publish it with the wizard on Pages, so people can click
-  around with no hardware.
+Not optional. The PunderWorks site (the `PunderWorks/punderworks` repo, Astro) describes the
+Amidala boards (`src/content/boards/amidala.md`, `amidala-lite.md`) but not what it's like to run a
+droid on Amidala. Republic Command's site sells the experience; Amidala needs a page that does the
+same, and says what sets it apart: open source (GPL-2), free, and no account needed.
+
+### P5.1 Amidala feature page
+
+**Why.** Builders pick a control system from its website. The board page lists hardware; nothing
+shows the web UI, Droid Control on a phone, the safety work or how much is configurable without
+editing code.
+
+**How.**
+- A page on punderworks.com for the Amidala experience, linked from the board pages, in the site's
+  own style.
+- A section per area, each with what it does, why it's good and real screenshots: Droid Control
+  (phone first), drive and dome (drive modes, center-stick safeguard, dome flick), controllers
+  (XBee, Snips, Bluetooth, RC; buttons, gestures, analog triggers), commands and gadgets, audio,
+  power (DroidPowerSense circuits, graphs, cutoffs), safety (e-stop, failsafe, motion permit),
+  connectivity (Wi-Fi AP, WCB mesh, CAN on V2), backup/restore and Wi-Fi updates with release notes.
+- A long, complete feature list, grouped by section, kept in step with the firmware.
+- Screenshots from `scripts/ui_screenshot.mjs` against `scripts/web_dev.py`, desktop and phone,
+  dark and light. Reshoot them when the UI changes.
+- The coolness matters as much as the list: lead each section with what it lets you do with the
+  droid, not with settings.
+
+### P5.2 Live UI demo
+
+**Why.** Clicking around the real UI convinces people more than screenshots do, and P5.1 links to
+it.
+
+**How.** Build `web/` statically with a JavaScript mock of the API (ported from
+`scripts/web_dev.py`) and publish it, so people can try every page with no hardware. Mark it
+clearly as a demo, and make sure nothing in it can reach a real droid.
 
 ## Dropped (2026-12-11)
 
