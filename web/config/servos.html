@@ -23,6 +23,24 @@ td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor
 .be:hover,.bs:hover,.bc:hover{opacity:1;color:var(--accent)}
 .rev-yes{color:var(--accent)}
 .rev-no{color:var(--muted)}
+/* A phone can't fit eight columns: show each channel as a card, its number as
+   the heading, the edit buttons beside it, and the values in a grid of
+   labelled cells. */
+@media (max-width:560px){
+  .tbl-wrap{overflow:visible}
+  thead{display:none}
+  table,tbody{display:block}
+  tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;padding:.8rem 0;border-bottom:1px solid var(--border);position:relative}
+  td{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;text-align:left;font-size:.85rem}
+  td::before{content:attr(data-l);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  td:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:6px;text-align:left;font-size:.9rem;color:var(--text)}
+  td:first-child::before{font-size:.9rem;letter-spacing:.04em;text-transform:none;color:var(--text)}
+  td.act{position:absolute;top:.55rem;right:0;flex-direction:row;gap:4px}
+  td.act::before{content:none}
+  td input[type=number]{width:100%}
+  td input[type=checkbox]{width:1.3rem;height:1.3rem}
+  .be,.bs,.bc{font-size:1.15rem;padding:.3rem .55rem}
+}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -60,29 +78,31 @@ function render() {
   var h = '<div class="section-label">Servo Channels</div><div class="tbl-wrap"><table><thead><tr>' +
     '<th>#</th><th>Min</th><th>Max</th><th>Neutral</th><th>Deadzone</th><th>Trim</th><th>Speed</th><th>Reversed</th><th></th>' +
     '</tr></thead><tbody>';
+  // data-l names each cell, for the phone layout, where the header row is
+  // hidden and each channel is a small card of labelled values.
+  function td(label, body, cls) {
+    return '<td data-l="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + body + '</td>';
+  }
+  function num(id, v, min, max) {
+    return '<input type="number" id="' + id + '" value="' + v + '" min="' + min + '" max="' + max + '">';
+  }
   for (var i = 0; i < _d.length; i++) {
     var s = _d[i];
     if (i === _ed) {
-      h += '<tr>' +
-        '<td>'+(i+1)+'</td>' +
-        '<td><input type="number" id="emin" value="'+s.min+'" min="0" max="180"></td>' +
-        '<td><input type="number" id="emax" value="'+s.max+'" min="0" max="180"></td>' +
-        '<td><input type="number" id="en"   value="'+s.n+'"   min="0" max="180"></td>' +
-        '<td><input type="number" id="ed"   value="'+s.d+'"   min="0" max="180"></td>' +
-        '<td><input type="number" id="et"   value="'+s.t+'"   min="-180" max="180"></td>' +
-        '<td><input type="number" id="esp"  value="'+s.sp+'"  min="1"  max="100"></td>' +
-        '<td><input type="checkbox" id="er"'+(s.r?' checked':'')+'></td>' +
-        '<td class="act">' +
-          '<button class="bs" onclick="saveRow('+i+')" title="Save">&#10003;</button>' +
-          '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>' +
-        '</td></tr>';
+      h += '<tr>' + td('Servo', i+1) +
+        td('Min', num('emin', s.min, 0, 180)) + td('Max', num('emax', s.max, 0, 180)) +
+        td('Neutral', num('en', s.n, 0, 180)) + td('Deadzone', num('ed', s.d, 0, 180)) +
+        td('Trim', num('et', s.t, -180, 180)) + td('Speed', num('esp', s.sp, 1, 100)) +
+        td('Reversed', '<input type="checkbox" id="er"' + (s.r ? ' checked' : '') + '>') +
+        td('', '<button class="bs" onclick="saveRow(' + i + ')" title="Save">&#10003;</button>' +
+               '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>', 'act') +
+        '</tr>';
     } else {
-      h += '<tr>' +
-        '<td>'+(i+1)+'</td>' +
-        '<td>'+s.min+'</td><td>'+s.max+'</td><td>'+s.n+'</td>' +
-        '<td>'+s.d+'</td><td>'+s.t+'</td><td>'+s.sp+'</td>' +
-        '<td class="'+(s.r?'rev-yes':'rev-no')+'">'+(s.r?'Yes':'No')+'</td>' +
-        '<td class="act"><button class="be" onclick="editRow('+i+')" title="Edit">&#9998;</button></td>' +
+      h += '<tr>' + td('Servo', i+1) +
+        td('Min', s.min) + td('Max', s.max) + td('Neutral', s.n) + td('Deadzone', s.d) +
+        td('Trim', s.t) + td('Speed', s.sp) +
+        td('Reversed', s.r ? 'Yes' : 'No', s.r ? 'rev-yes' : 'rev-no') +
+        td('', '<button class="be" onclick="editRow(' + i + ')" title="Edit">&#9998;</button>', 'act') +
         '</tr>';
     }
   }

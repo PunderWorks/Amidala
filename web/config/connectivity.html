@@ -179,6 +179,13 @@ function renderXbeeATPanel() {
   var panel = document.getElementById('xbee-at-panel');
   if (!panel) return;
   var html = '<div class="section-label">XBee Module</div>';
+  // Said once here rather than in every row: beside each value, the long text
+  // squeezed the labels onto two lines on a phone.
+  var bool = function(v) { return v === true || v === false; };
+  if (_xbeeAT.panid === null || !bool(_xbeeAT.isCoordinator) || !bool(_xbeeAT.encrypted) ||
+      (_xbeeAT.isCoordinator === true && (_xbeeAT.joinWindow === null || isNaN(_xbeeAT.joinWindow)))) {
+    html += '<div class="xbee-na" style="font-size:.78rem;color:var(--muted);padding:.7rem 0 .2rem">The XBee isn\u2019t answering: check its wiring and power.</div>';
+  }
 
   // Same edit-in-place row as every other setting on this page (display
   // value, pencil -> input + SAVE/cancel), built with the shared buildRow()
@@ -191,17 +198,17 @@ function renderXbeeATPanel() {
       .replace('onclick="doSave(this)"', 'onclick="saveXbeePanId(this)"');
   } else {
     html += '<div class="row"><div class="row-label">PAN ID</div>'
-          + '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div></div>';
+          + '<div class="rv" style="color:var(--muted)">Unavailable</div></div>';
   }
 
-  html += '<div class="row"><div class="row-label">Role</div>';
+  html += '<div class="row' + (bool(_xbeeAT.isCoordinator) ? ' long-val' : '') + '"><div class="row-label">Role</div>';
   if (_xbeeAT.isCoordinator === true) {
     html += '<div class="rv">Amidala XBee is set as the coordinator</div>';
   } else if (_xbeeAT.isCoordinator === false) {
     html += '<div class="rv">Not configured as coordinator</div>'
           + '<div class="ri"><button class="be-action" onclick="setXbeeCoordinator()">Set as Coordinator</button></div>';
   } else {
-    html += '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div>';
+    html += '<div class="rv" style="color:var(--muted)">Unavailable</div>';
   }
   html += '</div>';
   html += '<div id="xbee-coordinator-status" style="font-size:.72rem;color:var(--muted);padding:0 0 .5rem"></div>';
@@ -213,9 +220,9 @@ function renderXbeeATPanel() {
   // controllers whose addresses are set above, and with encryption on only
   // radios holding the link key can join.
   if (_xbeeAT.isCoordinator === true) {
-    html += '<div class="row"><div class="row-label">Joining</div>';
+    html += '<div class="row' + (_xbeeAT.joinWindow !== null && !isNaN(_xbeeAT.joinWindow) ? ' long-val' : '') + '"><div class="row-label">Joining</div>';
     if (_xbeeAT.joinWindow === null || isNaN(_xbeeAT.joinWindow)) {
-      html += '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div>';
+      html += '<div class="rv" style="color:var(--muted)">Unavailable</div>';
     } else {
       html += '<div class="rv">' + xbeeJoinWindowText(_xbeeAT.joinWindow) + '</div>';
       if (_xbeeAT.joinWindow !== 0xFF) {
@@ -230,14 +237,14 @@ function renderXbeeATPanel() {
   // same way as on a Snips controller, and sent before EE=1 so the network
   // never comes up encrypted with the public all-zero key. KY is write-only
   // on the module, so what's shown is the droid's own copy of it.
-  html += '<div class="row"><div class="row-label">Encryption</div>';
+  html += '<div class="row' + (bool(_xbeeAT.encrypted) ? ' long-val' : '') + '"><div class="row-label">Encryption</div>';
   if (_xbeeAT.encrypted === true) {
     html += '<div class="rv">On</div>'
           + '<div class="ri"><button class="be-action" onclick="disableXbeeEncryption()">Turn Off</button></div>';
   } else if (_xbeeAT.encrypted === false) {
     html += '<div class="rv">Off &#8212; set a link key to turn it on</div>';
   } else {
-    html += '<div class="rv" style="color:var(--muted)">Unavailable — check XBee wiring/power</div>';
+    html += '<div class="rv" style="color:var(--muted)">Unavailable</div>';
   }
   html += '</div>';
   if (_xbeeAT.encrypted !== null) {
