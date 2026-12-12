@@ -1,6 +1,6 @@
 /* Shared by the Power page and its per-circuit detail page. */
 main{max-width:980px;margin:0 auto}
-.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin-top:14px}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;margin-top:14px}
 .pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
 .pw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
 .pw-title{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
@@ -76,7 +76,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .ch-legend i.volt{border-top:2px dashed var(--muted)}
 .ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
 .ranges{display:flex;gap:6px}
-.ranges .btn{padding:.25rem .6rem;font-size:.62rem}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}
 .ranges .btn.on{border-color:var(--accent);color:var(--accent)}
 .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}

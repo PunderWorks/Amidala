@@ -16,6 +16,15 @@
 .row-sel{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
 .row-sel:focus{outline:none;border-color:var(--accent)}
 .row-note{font-size:.7rem;color:var(--muted)}
+/* A unit (%, 1-100) gets a fixed width, so the inputs beside them end
+   together; a longer note goes under the field on a phone, where beside it
+   it squeezed the field to a few characters. */
+.row-unit{flex:0 0 2.6rem}
+.cur-val{flex:1;font:500 .85rem/1.2 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);padding:.3rem 0}
+@media (max-width:560px){
+  .row.long-note{flex-wrap:wrap;row-gap:.3rem}
+  .row.long-note .row-note{flex:1 0 100%;padding-left:calc(160px + .5rem)}
+}
 .drive-note{font-size:.65rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
 </style>
 </head>
@@ -86,9 +95,10 @@ function saveDriveMode(n) {
 }
 
 function numberRow(label, id, min, max, value, onchange, note) {
-  return '<div class="row"><div class="row-label">' + label + '</div>' +
+  var unit = note && note.length <= 6;
+  return '<div class="row' + (note && !unit ? ' long-note' : '') + '"><div class="row-label">' + label + '</div>' +
          '<input type="number" id="' + id + '" class="row-sel" min="' + min + '" max="' + max + '" value="' + value + '" ' + onchange + '>' +
-         (note ? ' <span class="row-note">' + note + '</span>' : '') + '</div>';
+         (note ? ' <span class="row-note' + (unit ? ' row-unit' : '') + '">' + note + '</span>' : '') + '</div>';
 }
 
 function render() {
@@ -111,8 +121,8 @@ function render() {
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
                  'onchange="apiPost(\'drivespeedpct\',this.value)"', '% of max, every boot starts here');
-  h += '<div class="row"><div class="row-label">Current Drive Speed</div>';
-  h += '<span class="row-sel" id="drive-speed-cur">' + drvCur + '%</span> <span class="row-note">set by the speed buttons, back to the boot value on restart</span></div>';
+  h += '<div class="row long-note"><div class="row-label">Current Drive Speed</div>';
+  h += '<span class="cur-val" id="drive-speed-cur">' + drvCur + '%</span> <span class="row-note">set by the speed buttons, back to the boot value on restart</span></div>';
 
   // Each mode has its own top speed (a share of the drive speed above) and
   // smoothing. A "Drive Mode" button action switches between them.
@@ -136,8 +146,8 @@ function render() {
   for (var b = 1; b <= 3; b++) h += opt(String(b), escAttr(driveMode(b).name), bootMode);
   h += '</select></div>';
   var curMode = _cfg.drivemodecur || +bootMode;
-  h += '<div class="row"><div class="row-label">Current Drive Mode</div>';
-  h += '<span class="row-sel" id="drive-mode-cur">' + escAttr(driveMode(curMode).name) + '</span> <span class="row-note">set by the mode buttons, back to the boot mode on restart</span></div>';
+  h += '<div class="row long-note"><div class="row-label">Current Drive Mode</div>';
+  h += '<span class="cur-val" id="drive-mode-cur">' + escAttr(driveMode(curMode).name) + '</span> <span class="row-note">set by the mode buttons, back to the boot mode on restart</span></div>';
 
   document.getElementById('main').innerHTML = h + '</div>';
 }

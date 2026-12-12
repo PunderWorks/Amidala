@@ -62,7 +62,8 @@ header{text-align:center;margin-top:8px;}
 .scar-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block;}
 .scar-line{width:3px;height:16px;border-radius:2px;background:var(--accent);display:inline-block;}
 h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.34em;color:var(--text);text-indent:.34em;}
-.build-meta{margin:16px 0 0;font:500 12px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.26em;color:var(--muted);}
+.build-meta{margin:16px 0 0;font:500 12px/1.6 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.26em;color:var(--muted);}
+.build-meta span{white-space:nowrap;}
 
 /* Build strip */
 .strip{margin:34px 0 8px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:20px 0;}
@@ -309,8 +310,16 @@ Promise.all([
   fetch('/api/config').then(function(r){return r.json();})
 ]).then(function(res) {
   var d = res[0], cfg = res[1];
-  document.getElementById('build-meta').textContent =
-    'v'+d.version+' · '+d.mcu+' · '+(d.board ? d.board+' ' : '')+'r'+d.board_rev+' · '+d.date;
+  // Each item is kept whole, so a phone wraps the line between items rather
+  // than inside one ("ESP32-S3 / N16R8").
+  var meta = document.getElementById('build-meta');
+  meta.textContent = '';
+  ['v'+d.version, d.mcu, (d.board ? d.board+' ' : '')+'r'+d.board_rev, d.date].forEach(function(t, i) {
+    if (i) meta.append(' · ');
+    var sp = document.createElement('span');
+    sp.textContent = t;
+    meta.append(sp);
+  });
   if (d.can_available) document.getElementById('net-card').style.display = '';
   document.getElementById('bi-dr').textContent = d.drive || 'none';
   document.getElementById('bi-do').textContent = d.dome  || 'none';

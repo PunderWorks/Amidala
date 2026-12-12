@@ -1500,6 +1500,41 @@ void test_no_embedded_page_mentions_gpio() {
     }
 }
 
+// U2 audit: pages that ran off a 390 px phone screen, so the page scrolled
+// sideways and controls were out of sight.
+void test_power_cards_fit_a_phone() {
+    // minmax(420px, ...) forced a 420 px column on a 390 px screen.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "minmax(min(420px,100%),1fr)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, ".ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}"));
+}
+
+void test_droid_control_tabs_fit_a_phone() {
+    // Five tabs; HCR was off screen.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL,
+        ".tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }"));
+}
+
+void test_controllers_selects_and_gesture_form_fit_a_phone() {
+    // A select's long option ("On - joystick -> dome heading") widened it past
+    // the edge; the gesture add form was one line too wide.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".row-sel{flex:1;min-width:0;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".act-sel{flex:1;min-width:0;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".add-form{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;"));
+    // The Gestures tab's timeout row lined up with the rest of the page.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".row{max-width:820px;margin:0 auto;display:flex;"));
+}
+
+void test_foot_drive_notes_and_current_values_fit_a_phone() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, ".row.long-note .row-note{flex:1 0 100%;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "<span class=\"cur-val\" id=\"drive-speed-cur\">"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "<span class=\"cur-val\" id=\"drive-mode-cur\">"));
+}
+
+void test_home_build_line_wraps_between_items() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, ".build-meta span{white-space:nowrap;}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "var sp = document.createElement('span');"));
+}
+
 void test_full_config_json_pin_labels_cover_every_assignable_pin() {
     // The firmware sends the silkscreen labels (pin_assignment.h), so a pin
     // can't reach the UI unlabeled. Spot-check against the V1 silkscreen.
@@ -1999,6 +2034,11 @@ int main(int /*argc*/, char** /*argv*/) {
 
     // Board pin labels
     RUN_TEST(test_no_embedded_page_mentions_gpio);
+    RUN_TEST(test_power_cards_fit_a_phone);
+    RUN_TEST(test_droid_control_tabs_fit_a_phone);
+    RUN_TEST(test_controllers_selects_and_gesture_form_fit_a_phone);
+    RUN_TEST(test_foot_drive_notes_and_current_values_fit_a_phone);
+    RUN_TEST(test_home_build_line_wraps_between_items);
     RUN_TEST(test_full_config_json_pin_labels_cover_every_assignable_pin);
     RUN_TEST(test_full_config_json_pin_allowed_roles_follow_adc1);
     RUN_TEST(test_full_config_json_main_serial_label);
