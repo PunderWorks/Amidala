@@ -198,7 +198,11 @@ async function flashFirmware(port, board, imageBuf, { onProgress, onLog, onStatu
   onLog('Resetting board into firmware…');
   onStatus('Resetting…');
   onProgress(totalBytes, totalBytes);
-  try { if (loader.afterFlash) await loader.afterFlash('hard_reset'); } catch (_) {}
+  // esptool-js 0.4.7 has no afterFlash(). This used to call it only if it
+  // existed, so the reset was skipped and the board sat in its bootloader
+  // until it was power-cycled. hardReset() pulses RTS, which the ESP32-S3's USB
+  // Serial/JTAG port turns into a chip reset (and a USB-UART bridge into EN).
+  try { await loader.hardReset(); } catch (_) {}
   try { await transport.disconnect(); } catch (_) {}
 
   onLog('Flash complete — board rebooting');

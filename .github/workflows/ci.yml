@@ -24,6 +24,7 @@ jobs:
     outputs:
       firmware: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware == 'true' }}
       pcb_versions: ${{ steps.pcb.outputs.versions }}
+      installer: ${{ github.event_name != 'pull_request' || steps.filter.outputs.installer == 'true' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -48,6 +49,9 @@ jobs:
             pcb_shared:
               - 'ci/**'
               - 'manifest.kdl'
+              - '.github/workflows/ci.yml'
+            installer:
+              - 'wizard/**'
               - '.github/workflows/ci.yml'
 
       - name: List the PCB versions to check
@@ -373,10 +377,27 @@ jobs:
   # This job always runs, waits for everything, and fails if any job failed
   # or was cancelled; skipped jobs count as passing. Add every new job to
   # `needs` or it won't gate merges.
+  # ── Web firmware installer (wizard/) ──────────────────────────────────────
+  # Checks wizard/firmware-installer/flasher.js against the esptool-js bundle
+  # it ships with: every loader method it calls must exist there. Plain Python,
+  # no browser or board needed.
+  installer:
+    name: Web Installer Checks
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Run the installer tests
+        run: python3 -m unittest discover -s wizard -p 'test_*.py' -v
+
   ci-result:
     name: CI Result
     if: always()
-    needs: [changes, test, stackup, build-firmware, build-firmware-combos]
+    needs: [changes, test, stackup, build-firmware, build-firmware-combos, installer]
     runs-on: ubuntu-latest
 
     steps:
