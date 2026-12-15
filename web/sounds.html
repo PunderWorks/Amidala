@@ -91,7 +91,7 @@ function section(title, help, id) {
   return '<div class="section-label">' + title + helpTip(help, 'About the sound files') + '</div><div id="' + id + '"></div>';
 }
 
-fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+function show(d) {
   var main = document.querySelector('main');
   if (d.audiohw === 'native') {
     main.innerHTML = section('Sound Library', HELP_NATIVE, 'sounds');
@@ -103,7 +103,19 @@ fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     main.innerHTML = '<div class="info-banner">No audio board is set. Choose one on the ' +
       '<a href="/config/audio">Audio</a> page to see its sounds here.</div>';
   }
-}).catch(function() {
+}
+
+// A failed fetch and a fault drawing the page say different things, so a
+// bug isn't reported as "couldn't load".
+fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+  try {
+    show(d);
+  } catch (e) {
+    document.querySelector('main').innerHTML = '<div id="status"></div>';
+    document.getElementById('status').textContent = 'Couldn’t show the sounds: ' + e.message;
+    throw e;  // and to the console, with its stack
+  }
+}, function() {
   document.getElementById('status').textContent = 'Failed to load settings.';
 });
 </script>
