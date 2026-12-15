@@ -25,7 +25,6 @@
   .row.long-note{flex-wrap:wrap;row-gap:.3rem}
   .row.long-note .row-note{flex:1 0 100%;padding-left:calc(160px + .5rem)}
 }
-.drive-note{font-size:.65rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
 </style>
 </head>
 <body>
@@ -110,13 +109,13 @@ function render() {
   // drive_center.h: the drive turns on only once its stick is centered.
   var center = _cfg.drivecenter !== 'n';
   h += '<div class="sec-hdr">Safety</div>';
-  h += '<div class="row"><div class="row-label">Center Stick to Drive</div>';
+  h += '<div class="row"><div class="row-label">Center Stick to Drive' + helpTip(
+       'When a controller connects or the drive is switched back on (after an e-stop, say), '
+     + 'the feet stay still until the drive stick has been centered once, so a held or badly centered stick can’t drive the droid off by itself. '
+     + 'The Serial Monitor says so if it’s waiting.', 'What centering the stick does') + '</div>';
   h += '<select id="drivecenter" class="row-sel" onchange="apiPost(\'drivecenter\',this.value)">';
   h += opt('y', 'On', center ? 'y' : 'n') + opt('n', 'Off', center ? 'y' : 'n');
   h += '</select></div>';
-  h += '<div class="drive-note">When a controller connects or the drive is switched back on (after an e-stop, say), '
-     + 'the feet stay still until the drive stick has been centered once, so a held or badly centered stick can’t drive the droid off by itself. '
-     + 'The Serial Monitor says so if it’s waiting.</div>';
 
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
@@ -126,11 +125,12 @@ function render() {
 
   // Each mode has its own top speed (a share of the drive speed above) and
   // smoothing. A "Drive Mode" button action switches between them.
-  h += '<div class="sec-hdr">Drive Modes</div>';
-  h += '<div class="drive-note">Top speed is a share of the drive speed above. '
-     + 'Smoothing: 1 responds at once; higher numbers speed up or slow down more gently. '
-     + 'Stops (e-stop, motors off, a lost controller) are always instant. '
-     + 'To switch modes from a controller, give a button a Drive Mode action on the <a href="/config/controllers">Controllers</a> page.</div>';
+  h += '<div class="sec-hdr">Drive Modes' + helpTip(
+       '<b>Top speed</b> is a share of the drive speed above.<br><br>'
+     + '<b>Smoothing:</b> 1 responds at once; higher numbers speed up or slow down more gently. '
+     + 'Stops (e-stop, motors off, a lost controller) are always instant.<br><br>'
+     + 'To switch modes from a controller, give a button a Drive Mode action on the <a href="/config/controllers">Controllers</a> page.',
+       'How drive modes work') + '</div>';
   for (var m = 1; m <= 3; m++) {
     var dm = driveMode(m);
     var on = 'onchange="saveDriveMode(' + m + ')"';

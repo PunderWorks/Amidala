@@ -187,10 +187,11 @@ function presetForm(c) {
   var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
   return '<div class="pw-sec">Battery</div>' + loading
     + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
-    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
-    + '<div class="hint">Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here. '
-    + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone. '
-    + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.</div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)' + helpTip(
+        'Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here.<br><br>'
+      + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone.<br><br>'
+      + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.',
+        'How capacity is learned') + '</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 

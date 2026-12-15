@@ -191,20 +191,27 @@ function maestroRows(d) {
          + 'go over the WCB mesh (WCB Client, on the Connectivity page) or nowhere, and audio can’t be an HCR board. '
        : busy && (!d.maestroport || d.maestroport === 'none')
        ? 'On a droid with no WCB on ' + main + ', the Maestro can go there, but not while ' + busy + '. '
-       : '')
-    + 'In Maestro Control Center’s Serial Settings, choose a UART mode and leave CRC off. '
-    + 'Then use these in Commands: <code>MA,sub,4</code> runs the script at subroutine 4 '
-    + '(<code>MA,sub,4,2000</code> passes it 2000), <code>MA,stopScript</code>, <code>MA,goHome</code>, '
-    + '<code>MA,setTarget,0,6000</code> moves channel 0 to 1500&nbsp;µs (in quarter-µs; 0 turns it off), '
-    + '<code>MA,setSpeed,0,10</code> and <code>MA,setAccel,0,20</code>. <code>MA5,…</code> sends to device 5, '
-    + 'for Maestros that share one line. A Maestro on a WCB needs nothing here: use the WCB’s own '
-    + '<code>;M</code> commands, e.g. <code>;M11</code>.';
+       : '');
   if (delim === ',') {
     help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it on the General page.</strong>';
   }
-  rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
-    + help + '</div></div>';
+  if (help) {
+    rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
+      + help + '</div></div>';
+  }
   return rows;
+}
+
+// How to set a Maestro up and drive it, behind the Maestro heading's "?".
+function maestroHelp() {
+  return helpTip('In Maestro Control Center’s Serial Settings, choose a UART mode and leave CRC off. '
+    + 'Then use these in Commands (the Build from library button there writes them for you):<br><br>'
+    + '<code>MA,sub,4</code> runs the script at subroutine 4 (<code>MA,sub,4,2000</code> passes it 2000)<br>'
+    + '<code>MA,stopScript</code>, <code>MA,goHome</code><br>'
+    + '<code>MA,setTarget,0,6000</code> moves channel 0 to 1500&nbsp;µs (in quarter-µs; 0 turns it off)<br>'
+    + '<code>MA,setSpeed,0,10</code>, <code>MA,setAccel,0,20</code><br><br>'
+    + '<code>MA5,…</code> sends to device 5, for Maestros that share one line. A Maestro on a WCB needs nothing here: '
+    + 'use the WCB’s own <code>;M</code> commands, e.g. <code>;M11</code>.', 'Setting up a Maestro');
 }
 
 function domeRow(d) {
@@ -230,23 +237,24 @@ function render() {
          + '</div></div>';
   }
   var free = ['serial1', 'serial2'].filter(function(v) { return !motorHolds(d, v); }).length;
+  // Both ports taken is the droid's state, so it stays visible; how to wire
+  // a board otherwise goes behind the heading's "?".
   var dpsNote = free === 0
     ? 'Both ports are used by the dome and drive links, so a power board connects through a WCB (or over CAN, where the board has it). Changes apply at once.'
-    : 'A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board (SERIAL_BAUD, 115200 by default). '
-      + 'To keep a port free, wire the board to a WCB instead and choose “Through a WCB”: both boards can share it. Changes apply at once.';
+    : 'Changes apply at once.';
+  var dpsHelp = helpTip('A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board '
+    + '(<code>SERIAL_BAUD</code>, 115200 by default).<br><br>'
+    + 'To keep a port free, wire the board to a WCB instead and choose “Through a WCB”: both boards can share it.', 'Connecting a power board');
+  var portsHelp = helpTip((d.mainSerialLabel || 'Serial 0') + ' is the main serial out, to a WCB or body controller (see Connectivity), unless the Maestro is on it.<br><br>'
+    + 'Serial 1 and Serial 2 here are the two ports to split between the dome and drive links. '
+    + 'Each can be claimed by only one of them at a time, so choosing the port the other is using swaps the two.<br><br>'
+    + 'A port a power board or the Maestro uses isn’t available to them until that is moved or set to None.', 'How the serial ports are shared');
   document.querySelector('main').innerHTML =
-    '<div class="section-label">Serial Ports</div>' + rows
-    + '<div class="section-label" style="margin-top:1.2rem">Power Boards</div>' + dpsRows(d)
+    '<div class="section-label">Serial Ports' + portsHelp + '</div>' + rows
+    + '<div class="section-label" style="margin-top:1.2rem">Power Boards' + dpsHelp + '</div>' + dpsRows(d)
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + dpsNote + ' See the <a href="/power">Power</a> page.</div></div>'
-    + '<div class="section-label" style="margin-top:1.2rem">Maestro</div>' + maestroRows(d)
-    + '<div class="section-label" style="margin-top:1.2rem">About</div>'
-    + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
-    + (d.mainSerialLabel || 'Serial 0') + ' is the main serial out, to a WCB or body controller (see Connectivity), unless the Maestro is on it. '
-    + 'Serial 1 and Serial 2 above are the two ports available to split between the dome and drive links; '
-    + 'each can only be claimed by one of them at a time, so choosing the port the other is using swaps the two. '
-    + 'A port a power board or the Maestro uses isn\'t available to them until that is moved or set to None.'
-    + '</div></div>';
+    + '<div class="section-label" style="margin-top:1.2rem">Maestro' + maestroHelp() + '</div>' + maestroRows(d);
 }
 
 // Reload after a successful save: a swap changes the OTHER row's value

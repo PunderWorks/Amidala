@@ -830,6 +830,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -855,6 +863,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -1765,6 +1821,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -1790,6 +1854,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -3278,6 +3390,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -3303,6 +3423,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -4203,6 +4371,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -4228,6 +4404,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -5159,6 +5383,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -5184,6 +5416,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -6106,6 +6386,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -6131,6 +6419,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -7055,6 +7391,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 <style>
@@ -7073,7 +7417,6 @@ footer a:hover { opacity: 1; }
   .row.long-note{flex-wrap:wrap;row-gap:.3rem}
   .row.long-note .row-note{flex:1 0 100%;padding-left:calc(160px + .5rem)}
 }
-.drive-note{font-size:.65rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
 </style>
 </head>
 <body>
@@ -7099,6 +7442,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -7648,13 +8039,13 @@ function render() {
   // drive_center.h: the drive turns on only once its stick is centered.
   var center = _cfg.drivecenter !== 'n';
   h += '<div class="sec-hdr">Safety</div>';
-  h += '<div class="row"><div class="row-label">Center Stick to Drive</div>';
+  h += '<div class="row"><div class="row-label">Center Stick to Drive' + helpTip(
+       'When a controller connects or the drive is switched back on (after an e-stop, say), '
+     + 'the feet stay still until the drive stick has been centered once, so a held or badly centered stick can’t drive the droid off by itself. '
+     + 'The Serial Monitor says so if it’s waiting.', 'What centering the stick does') + '</div>';
   h += '<select id="drivecenter" class="row-sel" onchange="apiPost(\'drivecenter\',this.value)">';
   h += opt('y', 'On', center ? 'y' : 'n') + opt('n', 'Off', center ? 'y' : 'n');
   h += '</select></div>';
-  h += '<div class="drive-note">When a controller connects or the drive is switched back on (after an e-stop, say), '
-     + 'the feet stay still until the drive stick has been centered once, so a held or badly centered stick can’t drive the droid off by itself. '
-     + 'The Serial Monitor says so if it’s waiting.</div>';
 
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
@@ -7664,11 +8055,12 @@ function render() {
 
   // Each mode has its own top speed (a share of the drive speed above) and
   // smoothing. A "Drive Mode" button action switches between them.
-  h += '<div class="sec-hdr">Drive Modes</div>';
-  h += '<div class="drive-note">Top speed is a share of the drive speed above. '
-     + 'Smoothing: 1 responds at once; higher numbers speed up or slow down more gently. '
-     + 'Stops (e-stop, motors off, a lost controller) are always instant. '
-     + 'To switch modes from a controller, give a button a Drive Mode action on the <a href="/config/controllers">Controllers</a> page.</div>';
+  h += '<div class="sec-hdr">Drive Modes' + helpTip(
+       '<b>Top speed</b> is a share of the drive speed above.<br><br>'
+     + '<b>Smoothing:</b> 1 responds at once; higher numbers speed up or slow down more gently. '
+     + 'Stops (e-stop, motors off, a lost controller) are always instant.<br><br>'
+     + 'To switch modes from a controller, give a button a Drive Mode action on the <a href="/config/controllers">Controllers</a> page.',
+       'How drive modes work') + '</div>';
   for (var m = 1; m <= 3; m++) {
     var dm = driveMode(m);
     var on = 'onchange="saveDriveMode(' + m + ')"';
@@ -8104,6 +8496,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .ss-row{display:flex;align-items:flex-start;padding:.6rem 0;border-bottom:1px solid var(--border);gap:.5rem}
@@ -8195,6 +8595,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -10089,6 +10537,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .gadget-row{padding:.75rem 0;border-bottom:1px solid var(--border)}
@@ -10141,6 +10597,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -11255,6 +11759,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .tbl-wrap{overflow-x:auto}
@@ -11316,6 +11828,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -12299,6 +12859,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .usage-wrap{display:flex;flex-wrap:wrap;gap:.5rem;padding:.6rem 0 1rem}
@@ -12329,6 +12897,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -13326,6 +13942,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -13351,6 +13975,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -14000,20 +14672,27 @@ function maestroRows(d) {
          + 'go over the WCB mesh (WCB Client, on the Connectivity page) or nowhere, and audio can’t be an HCR board. '
        : busy && (!d.maestroport || d.maestroport === 'none')
        ? 'On a droid with no WCB on ' + main + ', the Maestro can go there, but not while ' + busy + '. '
-       : '')
-    + 'In Maestro Control Center’s Serial Settings, choose a UART mode and leave CRC off. '
-    + 'Then use these in Commands: <code>MA,sub,4</code> runs the script at subroutine 4 '
-    + '(<code>MA,sub,4,2000</code> passes it 2000), <code>MA,stopScript</code>, <code>MA,goHome</code>, '
-    + '<code>MA,setTarget,0,6000</code> moves channel 0 to 1500&nbsp;µs (in quarter-µs; 0 turns it off), '
-    + '<code>MA,setSpeed,0,10</code> and <code>MA,setAccel,0,20</code>. <code>MA5,…</code> sends to device 5, '
-    + 'for Maestros that share one line. A Maestro on a WCB needs nothing here: use the WCB’s own '
-    + '<code>;M</code> commands, e.g. <code>;M11</code>.';
+       : '');
   if (delim === ',') {
     help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it on the General page.</strong>';
   }
-  rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
-    + help + '</div></div>';
+  if (help) {
+    rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
+      + help + '</div></div>';
+  }
   return rows;
+}
+
+// How to set a Maestro up and drive it, behind the Maestro heading's "?".
+function maestroHelp() {
+  return helpTip('In Maestro Control Center’s Serial Settings, choose a UART mode and leave CRC off. '
+    + 'Then use these in Commands (the Build from library button there writes them for you):<br><br>'
+    + '<code>MA,sub,4</code> runs the script at subroutine 4 (<code>MA,sub,4,2000</code> passes it 2000)<br>'
+    + '<code>MA,stopScript</code>, <code>MA,goHome</code><br>'
+    + '<code>MA,setTarget,0,6000</code> moves channel 0 to 1500&nbsp;µs (in quarter-µs; 0 turns it off)<br>'
+    + '<code>MA,setSpeed,0,10</code>, <code>MA,setAccel,0,20</code><br><br>'
+    + '<code>MA5,…</code> sends to device 5, for Maestros that share one line. A Maestro on a WCB needs nothing here: '
+    + 'use the WCB’s own <code>;M</code> commands, e.g. <code>;M11</code>.', 'Setting up a Maestro');
 }
 
 function domeRow(d) {
@@ -14039,23 +14718,24 @@ function render() {
          + '</div></div>';
   }
   var free = ['serial1', 'serial2'].filter(function(v) { return !motorHolds(d, v); }).length;
+  // Both ports taken is the droid's state, so it stays visible; how to wire
+  // a board otherwise goes behind the heading's "?".
   var dpsNote = free === 0
     ? 'Both ports are used by the dome and drive links, so a power board connects through a WCB (or over CAN, where the board has it). Changes apply at once.'
-    : 'A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board (SERIAL_BAUD, 115200 by default). '
-      + 'To keep a port free, wire the board to a WCB instead and choose “Through a WCB”: both boards can share it. Changes apply at once.';
+    : 'Changes apply at once.';
+  var dpsHelp = helpTip('A DroidPowerSense power board on serial: pick the port it is wired to, and the baud rate set on the board '
+    + '(<code>SERIAL_BAUD</code>, 115200 by default).<br><br>'
+    + 'To keep a port free, wire the board to a WCB instead and choose “Through a WCB”: both boards can share it.', 'Connecting a power board');
+  var portsHelp = helpTip((d.mainSerialLabel || 'Serial 0') + ' is the main serial out, to a WCB or body controller (see Connectivity), unless the Maestro is on it.<br><br>'
+    + 'Serial 1 and Serial 2 here are the two ports to split between the dome and drive links. '
+    + 'Each can be claimed by only one of them at a time, so choosing the port the other is using swaps the two.<br><br>'
+    + 'A port a power board or the Maestro uses isn’t available to them until that is moved or set to None.', 'How the serial ports are shared');
   document.querySelector('main').innerHTML =
-    '<div class="section-label">Serial Ports</div>' + rows
-    + '<div class="section-label" style="margin-top:1.2rem">Power Boards</div>' + dpsRows(d)
+    '<div class="section-label">Serial Ports' + portsHelp + '</div>' + rows
+    + '<div class="section-label" style="margin-top:1.2rem">Power Boards' + dpsHelp + '</div>' + dpsRows(d)
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + dpsNote + ' See the <a href="/power">Power</a> page.</div></div>'
-    + '<div class="section-label" style="margin-top:1.2rem">Maestro</div>' + maestroRows(d)
-    + '<div class="section-label" style="margin-top:1.2rem">About</div>'
-    + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
-    + (d.mainSerialLabel || 'Serial 0') + ' is the main serial out, to a WCB or body controller (see Connectivity), unless the Maestro is on it. '
-    + 'Serial 1 and Serial 2 above are the two ports available to split between the dome and drive links; '
-    + 'each can only be claimed by one of them at a time, so choosing the port the other is using swaps the two. '
-    + 'A port a power board or the Maestro uses isn\'t available to them until that is moved or set to None.'
-    + '</div></div>';
+    + '<div class="section-label" style="margin-top:1.2rem">Maestro' + maestroHelp() + '</div>' + maestroRows(d);
 }
 
 // Reload after a successful save: a swap changes the OTHER row's value
@@ -14488,6 +15168,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .ctrl-type-strip{text-align:center;padding:.5rem 1rem;border-bottom:1px solid var(--border);font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
@@ -14565,6 +15253,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -15154,11 +15890,11 @@ function renderBtTriggerCard(n) {
          escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
   }
   if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
-  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves, ' +
-       'e.g. <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
+  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves.' + helpTip(
+       'For example <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
        'Letting go, or the gamepad dropping out, sends 0.' +
        (activeAltButton() ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
-                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : '') + '</div>';
+                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : ''), 'How trigger commands work') + '</div>';
   return h + '</div>';
 }
 
@@ -15584,18 +16320,18 @@ function addBinding() {
 
 function renderAnalogInputs() {
   var list = bindings();
-  var h = '<div class="sec-hdr">Analog Inputs</div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid. ' +
-       'Range sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support. ' +
-       'Dome position needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns. ' +
-       'Send percent sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
+  var h = '<div class="sec-hdr">Analog Inputs' + helpTip(
+       '<b>Range</b> sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support.<br><br>' +
+       '<b>Dome position</b> needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns.<br><br>' +
+       '<b>Send percent</b> sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
        'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
-       'Its alt command, if set, is sent instead while the Alt button is held. ' +
-       'Dome flick: hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
+       'Its alt command, if set, is sent instead while the Alt button is held.<br><br>' +
+       '<b>Dome flick:</b> hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
        'slowing under steady friction until it stops, so a harder flick spins faster and longer. ' +
        'Top speed is a share of the fastest the dome stick can turn the dome (full stick with full boost); ' +
        'friction is how much of that top speed it loses each second (33% coasts a top-speed flick about 3 seconds). ' +
-       'Press Alt again to stop it, or move the dome stick to take over.</div>';
+       'Press Alt again to stop it, or move the dome stick to take over.', 'How analog inputs work') + '</div>';
+  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid.</div>';
   h += altButtonNote();
   var alt = activeAltButton() !== 0;
   var any = false;
@@ -15818,12 +16554,11 @@ function renderGestures() {
   h += opt('2000', '2000 ms', String(gt));
   h += '</select></div>';
   h += '<div class="gest-note" style="font-size:.65rem;margin:0 auto 8px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div>';
-  h += '<div class="gest-note">';
-  h += '<b>Joystick grid positions:</b><br>';
-  h += '1=up-left &nbsp;&nbsp;&nbsp; 2=up-center &nbsp;&nbsp; 3=up-right<br>';
-  h += '4=mid-left &nbsp;&nbsp; 5=center &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 6=mid-right<br>';
-  h += '7=down-left &nbsp; 8=down-center &nbsp; 9=down-right';
-  h += '</div>';
+  h += '<div class="gest-note">A gesture is the grid positions the stick passes through.' + helpTip(
+       '<b>Joystick grid positions</b><br>' +
+       '<code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
+       '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
+       '<code>7 8 9</code> &nbsp;down-left, down-center, down-right', 'Joystick grid positions') + '</div>';
   if (gestures.length === 0) {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
@@ -16259,6 +16994,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .ctrl-section{padding:.75rem 0 1.2rem;max-width:820px;margin:0 auto}
@@ -16336,6 +17079,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -17607,6 +18398,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .note-row{padding:.3rem 0 .6rem;color:var(--muted);font-size:.72rem;line-height:1.5;border-bottom:1px solid var(--border)}
@@ -17650,6 +18449,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -18701,6 +19548,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 /* Shared by the Power page and its per-circuit detail page. */
@@ -18832,6 +19687,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -19499,10 +20402,11 @@ function presetForm(c) {
   var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
   return '<div class="pw-sec">Battery</div>' + loading
     + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
-    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
-    + '<div class="hint">Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here. '
-    + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone. '
-    + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.</div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)' + helpTip(
+        'Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here.<br><br>'
+      + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone.<br><br>'
+      + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.',
+        'How capacity is learned') + '</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
@@ -20357,6 +21261,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 /* Shared by the Power page and its per-circuit detail page. */
@@ -20512,6 +21424,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -21630,6 +22590,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 /* Shared by the Power page and its per-circuit detail page. */
@@ -21780,6 +22748,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -22447,10 +23463,11 @@ function presetForm(c) {
   var loading = c.catalog_complete ? '' : '<div class="empty">Reading the board’s battery list… <button class="btn" onclick="refresh('+c.id+')">Reload</button></div>';
   return '<div class="pw-sec">Battery</div>' + loading
     + '<div class="pw-row"><label for="preset'+c.id+'">Battery preset</label><select id="preset'+c.id+'">'+opts+'</select></div>'
-    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
-    + '<div class="hint">Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here. '
-    + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone. '
-    + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.</div>'
+    + '<div class="pw-row"><label for="cap'+c.id+'">Capacity (Ah)' + helpTip(
+        'Leave it at 0 and the board learns the pack’s capacity, so swapping packs of different sizes needs no change here.<br><br>'
+      + 'It learns once the pack has rested twice, at least 20% apart, and forgets at power-off; until then it reads the charge from voltage alone.<br><br>'
+      + 'Li-ion and LiPo only: set a capacity for a LiFePO4 pack. A capacity you set always wins, so set one only for a pack that never changes.',
+        'How capacity is learned') + '</label><input type="number" min="0" max="100" step="0.1" id="cap'+c.id+'" value="'+cap+'" placeholder="0 = learn it"></div>'
     + '<div class="pw-btns"><button class="btn primary" id="save'+c.id+'" onclick="savePreset('+c.id+')">Save to board</button></div>';
 }
 
@@ -23231,6 +24248,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 html,body{height:100%;display:flex;flex-direction:column;overflow:hidden;padding:0}
@@ -23323,6 +24348,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -24439,6 +25512,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .warn-box{border:1px solid #c59000;background:#fffbeb;color:#7c5e00;padding:.9rem 1.1rem;font-size:.78rem;line-height:1.7;margin:1rem 0;border-radius:4px}
@@ -24546,6 +25627,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -25604,6 +26733,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .note{font-size:.75rem;line-height:1.6;color:var(--muted);padding:.6rem 0 .2rem}
@@ -25685,6 +26822,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -26787,6 +27972,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;gap:1rem}
@@ -27213,6 +28406,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 .pin-led{font-size:1.1rem;flex-shrink:0;transition:color .15s}
@@ -27251,6 +28452,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 
@@ -28275,6 +29524,14 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
 #logs-status{font-size:.75rem;color:var(--muted);padding:.3rem 0 .6rem}
@@ -28325,6 +29582,54 @@ function _toggleTheme() {
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
 
 // ------------------------------------------------------------------ toast ---
 

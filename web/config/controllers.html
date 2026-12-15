@@ -183,11 +183,11 @@ function renderBtTriggerCard(n) {
          escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
   }
   if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
-  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves, ' +
-       'e.g. <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
+  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves.' + helpTip(
+       'For example <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
        'Letting go, or the gamepad dropping out, sends 0.' +
        (activeAltButton() ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
-                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : '') + '</div>';
+                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : ''), 'How trigger commands work') + '</div>';
   return h + '</div>';
 }
 
@@ -613,18 +613,18 @@ function addBinding() {
 
 function renderAnalogInputs() {
   var list = bindings();
-  var h = '<div class="sec-hdr">Analog Inputs</div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid. ' +
-       'Range sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support. ' +
-       'Dome position needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns. ' +
-       'Send percent sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
+  var h = '<div class="sec-hdr">Analog Inputs' + helpTip(
+       '<b>Range</b> sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support.<br><br>' +
+       '<b>Dome position</b> needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns.<br><br>' +
+       '<b>Send percent</b> sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
        'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
-       'Its alt command, if set, is sent instead while the Alt button is held. ' +
-       'Dome flick: hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
+       'Its alt command, if set, is sent instead while the Alt button is held.<br><br>' +
+       '<b>Dome flick:</b> hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
        'slowing under steady friction until it stops, so a harder flick spins faster and longer. ' +
        'Top speed is a share of the fastest the dome stick can turn the dome (full stick with full boost); ' +
        'friction is how much of that top speed it loses each second (33% coasts a top-speed flick about 3 seconds). ' +
-       'Press Alt again to stop it, or move the dome stick to take over.</div>';
+       'Press Alt again to stop it, or move the dome stick to take over.', 'How analog inputs work') + '</div>';
+  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid.</div>';
   h += altButtonNote();
   var alt = activeAltButton() !== 0;
   var any = false;
@@ -847,12 +847,11 @@ function renderGestures() {
   h += opt('2000', '2000 ms', String(gt));
   h += '</select></div>';
   h += '<div class="gest-note" style="font-size:.65rem;margin:0 auto 8px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div>';
-  h += '<div class="gest-note">';
-  h += '<b>Joystick grid positions:</b><br>';
-  h += '1=up-left &nbsp;&nbsp;&nbsp; 2=up-center &nbsp;&nbsp; 3=up-right<br>';
-  h += '4=mid-left &nbsp;&nbsp; 5=center &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 6=mid-right<br>';
-  h += '7=down-left &nbsp; 8=down-center &nbsp; 9=down-right';
-  h += '</div>';
+  h += '<div class="gest-note">A gesture is the grid positions the stick passes through.' + helpTip(
+       '<b>Joystick grid positions</b><br>' +
+       '<code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
+       '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
+       '<code>7 8 9</code> &nbsp;down-left, down-center, down-right', 'Joystick grid positions') + '</div>';
   if (gestures.length === 0) {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
