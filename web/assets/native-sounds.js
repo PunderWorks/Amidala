@@ -2,18 +2,26 @@
 // Sounds page when Amidala's own player is the audio board (full V2;
 // docs/roadmap/feature-gaps-plan.md, P4.3). GET /api/sounds gives the list
 // (include/sound_json.h), POST /api/sounds rescans the card, POST
-// /api/sounds/play and /api/sounds/stop try a sound, and POST
-// /api/sounds/upload puts a file on the card (include/sound_upload.h).
+// /api/sounds/play and /api/sounds/stop try a sound, POST
+// /api/sounds/upload puts a file on the card (include/sound_upload.h), and
+// POST /api/sounds/folder, /folder/delete and /move organize it
+// (include/sound_organize.h).
 //
 // Tiles, so a big card doesn't make a long page: /sounds shows a tile per
 // folder, then its own sounds; a folder shows its sounds, under a
 // "Sounds › happy" breadcrumb. The open folder is the URL's #hash, so the
 // browser's back button leaves a folder. Only sounds have a ▶. One Stop,
-// since one sound plays at a time. Upload puts files in the open folder, or
-// in a new one.
+// since one sound plays at a time. Upload puts files in the open folder.
+//
+// Organizing: "+ New folder" makes an empty folder, and an empty folder can
+// be deleted. Drag a sound onto a folder (a tile, the "Sounds" breadcrumb,
+// or the "Move to" bar that shows while dragging) to move it. Phones can't
+// drag reliably, so Select mode does the same: tap sounds to pick them, then
+// a folder in the bar. Dragging a picked sound moves every picked one.
 //
 // Two halves:
-//   - Plain functions (ref, folders, message, view, nameRefusal, plan) with
+//   - Plain functions (ref, folders, message, view, targets, moveBar,
+//     nameRefusal, plan) with
 //     no DOM, so scripts/test_native_sounds.mjs runs them under Node.
 //   - mount(el): the tiles, in an element of the page's.
 var NativeSounds = (function () {
@@ -28,14 +36,17 @@ var NativeSounds = (function () {
   // How a sound is named in a command: "beep", or "happy/chirp" in a folder.
   function ref(s) { return s.folder ? s.folder + '/' + s.name : s.name; }
 
-  // The folders and how many sounds each holds, in the API's order (which is
-  // sorted, with sounds at the top of /sounds first, as folder '').
+  // The folders in /sounds and how many sounds each holds, empty ones too,
+  // in the API's order (sorted by name).
   function folders(d) {
-    var out = [];
+    var out = [], at = {};
+    var names = (d && d.folders) || [];
+    names.forEach(function (f) { at[f.toLowerCase()] = out.length; out.push({folder: f, count: 0}); });
     ((d && d.sounds) || []).forEach(function (s) {
-      var last = out[out.length - 1];
-      if (last && last.folder === s.folder) last.count++;
-      else out.push({folder: s.folder, count: 1});
+      if (!s.folder) return;
+      var k = s.folder.toLowerCase();
+      if (!(k in at)) { at[k] = out.length; out.push({folder: s.folder, count: 0}); }
+      out[at[k]].count++;
     });
     return out;
   }
@@ -59,29 +70,34 @@ var NativeSounds = (function () {
   // "Sounds" a link back.
   function crumb(folder, count) {
     if (!folder) return '<nav class="snd-crumb"><span class="snd-here">Sounds</span></nav>';
-    return '<nav class="snd-crumb"><a href="#" class="snd-up" onclick="return NativeSounds.open(\'\')">Sounds</a>' +
+    return '<nav class="snd-crumb"><a href="#" class="snd-up snd-drop" data-folder="" onclick="return NativeSounds.open(\'\')">Sounds</a>' +
       '<span class="snd-sep">&rsaquo;</span><span class="snd-here">' + esc(folder) + '</span>' +
       '<span class="snd-sub">' + plural(count) + '</span></nav>';
   }
 
-  function soundTile(s) {
-    return '<button type="button" class="snd-tile snd-sound" title="' + esc(ref(s)) + '.' + esc(s.format) +
-      '" data-ref="' + esc(ref(s)) + '" onclick="NativeSounds.play(this.dataset.ref)">' +
-      '<span class="snd-play">&#9654;</span><span class="snd-name">' + esc(s.name) + '</span>' +
+  // A sound: tap to play it (or, selecting, to pick it); drag to move it.
+  function soundTile(s, sel) {
+    var r = ref(s), picked = !!(sel && sel.refs && sel.refs[r]);
+    return '<button type="button" class="snd-tile snd-sound' + (picked ? ' snd-picked' : '') + '" draggable="true" title="' +
+      esc(r) + '.' + esc(s.format) + '" data-ref="' + esc(r) + '"' +
+      (sel && sel.on ? ' aria-pressed="' + picked + '"' : '') + ' onclick="NativeSounds.tap(this.dataset.ref)">' +
+      '<span class="snd-play">' + (sel && sel.on ? (picked ? '&#9745;' : '&#9744;') : '&#9654;') + '</span>' +
+      '<span class="snd-name">' + esc(s.name) + '</span>' +
       '<span class="snd-sub">' + esc(s.format) + '</span></button>';
   }
 
   // The tiles for `folder`: '' for /sounds (its folders, then its own
-  // sounds) or a folder's name. Names ride in data attributes, so quotes in
-  // them can't break a handler.
-  function view(d, folder) {
+  // sounds) or a folder's name. `sel` is {on, refs}: Select mode, and the
+  // sounds picked. Names ride in data attributes, so quotes in them can't
+  // break a handler.
+  function view(d, folder, sel) {
     folder = folder || '';
     var sounds = (d && d.sounds) || [];
     var h = '', count = 0;
     if (!folder) {
       folders(d).forEach(function (f) {
         if (!f.folder) return;
-        h += '<button type="button" class="snd-tile snd-folder" data-folder="' + esc(f.folder) +
+        h += '<button type="button" class="snd-tile snd-folder snd-drop" data-folder="' + esc(f.folder) +
           '" onclick="NativeSounds.open(this.dataset.folder)">' +
           '<span class="snd-name">' + esc(f.folder) + '</span>' +
           '<span class="snd-sub">' + plural(f.count) + '</span></button>';
@@ -90,11 +106,35 @@ var NativeSounds = (function () {
     sounds.forEach(function (s) {
       if (s.folder !== folder) return;
       count++;
-      h += soundTile(s);
+      h += soundTile(s, sel);
     });
     if (!h && !folder) return crumb('', 0);
     return crumb(folder, count) + (h ? '<div class="snd-grid">' + h + '</div>' :
-      '<div class="snd-empty">No sounds here.</div>');
+      '<div class="snd-empty">No sounds here.' + (folder ? ' <button type="button" class="btn" data-folder="' +
+        esc(folder) + '" onclick="NativeSounds.removeFolder(this.dataset.folder)">Delete folder</button>' : '') + '</div>');
+  }
+
+  // Where a sound in `folder` can move: the top of /sounds, then every other
+  // folder.
+  function targets(d, folder) {
+    folder = folder || '';
+    var out = folder ? [{folder: '', label: 'Sounds'}] : [];
+    folders(d).forEach(function (f) {
+      if (!same(f.folder, folder)) out.push({folder: f.folder, label: f.folder});
+    });
+    return out;
+  }
+
+  // The "Move to" bar, for `n` sounds picked or being dragged.
+  function moveBar(d, folder, n) {
+    var t = targets(d, folder);
+    var h = '<span class="snd-move-label">' + (n ? 'Move ' + plural(n) + ' to' : 'Pick sounds to move') + '</span>';
+    if (!t.length) return h + '<span class="snd-sub">Make a folder first.</span>';
+    t.forEach(function (x) {
+      h += '<button type="button" class="snd-chip snd-drop" data-folder="' + esc(x.folder) + '"' + (n ? '' : ' disabled') +
+        ' onclick="NativeSounds.moveTo(this.dataset.folder)">' + (x.folder ? '' : '&#8962; ') + esc(x.label) + '</button>';
+    });
+    return h;
   }
 
   // Why a folder or file name can't go on the card, or '' (the firmware's
@@ -132,6 +172,7 @@ var NativeSounds = (function () {
   // ---- DOM half ----
 
   var _el = null, _data = null, _folder = '', _busy = false;
+  var _select = false, _picked = {}, _drag = null;
 
   function post(url, params) {
     return fetch(url, {
@@ -144,6 +185,19 @@ var NativeSounds = (function () {
   }
 
   function play(r) { return post('/api/sounds/play', {ref: r}); }
+
+  // POSTs a change that answers with the new list: resolves '' (and keeps
+  // the list) or why it was refused.
+  function change(url, params) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams(params).toString(),
+    }).then(function (r) {
+      if (r.ok) return r.json().then(function (d) { _data = d; return ''; });
+      return r.text().then(function (t) { return t || 'Failed'; });
+    }).catch(function () { return 'Failed: lost the connection'; });
+  }
   function stop() { return post('/api/sounds/stop'); }
 
   function fromHash() {
@@ -160,11 +214,125 @@ var NativeSounds = (function () {
     _el.querySelector('.wav-msg').textContent = msg;
     _el.querySelector('.wav-msg').hidden = !msg;
     _el.querySelector('.snd-up-btn').hidden = !(d && d.available);
-    _el.querySelector('.snd-tiles').innerHTML = d && d.available ? view(d, _folder) : '';
+    _el.querySelector('.snd-tiles').innerHTML = d && d.available ? view(d, _folder, {on: _select, refs: _picked}) : '';
+    _el.querySelector('.snd-select').textContent = _select ? 'Done' : 'Select';
+    _el.querySelector('.snd-select').hidden = !(d && d.available && d.count);
+    showBar();
+  }
+
+  function pickedRefs() { return Object.keys(_picked); }
+
+  // The "Move to" bar: while selecting, or while dragging.
+  function showBar() {
+    var bar = _el.querySelector('.snd-movebar');
+    var n = _drag ? _drag.length : pickedRefs().length;
+    bar.hidden = !(_select || _drag);
+    if (!bar.hidden) bar.innerHTML = moveBar(_data, _folder, n);
+  }
+
+  function tap(r) {
+    if (!_select) return play(r);
+    if (_picked[r]) delete _picked[r];
+    else _picked[r] = true;
+    render();
+  }
+
+  function toggleSelect() {
+    _select = !_select;
+    _picked = {};
+    render();
+  }
+
+  // Moves `refs` into `to`, one at a time, then says what didn't move.
+  function moveRefs(refs, to) {
+    if (_busy || !refs.length) return Promise.resolve();
+    _busy = true;
+    var moved = 0, problems = [], i = 0;
+    function next() {
+      if (i >= refs.length) return Promise.resolve();
+      var r = refs[i++];
+      return change('/api/sounds/move', {ref: r, to: to}).then(function (why) {
+        if (why) problems.push(r + ': ' + why);
+        else moved++;
+        return next();
+      });
+    }
+    return next().then(function () {
+      _busy = false;
+      _picked = {};
+      render();
+      if (moved) showToast((moved === 1 ? 'Moved 1 sound' : 'Moved ' + moved + ' sounds') + ' to ' + (to || 'Sounds'));
+      showProblems(problems, 'Not moved');
+    });
+  }
+
+  function moveTo(to) { return moveRefs(pickedRefs(), to); }
+
+  function makeFolder() {
+    var input = _el.querySelector('.snd-new input');
+    var name = input.value.trim();
+    var why = nameRefusal(name, true);
+    if (why) { showToast(why, true); return Promise.resolve(); }
+    return change('/api/sounds/folder', {name: name}).then(function (why) {
+      if (why) { showToast(why, true); return; }
+      input.value = '';
+      _el.querySelector('.snd-new').hidden = true;
+      render();
+      showToast('Made the folder ' + name);
+    });
+  }
+
+  function removeFolder(name) {
+    return change('/api/sounds/folder/delete', {name: name}).then(function (why) {
+      if (why) { showToast(why, true); return; }
+      showToast('Deleted the folder ' + name);
+      open('');
+    });
+  }
+
+  // Drag and drop, on the whole widget: a sound tile starts a drag, and any
+  // .snd-drop (a folder tile, the "Sounds" breadcrumb, a chip in the bar)
+  // takes it. Only the bar is redrawn while dragging, since redrawing the
+  // tile being dragged would end the drag.
+  function wireDrag(el) {
+    el.addEventListener('dragstart', function (e) {
+      var t = e.target.closest && e.target.closest('[data-ref]');
+      if (!t) return;
+      var r = t.dataset.ref;
+      _drag = _picked[r] ? pickedRefs() : [r];
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', r);
+      showBar();
+    });
+    el.addEventListener('dragend', function () {
+      _drag = null;
+      el.querySelectorAll('.snd-over').forEach(function (x) { x.classList.remove('snd-over'); });
+      showBar();
+    });
+    el.addEventListener('dragover', function (e) {
+      var t = _drag && e.target.closest && e.target.closest('.snd-drop');
+      if (!t) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      t.classList.add('snd-over');
+    });
+    el.addEventListener('dragleave', function (e) {
+      var t = e.target.closest && e.target.closest('.snd-drop');
+      if (t && !t.contains(e.relatedTarget)) t.classList.remove('snd-over');
+    });
+    el.addEventListener('drop', function (e) {
+      var t = _drag && e.target.closest && e.target.closest('.snd-drop');
+      if (!t) return;
+      e.preventDefault();
+      var refs = _drag;
+      _drag = null;
+      moveRefs(refs, t.dataset.folder);
+    });
   }
 
   function open(folder) {
     _folder = folder || '';
+    _picked = {};  // picks are per folder, so the bar's count is what you see
     var h = _folder ? '#' + encodeURIComponent(_folder) : '';
     if (location.hash !== h) history.pushState(null, '', h || location.pathname);
     render();
@@ -238,18 +406,18 @@ var NativeSounds = (function () {
       if (done && folder) open(folder);
       else render();
       if (done) showToast(done === 1 ? 'Uploaded 1 sound' : 'Uploaded ' + done + ' sounds');
-      showProblems(problems);
+      showProblems(problems, 'Not uploaded');
     });
   }
 
-  function showProblems(list) {
+  function showProblems(list, title) {
     var el = _el.querySelector('.snd-problems');
     el.hidden = !list.length;
-    el.innerHTML = list.length ? '<strong>Not uploaded</strong><ul>' +
+    el.innerHTML = list.length ? '<strong>' + esc(title) + '</strong><ul>' +
       list.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '';
   }
 
-  // The file picker, for the open folder or, from "New folder", a new one.
+  // The file picker, for the open folder.
   function pick(folder) {
     var input = _el.querySelector('.snd-file');
     input.dataset.folder = folder || '';
@@ -263,30 +431,25 @@ var NativeSounds = (function () {
     if (!form.hidden) form.querySelector('input').focus();
   }
 
-  function newFolderPick() {
-    var name = _el.querySelector('.snd-new input').value.trim();
-    var why = nameRefusal(name, true);
-    if (why) { showToast(why, true); return; }
-    _el.querySelector('.snd-new').hidden = true;
-    pick(name);
-  }
-
   function mount(el) {
     _el = el;
     el.innerHTML =
       '<div class="wav-head"><span class="snd-count"></span><span class="snd-actions">' +
+      '<button type="button" class="btn snd-select" hidden onclick="NativeSounds.toggleSelect()">Select</button>' +
       '<button type="button" class="btn" onclick="NativeSounds.stop()">&#9632; Stop</button>' +
       '<button type="button" class="btn" onclick="NativeSounds.rescan()">Rescan</button></span></div>' +
       '<div class="wav-msg" hidden></div>' +
       '<div class="snd-up-btn" hidden><button type="button" class="btn" onclick="NativeSounds.pickHere()">&#8679; Upload here</button>' +
       '<button type="button" class="btn" onclick="NativeSounds.newFolder()">+ New folder</button>' +
-      '<form class="snd-new" hidden onsubmit="NativeSounds.newFolderPick();return false">' +
+      '<form class="snd-new" hidden onsubmit="NativeSounds.makeFolder();return false">' +
       '<input type="text" maxlength="' + MAX_FOLDER + '" placeholder="Folder name" autocomplete="off">' +
-      '<button type="submit" class="btn">Choose files</button></form></div>' +
+      '<button type="submit" class="btn">Create</button></form></div>' +
       '<input type="file" class="snd-file" hidden multiple accept=".mp3,.wav,audio/mpeg,audio/wav">' +
       '<div class="snd-prog" hidden><div class="snd-prog-label"></div><progress max="1" value="0"></progress></div>' +
       '<div class="snd-problems problems" hidden></div>' +
-      '<div class="snd-tiles"></div>';
+      '<div class="snd-tiles"></div>' +
+      '<div class="snd-movebar" hidden></div>';
+    wireDrag(el);
     el.querySelector('.snd-file').addEventListener('change', function () {
       upload(this.files, this.dataset.folder);
     });
@@ -296,9 +459,11 @@ var NativeSounds = (function () {
   }
 
   return {
-    ref: ref, folders: folders, message: message, view: view, nameRefusal: nameRefusal, plan: plan,
+    ref: ref, folders: folders, message: message, view: view, targets: targets, moveBar: moveBar,
+    nameRefusal: nameRefusal, plan: plan,
     mount: mount, open: open, play: play, stop: stop, upload: upload, newFolder: newFolder,
-    newFolderPick: newFolderPick, showProblems: showProblems,
+    makeFolder: makeFolder, removeFolder: removeFolder, tap: tap, toggleSelect: toggleSelect, moveTo: moveTo,
+    showProblems: showProblems,
     pickHere: function () { pick(_folder); },
     rescan: function () { return load('POST'); },
   };

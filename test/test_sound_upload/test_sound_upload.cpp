@@ -16,7 +16,7 @@ struct CaseLess {
     bool operator()(const std::string &a, const std::string &b) const { return strcasecmp(a.c_str(), b.c_str()) < 0; }
 };
 
-struct FakeFs : SoundUploadFs {
+struct FakeFs : SoundFs {
     std::map<std::string, std::string, CaseLess> files;
     std::map<std::string, bool, CaseLess> dirs;
     std::string open;          // the path being written, or ""
@@ -30,6 +30,7 @@ struct FakeFs : SoundUploadFs {
         dirs[p] = true;
         return true;
     }
+    bool rmdir(const char *p) override { return dirs.erase(p) > 0; }
     bool openWrite(const char *p) override {
         if (failOpen) return false;
         open = p;

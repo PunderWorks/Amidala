@@ -40,6 +40,7 @@ class SoundLibrary {
 public:
   static constexpr const char *kRoot = "/sounds";
   static constexpr uint16_t kMaxSounds = 1024;
+  static constexpr uint16_t kMaxFolders = 128;
 
   enum class AddResult : uint8_t {
     kAdded,
@@ -52,6 +53,63 @@ public:
   void clear() {
     fCount = 0;
     fSkipped = 0;
+    fFolderCount = 0;
+  }
+
+  // A folder in /sounds, with sounds in it or not (so an empty one is still
+  // listed). add() notes each sound's folder too. Names compare ignoring
+  // case and keep the first spelling seen. False for a name that can't be a
+  // folder, or past kMaxFolders.
+  bool addFolder(const char *name) {
+    if (!name || !name[0] || name[0] == '.' || strchr(name, '/') || strlen(name) >= SoundEntry::kFolderLen)
+      return false;
+    if (folderNamed(name)) return true;
+    if (fFolderCount >= kMaxFolders) return false;
+    strcpy(fFolders[fFolderCount++], name);
+    return true;
+  }
+
+  // The folder's name as listed (its first spelling), or nullptr.
+  const char *folderNamed(const char *name) const {
+    if (!name) return nullptr;
+    for (uint16_t k = 0; k < fFolderCount; k++)
+      if (strcasecmp(fFolders[k], name) == 0) return fFolders[k];
+    return nullptr;
+  }
+
+  // Takes a folder off the list. Only an empty one: false if sounds are in it.
+  bool removeFolder(const char *name) {
+    if (soundsIn(name)) return false;
+    for (uint16_t k = 0; k < fFolderCount; k++) {
+      if (strcasecmp(fFolders[k], name) != 0) continue;
+      for (uint16_t j = k + 1; j < fFolderCount; j++) strcpy(fFolders[j - 1], fFolders[j]);
+      fFolderCount--;
+      return true;
+    }
+    return false;
+  }
+
+  uint16_t folderCount() const { return fFolderCount; }
+  const char *folderAt(uint16_t i) const { return i < fFolderCount ? fFolders[i] : ""; }
+
+  // How many sounds are in `folder` ("" for the top of /sounds).
+  uint16_t soundsIn(const char *folder) const {
+    uint16_t n = 0;
+    for (uint16_t k = 0; k < fCount; k++)
+      if (strcasecmp(fSounds[k].folder, folder ? folder : "") == 0) n++;
+    return n;
+  }
+
+  // Puts sound i in another folder ("" for the top; one on the list), after
+  // its file has moved. Call finish() after, to sort again.
+  bool setFolder(uint16_t i, const char *folder) {
+    if (i >= fCount || !folder) return false;
+    if (folder[0]) {
+      folder = folderNamed(folder);
+      if (!folder) return false;
+    }
+    strcpy(fSounds[i].folder, folder);
+    return true;
   }
 
   // One file found by the walk. `folder` is "" at the top of /sounds or the
@@ -81,6 +139,7 @@ public:
       fSkipped++;
       return AddResult::kFull;
     }
+    if (folder[0]) addFolder(folder);
     SoundEntry &e = fSounds[fCount++];
     strcpy(e.folder, folder);
     strcpy(e.name, name);
@@ -93,8 +152,12 @@ public:
   // folder too deep, say), so skipped() covers it.
   void noteSkipped() { fSkipped++; }
 
-  // Sorts by folder, then name (top-level sounds first). Call after the walk.
-  void finish() { qsort(fSounds, fCount, sizeof(SoundEntry), compareEntries); }
+  // Sorts by folder, then name (top-level sounds first), and the folders by
+  // name. Call after the walk.
+  void finish() {
+    qsort(fSounds, fCount, sizeof(SoundEntry), compareEntries);
+    qsort(fFolders, fFolderCount, sizeof(fFolders[0]), compareFolders);
+  }
 
   uint16_t count() const { return fCount; }
   uint16_t skipped() const { return fSkipped; }
@@ -151,6 +214,8 @@ public:
   }
 
 private:
+  static int compareFolders(const void *a, const void *b) { return strcasecmp((const char *)a, (const char *)b); }
+
   static int compareEntries(const void *a, const void *b) {
     const SoundEntry *x = (const SoundEntry *)a, *y = (const SoundEntry *)b;
     int c = strcasecmp(x->folder, y->folder);
@@ -160,4 +225,6 @@ private:
   SoundEntry fSounds[kMaxSounds];
   uint16_t fCount = 0;
   uint16_t fSkipped = 0;
+  char fFolders[kMaxFolders][SoundEntry::kFolderLen];
+  uint16_t fFolderCount = 0;
 };

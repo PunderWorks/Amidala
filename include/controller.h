@@ -370,6 +370,9 @@ public:
 #if AMIDALA_HAS_NATIVE_AUDIO
   // The sounds in /sounds on the SD card, scanned at boot.
   const SoundLibrary &sounds() const { return fSounds; }
+  // For organizing it from the web UI (sound_organize.h), which changes the
+  // card and the library together.
+  SoundLibrary &editSounds() { return fSounds; }
   // Scans the card again (after files are added or removed).
   void rescanSounds();
 #endif

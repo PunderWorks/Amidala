@@ -54,7 +54,20 @@
 .snd-sep{color:var(--muted)}
 .snd-here{color:var(--text);font-weight:500}
 .snd-crumb .snd-sub{margin-left:.3rem}
-.snd-empty{font-size:.85rem;color:var(--muted)}
+.snd-empty{font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.snd-sound[aria-pressed] .snd-play{font-size:.95rem;top:.35rem}
+.snd-picked{border-color:var(--accent);background:var(--glow)}
+.snd-picked .snd-play{color:var(--accent)}
+.snd-drop.snd-over{border-color:var(--accent);background:var(--glow);outline:2px dashed var(--accent);outline-offset:2px}
+.snd-crumb .snd-drop.snd-over{border-radius:4px;padding:0 .3rem}
+.snd-sound[draggable="true"]{cursor:grab}
+.snd-movebar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.75rem max(1rem,calc((100vw - 820px)/2));background:var(--surface);border-top:1px solid var(--accent);box-shadow:0 -6px 18px rgba(0,0,0,.25)}
+.snd-movebar[hidden]{display:none}
+.snd-move-label{font:500 11px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-right:.3rem}
+.snd-chip{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:.4rem .85rem;font:500 .8rem/1 ui-monospace,'SF Mono',Menlo,monospace;cursor:pointer}
+.snd-chip:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+.snd-chip:disabled{opacity:.45;cursor:default}
+main{padding-bottom:5rem}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -79,8 +92,12 @@ var HELP_NATIVE =
   '<code>happy/chirp</code> in a folder.<br><br>' +
   'Tap a folder to open it, and a sound to hear it. One sound plays at a time: playing another stops ' +
   'the one before.<br><br>' +
-  'Upload puts files in the folder you’re in; New folder makes one and uploads into it. Uploading a ' +
-  'sound that’s already there asks before replacing it. The droid has to be still while files upload. ' +
+  'Upload puts files in the folder you’re in. Uploading a sound that’s already there asks before ' +
+  'replacing it. The droid has to be still while files upload.<br><br>' +
+  'To organize: New folder makes an empty folder, and an empty folder has a Delete button. Drag a sound onto ' +
+  'a folder, or onto “Sounds” at the top, to move it. On a phone, tap Select, tap the sounds to move, then ' +
+  'a folder in the bar at the bottom. A sound’s name stays the same, but its folder is part of how ' +
+  'commands name it (<code>happy/chirp</code>).<br><br>' +
   'Rescan after changing the card some other way.';
 var HELP_HCR =
   'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
