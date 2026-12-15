@@ -8,6 +8,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/common.css">
+<style>
+.wav-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.wav-head label{font-size:.85rem;color:var(--text);display:flex;align-items:center;gap:.5rem}
+.wav-head select{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
+.wav-head .btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
+.wav-head .btn:hover{border-color:var(--accent);color:var(--accent)}
+.wav-msg{font-size:.8rem;color:var(--muted);line-height:1.5;padding:.7rem 0;border-bottom:1px solid var(--border)}
+.wav-list{max-height:28rem;overflow-y:auto}
+.wav-row{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
+.wav-n{font:500 .78rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
+.wav-name{flex:1;min-width:0;font-size:.88rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
+.wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
+.wav-btn:hover{border-color:var(--accent);color:var(--accent)}
+</style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
 <body>
@@ -19,6 +34,7 @@
   <div id="status">LOADING&#8230;</div>
 </main>
 <script src="/assets/edit.js"></script>
+<script src="/assets/hcr-wavs.js"></script>
 <script>
 var _emo = [{v:'0',l:'Happy'},{v:'1',l:'Sad'},{v:'2',l:'Mad'},{v:'3',l:'Scared'},{v:'4',l:'Overload'}];
 var _lvl = [{v:'0',l:'Moderate'},{v:'1',l:'Strong'}];
@@ -59,7 +75,18 @@ window._onConfigSaved = function(key) {
   if (key === 'audiohw') location.reload();
 };
 
-buildPage(SCHEMA, '/api/config');
+// The WAVs on the HCR's SD card, with play and stop (hcr-wavs.js).
+buildPage(SCHEMA, '/api/config', function(d) {
+  if (!HCR(d)) return;
+  var main = document.querySelector('main');
+  main.insertAdjacentHTML('beforeend',
+    '<div class="section-label">Sound Files' + helpTip(
+      'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
+      'Play one on channel A or B to hear it; stop stops that channel.<br><br>' +
+      'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.',
+      'About the sound files') + '</div><div id="wavs"></div>');
+  HcrWavs.mount(document.getElementById('wavs'));
+});
 </script>
 </body>
 </html>

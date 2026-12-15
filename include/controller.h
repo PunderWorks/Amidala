@@ -620,8 +620,10 @@ public:
 
   // A byte read from the main serial port, by wifi_ap.cpp's monitor tap or by
   // pollDpsWcb() while a power board behind a WCB reads the port. Not while
-  // the Maestro has the port: nothing reads it then.
+  // the Maestro has the port: nothing reads it then. These are the only
+  // readers of the port: the HCR driver doesn't read it (audio.cpp).
   void feedMainPort(uint8_t b) {
+    fAudio.onHcrByte(b);  // the HCR's replies (its WAV list)
     if (fMainLines.feed(b) && amcmd::isMine(fMainLines.line()))
       runAmidalaCommand(fMainLines.line(), MAIN_SERIAL_TAG);
   }

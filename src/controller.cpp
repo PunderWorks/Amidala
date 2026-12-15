@@ -403,6 +403,11 @@ void AmidalaController::setup() {
       self->runAmidalaCommand(command, from);
       return;
     }
+    // An HCR behind a WCB may answer over the mesh (its WAV list).
+    if (strchr(command, '<')) {
+      for (const char *c = command; *c; c++) self->fAudio.onHcrByte((uint8_t)*c);
+      self->fAudio.onHcrByte('\n');
+    }
     self->fDpsSerial.feedWcbMesh(sender, command, millis());
   }, this);
   applyDpsSerialPorts();

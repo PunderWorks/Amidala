@@ -981,6 +981,22 @@ def _network_json():
     return d
 
 
+# The HCR's WAV list (GET /api/hcr/wavs, include/hcr_wavs_json.h): what a
+# vocalizer v7 card might hold, read in full.
+_HCR_WAVS = [
+    (1, 1180, "0001 scream.wav"), (2, 2650, "0002 happy whistle.wav"),
+    (3, 830, "0003 beep.wav"), (12, 4210, "0012 cantina band intro.wav"),
+    (40, 65300, "0040 imperial march (long version).wav"), (41, -1, "0041 broken header.wav"),
+]
+
+
+def _hcr_wavs_json():
+    if _config.get("audiohw") != "hcr":
+        return {"available": False, "state": "idle", "truncated": False, "count": 0, "wavs": []}
+    wavs = [{"n": n, "ms": ms, "name": name} for n, ms, name in _HCR_WAVS]
+    return {"available": True, "state": "done", "truncated": False, "count": len(wavs), "wavs": wavs}
+
+
 def _sounds_json():
     if _BOARD["board"] != "V2":
         return {"available": False, "root": "/sounds", "count": 0, "skipped": 0, "sounds": []}
@@ -1002,6 +1018,9 @@ class _Handler(SimpleHTTPRequestHandler):
 
         if path == "/api/sounds":
             self._json(_sounds_json())
+            return
+        if path == "/api/hcr/wavs":
+            self._json(_hcr_wavs_json())
             return
         if path == "/api/network":
             self._json(_network_json())
@@ -1233,6 +1252,10 @@ class _Handler(SimpleHTTPRequestHandler):
 
         if path == "/api/sounds":   # rescan
             self._json(_sounds_json())
+            return
+        if path == "/api/hcr/wavs":   # read the list again
+            print("  HCR     WAV list refresh")
+            self._json(_hcr_wavs_json())
             return
         if path == "/update":
             print(f"  OTA    {length} bytes received — simulating flash")
@@ -1561,6 +1584,18 @@ class _Handler(SimpleHTTPRequestHandler):
                 lvl = int(params.get("level", 0))
                 print(f"  HCR     emote={emo} level={lvl}")
                 _monitor["lines"].append({"t": f"HCR: emote={emo} level={lvl}", "c": "tx"})
+            elif cmd in ("play", "stop"):
+                if _config.get("audiohw") != "hcr":
+                    self._text("The audio board isn't an HCR.", 409)
+                    return
+                ch = params.get("ch", "")
+                n = params.get("n", "")
+                if ch not in ("A", "B") or (cmd == "play" and not (n.isdigit() and int(n) <= 9999)):
+                    self._text("Pick channel A or B and a WAV number 0-9999.", 400)
+                    return
+                what = f"play WAV {int(n):04d} on {ch}" if cmd == "play" else f"stop channel {ch}"
+                print(f"  HCR     {what}")
+                _monitor["lines"].append({"t": f"HCR: {what}", "c": "tx"})
             else:
                 self._text("unknown cmd", 400)
                 return

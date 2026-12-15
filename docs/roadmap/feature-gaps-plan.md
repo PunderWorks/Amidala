@@ -485,10 +485,10 @@ Builds on native audio (V2) and HCR:
 Coordinate with the native audio player work already on the roadmap (`sound_library.h`). Don't
 duplicate it.
 
-**Testing a sound from the web UI** (Jessica, 2026-12-15): each sound in the catalog gets play,
-pause and stop buttons, so a builder can hear it before giving it a name or a category. Use the
-same controls as the HCR WAV list (P4.5). Pause is native audio only: the HCR has no pause command
-(HCR API 1.1.0 has `PlayWAV` and `StopWAV`), so on an HCR the list shows play and stop.
+**Testing a sound from the web UI** (Jessica, 2026-12-15): each sound in the catalog gets play and
+stop buttons, so a builder can hear it before giving it a name or a category. Use the same controls
+as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and stop are enough
+(Jessica, 2026-12-15).
 
 ### P4.4 Musing from a sound category
 
@@ -528,19 +528,30 @@ to about 38 characters fit.
   that replies make it back through the WCB route.
 - Mock it in `scripts/web_dev.py`, and add screenshots to the PR.
 
-### P4.6 Play a WAV from a command
+**Progress.**
+- **Done (#343, bench).** HCR API 1.1.0. `include/hcr_wav_list.h` picks `<QL>` replies out of the main
+  port's traffic and reads the list one entry per reply (1.5 s timeout, 2 retries, at most 255 files).
+  The Audio page's "Sound Files" section lists the WAVs, with play and stop on channel A or B.
+- **Found:** `HCRVocalizer::update()` read one byte per loop from the main serial port, which the
+  Serial Monitor tap and `AM,...` commands share, so it could take bytes from them. Amidala no longer
+  calls it: the shared reader hands the HCR its replies (`AmidalaAudio::onHcrByte()`).
 
-Added by Jessica on 2026-12-15. On the Commands page, the command picker (P3.2) offers "Play a WAV"
-under "Amidala itself": pick from the HCR's list (P4.5), or from the sound library on native audio
-(P4.3), and it saves an `AM,` command for it. Buttons, gestures and favourites then play it the way
-they fire any other command, with no new button wiring.
+### P4.6 Play a WAV from a button
 
-- A new allowlisted `AM,` command for it (e.g. `AM,WAV,<number>[,<channel>]`), in `amcmd::parse()`
-  and `check()` with tests, and in the library's "Amidala itself" device. Settle the exact form in
-  the PR.
-- The picker shows the WAV's name, but the saved command holds its number, so it still works if
-  the list hasn't been read yet.
-- Refused with a reason when no audio board is set.
+Added by Jessica on 2026-12-15. On the Controllers page, the button action list gets "Play a WAV":
+pick a WAV from the HCR's list (P4.5), or from the sound library on native audio (P4.3), and the
+channel (A or B on an HCR). Buttons on every controller and gestures get it, like the other actions.
+
+- Store the WAV's number and channel in the button action, not its name, so it still works before
+  the list has been read. Show the name when the list has it.
+- Look at the existing `ButtonAction::kSound` (sound bank and sound) first: it can't play on an HCR
+  today (`HcrAudio::playSound()` refuses). Decide whether "Play a WAV" replaces it or sits beside it,
+  and keep saved configs loading either way.
+- Nothing happens, and the Controllers page says why, when the audio board can't play WAVs.
+
+**Progress.**
+- **Decided (Jessica, 2026-12-15):** a button action on the Controllers page, not a command picked on
+  the Commands page.
 
 ## Phase 5: Amidala on the PunderWorks site
 

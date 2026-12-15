@@ -20,12 +20,11 @@
 struct FakePort : HcrPort {
     uint32_t now = 10000;
     int starts = 0;
-    int updates = 0;
+    std::vector<long> wavRequests;   // every <QLn> index asked for
     std::vector<std::string> sent;   // every command, in order
     std::vector<uint32_t> waits;     // every pacing wait
 
     void start() override { starts++; }
-    void update() override { updates++; }
     void setVolume(uint8_t ch, uint8_t vol) override {
         sent.push_back("vol " + std::to_string(ch) + "=" + std::to_string(vol));
     }
@@ -37,6 +36,11 @@ struct FakePort : HcrPort {
         sent.push_back("muse " + std::to_string(lo) + "-" + std::to_string(hi));
     }
     void setMuse(bool on) override { sent.push_back(on ? "muse on" : "muse off"); }
+    void requestWavInfo(long index) override { wavRequests.push_back(index); }
+    void playWav(uint8_t ch, int file) override {
+        sent.push_back("play " + std::to_string(ch) + "," + std::to_string(file));
+    }
+    void stopWav(uint8_t ch) override { sent.push_back("stop " + std::to_string(ch)); }
     uint32_t nowMs() override { return now; }
     void waitMs(uint32_t ms) override {
         waits.push_back(ms);
@@ -157,7 +161,7 @@ void test_begin_starts_the_driver_and_waits_before_the_startup_commands() {
     port.now += HcrAudio::kInitDelayMs - 1;
     hcr.process();
     TEST_ASSERT_EQUAL(0, (int)port.sent.size());
-    TEST_ASSERT_EQUAL(1, port.updates);  // replies are drained from the start
+    TEST_ASSERT_EQUAL(0, (int)port.wavRequests.size());  // the HCR is still booting
 }
 
 void test_startup_sends_volumes_muse_and_the_startup_emote() {
@@ -480,12 +484,59 @@ void test_hcr_cannot_play_sound_banks() {
     TEST_ASSERT_EQUAL(0, (int)rig.port.sent.size());
 }
 
-void test_process_drains_replies_every_call() {
+// ---- WAV list and playback (hcr_wav_list.h) ---------------------------------
+
+static void feed(HcrAudio &hcr, const char *s) {
+    for (; *s; s++) hcr.onByte((uint8_t)*s);
+}
+
+// The list is read once the HCR has booted, from the replies offered to
+// onByte(), amid other traffic on the same port.
+void test_wav_list_is_read_after_startup_from_the_shared_port() {
+    Rig rig;  // start-up done
+    TEST_ASSERT_EQUAL(1, (int)rig.port.wavRequests.size());
+    TEST_ASSERT_EQUAL(0, rig.port.wavRequests[0]);
+    feed(rig.hcr, "AM,DOME,90\n<QL,0,12,1500,0012 beep.wav>");
+    feed(rig.hcr, "<QL,1,-1,-1,>");
+    TEST_ASSERT_EQUAL(HcrWavList::kDone, rig.hcr.wavs().state());
+    TEST_ASSERT_EQUAL(1, (int)rig.hcr.wavs().count());
+    TEST_ASSERT_EQUAL(12, rig.hcr.wavs().at(0).number);
+    TEST_ASSERT_EQUAL_STRING("0012 beep.wav", rig.hcr.wavs().at(0).name);
+}
+
+void test_wav_list_times_out_in_process_and_can_be_refreshed() {
     Rig rig;
-    int before = rig.port.updates;
-    rig.hcr.process();
-    rig.hcr.process();
-    TEST_ASSERT_EQUAL(before + 2, rig.port.updates);
+    for (int i = 0; i <= HcrWavList::kRetries; i++) {
+        rig.port.now += HcrWavList::kReplyTimeoutMs;
+        rig.hcr.process();
+    }
+    TEST_ASSERT_EQUAL(HcrWavList::kNoReply, rig.hcr.wavs().state());
+    rig.port.wavRequests.clear();
+    rig.hcr.refreshWavs();
+    TEST_ASSERT_EQUAL(HcrWavList::kReading, rig.hcr.wavs().state());
+    TEST_ASSERT_EQUAL(1, (int)rig.port.wavRequests.size());
+}
+
+void test_end_forgets_the_wav_list() {
+    Rig rig;
+    feed(rig.hcr, "<QL,0,12,1500,0012 beep.wav>");
+    rig.hcr.end();
+    TEST_ASSERT_EQUAL(HcrWavList::kIdle, rig.hcr.wavs().state());
+    TEST_ASSERT_EQUAL(0, (int)rig.hcr.wavs().count());
+}
+
+// WAVs play on channel A or B; V is the vocalizer's own voice.
+void test_play_and_stop_wav_only_on_channels_a_and_b() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.hcr.playWav(HcrAudio::kChannelA, 12));
+    TEST_ASSERT_TRUE(rig.hcr.stopWav(HcrAudio::kChannelB));
+    TEST_ASSERT_FALSE(rig.hcr.playWav(HcrAudio::kChannelV, 12));
+    TEST_ASSERT_FALSE(rig.hcr.playWav(HcrAudio::kChannelA, 10000));
+    TEST_ASSERT_FALSE(rig.hcr.playWav(HcrAudio::kChannelA, -1));
+    TEST_ASSERT_FALSE(rig.hcr.stopWav(HcrAudio::kChannelV));
+    TEST_ASSERT_EQUAL(2, (int)rig.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("play 1,12", rig.port.sent[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("stop 2", rig.port.sent[1].c_str());
 }
 
 // ---- Double-press timing harness --------------------------------------------
@@ -652,6 +703,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_overload_emote_uses_overload);
     RUN_TEST(test_set_muse_mirrors_and_sends);
     RUN_TEST(test_hcr_cannot_play_sound_banks);
-    RUN_TEST(test_process_drains_replies_every_call);
+    RUN_TEST(test_wav_list_is_read_after_startup_from_the_shared_port);
+    RUN_TEST(test_wav_list_times_out_in_process_and_can_be_refreshed);
+    RUN_TEST(test_end_forgets_the_wav_list);
+    RUN_TEST(test_play_and_stop_wav_only_on_channels_a_and_b);
     return UNITY_END();
 }

@@ -1899,6 +1899,16 @@ void test_buttonActionJson_wraps_in_braces() {
 
 // Buttons, Analog, Gestures: analog set-up has its own tab, shown only for
 // controllers that have analog inputs; press actions stay on Buttons.
+// The HCR's WAV list on the Audio page (P4.5, hcr-wavs.js inlined): shown
+// only when the audio board is an HCR, with play and stop on channel A or B.
+void test_audio_page_lists_hcr_wavs() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "var HcrWavs = (function () {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "if (!HCR(d)) return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "HcrWavs.mount(document.getElementById('wavs'));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "return send({cmd: 'play', n: n, ch: channel()});"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "fetch('/api/hcr/wavs', {method: method || 'GET'})"));
+}
+
 // Long how-to text sits behind a "?" popover (helpTip() in edit.js, inlined
 // into each page that links it) instead of filling the page.
 void test_long_help_is_behind_popovers() {
@@ -2231,5 +2241,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
     RUN_TEST(test_long_help_is_behind_popovers);
+    RUN_TEST(test_audio_page_lists_hcr_wavs);
     return UNITY_END();
 }

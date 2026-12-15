@@ -76,6 +76,16 @@ public:
   // Trigger the configured acknowledgement emote (if ackon is enabled).
   void playAck();
 
+  // The HCR backend while it's the audio board, else nullptr: its WAV list
+  // and WAV playback (hcr_wav_list.h).
+  HcrAudio *hcr();
+
+  // A byte from the HCR's link (the main serial port or the WCB mesh): its
+  // replies. Ignored unless the HCR is the audio board.
+  void onHcrByte(uint8_t b) {
+    if (HcrAudio *h = hcr()) h->onByte(b);
+  }
+
   // Minimum milliseconds between volume changes. Exposed for tests.
   static const uint32_t VOLUME_THROTTLE_MS = HcrAudio::kVolumeThrottleMs;
 
