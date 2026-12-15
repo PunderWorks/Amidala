@@ -1,0 +1,152 @@
+// native_audio.h
+// NativeAudio: Amidala's own audio player (the PCM5102A DAC on the full V2)
+// as an AudioBackend.
+//
+// Plays the sound library's files (sound_library.h), one at a time: a sound
+// asked for while another plays waits in a short queue, unless it's played
+// "now", which stops the current one and clears the queue. A folder name picks
+// a random sound from that folder when it's queued. One volume (params.volume)
+// for every wheel, and mute.
+//
+// The decoding and I2S output sit behind NativePlayerPort, so this is
+// unit-testable natively; src/native_player.cpp is the real player.
+#pragma once
+
+#include <stdint.h>
+#include <stdio.h>  // sound_library.h uses snprintf
+#include <string.h>
+
+#include "audio_backend.h"
+#include "sound_library.h"
+
+// What NativeAudio needs from the player.
+class NativePlayerPort {
+public:
+  virtual ~NativePlayerPort() {}
+  // Starts playing the file at `path` ("/sounds/happy/chirp.wav"), stopping
+  // whatever was playing. False if it can't be opened or isn't a format the
+  // player decodes; nothing plays then.
+  virtual bool start(const char *path) = 0;
+  virtual void stop() = 0;
+  // True from start() until the file ends or stop().
+  virtual bool playing() = 0;
+  // 0-100; 0 is silent.
+  virtual void setVolume(uint8_t percent) = 0;
+  // Any value, for a random sound from a folder.
+  virtual uint32_t random() = 0;
+};
+
+class NativeAudio : public AudioBackend {
+public:
+  static const uint8_t kQueueLen = 8;
+
+  enum Result : uint8_t {
+    kPlaying,    // started now
+    kQueued,     // will play after what's playing and queued
+    kNotFound,   // no sound or folder by that name
+    kQueueFull,
+    kFailed,     // the player couldn't play the file
+  };
+
+  explicit NativeAudio(NativePlayerPort &port) : fPort(port) {}
+
+  // The library to play from. Null (no card, or before the scan) finds nothing.
+  void setLibrary(const SoundLibrary *lib) { fLib = lib; }
+  void setInitialVolume(uint8_t volume) { fVolume = volume > 100 ? 100 : volume; }
+
+  void begin() override {
+    fMuted = false;
+    fQueued = 0;
+    fCurrent[0] = '\0';
+    fPort.setVolume(fVolume);
+  }
+
+  void end() override {
+    fQueued = 0;
+    fPort.stop();
+    fCurrent[0] = '\0';
+  }
+
+  // Starts the next queued sound once the last one has finished.
+  void process() override {
+    if (fPort.playing()) return;
+    fCurrent[0] = '\0';
+    while (fQueued) {
+      char path[SoundLibrary::kMaxPathLen];
+      strcpy(path, fQueue[0]);
+      for (uint8_t i = 1; i < fQueued; i++) strcpy(fQueue[i - 1], fQueue[i]);
+      fQueued--;
+      if (startPath(path)) return;
+    }
+  }
+
+  // `ref` is a sound library reference: "beep", "happy/chirp" or a folder
+  // ("happy") for a random sound from it. `now` stops what's playing and
+  // clears the queue first (the web UI's play button); otherwise the sound
+  // waits its turn.
+  Result play(const char *ref, bool now) {
+    char path[SoundLibrary::kMaxPathLen];
+    if (!resolve(ref, path, sizeof(path))) return kNotFound;
+    if (now) {
+      fQueued = 0;
+      return startPath(path) ? kPlaying : kFailed;
+    }
+    if (!fPort.playing() && fQueued == 0) return startPath(path) ? kPlaying : kFailed;
+    if (fQueued >= kQueueLen) return kQueueFull;
+    strcpy(fQueue[fQueued++], path);
+    return kQueued;
+  }
+
+  // Stops what's playing and forgets the queue.
+  void stop() {
+    fQueued = 0;
+    fPort.stop();
+    fCurrent[0] = '\0';
+  }
+
+  // The file playing ("/sounds/beep.mp3"), or "" when nothing is.
+  const char *current() const { return fCurrent; }
+  uint8_t queued() const { return fQueued; }
+
+  // One output, so every wheel sets the same volume.
+  void setVolume(uint8_t wheel, uint8_t volume) override {
+    (void)wheel;
+    fVolume = volume > 100 ? 100 : volume;
+    fMuted = false;
+    fPort.setVolume(fVolume);
+  }
+  uint8_t volume(uint8_t wheel) const override {
+    (void)wheel;
+    return fVolume;
+  }
+
+  void toggleMute() override {
+    fMuted = !fMuted;
+    fPort.setVolume(fMuted ? 0 : fVolume);
+  }
+  bool muted() const override { return fMuted; }
+
+private:
+  bool resolve(const char *ref, char *path, size_t len) {
+    if (!fLib) return false;
+    int i = fLib->find(ref, fPort.random());
+    return i >= 0 && fLib->path((uint16_t)i, path, len);
+  }
+
+  bool startPath(const char *path) {
+    if (!fPort.start(path)) {
+      fCurrent[0] = '\0';
+      return false;
+    }
+    strcpy(fCurrent, path);
+    return true;
+  }
+
+  NativePlayerPort &fPort;
+  const SoundLibrary *fLib = nullptr;
+  uint8_t fVolume = 50;
+  bool fMuted = false;
+  char fQueue[kQueueLen][SoundLibrary::kMaxPathLen];
+  uint8_t fQueued = 0;
+  char fCurrent[SoundLibrary::kMaxPathLen] = {0};
+};

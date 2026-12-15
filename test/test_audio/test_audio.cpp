@@ -95,42 +95,54 @@ void test_audio_hw_values() {
 
 void test_parse_audio_hw_names() {
     uint8_t hw = 99;
-    TEST_ASSERT_TRUE(parseAudioHw("hcr", hw));
+    TEST_ASSERT_TRUE(parseAudioHw("hcr", hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_HCR, hw);
-    TEST_ASSERT_TRUE(parseAudioHw("none", hw));
+    TEST_ASSERT_TRUE(parseAudioHw("none", hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_NONE, hw);
 }
 
 void test_parse_audio_hw_reads_an_old_vmusic_config_as_hcr() {
     uint8_t hw = AUDIO_HW_NONE;
-    TEST_ASSERT_TRUE(parseAudioHw("vmusic", hw));
+    TEST_ASSERT_TRUE(parseAudioHw("vmusic", hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_HCR, hw);
 }
 
 void test_parse_audio_hw_allows_trailing_whitespace() {
     uint8_t hw = AUDIO_HW_HCR;
-    TEST_ASSERT_TRUE(parseAudioHw("none\r", hw));
+    TEST_ASSERT_TRUE(parseAudioHw("none\r", hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_NONE, hw);
-    TEST_ASSERT_TRUE(parseAudioHw("hcr ", hw));
+    TEST_ASSERT_TRUE(parseAudioHw("hcr ", hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_HCR, hw);
 }
 
 void test_parse_audio_hw_rejects_anything_else() {
     uint8_t hw = AUDIO_HW_HCR;
-    TEST_ASSERT_FALSE(parseAudioHw("", hw));
-    TEST_ASSERT_FALSE(parseAudioHw("hc", hw));
-    TEST_ASSERT_FALSE(parseAudioHw("hcrx", hw));
-    TEST_ASSERT_FALSE(parseAudioHw("nonesuch", hw));
-    TEST_ASSERT_FALSE(parseAudioHw("HCR", hw));
-    TEST_ASSERT_FALSE(parseAudioHw(nullptr, hw));
+    TEST_ASSERT_FALSE(parseAudioHw("", hw, false));
+    TEST_ASSERT_FALSE(parseAudioHw("hc", hw, false));
+    TEST_ASSERT_FALSE(parseAudioHw("hcrx", hw, false));
+    TEST_ASSERT_FALSE(parseAudioHw("nonesuch", hw, false));
+    TEST_ASSERT_FALSE(parseAudioHw("HCR", hw, false));
+    TEST_ASSERT_FALSE(parseAudioHw(nullptr, hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_HCR, hw);  // unchanged
+}
+
+// "native" only where the board has its own DAC (AMIDALA_HAS_NATIVE_AUDIO).
+void test_parse_audio_hw_native_only_with_a_dac() {
+    uint8_t hw = AUDIO_HW_HCR;
+    TEST_ASSERT_FALSE(parseAudioHw("native", hw, false));
+    TEST_ASSERT_EQUAL(AUDIO_HW_HCR, hw);
+    TEST_ASSERT_TRUE(parseAudioHw("native", hw, true));
+    TEST_ASSERT_EQUAL(AUDIO_HW_NATIVE, hw);
+    TEST_ASSERT_TRUE(parseAudioHw("hcr", hw, true));
+    TEST_ASSERT_EQUAL(AUDIO_HW_HCR, hw);
+    TEST_ASSERT_EQUAL_STRING("native", audioHwName(AUDIO_HW_NATIVE));
 }
 
 void test_audio_hw_name_round_trips() {
     uint8_t hw = 99;
     TEST_ASSERT_EQUAL_STRING("hcr", audioHwName(AUDIO_HW_HCR));
     TEST_ASSERT_EQUAL_STRING("none", audioHwName(AUDIO_HW_NONE));
-    TEST_ASSERT_TRUE(parseAudioHw(audioHwName(AUDIO_HW_NONE), hw));
+    TEST_ASSERT_TRUE(parseAudioHw(audioHwName(AUDIO_HW_NONE), hw, false));
     TEST_ASSERT_EQUAL(AUDIO_HW_NONE, hw);
 }
 
@@ -667,6 +679,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_parse_audio_hw_reads_an_old_vmusic_config_as_hcr);
     RUN_TEST(test_parse_audio_hw_allows_trailing_whitespace);
     RUN_TEST(test_parse_audio_hw_rejects_anything_else);
+    RUN_TEST(test_parse_audio_hw_native_only_with_a_dac);
     RUN_TEST(test_audio_hw_name_round_trips);
     RUN_TEST(test_null_audio_does_nothing);
     RUN_TEST(test_begin_starts_the_driver_and_waits_before_the_startup_commands);
