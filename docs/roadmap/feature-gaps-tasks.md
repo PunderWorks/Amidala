@@ -2,7 +2,7 @@
 
 The details for each task are in [feature-gaps-plan.md](feature-gaps-plan.md). Read its "Rules for every
 task" section before starting one. One task per PR. Tick the box and add the PR number in the same PR
-that does the work. `(bench)` means the PR's bench-check list still needs real hardware.
+that does the work. Every open item has a GitHub issue (in brackets); work it from there. `(bench)` means the PR's bench-check list still needs real hardware.
 
 ## Phase 1: Safety hardening
 - [x] P1.1 Loop watchdog and reset reason on Diagnostics (#303, bench)
@@ -30,22 +30,21 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 ## Phase 4: Sound and behaviour
 Order (Jessica, 2026-12-15): the smaller sound and behaviour work first, then sequences.
 - [x] P4.5 HCR API 1.1.0 and the HCR's WAV list (`<QL>`, vocalizer firmware v7) on the Audio page, with play and stop (#343, bench)
-- [x] P4.3 Sound catalog: folders are the categories; play and stop on the web UI (#344), upload and organizing (#345); `AM,AUDIO` play/stop/volume/mute commands (#346); CAN audio services
-- [ ] P4.6 Play a WAV from a button: a "Play a WAV" action on the Controllers page, picked from the HCR's list or the sound library
-- [ ] P4.4 Native audio musing from a sound category (after P4.3)
-- [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
-- [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
+- [x] P4.3 Sound catalog: folders are the categories; play and stop on the web UI (#344), upload and organizing (#345); `AM,AUDIO` play/stop/volume/mute commands (#346); CAN audio services (#347)
+- [x] P4.6 Play a WAV from a button: a "Play a Sound" action on the Controllers page, picked from the HCR's list or the sound library (#349, bench)
+- [x] P4.4 Native audio musing from a sound category (#350, bench)
+- Event profiles (was P4.2): moved to #348
 
 ## Phase 5: Amidala on the PunderWorks site (not optional)
-- [ ] P5.1 Amidala feature page on punderworks.com: the experience and UI, section by section, with screenshots and a full feature list
-- [ ] P5.2 Live UI demo (the web UI with a mocked API, no hardware), linked from the feature page
+- [ ] P5.1 Amidala feature page on punderworks.com: the experience and UI, section by section, with screenshots and a full feature list (#354)
+- [ ] P5.2 Live UI demo (the web UI with a mocked API, no hardware), linked from the feature page (#355)
 
 ## Sequences (before Phase 6)
 Moved here by Jessica on 2026-12-15: a big piece of work, so it comes after the smaller items. The IDs stay P3.4-P3.6.
-- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page (channel owners: #340, bench); started with `AM,SEQ,<name>`
-- [ ] P3.5 Sequence builder page (test run, import/export, phone layout)
-- [ ] P3.6 Parallel tracks in sequences
+- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page (channel owners: #340, bench); started with `AM,SEQ,<name>` (#351)
+- [ ] P3.5 Sequence builder page (test run, import/export, phone layout) (#352)
+- [ ] P3.6 Parallel tracks in sequences (#353)
 
 ## Phase 6: Commands and Controllers redesign (last)
-- [ ] P6.1 Redesign the Commands and Controllers pages around the jobs people do on them; agree on mockups first, keep the config keys
+- [ ] P6.1 Redesign the Commands and Controllers pages around the jobs people do on them; agree on mockups first, keep the config keys (#356)
 

@@ -454,14 +454,15 @@ and `test/test_amidala_command` tests it.
 ## Phase 4: Sound and behaviour
 
 Reordered by Jessica on 2026-12-15: these smaller items come before sequences, which are a big
-piece of work. The order is P4.5, P4.3, P4.6, P4.4, then P4.2 (event profiles pick sounds and
-categories, so they come after the catalog and musing).
+piece of work. The order is P4.5, P4.3, P4.6, P4.4. Event profiles (P4.2) moved out to issue #348.
 
 ### P4.1 Routines (merged into P3.4)
 
 Routines are sequences: see [P3.4](#p34-sequences). Merged by Jessica on 2026-12-15.
 
-### P4.2 Event profiles
+### P4.2 Event profiles (moved to #348)
+
+Moved out of this plan by Jessica on 2026-12-15 and tracked in issue #348. The original notes:
 
 Profiles for special events (Christmas, Halloween, a convention). Switching to one changes how the
 droid behaves for the event, for example:
@@ -544,9 +545,16 @@ Give native audio a muse that plays a random sound from a chosen category of the
 action, generalised to any backend), the same min/max interval settings, and mute. It also needs:
 - no back-to-back repeats;
 - a pause while another sound plays, a sequence runs, or the droid is e-stopped;
-- the category choosable per event profile (P4.2) once those exist.
 
 Depends on P4.3 for categories. Coordinate with the native audio player work, as P4.3 does.
+
+**Done (#350).** `include/native_muse.h`, run by `NativeAudio::museTick()`:
+- a random sound from `musefolder` (empty for the whole library), every `mindelay`-`maxdelay` seconds
+  (default 60-120), counted from the last time the player was busy;
+- quiet while a sound plays or is queued (a button, a command, CAN), muted, e-stopped, or just after a
+  sequence starts (the Snips screen's sequence name, until P3.4 gives a runner to ask: #351);
+- no back-to-back repeats; settings apply live on native audio; the muse toggle works on either board.
+Choosing a category per event profile goes with #348.
 
 ### P4.5 HCR WAV list on the Audio page
 
@@ -597,6 +605,9 @@ channel (A or B on an HCR). Buttons on every controller and gestures get it, lik
   the Commands page.
 - **Decided (Jessica, 2026-12-15):** on native audio, a button can play one chosen sound or a
   folder, which plays a random sound from it each press.
+- **Done (#349):** action type 17, "Play a Sound" (`include/button_sound.h`), beside `kSound`,
+  which still loads but plays on no supported board. A sound library name lives in a 64-slot pool
+  in params, since an action holds only two bytes; an HCR WAV is stored by number and channel.
 
 ## Phase 5: Amidala on the PunderWorks site
 
