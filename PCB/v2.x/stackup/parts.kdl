@@ -44,7 +44,7 @@ part tlv1117lv33 {
     datasheet "https://www.ti.com/lit/ds/symlink/tlv1117lv.pdf"
     description "1A LDO, 3.3V fixed, SOT-223"
     manufacturer "Texas Instruments"
-    order mpn="TLV1117LV33DCYR" mouser="595-TLV1117LV33DCYR" digikey="296-TLV1117LV33DCYRCT-ND" lcsc=C48937499
+    order mpn="TLV1117LV33DCYR" mouser="595-TLV1117LV33DCYR" digikey="296-TLV1117LV33DCYRCT-ND" lcsc=C15578
 
     pin GND power_in
     pin OUT power_out
@@ -628,7 +628,7 @@ part esd5z3v3 {
     datasheet "https://www.onsemi.com/download/data-sheet/pdf/esd5z2.5t1-d.pdf"
     description "ESD protection diode, 3.3 V working, unidirectional, SOD-523"
     manufacturer "onsemi"
-    order mpn="ESD5Z3.3T1G" mouser="863-ESD5Z3.3T1G" lcsc=C2827729
+    order mpn="ESD5Z3.3T1G" mouser="863-ESD5Z3.3T1G" lcsc=C61148
 
     pin K passive
     pin A passive
