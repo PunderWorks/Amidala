@@ -1,6 +1,6 @@
 // native_muse.h
 // NativeMuse: random sounds on Amidala's own player, as the HCR's muse does
-// on the HCR (docs/roadmap/feature-gaps-plan.md, P4.4).
+// on the HCR (#350).
 //
 // While on, it plays a random sound from a folder of the sound library (the
 // whole library when no folder is set) once the player has been idle for a

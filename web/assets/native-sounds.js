@@ -1,6 +1,6 @@
 // native-sounds.js -- the sound library on the SD card (/sounds), on the
 // Sounds page when Amidala's own player is the audio board (full V2;
-// docs/roadmap/feature-gaps-plan.md, P4.3). GET /api/sounds gives the list
+// #344). GET /api/sounds gives the list
 // (include/sound_json.h), POST /api/sounds rescans the card, POST
 // /api/sounds/play and /api/sounds/stop try a sound, POST
 // /api/sounds/upload puts a file on the card (include/sound_upload.h), and

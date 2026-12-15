@@ -1,4 +1,4 @@
-// command-library.js -- the command library (docs/roadmap/feature-gaps-plan.md, P3.1).
+// command-library.js -- the command library (#335).
 //
 // Known commands for the boards a droid sends commands to, so the Commands
 // page can build a command string from a form instead of from memory. Pure

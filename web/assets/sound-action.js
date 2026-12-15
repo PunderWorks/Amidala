@@ -1,5 +1,5 @@
 // sound-action.js -- the "Play a Sound" button and gesture action on the
-// Controllers page (docs/roadmap/feature-gaps-plan.md, P4.6).
+// Controllers page (#349).
 //
 // The action is type 17 (include/button_sound.h). In /api/config it reads
 // {t:17, x:SOURCE, y:NUMBER, r:NAME}: SOURCE 0 is Amidala's sound library

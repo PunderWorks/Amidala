@@ -1,5 +1,5 @@
 // command-picker.js -- builds a command from the command library
-// (docs/roadmap/feature-gaps-plan.md, P3.2). Needs command-library.js first.
+// (#338). Needs command-library.js first.
 //
 // Two halves:
 //   - Plain functions (fill, match, parse, problems, ...) that know the

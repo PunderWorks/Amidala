@@ -1,5 +1,5 @@
 // amidala_command.h
-// Amidala's own text commands (docs/roadmap/feature-gaps-plan.md, P3.7):
+// Amidala's own text commands (#339):
 // "AM,DOME,90" and the like, from another board (the main serial port, the
 // WCB mesh, CAN) or from Amidala itself (a button or saved command that
 // sends one runs it here instead of sending it out).
