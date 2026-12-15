@@ -197,6 +197,78 @@ void test_end_stops_and_sound_banks_are_refused() {
     TEST_ASSERT_FALSE(r.audio.playSound(1, 2));
 }
 
+static NativeAudio::Tag tag(uint8_t node, uint8_t token) {
+    NativeAudio::Tag t;
+    t.node = node;
+    t.token = token;
+    return t;
+}
+
+void test_a_tagged_sound_reports_who_asked_while_it_plays() {
+    Rig r;
+    TEST_ASSERT_EQUAL(NativeAudio::kNothingYet, r.audio.finished());
+    TEST_ASSERT_EQUAL(NativeAudio::kPlaying, r.audio.play("beep", false, tag(12, 7)));
+    TEST_ASSERT_EQUAL(12, r.audio.playingTag().node);
+    TEST_ASSERT_EQUAL(7, r.audio.playingTag().token);
+    r.finish();
+    TEST_ASSERT_EQUAL(NativeAudio::kCompleted, r.audio.finished());
+    TEST_ASSERT_EQUAL(12, r.audio.finishedTag().node);
+    TEST_ASSERT_EQUAL(7, r.audio.finishedTag().token);
+    TEST_ASSERT_EQUAL(0, r.audio.playingTag().node);       // idle: the empty tag
+}
+
+void test_queued_sounds_keep_their_tags_in_turn() {
+    Rig r;
+    r.audio.play("beep", false, tag(1, 1));
+    TEST_ASSERT_EQUAL(NativeAudio::kQueued, r.audio.play("scream", false, tag(2, 9)));
+    r.finish();
+    TEST_ASSERT_EQUAL(1, r.audio.finishedTag().node);       // the first ended...
+    TEST_ASSERT_EQUAL(2, r.audio.playingTag().node);        // ...and the second plays as node 2's
+    TEST_ASSERT_EQUAL(9, r.audio.playingTag().token);
+}
+
+void test_play_now_reports_the_old_sound_interrupted() {
+    Rig r;
+    r.audio.play("beep", false, tag(3, 4));
+    r.audio.play("scream", true, tag(5, 6));
+    TEST_ASSERT_EQUAL(NativeAudio::kInterrupted, r.audio.finished());
+    TEST_ASSERT_EQUAL(3, r.audio.finishedTag().node);
+    TEST_ASSERT_EQUAL(5, r.audio.playingTag().node);
+}
+
+void test_stop_and_end_report_stopped() {
+    Rig r;
+    r.audio.play("beep", false, tag(3, 4));
+    r.audio.stop();
+    TEST_ASSERT_EQUAL(NativeAudio::kStopped, r.audio.finished());
+    TEST_ASSERT_EQUAL(4, r.audio.finishedTag().token);
+    r.audio.play("scream", false, tag(8, 1));
+    r.audio.end();
+    TEST_ASSERT_EQUAL(NativeAudio::kStopped, r.audio.finished());
+    TEST_ASSERT_EQUAL(8, r.audio.finishedTag().node);
+    r.audio.stop();                                          // nothing playing: unchanged
+    TEST_ASSERT_EQUAL(8, r.audio.finishedTag().node);
+}
+
+void test_a_file_that_wont_play_reports_an_error() {
+    Rig r;
+    r.port.failNext = true;
+    TEST_ASSERT_EQUAL(NativeAudio::kFailed, r.audio.play("beep", false, tag(9, 2)));
+    TEST_ASSERT_EQUAL(NativeAudio::kError, r.audio.finished());
+    TEST_ASSERT_EQUAL(9, r.audio.finishedTag().node);
+    TEST_ASSERT_EQUAL(2, r.audio.finishedTag().token);
+}
+
+void test_a_sound_that_ended_before_process_still_counts_as_completed() {
+    Rig r;
+    r.audio.play("beep", false, tag(1, 1));
+    r.port.isPlaying = false;                                // ended, process() not run yet
+    r.audio.play("scream", false, tag(2, 2));
+    TEST_ASSERT_EQUAL(NativeAudio::kCompleted, r.audio.finished());
+    TEST_ASSERT_EQUAL(1, r.audio.finishedTag().node);
+    TEST_ASSERT_EQUAL(2, r.audio.playingTag().node);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_begin_sets_the_volume);
@@ -211,6 +283,12 @@ int main() {
     RUN_TEST(test_every_wheel_drives_the_one_volume);
     RUN_TEST(test_mute_silences_and_restores);
     RUN_TEST(test_end_stops_and_sound_banks_are_refused);
+    RUN_TEST(test_a_tagged_sound_reports_who_asked_while_it_plays);
+    RUN_TEST(test_queued_sounds_keep_their_tags_in_turn);
+    RUN_TEST(test_play_now_reports_the_old_sound_interrupted);
+    RUN_TEST(test_stop_and_end_report_stopped);
+    RUN_TEST(test_a_file_that_wont_play_reports_an_error);
+    RUN_TEST(test_a_sound_that_ended_before_process_still_counts_as_completed);
     int r = UNITY_END();
     delete gLib;
     return r;

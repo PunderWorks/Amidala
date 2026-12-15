@@ -106,6 +106,7 @@ private:
 #include "can_safety.h"
 #include "can_commands.h"
 #include "can_routes.h"
+#include "can_audio_server.h"
 #include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 #endif
@@ -622,6 +623,11 @@ public:
   amcmd::Outcome runAmidalaCommand(const char* line, const char* from);
   // The AM,AUDIO,... half of it.
   amcmd::Outcome runAudioCommand(const amcmd::Command &c);
+#if AMIDALA_HAS_CAN
+  // PunderCAN's audio.Play and audio.Control requests (can_audio_server.h).
+  uint8_t canAudioPlay(uint8_t caller, const char *ref, bool queue, uint8_t token);
+  bool canAudioControl(uint8_t caller, uint8_t op, uint8_t value);
+#endif
 
   // A byte read from the main serial port, by wifi_ap.cpp's monitor tap or by
   // pollDpsWcb() while a power board behind a WCB reads the port. Not while
@@ -909,6 +915,7 @@ private:
   CanCommands fCanCommands;
   // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
   punder_can::TextCommandServer fCanText;
+  CanAudioServer fCanAudio;  // punderworks.audio: Play, Control, Status
   punder_can::Esp32TwaiBus fCanBus;
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO

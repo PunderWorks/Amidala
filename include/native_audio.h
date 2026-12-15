@@ -8,6 +8,11 @@
 // a random sound from that folder when it's queued. One volume (params.volume)
 // for every wheel, and mute.
 //
+// Each sound can carry a Tag (who asked for it: a CAN node and its token),
+// and the player remembers the last sound that ended and why, so a board
+// can wait for its sound (PunderCAN's audio.Status). Sounds Amidala starts
+// itself have the empty tag.
+//
 // The decoding and I2S output sit behind NativePlayerPort, so this is
 // unit-testable natively; src/native_player.cpp is the real player.
 #pragma once
@@ -36,6 +41,12 @@ public:
   virtual uint32_t random() = 0;
 };
 
+// Who asked for a sound: node 0 / token 0 for Amidala's own.
+struct NativeSoundTag {
+  uint8_t node = 0;
+  uint8_t token = 0;
+};
+
 class NativeAudio : public AudioBackend {
 public:
   static const uint8_t kQueueLen = 8;
@@ -48,6 +59,17 @@ public:
     kFailed,     // the player couldn't play the file
   };
 
+  typedef NativeSoundTag Tag;
+
+  // Why the last sound ended. The numbers are audio.Status's REASON_*.
+  enum Finish : uint8_t {
+    kNothingYet = 0,   // nothing has ended since begin()
+    kCompleted = 1,    // played to the end
+    kStopped = 2,      // stop(), or the backend was switched off
+    kInterrupted = 3,  // a sound played "now" replaced it
+    kError = 4,        // couldn't be opened or decoded
+  };
+
   explicit NativeAudio(NativePlayerPort &port) : fPort(port) {}
 
   // The library to play from. Null (no card, or before the scan) finds nothing.
@@ -58,25 +80,22 @@ public:
     fMuted = false;
     fQueued = 0;
     fCurrent[0] = '\0';
+    fFinish = kNothingYet;
+    fFinishedTag = Tag();
     fPort.setVolume(fVolume);
   }
 
-  void end() override {
-    fQueued = 0;
-    fPort.stop();
-    fCurrent[0] = '\0';
-  }
+  void end() override { stop(); }
 
   // Starts the next queued sound once the last one has finished.
   void process() override {
     if (fPort.playing()) return;
-    fCurrent[0] = '\0';
+    if (fCurrent[0]) finish(kCompleted);
     while (fQueued) {
-      char path[SoundLibrary::kMaxPathLen];
-      strcpy(path, fQueue[0]);
-      for (uint8_t i = 1; i < fQueued; i++) strcpy(fQueue[i - 1], fQueue[i]);
+      Entry e = fQueue[0];
+      for (uint8_t i = 1; i < fQueued; i++) fQueue[i - 1] = fQueue[i];
       fQueued--;
-      if (startPath(path)) return;
+      if (startPath(e.path, e.tag)) return;
     }
   }
 
@@ -84,16 +103,21 @@ public:
   // ("happy") for a random sound from it. `now` stops what's playing and
   // clears the queue first (the web UI's play button); otherwise the sound
   // waits its turn.
-  Result play(const char *ref, bool now) {
+  Result play(const char *ref, bool now, Tag tag = Tag()) {
     char path[SoundLibrary::kMaxPathLen];
     if (!resolve(ref, path, sizeof(path))) return kNotFound;
     if (now) {
       fQueued = 0;
-      return startPath(path) ? kPlaying : kFailed;
+      if (fCurrent[0]) finish(kInterrupted);
+      return startPath(path, tag) ? kPlaying : kFailed;
     }
-    if (!fPort.playing() && fQueued == 0) return startPath(path) ? kPlaying : kFailed;
+    if (!fPort.playing() && fQueued == 0) {
+      if (fCurrent[0]) finish(kCompleted);  // ended since the last process()
+      return startPath(path, tag) ? kPlaying : kFailed;
+    }
     if (fQueued >= kQueueLen) return kQueueFull;
-    strcpy(fQueue[fQueued++], path);
+    strcpy(fQueue[fQueued].path, path);
+    fQueue[fQueued++].tag = tag;
     return kQueued;
   }
 
@@ -101,12 +125,17 @@ public:
   void stop() {
     fQueued = 0;
     fPort.stop();
-    fCurrent[0] = '\0';
+    if (fCurrent[0]) finish(kStopped);
   }
 
   // The file playing ("/sounds/beep.mp3"), or "" when nothing is.
   const char *current() const { return fCurrent; }
   uint8_t queued() const { return fQueued; }
+  // Who asked for the sound playing (the empty tag when idle).
+  Tag playingTag() const { return fCurrent[0] ? fCurrentTag : Tag(); }
+  // The last sound that ended, and why; kept until the next one ends.
+  Finish finished() const { return fFinish; }
+  Tag finishedTag() const { return fFinishedTag; }
 
   // One output, so every wheel sets the same volume.
   void setVolume(uint8_t wheel, uint8_t volume) override {
@@ -133,20 +162,38 @@ private:
     return i >= 0 && fLib->path((uint16_t)i, path, len);
   }
 
-  bool startPath(const char *path) {
+  bool startPath(const char *path, Tag tag) {
     if (!fPort.start(path)) {
       fCurrent[0] = '\0';
+      fFinish = kError;
+      fFinishedTag = tag;
       return false;
     }
     strcpy(fCurrent, path);
+    fCurrentTag = tag;
     return true;
   }
+
+  void finish(Finish why) {
+    fFinish = why;
+    fFinishedTag = fCurrentTag;
+    fCurrent[0] = '\0';
+    fCurrentTag = Tag();
+  }
+
+  struct Entry {
+    char path[SoundLibrary::kMaxPathLen];
+    Tag tag;
+  };
 
   NativePlayerPort &fPort;
   const SoundLibrary *fLib = nullptr;
   uint8_t fVolume = 50;
   bool fMuted = false;
-  char fQueue[kQueueLen][SoundLibrary::kMaxPathLen];
+  Entry fQueue[kQueueLen];
   uint8_t fQueued = 0;
   char fCurrent[SoundLibrary::kMaxPathLen] = {0};
+  Tag fCurrentTag;
+  Finish fFinish = kNothingYet;
+  Tag fFinishedTag;
 };
