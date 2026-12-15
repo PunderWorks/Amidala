@@ -646,6 +646,7 @@ function renderAnalogInputs() {
     if (t === BIND_TARGET_SERVO) {
       h += '<label>channel <input type="number" name="bind-' + i + '-arg" min="1" max="8" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)"></label>';
     }
+    var servoOwner = t === BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
     if (t === BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
       // Hidden without an Alt button; a saved one is kept for when it's set.
@@ -670,6 +671,7 @@ function renderAnalogInputs() {
     if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
     if (t === BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
     // Saved before the checks existed, or both sides changed since.
+    if (servoOwner) h += '<div class="card-note bind-warn">&#9888; Servo ' + b.a + ' is the ' + escAttr(servoOwner.toLowerCase()) + '\'s output, so this input won\'t move it. Pick another channel.</div>';
     if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
     if (Number(b.sh) && !b.x) h += '<div class="card-note">This input also drives another row: both happen together.</div>';
     h += '</div>';

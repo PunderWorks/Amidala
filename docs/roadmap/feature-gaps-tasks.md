@@ -24,7 +24,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [x] P3.1 Command library (AstroPixels, PSI Pro, Flthy HP, WCB incl. Maestro, Amidala's `MA,` Maestro), from each project's docs (#335)
 - [x] P3.2 Command pickers on the Commands page (configured devices first, "show all") (#338)
 - [x] P3.3 Maestro (#275): on Amidala's own serial port with `MA,...` commands (#332, bench), or on the main port when no WCB is there (#334, bench); on a WCB, the WCB's own `;M` commands (library entries in P3.1; bench-check one-vs-every-WCB)
-- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page
+- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page (channel owners: #340, bench); started with `AM,SEQ,<name>`
 - [ ] P3.5 Sequence builder page (test run, import/export, phone layout)
 - [ ] P3.6 Parallel tracks in sequences
 - [x] P3.7 Commands to Amidala from other boards (main port, WCB mesh, CAN): an allowlisted dispatcher, dome positioning first (`AM,DOME,...`) (#339, bench)

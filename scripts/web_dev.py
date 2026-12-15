@@ -185,6 +185,10 @@ def _config_json():
     binds = _config["snips_bindings"]
     out["snips_bindings"] = [dict(b, x=_binding_conflict(binds, i, b) or "", sh=1 if _shares_input(binds, i) else 0)
                              for i, b in enumerate(binds)]
+    # Each servo channel's owner (servo_channels.h), for the default build:
+    # a Roboteq PWM drive (1 left, 0 right, 2 throttle) and a RoboClaw dome.
+    owners = {0: "Drive right", 1: "Drive left", 2: "Drive throttle"}
+    out["servos"] = [dict(sv, o=owners[i]) if i in owners else sv for i, sv in enumerate(_config["servos"])]
     out["btpctclash"] = _clashing_command(_config["btl2pct"], _config["btl2altpct"],
                                           _config["btr2pct"], _config["btr2altpct"], True) or ""
     return out

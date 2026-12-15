@@ -437,6 +437,23 @@ between them run back to back, so "at the same time" works in a single list.
 
 This replaces P4.1 Routines (Jessica, 2026-12-15).
 
+**Progress.**
+- **Decided (Jessica, 2026-12-15):** a sequence starts with `AM,SEQ,<name>` and stops with
+  `AM,SEQ,STOP` (P3.7's dispatcher). It is not listed as a built-in command, because injected
+  commands have no stable id for buttons to bind to. The builder (P3.5) gets an "Add as command"
+  button that saves the command. It is built in two PRs: the channel owners first, then the
+  sequences.
+- **Found while planning:** the button servo and digital-out actions (`ButtonAction::kServo`,
+  `kDigitalOut`) are read from the config but never run, and the Controllers page doesn't offer
+  them. The sequence steps move the servo and set the output themselves.
+- **Servo channel owners: done (#340).** `include/servo_channels.h` holds each build's drive and
+  dome channels, tested for every `DRIVE_SYSTEM` x `DOME_DRIVE`.
+  - The e-stop centres only those channels: a serial drive or dome owns none. Before, it always
+    centred channels 0 and 1, and channel 3 on a Sabertooth dome.
+  - The freeze timer uses the same list.
+  - An analog input bound to an owned channel no longer moves it, and the Controllers page warns.
+  - The Servos page names each channel's owner.
+
 ### P3.5 Sequence builder page
 
 A page to build sequences from the commands Amidala knows about:
