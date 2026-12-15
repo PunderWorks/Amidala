@@ -354,7 +354,10 @@ function actionOptions(sel) {
 
   var sndLabel = SoundAction.optionLabel(_cfg.audiohw);
   if (sndLabel || sel === 'snd') {
-    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel) + '</optgroup>';
+    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel);
+    // Muse on Amidala's own player (the HCR's is in its own group below).
+    if (_cfg.audiohw === 'native') h += opt('8', 'Random Sounds On/Off', sel);
+    h += '</optgroup>';
   }
   h += '<optgroup label="Value Adjust">';
   h += opt('10,1,0', 'Volume Up',        sel);

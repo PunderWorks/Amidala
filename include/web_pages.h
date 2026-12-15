@@ -4972,8 +4972,29 @@ var SCHEMA = [
   {key:'rndon',    label:'Random Sounds',    type:'bool', restart:true},
   {key:'mindelay', label:'Random Min Delay', type:'number', min:0, max:1000, note:'seconds', restart:true},
   {key:'maxdelay', label:'Random Max Delay', type:'number', min:0, max:1000, note:'seconds', restart:true},
-  {key:'ackon',    label:'Ack Sounds',       type:'bool'}
+  {key:'ackon',    label:'Ack Sounds',       type:'bool'},
+  // Muse on Amidala's own player (include/native_muse.h): live, no restart.
+  {section:'Random Sounds', when:NATIVE},
+  {key:'rndon',      label:'Random Sounds',  type:'bool'},
+  {key:'musefolder', label:'Play From',      type:'select', options:museFolders},
+  {key:'mindelay',   label:'Min Delay (seconds)', type:'number', min:0, max:1000, note:'seconds'},
+  {key:'maxdelay',   label:'Max Delay (seconds)', type:'number', min:0, max:1000, note:'seconds'}
 ];
+
+var MUSE_NOTE = 'A random sound plays once nothing has played for a random time between the two delays. ' +
+  'It waits while a sound plays, while muted, while e-stopped and just after a sequence starts, ' +
+  'and never plays the same sound twice in a row.';
+
+// The sound library's folders, for Play From (read before the page is built).
+var _museLib = null;
+function museFolders(d) {
+  var o = [{v:'', l:'Any sound'}];
+  ((_museLib && _museLib.folders) || []).forEach(function(f) { o.push({v:f, l:f}); });
+  // A saved folder no longer on the card stays listed.
+  if (d.musefolder && !o.some(function(x) { return x.v.toLowerCase() === d.musefolder.toLowerCase(); }))
+    o.push({v:d.musefolder, l:d.musefolder + ' (not on the SD card)'});
+  return o;
+}
 
 // The sections below Hardware are chosen when the page loads, so switching
 // the audio board reloads the page to show the new board's settings.
@@ -4985,6 +5006,10 @@ window._onConfigSaved = function(key) {
 // upload; this page links there once an audio board is chosen.
 function linkSounds(d) {
   if (!HCR_OR_NATIVE(d)) return;
+  var maxRow = NATIVE(d) && document.querySelector('[data-key="maxdelay"]');
+  if (maxRow) maxRow.insertAdjacentHTML('afterend',
+    '<div style="font-size:.72rem;line-height:1.5;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border)">' +
+    MUSE_NOTE + '</div>');
   document.querySelector('main').insertAdjacentHTML('beforeend',
     '<div class="info-banner" style="margin-top:1.4rem">Listen to the ' + (NATIVE(d) ? 'sound library' : 'HCR’s sound files') +
     (NATIVE(d) ? ', and upload sounds,' : '') + ' on the <a href="/sounds">Sounds</a> page.</div>');
@@ -4994,6 +5019,7 @@ function linkSounds(d) {
 // output (the full V2), which /api/sounds says.
 fetch('/api/sounds').then(function(r) { return r.json(); }).catch(function() { return {}; })
   .then(function(lib) {
+    _museLib = lib;
     if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});
     buildPage(SCHEMA, '/api/config', linkSounds);
   });
@@ -16262,7 +16288,10 @@ function actionOptions(sel) {
 
   var sndLabel = SoundAction.optionLabel(_cfg.audiohw);
   if (sndLabel || sel === 'snd') {
-    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel) + '</optgroup>';
+    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel);
+    // Muse on Amidala's own player (the HCR's is in its own group below).
+    if (_cfg.audiohw === 'native') h += opt('8', 'Random Sounds On/Off', sel);
+    h += '</optgroup>';
   }
   h += '<optgroup label="Value Adjust">';
   h += opt('10,1,0', 'Volume Up',        sel);

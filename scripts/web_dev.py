@@ -247,6 +247,7 @@ def parse_dev_config(path):
         "rndon":         "n",
         "mindelay":      60,
         "maxdelay":      120,
+        "musefolder":    "",
         "ackon":         "n",
         "goslow":        "n",
         "mix12":         "n",
@@ -418,7 +419,7 @@ def parse_dev_config(path):
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "drivecenter", "can", "dpscan",
-                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport"}
+                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport", "musefolder"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:

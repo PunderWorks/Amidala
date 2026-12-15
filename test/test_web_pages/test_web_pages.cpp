@@ -446,6 +446,13 @@ static AmidalaParameters makeParams() {
     return p;
 }
 
+void test_full_config_json_has_the_muse_folder() {
+    AmidalaParameters p = makeParams();
+    strcpy(p.musefolder, "happy");
+    String json = buildFullConfigJson(p);
+    TEST_ASSERT_NOT_NULL(strstr(json.c_str(), "\"musefolder\":\"happy\""));
+}
+
 void test_full_config_json_wraps_in_braces() {
     AmidalaParameters p = makeParams();
     String json = buildFullConfigJson(p);
@@ -2134,6 +2141,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_droid_control_periscope_uses_category_filter);
 
     // buildFullConfigJson
+    RUN_TEST(test_full_config_json_has_the_muse_folder);
     RUN_TEST(test_full_config_json_wraps_in_braces);
     RUN_TEST(test_full_config_json_no_trailing_comma);
     RUN_TEST(test_full_config_json_general_keys);

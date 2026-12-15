@@ -326,6 +326,9 @@ struct AmidalaParameters {
   uint8_t driveModeBoot;  // 1-based
   bool startup;
   bool rndon;
+  // Muse on Amidala's own player: the sound library folder its random
+  // sounds come from, "" for the whole library (native_muse.h).
+  char musefolder[32];
   bool ackon;
   char acktype;
   uint32_t mindelay;
