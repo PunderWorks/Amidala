@@ -2131,7 +2131,10 @@ static void handleApiMonitorPost() {
     String tx = "> " + cmd;
     monAppend(tx.c_str(), 't');
 
-    if (!sCtrl->fConfig.processConfig(cmd.c_str()))
+    // Amidala's own commands (AM,DOME,90...) run here, as another board's would.
+    if (amcmd::isMine(cmd.c_str()))
+        sCtrl->runAmidalaCommand(cmd.c_str(), "Monitor");
+    else if (!sCtrl->fConfig.processConfig(cmd.c_str()))
         monAppend("  (unknown command)", 'i');
 
     // Also transmit to whichever physical/mesh channels the monitor's S0/S1/
@@ -2770,6 +2773,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
 struct SerialMonPort {
     HardwareSerial* port;
     MonDrainState   state;
+    bool            mainPort;  // its lines may be Amidala's own commands (AM,...)
 };
 
 static void monDrainSerial(SerialMonPort& p) {
@@ -2777,6 +2781,7 @@ static void monDrainSerial(SerialMonPort& p) {
     bool flushed = false;
     while (p.port->available()) {
         uint8_t b = (uint8_t)p.port->read();
+        if (p.mainPort && sCtrl) sCtrl->feedMainPort(b);
         if (monDrainByte(p.state, b, millis())) flushed = true;
     }
     if (!flushed) monDrainSilenceCheck(p.state, millis());
@@ -2791,9 +2796,9 @@ void AmidalaWiFiAP::handle() {
     // on the same UART FIFO, not just garble the log. Runtime check since
     // which port (if either) that is now depends on domeSerialPort/
     // driveSerialPort, not a fixed compile-time port-to-role mapping.
-    static SerialMonPort sPortWCB = { &Serial0, {} };
-    static SerialMonPort sPortS1  = { &Serial1, {} };
-    static SerialMonPort sPortAux = { &Serial2, {} };
+    static SerialMonPort sPortWCB = { &Serial0, {}, true };
+    static SerialMonPort sPortS1  = { &Serial1, {}, false };
+    static SerialMonPort sPortAux = { &Serial2, {}, false };
     static bool sMonInit = false;
     if (!sMonInit) {
         monDrainInit(sPortWCB.state, MAIN_SERIAL_TAG ": ");

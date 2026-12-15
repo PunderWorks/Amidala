@@ -180,7 +180,10 @@ var CommandPicker = (function () {
   }
 
   // Whether a device's commands can be sent through a WCB serial port.
-  function routable(dev) { return !!viaCommand() && dev.id !== 'wcb' && dev.id !== 'amidala'; }
+  // Not Amidala's own (they run on Amidala) or the WCB's.
+  function routable(dev) {
+    return !!viaCommand() && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'self';
+  }
 
   // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
   function build(sel) {
@@ -242,6 +245,8 @@ var CommandPicker = (function () {
   // The devices this droid's own settings point at (cfg: /api/config).
   function configured(cfg) {
     var ids = [];
+    // Amidala's own commands are dome commands, for a RoboClaw dome.
+    if (cfg.domehw === 'roboclaw') ids.push('self');
     if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
     // The main serial port goes to a WCB unless the Maestro has it.
     if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');

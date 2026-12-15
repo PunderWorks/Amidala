@@ -8725,6 +8725,22 @@ var COMMAND_LIBRARY = {"devices": [
 ]
 },
 {
+"id": "self",
+"name": "Amidala itself",
+"note": "Amidala's own commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. The dome commands need a RoboClaw dome, and nothing moves while the e-stop, a power stop or switched-off dome motors hold it.",
+"src": ["Amidala include/amidala_command.h (P3.7)"],
+"cmds": [
+ {"id": "dome-angle", "name": "Dome to angle", "desc": "Turns the dome to an angle; 0 is the front.", "t": "AM,DOME,{a}", "p": [{"k": "a", "n": "Angle", "min": 0, "max": 359, "d": 0}]},
+ {"id": "dome-turn", "name": "Turn dome by", "desc": "Turns the dome by some degrees from where it is.", "t": "AM,DOME,{s}{n}", "p": [{"k": "s", "n": "Direction", "c": [["+", "+ (angle up)"], ["-", "- (angle down)"]]}, {"k": "n", "n": "Degrees", "min": 1, "max": 359, "d": 45}]},
+ {"id": "dome-front", "name": "Dome to front", "desc": "Turns the dome to the front.", "t": "AM,DOME,FRONT"},
+ {"id": "dome-home", "name": "Find dome home", "desc": "Runs the homing sweep again.", "t": "AM,DOME,HOME"},
+ {"id": "dome-stop", "name": "Stop dome", "desc": "Stops the dome, and random movement with it.", "t": "AM,DOME,STOP"},
+ {"id": "dome-random", "name": "Random dome", "desc": "Turns random dome movement on or off.", "t": "AM,DOME,RANDOM,{v}", "p": [{"k": "v", "n": "Random", "c": [["ON", "On"], ["OFF", "Off"]]}]},
+ {"id": "dome-pause", "name": "Pause dome automation", "desc": "Holds automatic dome movement while a sequence runs (30 seconds when left out).", "t": "AM,DOME,PAUSE{s}", "p": [{"k": "s", "n": "Seconds", "min": 1, "max": 300, "o": 1, "pre": ","}]},
+ {"id": "dome-resume", "name": "Resume dome automation", "desc": "Ends the pause.", "t": "AM,DOME,RESUME"}
+]
+},
+{
 "id": "astropixels",
 "name": "AstroPixels",
 "note": "AstroPixelsPlus firmware: Marcduino commands on its Serial2 header at 9600 baud.",
@@ -9016,7 +9032,10 @@ var CommandPicker = (function () {
   }
 
   // Whether a device's commands can be sent through a WCB serial port.
-  function routable(dev) { return !!viaCommand() && dev.id !== 'wcb' && dev.id !== 'amidala'; }
+  // Not Amidala's own (they run on Amidala) or the WCB's.
+  function routable(dev) {
+    return !!viaCommand() && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'self';
+  }
 
   // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
   function build(sel) {
@@ -9078,6 +9097,8 @@ var CommandPicker = (function () {
   // The devices this droid's own settings point at (cfg: /api/config).
   function configured(cfg) {
     var ids = [];
+    // Amidala's own commands are dome commands, for a RoboClaw dome.
+    if (cfg.domehw === 'roboclaw') ids.push('self');
     if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
     // The main serial port goes to a WCB unless the Maestro has it.
     if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');

@@ -121,6 +121,7 @@ private:
 
 #include "serial_output.h"
 #include "maestro_command.h"
+#include "amidala_command.h"
 
 class AmidalaController : public SetupEvent, public AnimatedEvent {
 public:
@@ -612,6 +613,20 @@ public:
    */
   void processDomeCommand(const char* cmd);
 
+  // Amidala's own commands (amidala_command.h, "AM,DOME,90"): from another
+  // board, the console, or a button or saved command that sends one. `from`
+  // labels the Serial Monitor line. Defined in src/controller.cpp.
+  amcmd::Outcome runAmidalaCommand(const char* line, const char* from);
+
+  // A byte read from the main serial port, by wifi_ap.cpp's monitor tap or by
+  // pollDpsWcb() while a power board behind a WCB reads the port. Not while
+  // the Maestro has the port: nothing reads it then.
+  void feedMainPort(uint8_t b) {
+    if (fMainLines.feed(b) && amcmd::isMine(fMainLines.line()))
+      runAmidalaCommand(fMainLines.line(), MAIN_SERIAL_TAG);
+  }
+  amcmd::LineReader fMainLines;
+
   /**
    * Execute a dome command from a button or gesture action.
    * subcmd is a ButtonAction::DomeCmdType value; arg is the angle or delta
@@ -742,11 +757,23 @@ public:
 
   void writeEol() { writeEolTo(SERIAL, params.serialeol); }
 
+  static void runOwnCommand(void *ctx, const char *piece) {
+    static_cast<AmidalaController *>(ctx)->runAmidalaCommand(piece, "Amidala");
+  }
+
   // A CAN command was sent to `node` (outcome nullptr), or came to
   // something worth showing (no answer, refused, a reply). For the monitor.
   void (*fCanTxLog)(uint8_t node, const char *text, const char *outcome) = nullptr;
 
   void sendSerialString(const char *str) {
+    // Amidala's own commands run here instead of going out (any board's
+    // "AM,..." is meant for Amidala, so nothing else would act on it).
+    char notMine[256];
+    if (strlen(str) < sizeof(notMine) &&
+        amcmd::route(str, (char)params.serialdelim, runOwnCommand, this, notMine, sizeof(notMine))) {
+      if (!notMine[0]) return;
+      str = notMine;
+    }
     // Pieces for a Maestro on Amidala's own port (maestro_command.h) go to
     // it as Pololu-protocol bytes; the rest, if any, go on below.
     char notMaestro[256];
@@ -873,6 +900,8 @@ private:
   CanUpdate &fCanUpdate;
   punder_can::SafetyPublisher fCanSafety;
   CanCommands fCanCommands;
+  // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
+  punder_can::TextCommandServer fCanText;
   punder_can::Esp32TwaiBus fCanBus;
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
