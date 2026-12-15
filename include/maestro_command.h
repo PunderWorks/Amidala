@@ -20,7 +20,7 @@
 // string into pieces before this sees them.
 //
 // A Maestro on a WCB doesn't come through here: the WCB's own ;M commands
-// reach it (see docs/roadmap/feature-gaps-plan.md, P3.3).
+// reach it (see #332 and #334).
 //
 // Pure and Arduino-free; tested in test/test_maestro.
 

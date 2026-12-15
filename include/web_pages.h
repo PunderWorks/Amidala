@@ -9178,7 +9178,7 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
-// command-library.js -- the command library (docs/roadmap/feature-gaps-plan.md, P3.1).
+// command-library.js -- the command library (#335).
 //
 // Known commands for the boards a droid sends commands to, so the Commands
 // page can build a command string from a form instead of from memory. Pure
@@ -9361,7 +9361,7 @@ var COMMAND_LIBRARY = {"devices": [
 </script>
 <script>
 // command-picker.js -- builds a command from the command library
-// (docs/roadmap/feature-gaps-plan.md, P3.2). Needs command-library.js first.
+// (#338). Needs command-library.js first.
 //
 // Two halves:
 //   - Plain functions (fill, match, parse, problems, ...) that know the
@@ -15856,7 +15856,7 @@ function _refreshDynamicOptions() {
 </script>
 <script>
 // sound-action.js -- the "Play a Sound" button and gesture action on the
-// Controllers page (docs/roadmap/feature-gaps-plan.md, P4.6).
+// Controllers page (#349).
 //
 // The action is type 17 (include/button_sound.h). In /api/config it reads
 // {t:17, x:SOURCE, y:NUMBER, r:NAME}: SOURCE 0 is Amidala's sound library
@@ -22211,7 +22211,7 @@ function _refreshDynamicOptions() {
 </script>
 <script>
 // hcr-wavs.js -- the WAV files on the HCR's SD card, on the Audio page
-// (docs/roadmap/feature-gaps-plan.md, P4.5). GET /api/hcr/wavs gives the
+// (#343). GET /api/hcr/wavs gives the
 // list (include/hcr_wavs_json.h); POST /api/hcr with cmd=play/stop plays one.
 //
 // Two halves:
@@ -22332,7 +22332,7 @@ var HcrWavs = (function () {
 <script>
 // native-sounds.js -- the sound library on the SD card (/sounds), on the
 // Sounds page when Amidala's own player is the audio board (full V2;
-// docs/roadmap/feature-gaps-plan.md, P4.3). GET /api/sounds gives the list
+// #344). GET /api/sounds gives the list
 // (include/sound_json.h), POST /api/sounds rescans the card, POST
 // /api/sounds/play and /api/sounds/stop try a sound, POST
 // /api/sounds/upload puts a file on the card (include/sound_upload.h), and

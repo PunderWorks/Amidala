@@ -1,5 +1,5 @@
 // hcr-wavs.js -- the WAV files on the HCR's SD card, on the Audio page
-// (docs/roadmap/feature-gaps-plan.md, P4.5). GET /api/hcr/wavs gives the
+// (#343). GET /api/hcr/wavs gives the
 // list (include/hcr_wavs_json.h); POST /api/hcr with cmd=play/stop plays one.
 //
 // Two halves:

@@ -1,6 +1,6 @@
 // button_sound.h
 // ButtonAction::kPlaySound: a button or gesture that plays a sound
-// (docs/roadmap/feature-gaps-plan.md, P4.6).
+// (#349).
 //
 // What it plays depends on the audio board it was set up for:
 //   - Amidala's own player: a sound from the sound library ("happy/chirp"),

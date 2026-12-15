@@ -1,5 +1,5 @@
-// Checks web/assets/command-library.js, the command library (P3.1 in
-// docs/roadmap/feature-gaps-plan.md): its shape, and that every template,
+// Checks web/assets/command-library.js, the command library (#335):
+// its shape, and that every template,
 // filled in with each parameter's limits, makes a command Amidala can store
 // and send.
 //
