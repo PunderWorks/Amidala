@@ -35,6 +35,10 @@ This firmware is intended to run on many different R2 builds with varying hardwa
 1. Create a feature branch, make your changes, then open a PR.
 2. Once a PR lands, delete the local feature branch. This repo always squash or rebase merges — `main` never gets a merge commit for the PR, so `git branch -d` (and `--merged` checks) won't recognize the branch as merged even though its content has landed. Confirm via `git log --oneline` (look for the PR's commit/title on `main`) or `gh pr view <branch> --json state`, then use `git branch -D <branch>` to remove it.
 
+## Commands to Amidala (`AM,...`)
+
+Other boards (main serial port, WCB mesh, CAN), the console, and Amidala's own buttons and saved commands can send Amidala `AM,...` commands (`include/amidala_command.h`, e.g. `AM,DOME,90`). They're an allowlist: a new one goes into `amcmd::parse()`/`check()` with tests in `test/test_amidala_command`, and into the command library's "Amidala itself" device. They never change a setting. A command that moves something is refused, with a reason, while `MotorLock` holds that motor.
+
 ## CAN (V2): the PunderCAN library
 
 DroneCAN on Amidala comes from the shared PunderWorks library, [PunderCAN](https://github.com/PunderWorks/PunderCAN): libcanard, the generated DroneCAN and PunderWorks vendor types (`punder_can/types.h`), and the ESP32 TWAI driver (`punder_can::Esp32TwaiBus`, 1 Mbit/s with the PunderWorks 80 % sample point). It is a `lib_deps` entry pinned to a release tag. **Don't copy or regenerate DroneCAN code in this repo**: a new message type or a driver fix goes into PunderCAN, gets tagged, and Amidala bumps its pin in `platformio.ini` (both `env:esp32s3-v2` and `env:native`, kept on the same tag).

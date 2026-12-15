@@ -486,6 +486,27 @@ The plan:
 - The new commands go into the command library (P3.1), so the picker and the sequence builder offer
   them.
 
+**Done (#339, bench).** Spelled `AM,DOME,...` (Jessica, 2026-12-15): commas and no colon, so a
+sender that splits at `:` can't cut it. `include/amidala_command.h` parses, checks and routes,
+and `test/test_amidala_command` tests it.
+- **Commands:**
+  - `<angle>`, `+n`/`-n`, `FRONT`, `HOME`, `STOP`;
+  - `RANDOM,ON|OFF`;
+  - `PAUSE[,s]`, `RESUME`.
+- **Where they're read:**
+  - main-port lines (from both of its readers);
+  - WCB mesh lines;
+  - CAN, through PunderCAN's `TextCommandServer`, which already existed, so PunderCAN needed no
+    change. Its answer is the result and the reason.
+  - the USB console and the Serial Monitor's Send.
+- **Run locally:** a button or saved command that sends `AM,...` runs it on Amidala instead of
+  sending it out, so the library entries ("Amidala itself") work from the Commands page too.
+- **Refusals:** each one is logged with its reason.
+  - Every command needs a RoboClaw dome.
+  - Moves are refused under MotorLock, and before calibration or homing.
+  - Stop, random off, pause and resume always run.
+- **Left for later:** Serial 1 and 2 (they're usually a motor link or a power board).
+
 ## Phase 4: Behaviour and control
 
 ### P4.1 Routines (merged into P3.4)

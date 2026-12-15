@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "maestro_command.h"
+#include "amidala_command.h"
 
 // ---- A small JSON reader -----------------------------------------------------
 
@@ -303,12 +304,19 @@ static std::string fill(const std::string &tmpl, const std::vector<Param> &param
 }
 
 // What makes a filled-in command one Amidala can store and send.
-static bool commandOk(const std::string &where, const std::string &cmd, bool maestro) {
+// `device`: "amidala" (Amidala's MA, Maestro commands) and "self" (Amidala's
+// own AM, commands) must also pass Amidala's own parsers.
+static bool commandOk(const std::string &where, const std::string &cmd, const std::string &device) {
     if (cmd.empty()) return problem(where, "an empty command");
     // SerialString::str is char[100].
     if (cmd.size() > 99) return problem(where, "longer than 99 characters: " + cmd);
     if (!printableAscii(cmd)) return problem(where, "not printable ASCII (no CR/LF): " + cmd);
-    if (maestro) {
+    if (device == "self") {
+        amcmd::Command c;
+        if (!amcmd::isMine(cmd.c_str()) || amcmd::parse(cmd.c_str(), &c).result != amcmd::Result::kOk)
+            return problem(where, "Amidala's own command parser refuses " + cmd);
+    }
+    if (device == "amidala") {
         maestro::Packet packet;
         if (maestro::parse(cmd.c_str(), maestro::kDefaultDevice, &packet) != maestro::Parse::kOk)
             return problem(where, "Amidala's Maestro parser refuses " + cmd);
@@ -379,7 +387,7 @@ static bool checkLibrary(Checked &count) {
             // Fill it in: everything at its first value (optionals left out),
             // everything at its last, and each value of each parameter with
             // the rest at their last (the longest).
-            bool maestro = id->str == "amidala";
+            const std::string &device = id->str;
             std::vector<std::vector<std::string>> vals;
             std::vector<bool> absent;
             for (const Param &p : params) {
@@ -392,20 +400,20 @@ static bool checkLibrary(Checked &count) {
                 if (!absent[i]) low[params[i].key] = vals[i].front();
                 high[params[i].key] = vals[i].back();
             }
-            if (!commandOk(cw, fill(t->str, params, low), maestro)) return false;
-            if (!commandOk(cw, fill(t->str, params, high), maestro)) return false;
+            if (!commandOk(cw, fill(t->str, params, low), device)) return false;
+            if (!commandOk(cw, fill(t->str, params, high), device)) return false;
             count.filled += 2;
             for (size_t i = 0; i < params.size(); i++) {
                 for (const std::string &v : vals[i]) {
                     std::map<std::string, std::string> one = high;
                     one[params[i].key] = v;
-                    if (!commandOk(cw, fill(t->str, params, one), maestro)) return false;
+                    if (!commandOk(cw, fill(t->str, params, one), device)) return false;
                     count.filled++;
                 }
                 if (absent[i]) {
                     std::map<std::string, std::string> one = high;
                     one.erase(params[i].key);
-                    if (!commandOk(cw, fill(t->str, params, one), maestro)) return false;
+                    if (!commandOk(cw, fill(t->str, params, one), device)) return false;
                     count.filled++;
                 }
             }
@@ -431,8 +439,9 @@ void test_every_command_fills_in_to_a_valid_command() {
     sProblem.clear();
     bool ok = checkLibrary(count);
     TEST_ASSERT_TRUE_MESSAGE(ok, sProblem.c_str());
-    // The devices P3.1 asked for, so a bad edit can't quietly drop one.
-    TEST_ASSERT_EQUAL(5, count.devices);
+    // The devices P3.1 asked for, and Amidala's own (P3.7), so a bad edit
+    // can't quietly drop one.
+    TEST_ASSERT_EQUAL(6, count.devices);
     TEST_ASSERT_TRUE(count.commands >= 50);
     TEST_ASSERT_TRUE(count.filled > count.commands * 3);
 }

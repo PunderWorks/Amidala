@@ -366,6 +366,21 @@ void AmidalaController::setup() {
   if (!fDpsCan.attach(fCanNode)) fConsole.println(F("CAN: power boards didn't attach"));
   if (!fCanUpdate.attach(fCanNode)) fConsole.println(F("CAN: firmware updates didn't attach"));
   fCanSafety.attach(fCanNode);
+  // Another board's text command: Amidala's own (AM,...) run; anything else
+  // is answered "unknown". The result codes are amcmd::Result's.
+  if (!fCanText.attach(fCanNode, [](void *ctx, uint8_t caller, const char *text, char *reply,
+                                    uint8_t replyCap, uint8_t *replyLen) -> uint8_t {
+        if (!amcmd::isMine(text)) return punder_can::text::kUnknown;
+        char from[8];
+        snprintf(from, sizeof(from), "CAN %u", caller);
+        amcmd::Outcome o = static_cast<AmidalaController *>(ctx)->runAmidalaCommand(text, from);
+        size_t n = strlen(o.why);
+        if (n > replyCap) n = replyCap;
+        memcpy(reply, o.why, n);
+        *replyLen = (uint8_t)n;
+        return (uint8_t)o.result;
+      }, this))
+    fConsole.println(F("CAN: text commands didn't attach"));
   fCanCommands.setLog([](void *ctx, uint8_t node, const char *text, const char *outcome) {
     AmidalaController *self = static_cast<AmidalaController *>(ctx);
     if (self->fCanTxLog) self->fCanTxLog(node, text, outcome);
@@ -378,7 +393,14 @@ void AmidalaController::setup() {
   fDpsWcbMesh.ctrl = this;
   fDpsSerial.setMesh(&fDpsWcbMesh);
   fWCB.setLineSink([](void *ctx, uint8_t sender, const char *command) {
-    static_cast<AmidalaController *>(ctx)->fDpsSerial.feedWcbMesh(sender, command, millis());
+    AmidalaController *self = static_cast<AmidalaController *>(ctx);
+    if (amcmd::isMine(command)) {
+      char from[12];
+      snprintf(from, sizeof(from), "MESH W%u", sender);
+      self->runAmidalaCommand(command, from);
+      return;
+    }
+    self->fDpsSerial.feedWcbMesh(sender, command, millis());
   }, this);
   applyDpsSerialPorts();
 
@@ -818,6 +840,7 @@ void AmidalaController::pollDpsWcb(uint32_t nowMs) {
     if (n <= 0) break;
     fDpsSerial.feedWcb(buf, (size_t)n, nowMs);
     for (int i = 0; i < n; i++) {
+      feedMainPort((uint8_t)buf[i]);
       monDrainSeedLabel(sSerial0Mon);
       if (monDrainByte(sSerial0Mon, (uint8_t)buf[i], nowMs)) flushed = true;
     }
@@ -1171,6 +1194,63 @@ void AmidalaController::executeDomeAction(uint8_t subcmd, int arg) {
   (void)subcmd;
   (void)arg;
 #endif
+}
+
+// ---------------------------------------------------------------------------
+// runAmidalaCommand()
+// Amidala's own commands (amidala_command.h). Parsed and checked by the pure
+// code; only running the checked command and logging it happen here.
+// ---------------------------------------------------------------------------
+
+static_assert(amcmd::kPauseDefaultS * 1000 == DEFAULT_DOME_SEQUENCE_PAUSE_MS, "pause default");
+static_assert(amcmd::kPauseMaxS * 1000 == DOME_SEQUENCE_PAUSE_MAX_MS, "pause cap");
+#if AMIDALA_HAS_CAN
+// A CAN text command's answer is runAmidalaCommand()'s result as it stands.
+static_assert((uint8_t)amcmd::Result::kOk == punder_can::text::kOk, "CAN result codes");
+static_assert((uint8_t)amcmd::Result::kUnknown == punder_can::text::kUnknown, "CAN result codes");
+static_assert((uint8_t)amcmd::Result::kRefused == punder_can::text::kRefused, "CAN result codes");
+static_assert((uint8_t)amcmd::Result::kInvalid == punder_can::text::kInvalid, "CAN result codes");
+#endif
+
+amcmd::Outcome AmidalaController::runAmidalaCommand(const char *line, const char *from) {
+  amcmd::Command c;
+  amcmd::Outcome o = amcmd::parse(line, &c);
+  if (o.result == amcmd::Result::kOk) {
+    amcmd::DomeState s;
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    s.canPosition = true;
+    s.homed = fDomeDrive->isHomed();
+    s.calibrated = fDomeDrive->isCalibrated();
+    s.stopped = amcmd::domeStoppedReason(fMotorLock);
+    if (!s.stopped && !fDomeDrive->getEnable()) s.stopped = "the dome motor is stopped";
+#endif
+    o = amcmd::check(c, s);
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    if (o.result == amcmd::Result::kOk) {
+      switch (c.op) {
+      case amcmd::Op::kDomeGoTo:      fDomeDrive->goToAngle(c.arg); break;
+      case amcmd::Op::kDomeTurn:      fDomeDrive->goToRelative(c.arg); break;
+      case amcmd::Op::kDomeFront:     fDomeDrive->goToAngle(0); break;
+      case amcmd::Op::kDomeHome:      fDomeDrive->startHoming(); break;
+      case amcmd::Op::kDomeStop:      fDomeDrive->stop(); break;
+      case amcmd::Op::kDomeRandomOn:  fDomeDrive->enableRandomMode(); break;
+      case amcmd::Op::kDomeRandomOff: fDomeDrive->disableRandomMode(); break;
+      case amcmd::Op::kDomePause:     fDomeDrive->startSequencePause((uint32_t)c.arg); break;
+      case amcmd::Op::kDomeResume:    fDomeDrive->endSequencePause(); break;
+      }
+    }
+#endif
+  }
+  // One line in the Serial Monitor (and on the console) per command, with
+  // why when it didn't run.
+  char msg[amcmd::kMaxLine + 96];
+  if (o.result == amcmd::Result::kOk)
+    snprintf(msg, sizeof(msg), "%s: %s", from, line);
+  else
+    snprintf(msg, sizeof(msg), "%s: %s -- not run: %s", from, line, o.why);
+  monAppend(msg, 'i');
+  fConsole.println(msg);
+  return o;
 }
 
 // ---------------------------------------------------------------------------

@@ -337,6 +337,10 @@ void AmidalaConsole::processCommand(const char *cmd) {
     int dp = atoi(cmd, 3);
     println("DP=" + String(dp));
     return;
+  } else if (amcmd::isMine(cmd)) {
+    // Amidala's own commands (AM,DOME,90...), as another board sends them.
+    fController->runAmidalaCommand(cmd, "Console");
+    return;
   } else if (strncmp(cmd, "dome=", 5) == 0) {
     // RoboClaw dome drive commands: home, calibrate, stop, front, rand,
     // status, <N>, +<N>, -<N>

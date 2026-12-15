@@ -1487,8 +1487,18 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/gadget-cmd":
             cmd = params.get("cmd", "")
             print(f"  GADGET  {cmd!r}")
-            _monitor["lines"].append({"t": "> " + cmd, "c": "tx"})
-            _monitor["seq"] += 1
+            # Amidala's own commands (AM,...) run on Amidala, not sent out
+            # (include/amidala_command.h); the mock just logs them.
+            delim = chr(_config.get("serialdelim", 58))
+            pieces = [p for p in cmd.split(delim) if p]
+            for p in pieces:
+                if p[:3].upper() == "AM,":
+                    _monitor["lines"].append({"t": "Amidala: " + p, "c": "info"})
+                    _monitor["seq"] += 1
+            rest = delim.join(p for p in pieces if p[:3].upper() != "AM,")
+            if rest:
+                _monitor["lines"].append({"t": "> " + rest, "c": "tx"})
+                _monitor["seq"] += 1
             self._text("OK")
             return
         if path == "/api/periscope/seqs":
