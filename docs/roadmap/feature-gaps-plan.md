@@ -377,6 +377,13 @@ That was considered and left out: the WCB's own commands cover it.)
   (the parser and the splitter that pulls Maestro pieces out of a command string), tested in
   `test/test_maestro`.
 
+**Follow-up: the main port** (Serial 0 on V1, SERIAL 3 on V2), for builds with no WCB on it
+(Jessica, 2026-12-15). A "Maestro" choice for that port, in its own PR, which:
+- stops writing text commands to it, so they go to CAN, the mesh or nowhere;
+- runs it at `maestrobaud` instead of `serialbaud`;
+- refuses a power board "through a WCB" and an HCR wired to it, both of which need that port;
+- hides it as a Send target in the Serial Monitor.
+
 ### P3.4 Sequences
 
 A sequence is a named list of steps that runs in order:
