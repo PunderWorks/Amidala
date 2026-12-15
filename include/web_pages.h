@@ -13188,7 +13188,9 @@ function dpsOptions(slot, d) {
     if (motorHolds(d, v) || (holder !== 0 && holder !== slot) || d.maestroport === v) return;
     opts.push({v: v, l: PORT_LABELS[v]});
   });
-  opts.push({v: 'wcb', l: 'Through a WCB (on ' + (d.mainSerialLabel || 'Serial 0') + ')'});
+  // Not while the Maestro has the main port the WCB would be wired to.
+  if (d.maestroport !== 'main' || d['dpsport' + slot] === 'wcb')
+    opts.push({v: 'wcb', l: 'Through a WCB (on ' + (d.mainSerialLabel || 'Serial 0') + ')'});
   return opts;
 }
 
@@ -13237,9 +13239,18 @@ function dpsRows(d) {
 }
 
 // ---- Pololu Maestro (maestroport, issue #275) --------------------------------
-// A Maestro wired to Amidala's own Serial 1 or 2. It gives way to the dome
-// and drive links and the power boards, so their ports aren't offered.
+// A Maestro wired to Amidala's own Serial 1 or 2, or to the main port on a
+// build with no WCB there. It gives way to the dome and drive links and the
+// power boards, so their ports aren't offered; the main port only while
+// nothing else needs it (HCR audio, a power board behind a WCB).
 // A Maestro on a WCB needs nothing here: it takes the WCB's own ;M commands.
+
+// Why the main port can't take the Maestro right now, or '' if it can.
+function mainPortBusy(d) {
+  if (d.audiohw === 'hcr') return 'audio is an HCR board';
+  if (d.dpsport1 === 'wcb' || d.dpsport2 === 'wcb') return 'a power board is behind a WCB';
+  return '';
+}
 
 function maestroOptions(d) {
   var opts = [{v: 'none', l: 'None'}];
@@ -13247,6 +13258,8 @@ function maestroOptions(d) {
     if (motorHolds(d, v) || dpsSlotOn(d, v) !== 0) return;
     opts.push({v: v, l: PORT_LABELS[v]});
   });
+  if (!mainPortBusy(d) || d.maestroport === 'main')
+    opts.push({v: 'main', l: (d.mainSerialLabel || 'Serial 0') + ' (main port)'});
   return opts;
 }
 
@@ -13262,9 +13275,17 @@ function maestroRows(d) {
                      d.maestrodev);
   }
   var delim = d.serialdelim !== undefined ? String.fromCharCode(d.serialdelim) : ':';
+  var main = d.mainSerialLabel || 'Serial 0';
   var full = maestroOptions(d).length === 1 && (!d.maestroport || d.maestroport === 'none');
+  var busy = mainPortBusy(d);
   var help = (full ? 'Serial 1 and Serial 2 are both in use (dome, drive or power boards), so a Maestro here needs one of them moved or set to None. '
                      + 'Or wire the Maestro to a WCB instead. ' : '')
+    + (d.maestroport === 'main'
+       ? '<strong>The Maestro has ' + main + ', so nothing else is sent on it.</strong> Commands that aren’t for the Maestro '
+         + 'go over the WCB mesh (WCB Client, on the Connectivity page) or nowhere, and audio can’t be an HCR board. '
+       : busy && (!d.maestroport || d.maestroport === 'none')
+       ? 'On a droid with no WCB on ' + main + ', the Maestro can go there, but not while ' + busy + '. '
+       : '')
     + 'In Maestro Control Center’s Serial Settings, choose a UART mode and leave CRC off. '
     + 'Then use these in Commands: <code>MA,sub,4</code> runs the script at subroutine 4 '
     + '(<code>MA,sub,4,2000</code> passes it 2000), <code>MA,stopScript</code>, <code>MA,goHome</code>, '
@@ -13315,7 +13336,7 @@ function render() {
     + '<div class="section-label" style="margin-top:1.2rem">Maestro</div>' + maestroRows(d)
     + '<div class="section-label" style="margin-top:1.2rem">About</div>'
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
-    + (d.mainSerialLabel || 'Serial 0') + ' (fixed) always carries the main serial-out / WCB mesh path — see Connectivity. '
+    + (d.mainSerialLabel || 'Serial 0') + ' is the main serial out, to a WCB or body controller (see Connectivity), unless the Maestro is on it. '
     + 'Serial 1 and Serial 2 above are the two ports available to split between the dome and drive links; '
     + 'each can only be claimed by one of them at a time, so choosing the port the other is using swaps the two. '
     + 'A port a power board or the Maestro uses isn\'t available to them until that is moved or set to None.'
@@ -23269,6 +23290,11 @@ fetch('/api/info').then(function(r) { return r.ok ? r.json() : null; }).then(fun
     s0.textContent = d.main_serial_tag;
     s0.title = d.main_serial_tag + ' — ' + (d.main_serial_label || 'the main serial port')
              + ', the WCB/body controller serial. Also a Send destination.';
+    // A Maestro on the main port (maestroport=main): nothing to show or send.
+    if (d.main_serial_role === 'maestro') {
+      _sendEligible.S0 = false;
+      s0.hidden = true;
+    }
   }
   if (d.serial1_role === 'unused') {
     _sendEligible.S1 = true;

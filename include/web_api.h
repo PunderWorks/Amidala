@@ -45,7 +45,8 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              bool powerSeen = false, bool powerStop = false,
                              const char* powerAlertJson = nullptr,
                              const char* resetReason = nullptr,
-                             bool resetUnexpected = false) {
+                             bool resetUnexpected = false,
+                             bool mainSerialMaestro = false) {
     String driveVal = drive ? (String("\"") + drive + "\"") : String("null");
     String domeVal  = dome  ? (String("\"") + dome  + "\"") : String("null");
     String serial1Val = serial1Role ? (String("\"") + serial1Role + "\"") : String("null");
@@ -59,6 +60,9 @@ inline String buildInfoJson(const char* drive, const char* dome,
     // The main serial port's name and the tag its Serial Monitor lines carry.
     json += "\"main_serial_label\":\"" MAIN_SERIAL_LABEL "\",";
     json += "\"main_serial_tag\":\"" MAIN_SERIAL_TAG "\",";
+    // What's on it: "wcb" (the WCB or body controller, the default) or
+    // "maestro" (maestroport=main), when the Serial Monitor can't send there.
+    json += String("\"main_serial_role\":\"") + (mainSerialMaestro ? "maestro" : "wcb") + "\",";
     json += "\"mcu\":\""       MCU_VARIANT      "\",";
     json += "\"date\":\"" __DATE__ "\",";
     json += "\"drive\":"    + driveVal + ",";

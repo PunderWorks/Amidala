@@ -126,7 +126,9 @@ inline bool applySerialPortChange(SerialPortId &domePort, SerialPortId &drivePor
 // in on Serial 0, which the WCB link already uses, so it holds no port and
 // both boards can be there at once.
 
-enum class OptionalSerialPort : uint8_t { kNone, kSerial1, kSerial2, kWcb };
+// kMain is the main serial port itself (UART0: Serial 0 on V1, SERIAL 3 on
+// V2), which only the Maestro can take: see the Maestro section below.
+enum class OptionalSerialPort : uint8_t { kNone, kSerial1, kSerial2, kWcb, kMain };
 
 constexpr uint8_t kDpsSerialSlots = 2;
 constexpr uint32_t kDpsDefaultBaud = 115200;
@@ -138,12 +140,13 @@ inline const char *optionalSerialPortToString(OptionalSerialPort p) {
     case OptionalSerialPort::kSerial1: return "serial1";
     case OptionalSerialPort::kSerial2: return "serial2";
     case OptionalSerialPort::kWcb: return "wcb";
+    case OptionalSerialPort::kMain: return "main";
     default: return "none";
     }
 }
 
 // "none", "serial1", "serial2" or "wcb"; false (leaving *out untouched)
-// otherwise.
+// otherwise. Not "main": that's the Maestro's alone (maestroPortFromString()).
 inline bool optionalSerialPortFromString(const char *s, OptionalSerialPort *out) {
     if (strcmp(s, "none") == 0) { *out = OptionalSerialPort::kNone; return true; }
     if (strcmp(s, "wcb") == 0) { *out = OptionalSerialPort::kWcb; return true; }
@@ -160,8 +163,11 @@ inline bool optionalPortIs(OptionalSerialPort p, SerialPortId id) {
 
 // Who holds what. Inactive motor links (not in this build) hold nothing.
 // maestro: the port a Pololu Maestro is on (maestroport, issue #275):
-// none, serial1 or serial2, never wcb (a Maestro on a WCB takes the WCB's
-// own ;M commands instead).
+// none, serial1, serial2 or main, never wcb (a Maestro on a WCB takes the
+// WCB's own ;M commands instead).
+// hcrAudio: audio is an HCR board (audiohw=hcr), which takes the main port
+// over whether its commands go over the wire or the mesh: HCRVocalizer
+// reopens the port at its own baud when it starts.
 struct SerialPortHolders {
     bool domeActive;
     SerialPortId domePort;
@@ -169,6 +175,7 @@ struct SerialPortHolders {
     SerialPortId drivePort;
     OptionalSerialPort dps[kDpsSerialSlots];
     OptionalSerialPort maestro;
+    bool hcrAudio;
 };
 
 inline bool motorHoldsPort(const SerialPortHolders &h, SerialPortId id) {
@@ -186,6 +193,13 @@ inline bool maestroHoldsPort(const SerialPortHolders &h, SerialPortId id) {
     return optionalPortIs(h.maestro, id);
 }
 
+// Whether a power board is behind a WCB, so reads the main port.
+inline bool dpsBehindWcb(const SerialPortHolders &h) {
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++)
+        if (h.dps[i] == OptionalSerialPort::kWcb) return true;
+    return false;
+}
+
 // Whether any protocol (motor link, power board or Maestro) owns `id`, so
 // nothing else (the Serial Monitor, the Commands page) may read or write it.
 inline bool portClaimed(const SerialPortHolders &h, SerialPortId id) {
@@ -196,8 +210,11 @@ inline bool portClaimed(const SerialPortHolders &h, SerialPortId id) {
 inline SerialPortValidationResult validateDpsPortChange(const SerialPortHolders &h, uint8_t slot,
                                                         OptionalSerialPort requested) {
     if (slot < 1 || slot > kDpsSerialSlots) return {false, "no such power board"};
+    if (requested == OptionalSerialPort::kWcb && h.maestro == OptionalSerialPort::kMain)
+        return {false, "the main serial port is the Maestro's"};
     if (requested == OptionalSerialPort::kNone || requested == OptionalSerialPort::kWcb)
         return {true, nullptr};
+    if (requested == OptionalSerialPort::kMain) return {false, "a power board can't use the main serial port"};
     SerialPortId id = (requested == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
                                                                   : SerialPortId::kSerial1;
     if (motorHoldsPort(h, id)) return {false, "port already used by the dome or drive"};
@@ -256,12 +273,18 @@ inline SerialPortValidationResult applyDpsPortChange(SerialPortHolders &h, uint8
 }
 
 // ---- Pololu Maestro (maestroport, issue #275) --------------------------------
-// One Maestro (or a chain of them sharing one line) on Serial 1 or Serial 2.
-// Like a power board it's optional (none by default), applies live and never
+// One Maestro (or a chain of them sharing one line) on Serial 1 or Serial 2,
+// or on the main serial port for a build with no WCB wired there. Like a
+// power board it's optional (none by default), applies live and never
 // swaps; it gives way to motor links and power boards.
+//
+// On the main port it is the only thing on the wire: text commands go over
+// the WCB mesh (or CAN) or nowhere. So it can't share the port with HCR
+// audio or a power board behind a WCB, which both need the port themselves.
 
 inline bool maestroPortFromString(const char *s, OptionalSerialPort *out) {
     OptionalSerialPort p;
+    if (strcmp(s, "main") == 0) { *out = OptionalSerialPort::kMain; return true; }
     if (!optionalSerialPortFromString(s, &p) || p == OptionalSerialPort::kWcb) return false;
     *out = p;
     return true;
@@ -272,6 +295,11 @@ inline SerialPortValidationResult validateMaestroPortChange(const SerialPortHold
     if (requested == OptionalSerialPort::kWcb)
         return {false, "a Maestro on a WCB takes the WCB's own ;M commands"};
     if (requested == OptionalSerialPort::kNone) return {true, nullptr};
+    if (requested == OptionalSerialPort::kMain) {
+        if (h.hcrAudio) return {false, "the main serial port is the HCR's: set audio to none first"};
+        if (dpsBehindWcb(h)) return {false, "a power board behind a WCB uses the main serial port"};
+        return {true, nullptr};
+    }
     SerialPortId id = (requested == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
                                                                   : SerialPortId::kSerial1;
     if (motorHoldsPort(h, id)) return {false, "port already used by the dome or drive"};
@@ -279,9 +307,24 @@ inline SerialPortValidationResult validateMaestroPortChange(const SerialPortHold
     return {true, nullptr};
 }
 
+// Switching audio to an HCR board, which needs the main port.
+inline SerialPortValidationResult validateHcrAudio(const SerialPortHolders &h) {
+    if (h.maestro == OptionalSerialPort::kMain)
+        return {false, "the main serial port is the Maestro's: move the Maestro first"};
+    return {true, nullptr};
+}
+
 // After config.txt is read (and after sanitizeDpsPorts()): turns the Maestro
-// off if a motor link or a power board holds its port. True if it did.
+// off if a motor link or a power board holds its port, or, on the main port,
+// HCR audio or a power board behind a WCB needs it. True if it did.
 inline bool sanitizeMaestroPort(SerialPortHolders &h) {
+    if (h.maestro == OptionalSerialPort::kMain) {
+        if (!validateMaestroPortChange(h, OptionalSerialPort::kMain).ok) {
+            h.maestro = OptionalSerialPort::kNone;
+            return true;
+        }
+        return false;
+    }
     if (h.maestro != OptionalSerialPort::kSerial1 && h.maestro != OptionalSerialPort::kSerial2) {
         bool changed = h.maestro != OptionalSerialPort::kNone;
         h.maestro = OptionalSerialPort::kNone;

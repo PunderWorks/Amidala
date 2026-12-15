@@ -341,11 +341,17 @@ void AmidalaController::setup() {
 
 #ifdef SERIAL
   SERIAL.begin(params.serialbaud, SERIAL_8N1, SERIAL0_RX_PIN, SERIAL0_TX_PIN);
-  sendSerialString(params.serialinit);
-  fAudio.init(this);
 #endif
   if (params.auxserial3)
     AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+  // Before anything is sent: a Maestro on the main port takes it over (its
+  // baud, and no text commands on it), and on Serial 2 it replaces the aux
+  // port opened above.
+  applyMaestroPort();
+#ifdef SERIAL
+  sendSerialString(params.serialinit);
+  fAudio.init(this);
+#endif
   // After auxserial3: a power board on Serial2 takes it over.
   fPower.manager().addLink(&fDpsSerial);
 #if AMIDALA_HAS_CAN
@@ -375,7 +381,6 @@ void AmidalaController::setup() {
     static_cast<AmidalaController *>(ctx)->fDpsSerial.feedWcbMesh(sender, command, millis());
   }, this);
   applyDpsSerialPorts();
-  applyMaestroPort();
 
   remote[0]->addr = params.xbr;
   remote[1]->addr = params.xbl;
@@ -743,8 +748,11 @@ void AmidalaController::applyMaestroPort() {
   OptionalSerialPort want = params.maestroPort;
   uint32_t baud = params.maestroBaud;
   if (want == fMaestroOpenPort && (want == OptionalSerialPort::kNone || baud == fMaestroOpenBaud)) return;
-  // Release the old port, unless a power board has just moved onto it.
+  // Release the old port, unless a power board has just moved onto it. The
+  // main port goes back to its own baud for the WCB or body controller.
   OptionalSerialPort old = fMaestroOpenPort;
+  if (old == OptionalSerialPort::kMain && want != OptionalSerialPort::kMain)
+    SERIAL.updateBaudRate(params.serialbaud);
   if (old == OptionalSerialPort::kSerial1 || old == OptionalSerialPort::kSerial2) {
     bool taken = false;
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) taken = taken || params.dpsPort[i] == old;
@@ -759,6 +767,13 @@ void AmidalaController::applyMaestroPort() {
   fMaestroSerial = nullptr;
   fMaestroOpenPort = want;
   fMaestroOpenBaud = baud;
+  if (want == OptionalSerialPort::kMain) {
+    SERIAL.updateBaudRate(baud);
+    fMaestroSerial = &SERIAL;
+    fConsole.print(F("Maestro on the main serial port (" MAIN_SERIAL_LABEL ") @ "));
+    fConsole.println(baud);
+    return;
+  }
   if (want != OptionalSerialPort::kSerial1 && want != OptionalSerialPort::kSerial2) return;
   SerialPortId id = (want == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
   HardwareSerial &port = resolveSerialPort(id);
