@@ -2128,7 +2128,7 @@ static void handleApiMonitorPost() {
     AmidalaParameters &params = sCtrl->params;
     if (sServer.arg("s0") == "1") {
         sendSerialStringTo(SERIAL, cmd.c_str(), params.serialdelim, params.serialeol);
-        monAppend(("S0: " + cmd).c_str(), 't');
+        monAppend((MAIN_SERIAL_TAG ": " + cmd).c_str(), 't');
     }
     // Skipped when the port is claimed by a binary packet-serial protocol
     // (RoboClaw/Sabertooth/Roboteq-serial, issue #147) -- writing arbitrary
@@ -2570,7 +2570,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sCtrl = ctrl;
     sCtrl->fSerialTxLog = [](const char* s, bool wentToMesh) {
         char buf[MON_LINE_LEN];
-        snprintf(buf, sizeof(buf), "%s %s", wentToMesh ? "MESH:" : "S0:", s);
+        snprintf(buf, sizeof(buf), "%s %s", wentToMesh ? "MESH:" : MAIN_SERIAL_TAG ":", s);
         monAppend(buf, 't');
     };
     sCtrl->fCanTxLog = [](uint8_t node, const char* text, const char* outcome) {
@@ -2781,7 +2781,7 @@ void AmidalaWiFiAP::handle() {
     static SerialMonPort sPortAux = { &Serial2, {} };
     static bool sMonInit = false;
     if (!sMonInit) {
-        monDrainInit(sPortWCB.state, "S0: ");
+        monDrainInit(sPortWCB.state, MAIN_SERIAL_TAG ": ");
         monDrainInit(sPortS1.state, "S1: ");
         monDrainInit(sPortAux.state, "S2: ");
         sMonInit = true;

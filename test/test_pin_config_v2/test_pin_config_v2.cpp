@@ -16,6 +16,7 @@ void test_built_for_v2() {
     TEST_ASSERT_EQUAL(AMIDALA_BOARD_V2, AMIDALA_BOARD);
     TEST_ASSERT_EQUAL_STRING("2.0", BOARD_REV);
     TEST_ASSERT_EQUAL_STRING("Serial 3", MAIN_SERIAL_LABEL);
+    TEST_ASSERT_EQUAL_STRING("S3", MAIN_SERIAL_TAG);  // Serial Monitor tag, silkscreen SERIAL 3
 }
 
 void test_servo_hall_and_gp_pins() {

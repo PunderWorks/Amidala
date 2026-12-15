@@ -788,7 +788,7 @@ static bool sSerial0MonReady = false;
 void AmidalaController::pollDpsWcb(uint32_t nowMs) {
   if (!dpsReadsSerial0()) return;
   if (!sSerial0MonReady) {
-    monDrainInit(sSerial0Mon, "S0: ");
+    monDrainInit(sSerial0Mon, MAIN_SERIAL_TAG ": ");
     sSerial0MonReady = true;
   }
   monDrainSeedLabel(sSerial0Mon);

@@ -22554,7 +22554,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
     <button class="tbtn"    id="f-rx" onclick="toggleFilter('rx')" title="Show RX (incoming)">RX</button>
     <span class="tsep"></span>
     <button class="tbtn on" id="f-LOG" onclick="toggleFilter('LOG')" title="LOG — Amidala's own console output (boot, config dumps, command replies)">LOG</button>
-    <button class="tbtn on" id="f-S0" onclick="toggleFilter('S0')" title="S0 — WCB/body controller serial. Also a Send destination.">S0</button>
+    <button class="tbtn on" id="f-S0" onclick="toggleFilter('S0')" title="S0 — Serial 0, the WCB/body controller serial. Also a Send destination.">S0</button>
     <button class="tbtn on" id="f-S1" onclick="toggleFilter('S1')" title="S1 — Serial 1 header" hidden>S1</button>
     <button class="tbtn on" id="f-S2" onclick="toggleFilter('S2')" title="S2 — Serial 2 header. Also a Send destination." hidden>S2</button>
     <button class="tbtn on" id="f-WCB" onclick="toggleFilter('WCB')" title="WCB — mesh network. Also a Send destination." hidden>WCB</button>
@@ -23095,9 +23095,13 @@ function portOf(text) {
   // toggle, gated by the same tx/rx checks as every other port below. LOG is
   // Amidala's own console output (see console.cpp's teeConsoleToMonitor()),
   // tagged class 'i' server-side so it isn't also gated by the RX toggle.
+  // The main serial port is "S0" in the filter keys and the Send API on every
+  // board, but its lines carry the board's own name for it: S0 on V1, S3 on
+  // V2 and later (silkscreen SERIAL 3, /api/info's main_serial_tag).
   var m = text.match(/^(S\d|MESH|LOG)/);
   if (!m) return null;
-  return m[1] === 'MESH' ? 'WCB' : m[1];
+  if (m[1] === 'MESH') return 'WCB';
+  return m[1] === 'S3' ? 'S0' : m[1];
 }
 
 function shouldShow(entry) {
@@ -23259,6 +23263,13 @@ fetch('/api/wcb/status').then(function(r) { return r.ok ? r.json() : null; }).th
 // else has claimed it (see wifi_ap.cpp's handleApiInfo()).
 fetch('/api/info').then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
   if (!d) return;
+  // Name the main serial port's button as the board's silkscreen does.
+  if (d.main_serial_tag) {
+    var s0 = document.getElementById('f-S0');
+    s0.textContent = d.main_serial_tag;
+    s0.title = d.main_serial_tag + ' — ' + (d.main_serial_label || 'the main serial port')
+             + ', the WCB/body controller serial. Also a Send destination.';
+  }
   if (d.serial1_role === 'unused') {
     _sendEligible.S1 = true;
     var s1 = document.getElementById('f-S1');

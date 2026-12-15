@@ -41,11 +41,15 @@
 
 // MAIN_SERIAL_LABEL: the silkscreen name of the UART0 header (GPIO43/44),
 // the fixed WCB / main serial out. Serial 1 and Serial 2 keep their names on
-// both boards.
+// both boards. From V2 on the silkscreen is 1-indexed, so UART0 is SERIAL 3,
+// not V1's Serial 0. MAIN_SERIAL_TAG is its short name, as the Serial
+// Monitor tags that port's lines ("S3: ...").
 #if AMIDALA_BOARD == AMIDALA_BOARD_V1
 #define MAIN_SERIAL_LABEL  "Serial 0"
+#define MAIN_SERIAL_TAG    "S0"
 #elif AMIDALA_BOARD == AMIDALA_BOARD_V2
 #define MAIN_SERIAL_LABEL  "Serial 3"
+#define MAIN_SERIAL_TAG    "S3"
 #else
 #error "AMIDALA_BOARD must be AMIDALA_BOARD_V1 (1) or AMIDALA_BOARD_V2 (2)"
 #endif

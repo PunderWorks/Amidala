@@ -1421,6 +1421,21 @@ void test_info_json_contains_board_rev_and_mcu() {
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"mcu\":\"ESP32-S3 N16R8\""));
 }
 
+// The Serial Monitor names the main serial port as the board's silkscreen
+// does: S0 / Serial 0 on V1 (this env), S3 / SERIAL 3 on V2 and later.
+void test_info_json_names_main_serial_port() {
+    String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_label\":\"Serial 0\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_tag\":\"S0\""));
+}
+
+void test_monitor_page_uses_board_main_serial_tag() {
+    // S3-tagged lines (V2+) file under the main port's S0 filter key ...
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "return m[1] === 'S3' ? 'S0' : m[1];"));
+    // ... and its button is relabelled from /api/info.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "s0.textContent = d.main_serial_tag;"));
+}
+
 void test_info_json_drive_string_appears() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"roboteq-pwm\""));
@@ -2053,6 +2068,8 @@ int main(int /*argc*/, char** /*argv*/) {
     // buildInfoJson
     RUN_TEST(test_info_json_contains_version_key);
     RUN_TEST(test_info_json_contains_board_rev_and_mcu);
+    RUN_TEST(test_info_json_names_main_serial_port);
+    RUN_TEST(test_monitor_page_uses_board_main_serial_tag);
     RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
     RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);
     RUN_TEST(test_update_page_checks_it_can_restart_first);

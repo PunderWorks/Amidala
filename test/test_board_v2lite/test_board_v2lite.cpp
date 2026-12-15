@@ -18,6 +18,7 @@ void test_board_identity() {
     TEST_ASSERT_EQUAL_STRING("V2 Lite", BOARD_NAME);
     TEST_ASSERT_EQUAL_STRING("2.0", BOARD_REV);
     TEST_ASSERT_EQUAL_STRING("Serial 3", MAIN_SERIAL_LABEL);
+    TEST_ASSERT_EQUAL_STRING("S3", MAIN_SERIAL_TAG);  // Serial Monitor tag, silkscreen SERIAL 3
 }
 
 void test_hardware_id_is_its_own_range() {
