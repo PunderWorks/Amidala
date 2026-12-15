@@ -23,6 +23,9 @@ void AmidalaConsole::process(ButtonAction &button) {
       fController->fAudio.playSound(button.sound.soundbank);
     }
     break;
+  case button.kPlaySound:
+    fController->fAudio.playButtonSound(button);
+    break;
   case button.kI2CCmd:
     DEBUG_PRINT("I2C CMD addr=");
     DEBUG_PRINT(button.i2ccmd.target);
@@ -91,10 +94,12 @@ void AmidalaConsole::process(ButtonAction &button) {
     println(fController->isDomeMotorDisabled() ? "DOME MOTOR OFF (button)" : "DOME MOTOR ON (button)");
     break;
   }
-  // Play ack emote for non-audio actions when ackon is enabled
+  // Play ack emote for non-audio actions when ackon is enabled (a sound
+  // would only talk over it)
   if (button.action != ButtonAction::kNone &&
       button.action != ButtonAction::kHCREmote &&
-      button.action != ButtonAction::kHCRMuse) {
+      button.action != ButtonAction::kHCRMuse &&
+      button.action != ButtonAction::kPlaySound) {
     fController->fAudio.playAck();
   }
   // Side-effect serial string (only for actions where serialid is not already the primary ref)

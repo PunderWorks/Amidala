@@ -9,6 +9,7 @@
 #pragma once
 
 #include "params.h"
+#include "button_sound.h"
 #include "version.h"
 #include "pin_assignment.h"
 #include "servo_channels.h"
@@ -115,11 +116,24 @@ inline String buildInfoJson(const char* drive, const char* dome,
 //   {t:10,x:DIR,y:TGT}  for kVolumeStep
 //   {t:11,x:DIR}        for kThrottleStep
 //   {t:16,x:CHOICE}     for kDriveMode (0 next, 1-3 that mode)
+//   {t:17,x:SRC,y:N[,r:NAME]} for kPlaySound (playSoundJson())
 // ---------------------------------------------------------------------------
-inline String buttonActionJson(const ButtonAction& b) {
+// kPlaySound's fields (button_sound.h): ,"x":SOURCE,"y":NUMBER and, for a
+// sound library name, ,"r":"NAME". Names can't hold a quote or backslash.
+inline String playSoundJson(const ButtonAction& b, const AmidalaParameters* p) {
+    String j = ",\"x\":" + String(button_sound::source(b)) + ",\"y\":" + String(button_sound::number(b));
+    const char* name = p ? button_sound::ref(*p, b) : nullptr;
+    if (name) { j += ",\"r\":\""; j += name; j += "\""; }
+    return j;
+}
+
+inline String buttonActionJson(const ButtonAction& b, const AmidalaParameters* p = nullptr) {
     String j = "{\"t\":";
     j += String(b.action);
     switch (b.action) {
+    case ButtonAction::kPlaySound:
+        j += playSoundJson(b, p);
+        break;
     case ButtonAction::kSerialStr:
         j += ",\"x\":"; j += String(b.serialid);
         break;
@@ -451,10 +465,10 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"buttons\":[";
     for (unsigned i = 0; i < sizeof(p.B) / sizeof(p.B[0]); i++) {
         if (i > 0) json += ",";
-        json += "{\"p\":"; json += buttonActionJson(p.B[i]);
-        json += ",\"l\":"; json += buttonActionJson(p.LB[i]);
-        json += ",\"a\":"; json += buttonActionJson(p.AB[i]);
-        json += ",\"d\":"; json += buttonActionJson(p.DB[i]);
+        json += "{\"p\":"; json += buttonActionJson(p.B[i], &p);
+        json += ",\"l\":"; json += buttonActionJson(p.LB[i], &p);
+        json += ",\"a\":"; json += buttonActionJson(p.AB[i], &p);
+        json += ",\"d\":"; json += buttonActionJson(p.DB[i], &p);
         json += "}";
     }
     json += "],";
@@ -486,6 +500,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += "{\"seq\":\""; json += String(gseq); json += "\"";
         json += ",\"t\":";     json += String(p.G[gi].action.action);
         switch (p.G[gi].action.action) {
+        case ButtonAction::kPlaySound:
+            json += playSoundJson(p.G[gi].action, &p);
+            break;
         case ButtonAction::kSerialStr:
             json += ",\"x\":"; json += String(p.G[gi].action.serialid);
             break;

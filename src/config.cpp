@@ -3,6 +3,7 @@
 #include <new>
 #include "debug_file_logger.h"
 #include "xbee_link_key.h"
+#include "button_sound.h"
 
 void AmidalaConfig::init(AmidalaController *controller) {
   fController = controller;
@@ -564,6 +565,14 @@ static bool parseButtonLine(const char *cmd, AmidalaParameters &params,
     return false;
   ButtonAction *b = &arr[args[0] - 1];
   memset(b, '\0', sizeof(*b));
+  if (args[1] == ButtonAction::kPlaySound) {
+    // A sound's name may hold commas and isn't a number: its own parser,
+    // on what follows "N,17,". Refused, the button is left with nothing.
+    const char *rest = strchr(cmd, ',');
+    rest = rest ? strchr(rest + 1, ',') : nullptr;
+    button_sound::parse(params, *b, rest ? rest + 1 : "");
+    return true;
+  }
   b->action = (uint8_t)args[1];
   switch (args[1]) {
   case ButtonAction::kSound:
@@ -921,6 +930,14 @@ bool AmidalaConfig::cfg_gesture(const char *cmd) {
   if (!g->gesture.isEmpty()) {
     uint16_t args[5] = {};
     uint8_t argcount = parseUintArgs(cmd, args, 5);
+    if (argcount >= 1 && args[0] == ButtonAction::kPlaySound) {
+      // What follows "SEQ,17," (see parseButtonLine()).
+      const char *rest = strchr(cmd, ',');
+      button_sound::parse(params, *b, rest ? rest + 1 : "");
+      if (params.gcount < params.getGestureCount())
+        params.gcount++;
+      return true;
+    }
     if (argcount >= 1) {
       memset(b, '\0', sizeof(*b));
       b->action = (uint8_t)args[0];

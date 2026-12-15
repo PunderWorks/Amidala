@@ -89,8 +89,41 @@ def _assign_sstr_ids(sstrs):
 # Mirrors the firmware's processConfig() so the dev server shows real data.
 # ---------------------------------------------------------------------------
 
+def _sound_action(text):
+    """A Play a Sound action (include/button_sound.h) from what follows "17,":
+    "0,<serialid>,<name>" or "<1|2>,<wav>[,<serialid>]". None if it's not one."""
+    p = text.split(",", 2)
+    try:
+        src = int(p[0])
+        if src == 0 and len(p) == 3 and p[2].strip():
+            return {"t": 17, "x": 0, "y": 0, "r": p[2].strip()}
+        if src in (1, 2) and len(p) >= 2 and 0 <= int(p[1]) <= 9999:
+            return {"t": 17, "x": src, "y": int(p[1])}
+    except ValueError:
+        pass
+    return None
+
+
+def _web_action(value):
+    """A button or gesture action from the web API's value ("type[,arg1[,arg2]]")."""
+    if value.startswith("17,"):
+        return _sound_action(value[3:])
+    nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
+    t = nums[0] if nums else 0
+    act = {"t": t}
+    if t == 5 and len(nums) > 1:    act["x"] = nums[1]
+    if t == 7 and len(nums) > 2:    act["x"] = nums[1]; act["y"] = nums[2]
+    if t == 9 and len(nums) > 1:    act["x"] = nums[1]
+    if t == 10 and len(nums) > 2:   act["x"] = nums[1]; act["y"] = nums[2]  # kVolumeStep
+    if t == 11 and len(nums) > 1:   act["x"] = nums[1]  # kThrottleStep
+    if t == 16:                     act["x"] = nums[1] if len(nums) > 1 else 0  # kDriveMode
+    return act
+
+
 def _parse_action(parts, offset=0):
     """Parse Action[,Arg1[,Arg2]] from a list of string parts starting at offset."""
+    if offset < len(parts) and parts[offset] == "17":
+        return _sound_action(",".join(parts[offset + 1:])) or {"t": 0}
     t = int(parts[offset]) if offset < len(parts) else 0
     x = int(parts[offset + 1]) if offset + 1 < len(parts) else 0
     y = int(parts[offset + 2]) if offset + 2 < len(parts) else 0
@@ -195,7 +228,7 @@ def _config_json():
 
 
 def _make_button():
-    return {"p": {"t": 0}, "l": {"t": 0}, "a": {"t": 0}}
+    return {"p": {"t": 0}, "l": {"t": 0}, "a": {"t": 0}, "d": {"t": 0}}
 
 
 def _derive_pin_lists(cfg):
@@ -522,12 +555,7 @@ def parse_dev_config(path):
             if len(p) >= 2:
                 seq = p[0]
                 act = _parse_action(p, offset=1)
-                cfg["gestures"].append({
-                    "seq": seq,
-                    "t": act.get("t", 0),
-                    "x": act.get("x", 0),
-                    "y": act.get("y", 0),
-                })
+                cfg["gestures"].append(dict({"x": 0, "y": 0}, **act, seq=seq))
             continue
 
         # Ignored firmware-only keys: domemode, domegest, rnd, ackgest, etc.
@@ -1948,7 +1976,7 @@ class _Handler(SimpleHTTPRequestHandler):
             parts = key.split("_")  # ["btn", N, "press"|"long"|"alt"]
             if len(parts) == 3:
                 n   = int(parts[1]) - 1
-                lyr = {"press": "p", "long": "l", "alt": "a"}.get(parts[2])
+                lyr = {"press": "p", "long": "l", "alt": "a", "double": "d"}.get(parts[2])
                 if 0 <= n < len(_config["buttons"]) and lyr:
                     if value == "altbtn":
                         _config["altbtn"] = n + 1
@@ -1957,15 +1985,10 @@ class _Handler(SimpleHTTPRequestHandler):
                         _config["mutebutton"] = n + 1
                         _config["buttons"][n]["p"] = {"t": 0}
                     else:
-                        nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
-                        t = nums[0] if nums else 0
-                        act = {"t": t}
-                        if t == 5 and len(nums) > 1:    act["x"] = nums[1]
-                        if t == 7 and len(nums) > 2:    act["x"] = nums[1]; act["y"] = nums[2]
-                        if t == 9 and len(nums) > 1:    act["x"] = nums[1]
-                        if t == 10 and len(nums) > 2:   act["x"] = nums[1]; act["y"] = nums[2]  # kVolumeStep
-                        if t == 11 and len(nums) > 1:   act["x"] = nums[1]  # kThrottleStep
-                        if t == 16:                     act["x"] = nums[1] if len(nums) > 1 else 0  # kDriveMode
+                        act = _web_action(value)
+                        if act is None:
+                            self._text("That isn't a sound a button can play.", 409)
+                            return
                         _config["buttons"][n][lyr] = act
             self._text("OK")
             return
@@ -1982,10 +2005,11 @@ class _Handler(SimpleHTTPRequestHandler):
         if key == "gesture_add":
             parts = value.split(",", 1)
             seq   = parts[0]
-            nums  = [int(x) for x in parts[1].split(",")] if len(parts) > 1 else [0]
-            t = nums[0] if nums else 0
-            g = {"seq": seq, "t": t, "x": nums[1] if len(nums) > 1 else 0, "y": nums[2] if len(nums) > 2 else 0}
-            _config["gestures"].append(g)
+            act   = _web_action(parts[1] if len(parts) > 1 else "0")
+            if act is None:
+                self._text("That isn't a sound a button can play.", 409)
+                return
+            _config["gestures"].append(dict({"x": 0, "y": 0}, **act, seq=seq))
             self._text("OK")
             return
 
@@ -1994,12 +2018,12 @@ class _Handler(SimpleHTTPRequestHandler):
             idx   = int(key[8:])
             parts = value.split(",", 1)
             seq   = parts[0]
-            nums  = [int(x) for x in parts[1].split(",")] if len(parts) > 1 else [0]
-            t = nums[0] if nums else 0
+            act   = _web_action(parts[1] if len(parts) > 1 else "0")
+            if act is None:
+                self._text("That isn't a sound a button can play.", 409)
+                return
             if 0 <= idx < len(_config["gestures"]):
-                _config["gestures"][idx] = {"seq": seq, "t": t,
-                                             "x": nums[1] if len(nums) > 1 else 0,
-                                             "y": nums[2] if len(nums) > 2 else 0}
+                _config["gestures"][idx] = dict({"x": 0, "y": 0}, **act, seq=seq)
             self._text("OK")
             return
 
