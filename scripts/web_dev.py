@@ -341,6 +341,10 @@ def parse_dev_config(path):
         # With dpsportN "wcb": the WCB port the board is on (S3, or W2S3).
         "dpswcb1":       "",
         "dpswcb2":       "",
+        # A Pololu Maestro on Amidala's own serial port (issue #275).
+        "maestroport":   "none",
+        "maestrobaud":   9600,
+        "maestrodev":    12,
         "debugmode":     "n",
         # MAX_BUTTONS (issue #204): storage is always sized for Snips's 24
         # buttons (12 per controller, including the 4 stateful step
@@ -368,13 +372,13 @@ def parse_dev_config(path):
                   "snipsvolumestep", "snipsthrottlestep", "drivespeedpct", "drivemodeboot",
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
                   "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
-                  "powerloginterval", "powerlogmaxkb", "cannode"}
+                  "powerloginterval", "powerlogmaxkb", "cannode", "maestrobaud", "maestrodev"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
                   "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "drivecenter", "can", "dpscan",
-                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3"}
+                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -1019,6 +1023,8 @@ class _Handler(SimpleHTTPRequestHandler):
             for n in ("1", "2"):
                 if "serial" + n in (_config["dpsport1"], _config["dpsport2"]):
                     info["serial" + n + "_role"] = "power"
+                if _config.get("maestroport") == "serial" + n:
+                    info["serial" + n + "_role"] = "maestro"
             self._json(info)
             return
         if path == "/api/power":
@@ -1618,6 +1624,9 @@ class _Handler(SimpleHTTPRequestHandler):
             if value in (_config["dpsport1"], _config["dpsport2"]):
                 self._text("port already used by a power board", 400)
                 return
+            if value == _config.get("maestroport"):
+                self._text("port already used by the Maestro", 400)
+                return
             if dome_active and drive_active and _config[other] == value and _config[key] != value:
                 _config[other] = _config[key]
             _config[key] = value
@@ -1641,6 +1650,29 @@ class _Handler(SimpleHTTPRequestHandler):
                 other = "dpsport2" if key == "dpsport1" else "dpsport1"
                 if _config[other] == value:
                     self._text("port already used by the other power board", 400)
+                    return
+                if _config.get("maestroport") == value:
+                    self._text("port already used by the Maestro", 400)
+                    return
+            _config[key] = value
+            self._text("OK")
+            return
+
+        # maestroport — mirrors serial_assignment.h's validateMaestroPortChange():
+        # gives way to the dome/drive links and the power boards.
+        if key == "maestroport":
+            if value not in ("none", "serial1", "serial2"):
+                self._text("unrecognized port", 400)
+                return
+            if value != "none":
+                dome_active = _config.get("domehw") in ("roboclaw", "saber")
+                drive_active = _config.get("drivehw") in ("sabertooth", "roboteq-serial", "roboteq-pwm-serial")
+                if (dome_active and _config["domeserialport"] == value) or \
+                   (drive_active and _config["driveserialport"] == value):
+                    self._text("port already used by the dome or drive", 400)
+                    return
+                if value in (_config["dpsport1"], _config["dpsport2"]):
+                    self._text("port already used by a power board", 400)
                     return
             _config[key] = value
             self._text("OK")

@@ -375,6 +375,7 @@ void AmidalaController::setup() {
     static_cast<AmidalaController *>(ctx)->fDpsSerial.feedWcbMesh(sender, command, millis());
   }, this);
   applyDpsSerialPorts();
+  applyMaestroPort();
 
   remote[0]->addr = params.xbr;
   remote[1]->addr = params.xbl;
@@ -686,11 +687,12 @@ void AmidalaController::applyDpsSerialPorts() {
                                            : baud == fDpsOpenBaud[i])
         continue;
     }
-    // Release the old port, unless the other slot has just moved onto it.
-    // Behind a WCB there's no port of the board's own to release.
+    // Release the old port, unless the other slot or the Maestro has just
+    // moved onto it. Behind a WCB there's no port of the board's own to
+    // release.
     OptionalSerialPort old = fDpsOpenPort[i];
     if (old != OptionalSerialPort::kNone && old != OptionalSerialPort::kWcb &&
-        params.dpsPort[1 - i] != old) {
+        params.dpsPort[1 - i] != old && params.maestroPort != old) {
       SerialPortId id = (old == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
       resolveSerialPort(id).end();
       // Serial2 goes back to being the aux port if that's switched on.
@@ -733,6 +735,49 @@ void AmidalaController::applyDpsSerialPorts() {
     fConsole.print(F(" on "));
     fConsole.println(optionalSerialPortToString(want));
   }
+}
+
+// ---- Pololu Maestro on Amidala's own serial port (issue #275) ----------------
+
+void AmidalaController::applyMaestroPort() {
+  OptionalSerialPort want = params.maestroPort;
+  uint32_t baud = params.maestroBaud;
+  if (want == fMaestroOpenPort && (want == OptionalSerialPort::kNone || baud == fMaestroOpenBaud)) return;
+  // Release the old port, unless a power board has just moved onto it.
+  OptionalSerialPort old = fMaestroOpenPort;
+  if (old == OptionalSerialPort::kSerial1 || old == OptionalSerialPort::kSerial2) {
+    bool taken = false;
+    for (uint8_t i = 0; i < kDpsSerialSlots; i++) taken = taken || params.dpsPort[i] == old;
+    if (!taken) {
+      SerialPortId id = (old == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
+      resolveSerialPort(id).end();
+      // Serial2 goes back to being the aux port if that's switched on.
+      if (id == SerialPortId::kSerial2 && params.auxserial3)
+        AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+    }
+  }
+  fMaestroSerial = nullptr;
+  fMaestroOpenPort = want;
+  fMaestroOpenBaud = baud;
+  if (want != OptionalSerialPort::kSerial1 && want != OptionalSerialPort::kSerial2) return;
+  SerialPortId id = (want == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
+  HardwareSerial &port = resolveSerialPort(id);
+  port.end();
+  beginSerialPort(id, baud);
+  fMaestroSerial = &port;
+  fConsole.print(F("Maestro on "));
+  fConsole.print(optionalSerialPortToString(want));
+  fConsole.print(F(" @ "));
+  fConsole.println(baud);
+}
+
+// Never blocks the loop: a packet that doesn't fit in the transmit buffer
+// isn't sent (and is reported as not sent).
+bool AmidalaController::sendMaestroPacket(void *ctx, const maestro::Packet &packet) {
+  AmidalaController *self = static_cast<AmidalaController *>(ctx);
+  HardwareSerial *port = self->fMaestroSerial;
+  if (!port || (size_t)port->availableForWrite() < packet.len) return false;
+  return port->write(packet.bytes, packet.len) == packet.len;
 }
 
 // Serial 0's input in the Serial Monitor while the boards behind a WCB read

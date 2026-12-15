@@ -35,6 +35,7 @@
 #include "snips_bindings.h"
 #include "pin_assignment.h"
 #include "serial_assignment.h"
+#include "maestro_protocol.h"
 #include "dps_wcb_route.h"
 #include "can_routes.h"
 #include "drive_modes.h"
@@ -502,6 +503,18 @@ struct AmidalaParameters {
   uint32_t dpsBaud[kDpsSerialSlots];
   char dpsWcb[kDpsSerialSlots][dps::kWcbRouteLen];
 
+  // ---- Pololu Maestro on Amidala's own serial port (issue #275) -----------
+  // maestroPort: the port it's wired to (maestroport: none, serial1 or
+  // serial2; default none). It gives way to the dome/drive link and the
+  // power boards (serial_assignment.h). maestroBaud: the fixed baud rate set
+  // in Maestro Control Center, or any rate when it detects the rate
+  // (maestrobaud, default 9600). maestroDev: the Pololu device number "MA,"
+  // commands go to (maestrodev, default 12); "MA5," picks another.
+  // maestro_command.h has the commands. All apply live.
+  OptionalSerialPort maestroPort;
+  uint32_t maestroBaud;
+  uint8_t maestroDev;
+
   // ---- Serial string metadata (favorites, hidden, utility, categories) ------
   // Stored as separate config blocks; sstr= entries are unchanged.
   //   f=1,3,5          → sstr_favs / sstr_fav_cnt
@@ -684,6 +697,9 @@ struct AmidalaParameters {
         dpsBaud[i] = kDpsDefaultBaud;
         dpsWcb[i][0] = '\0';
       }
+      maestroPort = OptionalSerialPort::kNone;
+      maestroBaud = maestro::kDefaultBaud;
+      maestroDev = maestro::kDefaultDevice;
       myi2c = 0;
       serialbaud = 9600;
       serialdelim = ':';

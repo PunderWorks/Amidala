@@ -576,6 +576,11 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += p.dpsWcb[i];  // only ever a parsed route: nothing to escape
         json += "\"";
     }
+    // A Pololu Maestro on Amidala's own serial port (issue #275).
+    json += ",\"maestroport\":\"";
+    json += optionalSerialPortToString(p.maestroPort);
+    json += "\",\"maestrobaud\":" + String(p.maestroBaud);
+    json += ",\"maestrodev\":" + String(p.maestroDev);
     // Silkscreen name of the fixed UART0 header (WCB / main serial out).
     json += ",\"mainSerialLabel\":\"" MAIN_SERIAL_LABEL "\"";
 

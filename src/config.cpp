@@ -109,6 +109,7 @@ SerialPortHolders AmidalaConfig::serialPortHolders(const AmidalaParameters &para
   SerialPortHolders h = {domeNeedsSerialPort(), params.domeSerialPort,
                          driveNeedsSerialPort(), params.driveSerialPort, {}};
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) h.dps[i] = params.dpsPort[i];
+  h.maestro = params.maestroPort;
   return h;
 }
 
@@ -166,6 +167,11 @@ void AmidalaConfig::validateSerialPortAssignments() {
       fOutput->print(i + 1);
       fOutput->println(F(" serial port conflicts with another link -- set to none"));
     }
+  }
+  // Then the Maestro, which gives way to both.
+  if (sanitizeMaestroPort(h)) {
+    params.maestroPort = h.maestro;
+    if (fOutput) fOutput->println(F("WARNING: Maestro serial port conflicts with another link -- set to none"));
   }
 }
 
@@ -440,6 +446,12 @@ void AmidalaConfig::showCurrentConfiguration() {
         fOutput->println(params.dpsBaud[i]);
       }
     }
+    fOutput->print(F("Maestro serial: "));
+    fOutput->print(optionalSerialPortToString(params.maestroPort));
+    fOutput->print(F(" @ "));
+    fOutput->print(params.maestroBaud);
+    fOutput->print(F(", device "));
+    fOutput->println(params.maestroDev);
     fOutput->print(F("WiFi AP: "));
     fOutput->println(params.wifion ? F("On") : F("Off"));
     fOutput->print(F("WiFi SSID: "));
@@ -1428,6 +1440,37 @@ bool AmidalaConfig::cfg_dpswcb(const char *cmd) {
   return false;
 }
 
+// ---- Pololu Maestro on Amidala's own serial port (issue #275) ----------------
+// All apply live: the controller reopens (or releases) the port at once.
+
+bool AmidalaConfig::cfg_maestroport(const char *cmd) {
+  if (!startswith(cmd, "maestroport=")) return false;
+  AmidalaParameters &params = P();
+  OptionalSerialPort port;
+  if (!maestroPortFromString(cmd, &port)) {
+    if (fOutput) fOutput->println(F("Maestro port rejected: use none, serial1 or serial2"));
+    return false;
+  }
+  SerialPortHolders h = serialPortHolders(params);
+  SerialPortValidationResult r = applyMaestroPortChange(h, port, fLoadingConfigFile, &params.maestroPort);
+  if (!r.ok) {
+    if (fOutput) { fOutput->print(F("Maestro port rejected: ")); fOutput->println(r.reason); }
+    return false;
+  }
+  if (applying() && !fLoadingConfigFile) fController->applyMaestroPort();
+  return true;
+}
+
+bool AmidalaConfig::cfg_maestrobaud(const char *cmd) {
+  if (!intparam(cmd, "maestrobaud=", P().maestroBaud, maestro::kMinBaud, maestro::kMaxBaud)) return false;
+  if (applying() && !fLoadingConfigFile) fController->applyMaestroPort();
+  return true;
+}
+
+bool AmidalaConfig::cfg_maestrodev(const char *cmd) {
+  return intparam(cmd, "maestrodev=", P().maestroDev, 0, maestro::kMaxDevice);
+}
+
 bool AmidalaConfig::cfg_dpsbaud(const char *cmd) {
   static const char *const kKeys[kDpsSerialSlots] = {"dpsbaud1=", "dpsbaud2="};
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
@@ -1818,6 +1861,9 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_dpsport,
     &AmidalaConfig::cfg_dpsbaud,
     &AmidalaConfig::cfg_dpswcb,
+    &AmidalaConfig::cfg_maestroport,
+    &AmidalaConfig::cfg_maestrobaud,
+    &AmidalaConfig::cfg_maestrodev,
     &AmidalaConfig::cfg_reboot,
 };
 

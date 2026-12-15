@@ -584,6 +584,15 @@ void test_full_config_json_dps_serial_ports() {
     TEST_ASSERT_TRUE(contains(s.c_str(), "\"dpsport1\":\"wcb\",\"dpsbaud1\":115200,\"dpswcb1\":\"W2S3\""));
 }
 
+void test_full_config_json_maestro() {
+    AmidalaParameters p = makeParams();
+    p.maestroPort = OptionalSerialPort::kSerial1;
+    p.maestroBaud = 57600;
+    p.maestroDev = 5;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"maestroport\":\"serial1\",\"maestrobaud\":57600,\"maestrodev\":5"));
+}
+
 void test_full_config_json_can_routes() {
     AmidalaParameters p = makeParams();
     String s = buildFullConfigJson(p);
@@ -608,9 +617,24 @@ void test_network_page_edits_can_routes() {
 void test_serial_ports_page_has_power_board_rows() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'Power Board ' + slot + ' Serial Port'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'dpsbaud' + slot"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (motorHolds(d, v) || (holder !== 0 && holder !== slot)) return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (motorHolds(d, v) || (holder !== 0 && holder !== slot) || d.maestroport === v) return;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpsSlotOn(d, v) === 0"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "dpsport[12]"));
+}
+
+// A Maestro takes a port no motor link or power board holds, and its port
+// isn't offered to them; the page lists its commands and points a Maestro
+// on a WCB at the WCB's own ;M commands.
+void test_serial_ports_page_has_a_maestro_section() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'maestroport', label: 'Maestro Serial Port'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (motorHolds(d, v) || dpsSlotOn(d, v) !== 0) return;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "(dpsSlotOn(d, v) === 0 && d.maestroport !== v)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'maestrobaud'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'maestrodev'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "<code>MA,sub,4</code>"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "<code>;M11</code>"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "|maestroport)$/"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "Serial 1 and Serial 2 are both in use"));
 }
 
 // A power board can sit behind a WCB instead: its WCB port replaces the
@@ -1965,12 +1989,14 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_hcrlink);
     RUN_TEST(test_full_config_json_dps_powers);
     RUN_TEST(test_full_config_json_dps_serial_ports);
+    RUN_TEST(test_full_config_json_maestro);
     RUN_TEST(test_power_pages_inline_the_shared_script_and_styles);
     RUN_TEST(test_power_page_links_each_circuit_and_has_the_log);
     RUN_TEST(test_power_circuit_page_has_graph_peaks_and_battery);
     RUN_TEST(test_full_config_json_power_log_settings);
     RUN_TEST(test_full_config_json_dps_can_settings);
     RUN_TEST(test_serial_ports_page_has_power_board_rows);
+    RUN_TEST(test_serial_ports_page_has_a_maestro_section);
     RUN_TEST(test_serial_ports_page_offers_a_wcb_for_power_boards);
     RUN_TEST(test_serial_ports_page_maps_a_remote_wcb_over_the_mesh);
     RUN_TEST(test_power_pages_handle_boards_behind_a_wcb);

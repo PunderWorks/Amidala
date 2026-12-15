@@ -239,6 +239,9 @@ private:
   bool cfg_powerlogmaxkb(const char *cmd);
   bool cfg_dpsbaud(const char *cmd);
   bool cfg_dpswcb(const char *cmd);
+  bool cfg_maestroport(const char *cmd);
+  bool cfg_maestrobaud(const char *cmd);
+  bool cfg_maestrodev(const char *cmd);
 
   bool cfg_reboot(const char *cmd);
 

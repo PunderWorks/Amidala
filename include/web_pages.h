@@ -13149,11 +13149,11 @@ function domeLabel(d) {
 // the port it holds swaps the two (the firmware gives it this row's old
 // port), so the option says so rather than being unavailable.
 function portOptions(otherKey, otherLabel, otherActive, d) {
-  // A power board's port isn't on offer (the firmware refuses it; it never
-  // swaps a power board off its port).
+  // A power board's or the Maestro's port isn't on offer (the firmware
+  // refuses it; it never swaps either off its port).
   return ['serial1', 'serial2'].filter(function(v) {
     return v === d[otherKey === 'driveserialport' ? 'domeserialport' : 'driveserialport'] ||
-           dpsSlotOn(d, v) === 0;
+           (dpsSlotOn(d, v) === 0 && d.maestroport !== v);
   }).map(function(v) {
     var l = PORT_LABELS[v];
     if (otherActive && d[otherKey] === v) l += ' — swaps with ' + otherLabel;
@@ -13185,7 +13185,7 @@ function dpsOptions(slot, d) {
   var opts = [{v: 'none', l: 'None'}];
   ['serial1', 'serial2'].forEach(function(v) {
     var holder = dpsSlotOn(d, v);
-    if (motorHolds(d, v) || (holder !== 0 && holder !== slot)) return;
+    if (motorHolds(d, v) || (holder !== 0 && holder !== slot) || d.maestroport === v) return;
     opts.push({v: v, l: PORT_LABELS[v]});
   });
   opts.push({v: 'wcb', l: 'Through a WCB (on ' + (d.mainSerialLabel || 'Serial 0') + ')'});
@@ -13236,6 +13236,50 @@ function dpsRows(d) {
   return rows;
 }
 
+// ---- Pololu Maestro (maestroport, issue #275) --------------------------------
+// A Maestro wired to Amidala's own Serial 1 or 2. It gives way to the dome
+// and drive links and the power boards, so their ports aren't offered.
+// A Maestro on a WCB needs nothing here: it takes the WCB's own ;M commands.
+
+function maestroOptions(d) {
+  var opts = [{v: 'none', l: 'None'}];
+  ['serial1', 'serial2'].forEach(function(v) {
+    if (motorHolds(d, v) || dpsSlotOn(d, v) !== 0) return;
+    opts.push({v: v, l: PORT_LABELS[v]});
+  });
+  return opts;
+}
+
+function maestroRows(d) {
+  var rows = buildRow({key: 'maestroport', label: 'Maestro Serial Port', type: 'select', options: maestroOptions},
+                      d.maestroport);
+  if (d.maestroport && d.maestroport !== 'none') {
+    rows += buildRow({key: 'maestrobaud', label: 'Maestro Baud Rate', type: 'number', min: 300, max: 200000,
+                      note: 'The fixed baud rate set in Maestro Control Center, or any rate if it detects the rate.'},
+                     d.maestrobaud);
+    rows += buildRow({key: 'maestrodev', label: 'Maestro Device Number', type: 'number', min: 0, max: 127,
+                      note: 'Set in Maestro Control Center (12 by default).'},
+                     d.maestrodev);
+  }
+  var delim = d.serialdelim !== undefined ? String.fromCharCode(d.serialdelim) : ':';
+  var full = maestroOptions(d).length === 1 && (!d.maestroport || d.maestroport === 'none');
+  var help = (full ? 'Serial 1 and Serial 2 are both in use (dome, drive or power boards), so a Maestro here needs one of them moved or set to None. '
+                     + 'Or wire the Maestro to a WCB instead. ' : '')
+    + 'In Maestro Control Center’s Serial Settings, choose a UART mode and leave CRC off. '
+    + 'Then use these in Commands: <code>MA,sub,4</code> runs the script at subroutine 4 '
+    + '(<code>MA,sub,4,2000</code> passes it 2000), <code>MA,stopScript</code>, <code>MA,goHome</code>, '
+    + '<code>MA,setTarget,0,6000</code> moves channel 0 to 1500&nbsp;µs (in quarter-µs; 0 turns it off), '
+    + '<code>MA,setSpeed,0,10</code> and <code>MA,setAccel,0,20</code>. <code>MA5,…</code> sends to device 5, '
+    + 'for Maestros that share one line. A Maestro on a WCB needs nothing here: use the WCB’s own '
+    + '<code>;M</code> commands, e.g. <code>;M11</code>.';
+  if (delim === ',') {
+    help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it on the General page.</strong>';
+  }
+  rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
+    + help + '</div></div>';
+  return rows;
+}
+
 function domeRow(d) {
   return buildRow({key: 'domeserialport', label: domeLabel(d), type: 'select',
                    options: function(cd) { return portOptions('driveserialport', 'Drive', driveNeedsSerial(cd), cd); },
@@ -13268,12 +13312,13 @@ function render() {
     + '<div class="section-label" style="margin-top:1.2rem">Power Boards</div>' + dpsRows(d)
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + dpsNote + ' See the <a href="/power">Power</a> page.</div></div>'
+    + '<div class="section-label" style="margin-top:1.2rem">Maestro</div>' + maestroRows(d)
     + '<div class="section-label" style="margin-top:1.2rem">About</div>'
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + (d.mainSerialLabel || 'Serial 0') + ' (fixed) always carries the main serial-out / WCB mesh path — see Connectivity. '
     + 'Serial 1 and Serial 2 above are the two ports available to split between the dome and drive links; '
     + 'each can only be claimed by one of them at a time, so choosing the port the other is using swaps the two. '
-    + 'A port a power board uses isn\'t available to them until the board is moved or set to None.'
+    + 'A port a power board or the Maestro uses isn\'t available to them until that is moved or set to None.'
     + '</div></div>';
 }
 
@@ -13281,7 +13326,7 @@ function render() {
 // server-side too, which this page can't tell from the one row it just saved,
 // and its "swaps with ..." labels depend on it. No full page reload needed.
 window._onConfigSaved = function(key) {
-  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12])$/.test(key)) return;
+  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12]|maestroport)$/.test(key)) return;
   fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     _configData = d;
     render();
@@ -23207,7 +23252,8 @@ fetch('/api/wcb/status').then(function(r) { return r.ok ? r.json() : null; }).th
 // A "roboclaw"/"sabertooth"/"roboteq-serial" role means that port carries a
 // binary packet-serial protocol -- writing/reading arbitrary text there
 // could corrupt or steal bytes from a motor command, so it stays hidden.
-// So does "power" (a DroidPowerSense board): its link reads every byte.
+// So do "power" (a DroidPowerSense board: its link reads every byte) and
+// "maestro" (a Pololu Maestro: arbitrary text there would be servo commands).
 // S1 has no "force on anyway" toggle, so "unused" is its only eligible
 // state; S2's "aux" role only appears when auxserial3 is on AND nothing
 // else has claimed it (see wifi_ap.cpp's handleApiInfo()).

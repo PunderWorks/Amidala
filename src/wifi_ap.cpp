@@ -826,6 +826,9 @@ static void handleApiInfo() {
         sCtrl->params.dpsPort[1] == OptionalSerialPort::kSerial1) serial1Role = "power";
     if (sCtrl->params.dpsPort[0] == OptionalSerialPort::kSerial2 ||
         sCtrl->params.dpsPort[1] == OptionalSerialPort::kSerial2) serial2Role = "power";
+    // A Maestro (maestroport), likewise.
+    if (sCtrl->params.maestroPort == OptionalSerialPort::kSerial1) serial1Role = "maestro";
+    if (sCtrl->params.maestroPort == OptionalSerialPort::kSerial2) serial2Role = "maestro";
 
     const bool snips = sCtrl->params.controllertype == CONTROLLER_TYPE_SNIPS;
     const dps::PowerSystem &power = sCtrl->power();
@@ -997,6 +1000,22 @@ static void handleApiConfigPost() {
         }
         SerialPortValidationResult r = validateDpsPortChange(
             AmidalaConfig::serialPortHolders(sCtrl->params), key == "dpsport1" ? 1 : 2, port);
+        if (!r.ok) {
+            sServer.send(400, "text/plain", r.reason);
+            return;
+        }
+        // Falls through to the generic processConfig() + save below.
+    }
+
+    // The Maestro's serial port, the same way.
+    if (key == "maestroport") {
+        OptionalSerialPort port;
+        if (!maestroPortFromString(value.c_str(), &port)) {
+            sServer.send(400, "text/plain", "unrecognized port");
+            return;
+        }
+        SerialPortValidationResult r =
+            validateMaestroPortChange(AmidalaConfig::serialPortHolders(sCtrl->params), port);
         if (!r.ok) {
             sServer.send(400, "text/plain", r.reason);
             return;

@@ -159,12 +159,16 @@ inline bool optionalPortIs(OptionalSerialPort p, SerialPortId id) {
 }
 
 // Who holds what. Inactive motor links (not in this build) hold nothing.
+// maestro: the port a Pololu Maestro is on (maestroport, issue #275):
+// none, serial1 or serial2, never wcb (a Maestro on a WCB takes the WCB's
+// own ;M commands instead).
 struct SerialPortHolders {
     bool domeActive;
     SerialPortId domePort;
     bool driveActive;
     SerialPortId drivePort;
     OptionalSerialPort dps[kDpsSerialSlots];
+    OptionalSerialPort maestro;
 };
 
 inline bool motorHoldsPort(const SerialPortHolders &h, SerialPortId id) {
@@ -178,10 +182,14 @@ inline uint8_t dpsSlotHolding(const SerialPortHolders &h, SerialPortId id) {
     return 0;
 }
 
-// Whether any protocol (motor link or power board) owns `id`, so nothing
-// else (the Serial Monitor, the Commands page) may read or write it.
+inline bool maestroHoldsPort(const SerialPortHolders &h, SerialPortId id) {
+    return optionalPortIs(h.maestro, id);
+}
+
+// Whether any protocol (motor link, power board or Maestro) owns `id`, so
+// nothing else (the Serial Monitor, the Commands page) may read or write it.
 inline bool portClaimed(const SerialPortHolders &h, SerialPortId id) {
-    return motorHoldsPort(h, id) || dpsSlotHolding(h, id) != 0;
+    return motorHoldsPort(h, id) || dpsSlotHolding(h, id) != 0 || maestroHoldsPort(h, id);
 }
 
 // Moving power board `slot` (1 or 2) to `requested`.
@@ -195,6 +203,7 @@ inline SerialPortValidationResult validateDpsPortChange(const SerialPortHolders 
     if (motorHoldsPort(h, id)) return {false, "port already used by the dome or drive"};
     uint8_t holder = dpsSlotHolding(h, id);
     if (holder != 0 && holder != slot) return {false, "port already used by the other power board"};
+    if (maestroHoldsPort(h, id)) return {false, "port already used by the Maestro"};
     return {true, nullptr};
 }
 
@@ -204,11 +213,14 @@ inline SerialPortValidationResult validateDpsPortChange(const SerialPortHolders 
 inline SerialPortValidationResult validateMotorPortAgainstDps(const SerialPortHolders &h,
                                                               SerialPortId requested) {
     if (dpsSlotHolding(h, requested) != 0) return {false, "port already used by a power board"};
+    if (maestroHoldsPort(h, requested)) return {false, "port already used by the Maestro"};
     return {true, nullptr};
 }
 
 // After config.txt is read: drops any power board whose port a motor link or
 // the earlier slot holds. Returns a mask of the slots reset (bit 0 = slot 1).
+// Run before sanitizeMaestroPort(): a power board keeps its port over the
+// Maestro.
 inline uint8_t sanitizeDpsPorts(SerialPortHolders &h) {
     uint8_t reset = 0;
     for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
@@ -239,6 +251,61 @@ inline SerialPortValidationResult applyDpsPortChange(SerialPortHolders &h, uint8
         if (!r.ok) return r;
     }
     h.dps[slot - 1] = requested;
+    *port = requested;
+    return {true, nullptr};
+}
+
+// ---- Pololu Maestro (maestroport, issue #275) --------------------------------
+// One Maestro (or a chain of them sharing one line) on Serial 1 or Serial 2.
+// Like a power board it's optional (none by default), applies live and never
+// swaps; it gives way to motor links and power boards.
+
+inline bool maestroPortFromString(const char *s, OptionalSerialPort *out) {
+    OptionalSerialPort p;
+    if (!optionalSerialPortFromString(s, &p) || p == OptionalSerialPort::kWcb) return false;
+    *out = p;
+    return true;
+}
+
+inline SerialPortValidationResult validateMaestroPortChange(const SerialPortHolders &h,
+                                                            OptionalSerialPort requested) {
+    if (requested == OptionalSerialPort::kWcb)
+        return {false, "a Maestro on a WCB takes the WCB's own ;M commands"};
+    if (requested == OptionalSerialPort::kNone) return {true, nullptr};
+    SerialPortId id = (requested == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
+                                                                  : SerialPortId::kSerial1;
+    if (motorHoldsPort(h, id)) return {false, "port already used by the dome or drive"};
+    if (dpsSlotHolding(h, id) != 0) return {false, "port already used by a power board"};
+    return {true, nullptr};
+}
+
+// After config.txt is read (and after sanitizeDpsPorts()): turns the Maestro
+// off if a motor link or a power board holds its port. True if it did.
+inline bool sanitizeMaestroPort(SerialPortHolders &h) {
+    if (h.maestro != OptionalSerialPort::kSerial1 && h.maestro != OptionalSerialPort::kSerial2) {
+        bool changed = h.maestro != OptionalSerialPort::kNone;
+        h.maestro = OptionalSerialPort::kNone;
+        return changed;
+    }
+    SerialPortId id = (h.maestro == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2
+                                                                  : SerialPortId::kSerial1;
+    if (motorHoldsPort(h, id) || dpsSlotHolding(h, id) != 0) {
+        h.maestro = OptionalSerialPort::kNone;
+        return true;
+    }
+    return false;
+}
+
+// Sets the Maestro's port, the same way applyDpsPortChange() does: checked
+// when live, assigned unconditionally while config.txt loads.
+inline SerialPortValidationResult applyMaestroPortChange(SerialPortHolders &h, OptionalSerialPort requested,
+                                                         bool loadingConfigFile, OptionalSerialPort *port) {
+    if (requested == OptionalSerialPort::kWcb) return validateMaestroPortChange(h, requested);
+    if (!loadingConfigFile) {
+        SerialPortValidationResult r = validateMaestroPortChange(h, requested);
+        if (!r.ok) return r;
+    }
+    h.maestro = requested;
     *port = requested;
     return {true, nullptr};
 }

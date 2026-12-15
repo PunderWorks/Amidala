@@ -350,28 +350,32 @@ still work as they do today.
 
 ### P3.3 Maestro
 
-**Through the WCB first.** That's the common setup, and WCB firmware 6.0 and later already has
-Maestro support:
+Issue #275. Decided with Jessica (2026-12-15): two separate paths.
+
+**On a WCB:** use the WCB's own Maestro commands; Amidala sends them like any other command and
+needs no Maestro code for this. WCB firmware 6.0 and later has them:
 - `;Mxyy` runs subroutine `yy` on Maestro `x` (0 = every Maestro);
 - from WCB 6.2.0, there are also servo commands such as `;M2,setTarget,0,6000`, `;M2,stopScript` and
   `;M0,goHome`;
 - the WCBs learn which board hosts which Maestro (`?MAESTRO` routing table), so a command reaches a
   Maestro on any WCB.
 
-Source: the WCB wiki's Maestro Control and Command Reference pages. Recheck them when starting this
-task. So on this path, Amidala needs no Maestro protocol code: the Maestro commands go in the P3.1
-library (with the WCB version each needs), and they're sent like any other command. The Maestro's own
-scripts hold the servo moves, set up in Maestro Control Center, and Amidala triggers them.
+Source: the WCB wiki's Maestro Control and Command Reference pages. These commands go in the P3.1
+library, with the WCB version each needs. Still to check on the bench: whether a `;M` command that
+Amidala broadcasts to every WCB runs once or once per WCB. HCR commands did the latter (#219). If so,
+send Maestro commands only to the WCB that hosts that Maestro, the way `sendHcrToHost()` sends HCR
+commands. (The WCB client library could also send raw Pololu bytes to one WCB port with `sendRaw()`.
+That was considered and left out: the WCB's own commands cover it.)
 
-**Check on the bench first:** whether a `;M` command that Amidala broadcasts to every WCB runs once or
-once per WCB. HCR commands did the latter (#219). If so, send Maestro commands only to the WCB
-that hosts that Maestro, the way `sendHcrToHost()` sends HCR commands, and add a test for it.
-
-**Then on Amidala's own serial port** (second PR). A Maestro wired straight to one of Amidala's ports:
-- the same text commands are turned into Pololu-protocol bytes (restart script at subroutine, stop
-  script, set target) and written to the port assigned to the Maestro;
-- the encoder is a pure header with byte-exact tests;
-- the port assignment is a runtime setting, like the other serial devices.
+**On Amidala's own serial port** (done):
+- `maestroport` (none, serial1 or serial2), `maestrobaud` and `maestrodev` on the Serial Ports page.
+  All apply live. The Maestro gives way to the dome/drive link and the power boards.
+- `MA,...` commands, using the WCB's words: `MA,sub,4`, `MA,sub,4,2000`, `MA,stopScript`,
+  `MA,goHome`, `MA,setTarget,0,6000`, `MA,setSpeed,0,10`, `MA,setAccel,0,20`. `MA5,...` sends to
+  device 5. Each is turned into Pololu-protocol bytes and written to the Maestro's port.
+- `maestro_protocol.h` (byte-exact, checked against Pololu's user guide) and `maestro_command.h`
+  (the parser and the splitter that pulls Maestro pieces out of a command string), tested in
+  `test/test_maestro`.
 
 ### P3.4 Sequences
 
