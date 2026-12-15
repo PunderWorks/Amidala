@@ -4,7 +4,7 @@
 // WCB mesh, CAN) or from Amidala itself (a button or saved command that
 // sends one runs it here instead of sending it out).
 //
-// An allowlist, starting with the dome. Nothing here changes a setting, so
+// An allowlist: the dome and the audio. Nothing here changes a setting, so
 // a stray line on a wire can't rewrite the config. Commas, no colon: a
 // sender that splits commands at ':' would cut "AM:..." in two.
 //
@@ -17,6 +17,17 @@
 //   AM,DOME,PAUSE[,<s>]      hold automatic dome movement for s seconds
 //                            (1-300, 30 when left out)
 //   AM,DOME,RESUME           end the pause
+//
+//   AM,AUDIO,PLAY,<sound>    play a sound now ("beep", "happy/chirp"), or a
+//                            random one from a folder ("happy"); the rest of
+//                            the line is the name, commas and all. Amidala's
+//                            own player only (full V2).
+//   AM,AUDIO,STOP            stop what's playing
+//   AM,AUDIO,VOL,<0-100>     set the volume (the volume wheel's channels)
+//   AM,AUDIO,VOL,+<n> / -<n> turn it up or down by n (1-100)
+//   AM,AUDIO,MUTE,ON / OFF / TOGGLE
+//
+// The volume isn't a setting: it's live, as the volume wheel's is.
 //
 // Words are case-insensitive. Plain C++, natively tested
 // (test/test_amidala_command).
@@ -44,11 +55,25 @@ enum class Op : uint8_t {
   kDomeRandomOff,
   kDomePause,
   kDomeResume,
+  kAudioPlay,
+  kAudioStop,
+  kAudioVolume,
+  kAudioVolumeStep,
+  kAudioMuteOn,
+  kAudioMuteOff,
+  kAudioMuteToggle,
 };
+
+inline bool isAudio(Op op) { return op >= Op::kAudioPlay; }
+
+constexpr size_t kMaxRef = 80;  // "folder/name": SoundLibrary's 31 + 1 + 47, and a NUL
 
 struct Command {
   Op op = Op::kDomeStop;
-  int32_t arg = 0;  // degrees (kDomeGoTo, kDomeTurn) or milliseconds (kDomePause)
+  // degrees (kDomeGoTo, kDomeTurn), milliseconds (kDomePause), a volume
+  // (kAudioVolume) or a step (kAudioVolumeStep, signed)
+  int32_t arg = 0;
+  char ref[kMaxRef] = "";  // the sound (kAudioPlay)
 };
 
 // result, and why when it isn't kOk (a static string; "" when it is).
@@ -118,9 +143,69 @@ inline int32_t number(const char *p, size_t len) {
   return v;
 }
 
+// AM,AUDIO,... (see the top). PLAY takes the rest of the line, since a
+// sound's name may hold commas.
+inline Outcome parseAudio(const char *line, const Fields &f, Command *out) {
+  if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "AUDIO needs PLAY, STOP, VOL or MUTE"};
+  const char *a = f.at[1];
+  size_t al = f.len[1];
+  Command c;
+  if (wordIs(a, al, "PLAY")) {
+    if (f.count < 3) return {Result::kInvalid, "PLAY needs a sound"};
+    const char *p = f.at[2];
+    const char *end = line + strlen(line);
+    while (end > p && (end[-1] == ' ' || end[-1] == '\r' || end[-1] == '\n' || end[-1] == '\t')) end--;
+    while (p < end && *p == ' ') p++;
+    size_t n = (size_t)(end - p);
+    if (n == 0) return {Result::kInvalid, "PLAY needs a sound"};
+    if (n >= kMaxRef) return {Result::kInvalid, "that sound's name is too long"};
+    for (size_t i = 0; i < n; i++)
+      if ((unsigned char)p[i] < 0x20) return {Result::kInvalid, "a sound's name can't hold control characters"};
+    memcpy(c.ref, p, n);
+    c.ref[n] = '\0';
+    c.op = Op::kAudioPlay;
+    *out = c;
+    return {Result::kOk, ""};
+  }
+  if (f.tooMany) return {Result::kInvalid, "too many values"};
+  uint8_t extra = (uint8_t)(f.count - 2);
+  if (wordIs(a, al, "STOP")) {
+    c.op = Op::kAudioStop;
+  } else if (wordIs(a, al, "VOL")) {
+    if (extra != 1 || f.len[2] == 0) return {Result::kInvalid, "VOL needs 0 to 100, or +n / -n"};
+    const char *v = f.at[2];
+    size_t vl = f.len[2];
+    if (v[0] == '+' || v[0] == '-') {
+      int32_t n = number(v + 1, vl - 1);
+      if (n < 1 || n > 100) return {Result::kInvalid, "turn the volume by 1 to 100"};
+      c.op = Op::kAudioVolumeStep;
+      c.arg = v[0] == '-' ? -n : n;
+    } else {
+      int32_t n = number(v, vl);
+      if (n < 0 || n > 100) return {Result::kInvalid, "volume 0 to 100"};
+      c.op = Op::kAudioVolume;
+      c.arg = n;
+    }
+    extra = 0;
+  } else if (wordIs(a, al, "MUTE")) {
+    if (extra != 1) return {Result::kInvalid, "MUTE needs ON, OFF or TOGGLE"};
+    if (wordIs(f.at[2], f.len[2], "ON")) c.op = Op::kAudioMuteOn;
+    else if (wordIs(f.at[2], f.len[2], "OFF")) c.op = Op::kAudioMuteOff;
+    else if (wordIs(f.at[2], f.len[2], "TOGGLE")) c.op = Op::kAudioMuteToggle;
+    else return {Result::kInvalid, "MUTE needs ON, OFF or TOGGLE"};
+    extra = 0;
+  } else {
+    return {Result::kUnknown, "unknown AUDIO action"};
+  }
+  if (extra) return {Result::kInvalid, "too many values"};
+  *out = c;
+  return {Result::kOk, ""};
+}
+
 // Reads a line that isMine(). On kOk, *out is the command.
 inline Outcome parse(const char *line, Command *out) {
   Fields f = split(line);
+  if (f.count && wordIs(f.at[0], f.len[0], "AUDIO")) return parseAudio(line, f, out);
   if (f.count == 0 || !wordIs(f.at[0], f.len[0], "DOME")) return {Result::kUnknown, "unknown command"};
   if (f.tooMany) return {Result::kInvalid, "too many values"};
   if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "DOME needs an angle or an action"};
@@ -205,6 +290,26 @@ inline Outcome check(const Command &c, const DomeState &s) {
   if (!s.calibrated) return {Result::kRefused, "the dome isn't calibrated (dome=calibrate)"};
   if (!s.homed) return {Result::kRefused, "the dome hasn't found home yet"};
   return {Result::kOk, ""};
+}
+
+// What the audio board can do.
+struct AudioState {
+  bool board = false;   // an audio board is set (audiohw isn't none)
+  bool byName = false;  // it plays sounds by name (Amidala's own player)
+};
+
+// Whether audio command `c` may run now. Sound never moves anything, so
+// MotorLock doesn't hold it back.
+inline Outcome checkAudio(const Command &c, const AudioState &s) {
+  if (!s.board) return {Result::kRefused, "no audio board is set"};
+  if (c.op == Op::kAudioPlay && !s.byName) return {Result::kRefused, "only Amidala's own player plays sounds by name"};
+  return {Result::kOk, ""};
+}
+
+// The volume after stepping `current` by `step`, kept to 0-100.
+inline uint8_t steppedVolume(uint8_t current, int32_t step) {
+  int32_t v = (int32_t)current + step;
+  return (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
 }
 
 // Runs each Amidala piece of an outgoing command (split on `delim`) through

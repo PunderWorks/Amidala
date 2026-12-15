@@ -515,8 +515,17 @@ as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and
   or on a phone with Select mode and the bar (Jessica, 2026-12-15). `include/sound_organize.h`,
   tested natively; the library keeps a folder list so empty folders show. `POST /api/sounds/folder`,
   `/folder/delete` and `/move`.
-- **Next (part 2):** the catalog itself: categories, a random-sound action for buttons, volume steps,
-  and the `AM,` and CAN routes for other boards to play a sound.
+- **Decided (Jessica, 2026-12-15):** folders are the categories; there's no separate category
+  list. The web UI only plays individual sounds, never a random one from a folder. "Volume steps"
+  means volume control: set the level, mute, and volume up/down (the Snips step buttons). The volume
+  wheel, the step buttons and mute already drive native audio through `AudioBackend`.
+- **Part 2 (bench): `AM,AUDIO,...` commands** (`include/amidala_command.h`, tested natively):
+  `PLAY,<sound or folder>` (the rest of the line is the name, so commas are fine; Amidala's own
+  player only), `STOP`, `VOL,<0-100>`, `VOL,+n/-n`, and `MUTE,ON/OFF/TOGGLE`. Volume is live, not a
+  setting. In the command library's "Amidala itself" device, so buttons and saved commands can use
+  them, and other boards can send them over serial, the WCB mesh or CAN's text command.
+- **Next:** CAN's typed audio services (PunderCAN `punderworks.audio`: Play 238, Control 239,
+  Status 20720), so CAN boards can play sounds without text commands.
 
 ### P4.4 Musing from a sound category
 
@@ -580,6 +589,8 @@ channel (A or B on an HCR). Buttons on every controller and gestures get it, lik
 **Progress.**
 - **Decided (Jessica, 2026-12-15):** a button action on the Controllers page, not a command picked on
   the Commands page.
+- **Decided (Jessica, 2026-12-15):** on native audio, a button can play one chosen sound or a
+  folder, which plays a random sound from it each press.
 
 ## Phase 5: Amidala on the PunderWorks site
 

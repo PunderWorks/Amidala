@@ -67,7 +67,8 @@ var CommandPicker = (function () {
       'A-Za-z0-9 ': 'letters, digits and spaces',
       'A-Za-z0-9': 'letters and digits',
       '0-9A-Fa-f': 'hex digits (0-9, A-F)',
-      ' -~': 'plain printable characters'
+      ' -~': 'plain printable characters',
+      "A-Za-z0-9 _/().,'&!#+=@~-": 'letters, digits, spaces, / and common punctuation (a sound’s name)'
     };
     return known[chars] || ('only ' + chars);
   }

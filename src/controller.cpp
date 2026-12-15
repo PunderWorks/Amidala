@@ -1220,10 +1220,68 @@ static_assert((uint8_t)amcmd::Result::kRefused == punder_can::text::kRefused, "C
 static_assert((uint8_t)amcmd::Result::kInvalid == punder_can::text::kInvalid, "CAN result codes");
 #endif
 
+// AM,AUDIO,...: on whichever audio board is set. Volume and mute go through
+// the volume wheel, like a volume button's.
+amcmd::Outcome AmidalaController::runAudioCommand(const amcmd::Command &c) {
+  amcmd::AudioState s;
+  s.board = params.audiohw != AUDIO_HW_NONE;
+#if AMIDALA_HAS_NATIVE_AUDIO
+  NativeAudio *native = fAudio.native();
+  s.byName = native != nullptr;
+#endif
+  amcmd::Outcome o = amcmd::checkAudio(c, s);
+  if (o.result != amcmd::Result::kOk) return o;
+  switch (c.op) {
+  case amcmd::Op::kAudioPlay:
+#if AMIDALA_HAS_NATIVE_AUDIO
+    switch (native->play(c.ref, true)) {
+    case NativeAudio::kPlaying:
+    case NativeAudio::kQueued: break;
+    case NativeAudio::kNotFound: return {amcmd::Result::kInvalid, "no sound by that name"};
+    default: return {amcmd::Result::kRefused, "the player couldn't play it"};
+    }
+#endif
+    break;
+  case amcmd::Op::kAudioStop:
+#if AMIDALA_HAS_NATIVE_AUDIO
+    if (native) native->stop();
+#endif
+    if (HcrAudio *hcr = fAudio.hcr()) {
+      hcr->stopWav(HcrAudio::kChannelA);
+      hcr->stopWav(HcrAudio::kChannelB);
+    }
+    break;
+  case amcmd::Op::kAudioVolume:
+    setVolumeNoResponse((uint8_t)c.arg);
+    break;
+  case amcmd::Op::kAudioVolumeStep:
+    setVolumeNoResponse(amcmd::steppedVolume(fAudio.getEffectiveVolume(params.volumewheel), c.arg));
+    break;
+  case amcmd::Op::kAudioMuteOn:
+    if (!fAudio.isMuted()) fAudio.toggleMute();
+    break;
+  case amcmd::Op::kAudioMuteOff:
+    if (fAudio.isMuted()) fAudio.toggleMute();
+    break;
+  case amcmd::Op::kAudioMuteToggle:
+    fAudio.toggleMute();
+    break;
+  default:
+    break;
+  }
+  return o;
+}
+
+#if AMIDALA_HAS_NATIVE_AUDIO
+static_assert(amcmd::kMaxRef >= SoundEntry::kFolderLen + SoundEntry::kNameLen, "a sound's ref fits");
+#endif
+
 amcmd::Outcome AmidalaController::runAmidalaCommand(const char *line, const char *from) {
   amcmd::Command c;
   amcmd::Outcome o = amcmd::parse(line, &c);
-  if (o.result == amcmd::Result::kOk) {
+  if (o.result == amcmd::Result::kOk && amcmd::isAudio(c.op)) {
+    o = runAudioCommand(c);
+  } else if (o.result == amcmd::Result::kOk) {
     amcmd::DomeState s;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
     s.canPosition = true;
