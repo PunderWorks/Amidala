@@ -17,7 +17,11 @@
 #include <stdint.h>
 
 #include "audio_backend.h"
+#include "board.h"
 #include "hcr_audio.h"
+#if AMIDALA_HAS_NATIVE_AUDIO
+#include "native_audio.h"
+#endif
 
 class AmidalaController;
 
@@ -79,6 +83,11 @@ public:
   // The HCR backend while it's the audio board, else nullptr: its WAV list
   // and WAV playback (hcr_wav_list.h).
   HcrAudio *hcr();
+
+#if AMIDALA_HAS_NATIVE_AUDIO
+  // The native player while it's the audio board, else nullptr.
+  NativeAudio *native();
+#endif
 
   // A byte from the HCR's link (the main serial port or the WCB mesh): its
   // replies. Ignored unless the HCR is the audio board.

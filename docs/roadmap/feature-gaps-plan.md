@@ -490,6 +490,20 @@ stop buttons, so a builder can hear it before giving it a name or a category. Us
 as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and stop are enough
 (Jessica, 2026-12-15).
 
+**Progress.**
+- **Part 1 (#344, bench): the native player.** `audiohw=native` ("Amidala (own player)") on the full
+  V2 only; V1 and V2 Lite refuse it and carry none of it.
+  - `include/native_audio.h`: one sound at a time with a queue of 8; "play now" stops the current
+    one; a folder name plays a random sound from it; one volume for every wheel; mute. Tested
+    natively.
+  - `src/native_player.cpp`: a task on core 0 decodes WAV and MP3 (vendored dr_wav 0.14.6 and
+    dr_mp3 0.7.4, public domain / MIT-0) to the PCM5102A through IDF's `i2s_std` driver, with the
+    mute pin low between sounds.
+  - The Audio page lists `/sounds` by folder with play and stop (a folder's ▶ plays a random
+    sound), plus Rescan. `POST /api/sounds/play` and `/api/sounds/stop`.
+- **Next (part 2):** the catalog itself: categories, a random-sound action for buttons, volume steps,
+  and the `AM,` and CAN routes for other boards to play a sound.
+
 ### P4.4 Musing from a sound category
 
 Added by Jessica on 2026-12-15. Muse (random idle chatter) today belongs to the HCR: Amidala turns it on

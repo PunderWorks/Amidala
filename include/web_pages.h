@@ -4394,6 +4394,11 @@ footer a:hover { opacity: 1; }
 .wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
 .wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
 .wav-btn:hover{border-color:var(--accent);color:var(--accent)}
+.snd-count{font-size:.85rem;color:var(--muted)}
+.snd-folder{display:flex;align-items:center;gap:.6rem;padding:.6rem 0 .45rem;border-bottom:1px solid var(--border)}
+.snd-folder-name{flex:1;font:500 .8rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.04em}
+.snd-folder-note{font-size:.72rem;color:var(--muted)}
+.snd-in-folder{padding-left:1rem}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -5065,20 +5070,129 @@ var HcrWavs = (function () {
 })();
 </script>
 <script>
+// native-sounds.js -- the sound library on the SD card (/sounds), on the
+// Audio page when Amidala's own player is the audio board (full V2;
+// docs/roadmap/feature-gaps-plan.md, P4.3). GET /api/sounds gives the list
+// (include/sound_json.h), POST /api/sounds rescans the card, and POST
+// /api/sounds/play and /api/sounds/stop try a sound.
+//
+// Two halves:
+//   - Plain functions (ref, message, rows) with no DOM, so
+//     scripts/test_native_sounds.mjs runs them under Node.
+//   - mount(el): the list with play and stop, in an element of the page's.
+var NativeSounds = (function () {
+  'use strict';
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // How a sound is named in a command: "beep", or "happy/chirp" in a folder.
+  function ref(s) { return s.folder ? s.folder + '/' + s.name : s.name; }
+
+  // What to say above the list, or '' for nothing.
+  function message(d) {
+    if (!d || !d.available) return 'This board has no audio output of its own.';
+    var parts = [];
+    if (!d.count) parts.push('No sounds on the SD card. Put MP3 or WAV files in ' + d.root +
+      ' (or in folders inside it, one level deep), then Rescan.');
+    if (d.skipped) parts.push(d.skipped + (d.skipped === 1 ? ' file was' : ' files were') +
+      ' skipped: a name too long, the same name twice (beep.mp3 and beep.wav), a folder too deep, or more than 1024 sounds.');
+    return parts.join(' ');
+  }
+
+  var STOP = '<button type="button" class="wav-btn" title="Stop" aria-label="Stop" onclick="NativeSounds.stop()">&#9632;</button>';
+
+  function playBtn(r, label) {
+    // The name rides in a data attribute: quotes in it can't break the handler.
+    return '<button type="button" class="wav-btn" title="Play" aria-label="Play ' + esc(label) +
+      '" data-ref="' + esc(r) + '" onclick="NativeSounds.play(this.dataset.ref)">&#9654;</button>';
+  }
+
+  // The sounds, a heading per folder (top-level sounds first, as the API
+  // sorts them). A folder's own ▶ plays a random sound from it.
+  function rows(d) {
+    if (!d || !d.sounds) return '';
+    var h = '', folder = null;
+    d.sounds.forEach(function (s) {
+      if (s.folder !== folder) {
+        folder = s.folder;
+        if (folder) h += '<div class="snd-folder"><span class="snd-folder-name">' + esc(folder) + '/</span>' +
+          '<span class="snd-folder-note">random</span>' + playBtn(folder, 'a random sound from ' + folder) + STOP + '</div>';
+      }
+      h += '<div class="wav-row' + (s.folder ? ' snd-in-folder' : '') + '">' +
+        '<span class="wav-name" title="' + esc(ref(s)) + '.' + esc(s.format) + '">' + esc(s.name) + '</span>' +
+        '<span class="wav-len">' + esc(s.format) + '</span>' + playBtn(ref(s), ref(s)) +
+        STOP + '</div>';
+    });
+    return h;
+  }
+
+  // ---- DOM half ----
+
+  var _el = null;
+
+  function post(url, params) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams(params || {}).toString(),
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
+    }).catch(function () { showToast('Failed', true); });
+  }
+
+  function play(r) { return post('/api/sounds/play', {ref: r}); }
+  function stop() { return post('/api/sounds/stop'); }
+
+  function render(d) {
+    var msg = message(d);
+    _el.querySelector('.snd-count').textContent = d && d.available ? d.count + (d.count === 1 ? ' sound' : ' sounds') : '';
+    _el.querySelector('.wav-msg').textContent = msg;
+    _el.querySelector('.wav-msg').hidden = !msg;
+    _el.querySelector('.wav-list').innerHTML = rows(d);
+  }
+
+  function load(method) {
+    return fetch('/api/sounds', {method: method || 'GET'})
+      .then(function (r) { return r.json(); })
+      .then(render)
+      .catch(function () { showToast('Couldn’t read the sound list', true); });
+  }
+
+  function mount(el) {
+    _el = el;
+    el.innerHTML =
+      '<div class="wav-head"><span class="snd-count"></span>' +
+      '<button type="button" class="btn" onclick="NativeSounds.rescan()">Rescan</button></div>' +
+      '<div class="wav-msg" hidden></div><div class="wav-list"></div>';
+    return load();
+  }
+
+  return {
+    ref: ref, message: message, rows: rows,
+    mount: mount, play: play, stop: stop,
+    rescan: function () { return load('POST'); },
+  };
+})();
+</script>
+<script>
 var _emo = [{v:'0',l:'Happy'},{v:'1',l:'Sad'},{v:'2',l:'Mad'},{v:'3',l:'Scared'},{v:'4',l:'Overload'}];
 var _lvl = [{v:'0',l:'Moderate'},{v:'1',l:'Strong'}];
 var _whl = [{v:'0',l:'Global (all)'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only'},{v:'3',l:'Ch B only'}];
 var _awl = [{v:'0',l:'Same as wheel'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only'},{v:'3',l:'Ch B only'}];
 var HCR = function(d) { return d.audiohw === 'hcr'; };
+var NATIVE = function(d) { return d.audiohw === 'native'; };
+var HCR_OR_NATIVE = function(d) { return HCR(d) || NATIVE(d); };
 
 var SCHEMA = [
   {section:'Hardware'},
   {key:'audiohw',        label:'Audio Board',        type:'select',
-    options:[{v:'hcr', l:'HCR (Human Cyborg Relations)'}, {v:'none', l:'None'}]},
+    options:[{v:'hcr', l:'HCR (Human Cyborg Relations)'}, {v:'none', l:'None'}]},  // + Amidala's own player, below
   {key:'hcrlink',        label:'Serial Configuration', type:'select', when:HCR,
     options:[{v:'0', l:'Serial'}, {v:'1', l:'WCB Native'}],
     note:'WCB Native: a WCB has the HCR set up with ?HCR,PORT'},
-  {section:'Volume', when:HCR},
+  {section:'Volume', when:HCR_OR_NATIVE},
   {key:'volume',         label:'R2 Sounds Volume',   type:'number', min:0, max:100, restart:true},
   {key:'volumeChA',      label:'Channel A Volume',   type:'number', min:0, max:100, when:HCR, restart:true},
   {key:'volumeChB',      label:'Channel B Volume',   type:'number', min:0, max:100, when:HCR, restart:true},
@@ -5104,10 +5218,22 @@ window._onConfigSaved = function(key) {
   if (key === 'audiohw') location.reload();
 };
 
-// The WAVs on the HCR's SD card, with play and stop (hcr-wavs.js).
-buildPage(SCHEMA, '/api/config', function(d) {
-  if (!HCR(d)) return;
+// The sound files, with play and stop: the HCR's WAVs (hcr-wavs.js), or
+// the SD card's sound library for Amidala's own player (native-sounds.js).
+function buildSoundFiles(d) {
   var main = document.querySelector('main');
+  if (NATIVE(d)) {
+    main.insertAdjacentHTML('beforeend',
+      '<div class="section-label">Sound Files' + helpTip(
+        'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
+        '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
+        '<code>happy/chirp</code> in a folder. A folder’s own ▶ plays a random sound from it.<br><br>' +
+        'One sound plays at a time: ▶ stops the one playing. Rescan after changing the card.',
+        'About the sound files') + '</div><div id="sounds"></div>');
+    NativeSounds.mount(document.getElementById('sounds'));
+    return;
+  }
+  if (!HCR(d)) return;
   main.insertAdjacentHTML('beforeend',
     '<div class="section-label">Sound Files' + helpTip(
       'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
@@ -5115,7 +5241,15 @@ buildPage(SCHEMA, '/api/config', function(d) {
       'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.',
       'About the sound files') + '</div><div id="wavs"></div>');
   HcrWavs.mount(document.getElementById('wavs'));
-});
+}
+
+// Amidala's own player is offered only on a board with its own audio
+// output (the full V2), which /api/sounds says.
+fetch('/api/sounds').then(function(r) { return r.json(); }).catch(function() { return {}; })
+  .then(function(lib) {
+    if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});
+    buildPage(SCHEMA, '/api/config', buildSoundFiles);
+  });
 </script>
 </body>
 </html>

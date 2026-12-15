@@ -2,6 +2,7 @@
 // file adapts HCRVocalizer to it and routes AmidalaAudio's calls.
 #include "debug.h"
 #include "controller.h"
+#include "native_player.h"
 
 #ifdef USE_VOLUME_WHEEL_DEBUG
 #define VOLUME_DEBUG_PRINT(wheel, vol) \
@@ -63,6 +64,15 @@ HcrAudio sHcr(sVocalizerPort);
 
 HcrAudio *AmidalaAudio::hcr() { return fActive == &sHcr ? &sHcr : nullptr; }
 
+#if AMIDALA_HAS_NATIVE_AUDIO
+namespace {
+// Made the first time native audio is chosen, once the player has started.
+NativeAudio *sNative = nullptr;
+}  // namespace
+
+NativeAudio *AmidalaAudio::native() { return sNative && fActive == sNative ? sNative : nullptr; }
+#endif
+
 void AmidalaAudio::init(AmidalaController *controller) {
   fController = controller;
   select(fController->params.audiohw);
@@ -85,6 +95,19 @@ void AmidalaAudio::select(uint8_t hw) {
     s.startupLevel = params.startuplvl;
     sHcr.configure(s);
     fActive = &sHcr;
+#if AMIDALA_HAS_NATIVE_AUDIO
+  } else if (hw == AUDIO_HW_NATIVE) {
+    if (!sNative) {
+      if (NativePlayerPort *player = nativePlayer()) sNative = new NativeAudio(*player);
+    }
+    if (sNative) {
+      sNative->setLibrary(&fController->sounds());
+      sNative->setInitialVolume(fController->params.volume);
+      fActive = sNative;
+    } else {
+      fActive = &fNone;
+    }
+#endif
   } else {
     fActive = &fNone;
   }

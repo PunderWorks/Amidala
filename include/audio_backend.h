@@ -11,25 +11,31 @@
 
 #include <stdint.h>
 
-// params.audiohw values. Stored in config.txt by name (audiohw=hcr/none), so
-// the numbers are internal only.
-#define AUDIO_HW_NONE 0  // No audio hardware
-#define AUDIO_HW_HCR  1  // Human Cyborg Relations board (default)
+// params.audiohw values. Stored in config.txt by name (audiohw=hcr/none/
+// native), so the numbers are internal only.
+#define AUDIO_HW_NONE   0  // No audio hardware
+#define AUDIO_HW_HCR    1  // Human Cyborg Relations board (default)
+#define AUDIO_HW_NATIVE 2  // Amidala's own player (native_audio.h): full V2 only
 
 // audiohw's name in config.txt and the web API.
-inline const char *audioHwName(uint8_t hw) { return hw == AUDIO_HW_NONE ? "none" : "hcr"; }
+inline const char *audioHwName(uint8_t hw) {
+  return hw == AUDIO_HW_NONE ? "none" : hw == AUDIO_HW_NATIVE ? "native" : "hcr";
+}
 
-// Parses an audiohw value: "hcr" or "none". "vmusic" is still accepted from
-// an old config.txt, as HCR: VMusic support has been removed. False for
-// anything else, leaving `out` unchanged.
-inline bool parseAudioHw(const char *value, uint8_t &out) {
+// Parses an audiohw value: "hcr", "none", or "native" where `nativeAudio`
+// (the board has its own DAC, AMIDALA_HAS_NATIVE_AUDIO). "vmusic" is still
+// accepted from an old config.txt, as HCR: VMusic support has been removed.
+// False for anything else, leaving `out` unchanged.
+inline bool parseAudioHw(const char *value, uint8_t &out, bool nativeAudio) {
   struct Name {
     const char *name;
     uint8_t hw;
   };
-  static const Name kNames[] = {{"hcr", AUDIO_HW_HCR}, {"none", AUDIO_HW_NONE}, {"vmusic", AUDIO_HW_HCR}};
+  static const Name kNames[] = {
+      {"hcr", AUDIO_HW_HCR}, {"none", AUDIO_HW_NONE}, {"native", AUDIO_HW_NATIVE}, {"vmusic", AUDIO_HW_HCR}};
   if (!value) return false;
   for (const Name &n : kNames) {
+    if (n.hw == AUDIO_HW_NATIVE && !nativeAudio) continue;
     const char *v = value;
     const char *m = n.name;
     while (*m && *v == *m) {

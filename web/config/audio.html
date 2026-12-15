@@ -22,6 +22,11 @@
 .wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
 .wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
 .wav-btn:hover{border-color:var(--accent);color:var(--accent)}
+.snd-count{font-size:.85rem;color:var(--muted)}
+.snd-folder{display:flex;align-items:center;gap:.6rem;padding:.6rem 0 .45rem;border-bottom:1px solid var(--border)}
+.snd-folder-name{flex:1;font:500 .8rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.04em}
+.snd-folder-note{font-size:.72rem;color:var(--muted)}
+.snd-in-folder{padding-left:1rem}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -35,21 +40,24 @@
 </main>
 <script src="/assets/edit.js"></script>
 <script src="/assets/hcr-wavs.js"></script>
+<script src="/assets/native-sounds.js"></script>
 <script>
 var _emo = [{v:'0',l:'Happy'},{v:'1',l:'Sad'},{v:'2',l:'Mad'},{v:'3',l:'Scared'},{v:'4',l:'Overload'}];
 var _lvl = [{v:'0',l:'Moderate'},{v:'1',l:'Strong'}];
 var _whl = [{v:'0',l:'Global (all)'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only'},{v:'3',l:'Ch B only'}];
 var _awl = [{v:'0',l:'Same as wheel'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only'},{v:'3',l:'Ch B only'}];
 var HCR = function(d) { return d.audiohw === 'hcr'; };
+var NATIVE = function(d) { return d.audiohw === 'native'; };
+var HCR_OR_NATIVE = function(d) { return HCR(d) || NATIVE(d); };
 
 var SCHEMA = [
   {section:'Hardware'},
   {key:'audiohw',        label:'Audio Board',        type:'select',
-    options:[{v:'hcr', l:'HCR (Human Cyborg Relations)'}, {v:'none', l:'None'}]},
+    options:[{v:'hcr', l:'HCR (Human Cyborg Relations)'}, {v:'none', l:'None'}]},  // + Amidala's own player, below
   {key:'hcrlink',        label:'Serial Configuration', type:'select', when:HCR,
     options:[{v:'0', l:'Serial'}, {v:'1', l:'WCB Native'}],
     note:'WCB Native: a WCB has the HCR set up with ?HCR,PORT'},
-  {section:'Volume', when:HCR},
+  {section:'Volume', when:HCR_OR_NATIVE},
   {key:'volume',         label:'R2 Sounds Volume',   type:'number', min:0, max:100, restart:true},
   {key:'volumeChA',      label:'Channel A Volume',   type:'number', min:0, max:100, when:HCR, restart:true},
   {key:'volumeChB',      label:'Channel B Volume',   type:'number', min:0, max:100, when:HCR, restart:true},
@@ -75,10 +83,22 @@ window._onConfigSaved = function(key) {
   if (key === 'audiohw') location.reload();
 };
 
-// The WAVs on the HCR's SD card, with play and stop (hcr-wavs.js).
-buildPage(SCHEMA, '/api/config', function(d) {
-  if (!HCR(d)) return;
+// The sound files, with play and stop: the HCR's WAVs (hcr-wavs.js), or
+// the SD card's sound library for Amidala's own player (native-sounds.js).
+function buildSoundFiles(d) {
   var main = document.querySelector('main');
+  if (NATIVE(d)) {
+    main.insertAdjacentHTML('beforeend',
+      '<div class="section-label">Sound Files' + helpTip(
+        'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
+        '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
+        '<code>happy/chirp</code> in a folder. A folder’s own ▶ plays a random sound from it.<br><br>' +
+        'One sound plays at a time: ▶ stops the one playing. Rescan after changing the card.',
+        'About the sound files') + '</div><div id="sounds"></div>');
+    NativeSounds.mount(document.getElementById('sounds'));
+    return;
+  }
+  if (!HCR(d)) return;
   main.insertAdjacentHTML('beforeend',
     '<div class="section-label">Sound Files' + helpTip(
       'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
@@ -86,7 +106,15 @@ buildPage(SCHEMA, '/api/config', function(d) {
       'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.',
       'About the sound files') + '</div><div id="wavs"></div>');
   HcrWavs.mount(document.getElementById('wavs'));
-});
+}
+
+// Amidala's own player is offered only on a board with its own audio
+// output (the full V2), which /api/sounds says.
+fetch('/api/sounds').then(function(r) { return r.json(); }).catch(function() { return {}; })
+  .then(function(lib) {
+    if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});
+    buildPage(SCHEMA, '/api/config', buildSoundFiles);
+  });
 </script>
 </body>
 </html>

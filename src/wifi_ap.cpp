@@ -1012,7 +1012,11 @@ static void handleApiConfigPost() {
     // HCR audio needs the main serial port, so not while a Maestro has it.
     if (key == "audiohw") {
         uint8_t hw;
-        if (parseAudioHw(value.c_str(), hw) && hw == AUDIO_HW_HCR) {
+        if (!AMIDALA_HAS_NATIVE_AUDIO && parseAudioHw(value.c_str(), hw, true) && hw == AUDIO_HW_NATIVE) {
+            sServer.send(400, "text/plain", "This board has no audio output of its own: use an HCR.");
+            return;
+        }
+        if (parseAudioHw(value.c_str(), hw, AMIDALA_HAS_NATIVE_AUDIO) && hw == AUDIO_HW_HCR) {
             SerialPortValidationResult r = validateHcrAudio(AmidalaConfig::serialPortHolders(sCtrl->params));
             if (!r.ok) {
                 sServer.send(400, "text/plain", r.reason);
@@ -1705,6 +1709,33 @@ static void handleApiSounds() {
     sServer.send(200, "application/json", buildSoundsJson(&sCtrl->sounds()));
 #else
     sServer.send(200, "application/json", buildSoundsJson(nullptr));
+#endif
+}
+
+// POST /api/sounds/play?ref=happy/chirp (a name, folder/name or a folder for
+// a random one) plays a library sound now, stopping what's playing; POST
+// /api/sounds/stop stops it. For trying sounds on the Audio page.
+static void handleApiSoundPlay(bool play) {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+#if AMIDALA_HAS_NATIVE_AUDIO
+    NativeAudio *native = sCtrl->fAudio.native();
+    if (!native) {
+        sServer.send(409, "text/plain", "Choose Amidala's own player as the audio board first.");
+        return;
+    }
+    if (!play) {
+        native->stop();
+        sServer.send(200, "text/plain", "OK");
+        return;
+    }
+    switch (native->play(sServer.arg("ref").c_str(), true)) {
+    case NativeAudio::kPlaying: sServer.send(200, "text/plain", "OK"); return;
+    case NativeAudio::kNotFound: sServer.send(404, "text/plain", "No sound by that name: rescan the card?"); return;
+    default: sServer.send(500, "text/plain", "The player couldn't play that file."); return;
+    }
+#else
+    (void)play;
+    sServer.send(409, "text/plain", "This board has no audio output of its own.");
 #endif
 }
 
@@ -2743,6 +2774,8 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
 #endif
     sServer.on("/api/sounds", HTTP_GET,  handleApiSounds);
     sServer.on("/api/sounds", HTTP_POST, handleApiSounds);
+    sServer.on("/api/sounds/play", HTTP_POST, []() { handleApiSoundPlay(true); });
+    sServer.on("/api/sounds/stop", HTTP_POST, []() { handleApiSoundPlay(false); });
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
     sServer.on("/api/power",  HTTP_POST, handleApiPowerPost);
     sServer.on("/api/power/history", HTTP_GET, handleApiPowerHistory);

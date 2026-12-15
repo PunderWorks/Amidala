@@ -1899,6 +1899,17 @@ void test_buttonActionJson_wraps_in_braces() {
 
 // Buttons, Analog, Gestures: analog set-up has its own tab, shown only for
 // controllers that have analog inputs; press actions stay on Buttons.
+// Amidala's own player on the Audio page (P4.3, native-sounds.js inlined):
+// offered only when /api/sounds says the board has it, with the SD card's
+// sounds, play and stop.
+void test_audio_page_offers_the_native_player() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "var NativeSounds = (function () {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "NativeSounds.mount(document.getElementById('sounds'));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "function play(r) { return post('/api/sounds/play', {ref: r}); }"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "{section:'Volume', when:HCR_OR_NATIVE},"));
+}
+
 // The HCR's WAV list on the Audio page (P4.5, hcr-wavs.js inlined): shown
 // only when the audio board is an HCR, with play and stop on channel A or B.
 void test_audio_page_lists_hcr_wavs() {
@@ -2242,5 +2253,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
     RUN_TEST(test_long_help_is_behind_popovers);
     RUN_TEST(test_audio_page_lists_hcr_wavs);
+    RUN_TEST(test_audio_page_offers_the_native_player);
     return UNITY_END();
 }

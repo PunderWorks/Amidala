@@ -1002,7 +1002,7 @@ bool AmidalaConfig::cfg_audiohw(const char *cmd) {
   if (!startswith(cmd, "audiohw="))
     return false;
   uint8_t hw;
-  if (!parseAudioHw(cmd, hw)) return false;
+  if (!parseAudioHw(cmd, hw, AMIDALA_HAS_NATIVE_AUDIO)) return false;
   // An HCR board needs the main serial port, so not while a Maestro has it.
   // While loading, validateSerialPortAssignments() turns the Maestro off
   // instead.

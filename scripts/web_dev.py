@@ -1253,6 +1253,27 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/sounds":   # rescan
             self._json(_sounds_json())
             return
+        if path in ("/api/sounds/play", "/api/sounds/stop"):
+            if _BOARD["board"] != "V2":
+                self._text("This board has no audio output of its own.", 409)
+                return
+            if _config.get("audiohw") != "native":
+                self._text("Choose Amidala's own player as the audio board first.", 409)
+                return
+            if path.endswith("stop"):
+                print("  SOUND   stop")
+                self._text("OK")
+                return
+            ref = params.get("ref", "")
+            refs = {(f + "/" if f else "") + n for f, n, _, _ in _MOCK_SOUNDS} | {f for f, _, _, _ in _MOCK_SOUNDS if f}
+            if ref not in refs:
+                self._text("No sound by that name: rescan the card?", 404)
+                return
+            print(f"  SOUND   play {ref}")
+            _monitor["lines"].append({"t": f"sound: play {ref}", "c": "info"})
+            _monitor["seq"] += 1
+            self._text("OK")
+            return
         if path == "/api/hcr/wavs":   # read the list again
             print("  HCR     WAV list refresh")
             self._json(_hcr_wavs_json())
@@ -1613,6 +1634,11 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path != "/api/config":
             self._text("Not Found", 404)
+            return
+
+        # Amidala's own player: full V2 only (AMIDALA_HAS_NATIVE_AUDIO).
+        if key == "audiohw" and value == "native" and _BOARD["board"] != "V2":
+            self._text("This board has no audio output of its own: use an HCR.", 400)
             return
 
         # gadget_N_type — set gadget type
