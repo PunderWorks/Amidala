@@ -324,8 +324,12 @@ The tasks this decision dropped are listed under [Dropped](#dropped-2026-12-11).
 ### P3.1 Command library
 
 A data file of known commands, grouped by device: AstroPixels, PSI Pro, Flthy HP, the WCB (including
-its Maestro commands, see P3.3) and Amidala's own (`DM:` dome commands, HCR). Jessica's body
-controller is left out: its commands are custom to her droid.
+its Maestro, MP3, DFPlayer, HCR and WLED commands) and Amidala's own `MA,` commands for a Maestro on
+its own port. Jessica's body and dome controllers (`BD:`, `DM:`) are left out: their commands are
+custom to her droid. Done in #335: `web/assets/command-library.js`, checked by
+`test/test_command_library`. Each template is the device's real syntax; whether a command fits the
+droid's delimiter is the picker's check (P3.2), since `:` splits Marcduino and WCB commands and `|`
+splits FlthyHP and PSI Pro durations.
 
 - Each entry has a name, a short description and a template with typed parameters (a choice list, a
   number with a range, or text), e.g. AstroPixels "holo effect" takes a holo (front, rear, top, all),
