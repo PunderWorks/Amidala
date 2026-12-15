@@ -1026,6 +1026,10 @@ class _Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Content-Security-Policy", _CSP)
+        # The firmware inlines every asset, so it never serves a stale one;
+        # here a browser would cache /assets/*.js by heuristic and run old
+        # code against a new page. Always revalidate.
+        self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     # ------------------------------------------------------------------ GET --
