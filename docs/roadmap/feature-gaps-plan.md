@@ -309,8 +309,17 @@ CAN. So Phase 3 is about making those commands easy to build and to put on a tim
 - Maestro control, first through the WCB and later on Amidala's own serial port;
 - sequences (timed lists of commands), with a builder page.
 
-The existing direct-GPIO servo outputs stay as they are, but aren't extended. The tasks this
-decision dropped are listed under [Dropped](#dropped-2026-12-11).
+Amidala's own outputs stay as they are, with no new output hardware:
+- **Native servos.** Up to 8 channels, on header pins given the servo role on the Pins page, with
+  limits, neutral, trim, speed and reverse on the Servos page. Some channels are taken by the build:
+  PWM drive uses channels 1 and 2 (and 3 for the Roboteq throttle on `ROBOTEQ_PWM`, or 5 on
+  `ROBOTEQ_PWM_SERIAL`), and PWM dome uses 4. The rest are free, and sequences can move them
+  (P3.4).
+- **Digital outputs.** On, off or toggle, through a transistor or relay, are the only direct light
+  control: a lamp, a relay or a single LED. Addressable strips and effects stay on accessory boards
+  (AstroPixels and similar).
+
+The tasks this decision dropped are listed under [Dropped](#dropped-2026-12-11).
 
 ### P3.1 Command library
 
@@ -370,7 +379,10 @@ A sequence is a named list of steps that runs in order:
 - send a command: a saved one (by its stable id, so later edits to that command carry through) or a
   raw string;
 - play a sound;
+- move a free native servo to a position (the existing button servo action, `ButtonAction::kServo`);
+- set a digital output on, off or toggle (`ButtonAction::kDigitalOut`);
 - wait N ms.
+
 Moving the dome to a preset (P4.4) can be added as a step type once it exists. Steps without a wait
 between them run back to back, so "at the same time" works in a single list.
 
@@ -384,6 +396,15 @@ between them run back to back, so "at the same time" works in a single list.
   in use.
 - **Triggering:** each sequence also appears as a command, so buttons, gestures, favorites, the
   Droid Control page and serial can start it with no new wiring. Stop is a command too.
+- **Servo channel owners:** first, move the list of motor channels out of `motor_guard.cpp` into a
+  pure header (which channel the drive and dome take in this build), with tests for every
+  `DRIVE_SYSTEM` and `DOME_DRIVE`. Use it in three places:
+  - the builder offers only servo channels that have a pin and aren't taken;
+  - the Servos page labels taken channels ("Drive left", "Dome") instead of offering them;
+  - `emergencyStop()` and `domeEmergencyStop()` force neutral only on the channels the drive or dome
+    actually owns. Today they always force channels 1, 2 and 4 (4 on anything but a RoboClaw dome),
+    so on a serial-drive build an e-stop would jump a sequence's servo on those channels to centre.
+    Add a regression test.
 - **Safety:** an e-stop or a motor lock stops the runner before the existing e-stop commands go
   out. A stopped sequence sends nothing more; it doesn't try to undo what it already sent.
 
@@ -392,8 +413,9 @@ This replaces P4.1 Routines (Jessica, 2026-12-15).
 ### P3.5 Sequence builder page
 
 A page to build sequences from the commands Amidala knows about:
-- a list of steps, each with an editor: pick a saved command, a library command (P3.1 picker) or a
-  sound, or set a wait;
+- a list of steps, each with an editor: pick a saved command, a library command (P3.1 picker), a
+  sound, a free native servo (shown by name and limits from the Servos page) or a digital output, or
+  set a wait;
 - reorder steps, duplicate and delete them;
 - show the total running time;
 - test-run the sequence from the page, with a stop button that's always visible while it runs;
