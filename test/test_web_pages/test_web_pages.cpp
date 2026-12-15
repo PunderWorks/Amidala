@@ -1897,27 +1897,36 @@ void test_buttonActionJson_wraps_in_braces() {
 // Runner
 // ---------------------------------------------------------------------------
 
-// Buttons, Analog, Gestures: analog set-up has its own tab, shown only for
-// controllers that have analog inputs; press actions stay on Buttons.
-// Amidala's own player on the Audio page (P4.3, native-sounds.js inlined):
-// offered only when /api/sounds says the board has it, with the SD card's
-// sounds, play and stop.
+// The Audio page offers Amidala's own player only where there's a DAC, and
+// links to the Sounds page for the sound files.
 void test_audio_page_offers_the_native_player() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "var NativeSounds = (function () {"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "NativeSounds.mount(document.getElementById('sounds'));"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "function play(r) { return post('/api/sounds/play', {ref: r}); }"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "{section:'Volume', when:HCR_OR_NATIVE},"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "buildPage(SCHEMA, '/api/config', linkSounds);"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "on the <a href=\"/sounds\">Sounds</a> page."));
+    // The lists themselves moved to the Sounds page.
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_AUDIO, "var NativeSounds = (function () {"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_AUDIO, "var HcrWavs = (function () {"));
 }
 
-// The HCR's WAV list on the Audio page (P4.5, hcr-wavs.js inlined): shown
-// only when the audio board is an HCR, with play and stop on channel A or B.
-void test_audio_page_lists_hcr_wavs() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "var HcrWavs = (function () {"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "if (!HCR(d)) return;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "HcrWavs.mount(document.getElementById('wavs'));"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "return send({cmd: 'play', n: n, ch: channel()});"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "fetch('/api/hcr/wavs', {method: method || 'GET'})"));
+// The Sounds page (/sounds, its own tile on the home page): the SD card's
+// sound library for Amidala's own player, with play, stop and upload, or
+// the HCR's WAV list (P4.5) with play and stop on channel A or B.
+void test_sounds_page_shows_the_audio_boards_files() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "<a class=\"card\" href=\"/sounds\" id=\"sounds-card\">"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "<title>Sounds"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "href=\"/\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "/api/estop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "var NativeSounds = (function () {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "var HcrWavs = (function () {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "if (d.audiohw === 'native') {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "NativeSounds.mount(document.getElementById('sounds'));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "HcrWavs.mount(document.getElementById('wavs'));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "function play(r) { return post('/api/sounds/play', {ref: r}); }"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "x.open('POST', '/api/sounds/upload' + q);"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "return send({cmd: 'play', n: n, ch: channel()});"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "fetch('/api/hcr/wavs', {method: method || 'GET'})"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "function helpTip(html, label)"));
 }
 
 // Long how-to text sits behind a "?" popover (helpTip() in edit.js, inlined
@@ -2252,7 +2261,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
     RUN_TEST(test_long_help_is_behind_popovers);
-    RUN_TEST(test_audio_page_lists_hcr_wavs);
     RUN_TEST(test_audio_page_offers_the_native_player);
+    RUN_TEST(test_sounds_page_shows_the_audio_boards_files);
     return UNITY_END();
 }

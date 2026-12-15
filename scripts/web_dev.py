@@ -997,6 +997,22 @@ def _hcr_wavs_json():
     return {"available": True, "state": "done", "truncated": False, "count": len(wavs), "wavs": wavs}
 
 
+def _sound_upload_refusal(folder, filename, replace):
+    """sound_upload.h's checks, enough to try the Sounds page's upload."""
+    bad = lambda n: n.startswith(".") or re.search(r'[\x00-\x1f/\\:*?"<>|]', n) or n.endswith((".", " "))
+    if folder and (bad(folder) or len(folder) > 31):
+        return "Give the folder a name a card can hold."
+    m = re.match(r"^(.*)\.(mp3|wav)$", filename, re.I)
+    if not m:
+        return "Only MP3 and WAV files can be sounds."
+    if not m.group(1) or bad(m.group(1)) or len(m.group(1)) > 47:
+        return "That name can't be a sound's name."
+    if not replace and any(f.lower() == folder.lower() and n.lower() == m.group(1).lower()
+                           for f, n, _, _ in _MOCK_SOUNDS):
+        return "There's already a sound by that name."
+    return None
+
+
 def _sounds_json():
     if _BOARD["board"] != "V2":
         return {"available": False, "root": "/sounds", "count": 0, "skipped": 0, "sounds": []}
@@ -1225,6 +1241,28 @@ class _Handler(SimpleHTTPRequestHandler):
 
         super().do_GET()
 
+    def _sound_upload(self, raw):
+        if _BOARD["board"] != "V2":
+            self._text("This board has no audio output of its own.", 409)
+            return
+        q = parse_qs(urlparse(self.path).query)
+        folder = q.get("folder", [""])[0]
+        replace = q.get("replace", [""])[0] == "1"
+        m = re.search(rb'filename="([^"]*)"', raw)
+        filename = m.group(1).decode(errors="replace") if m else ""
+        why = _sound_upload_refusal(folder, filename, replace)
+        if why:
+            self._text(why, 409)
+            return
+        name, fmt = filename.rsplit(".", 1)
+        _MOCK_SOUNDS[:] = [s for s in _MOCK_SOUNDS
+                           if not (s[0].lower() == folder.lower() and s[1].lower() == name.lower())]
+        _MOCK_SOUNDS.append((folder, name, fmt.lower(), len(raw)))
+        _MOCK_SOUNDS.sort(key=lambda s: (s[0].lower(), s[1].lower()))
+        print(f"  SOUND   uploaded {folder + '/' if folder else ''}{filename} ({len(raw)} bytes)")
+        time.sleep(0.6)   # long enough to see the progress bar
+        self._json(_sounds_json())
+
     # ----------------------------------------------------------------- POST --
     def do_POST(self):
         path   = urlparse(self.path).path
@@ -1237,6 +1275,9 @@ class _Handler(SimpleHTTPRequestHandler):
             _can_update["image"] = {"board": "com.punderworks.droidpowersense", "hw": "1.0-1.99",
                                     "sw": "1.3.0", "vcs": "5e6f7a8b", "size": max(length - 300, 0)}
             self._text("OK")
+            return
+        if path == "/api/sounds/upload":   # a multipart file upload (sound_upload.h)
+            self._sound_upload(self.rfile.read(length))
             return
         body   = self.rfile.read(length).decode(errors="replace")
         if path == "/api/whatsnew/seen":

@@ -499,10 +499,17 @@ as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and
   - `src/native_player.cpp`: a task on core 0 decodes WAV and MP3 (vendored dr_wav 0.14.6 and
     dr_mp3 0.7.4, public domain / MIT-0) to the PCM5102A through IDF's `i2s_std` driver, with the
     mute pin low between sounds.
-  - The Audio page shows `/sounds` as tiles: a tile per folder (with a ▶ for a random sound from
-    it), and inside a folder a tile per sound that plays it. One Stop, and Rescan. Tiles rather than
-    a list so a big card doesn't make a long page (Jessica, 2026-12-15). `POST /api/sounds/play` and
-    `/api/sounds/stop`.
+  - A Sounds page (`/sounds`, its own tile on the home page) for viewing, trying and uploading
+    sound files (Jessica, 2026-12-15). `/sounds` shows a tile per folder, then its own sounds; a
+    folder shows its sounds under a `Sounds › happy` breadcrumb (the folder is the URL's `#hash`).
+    Only sounds have a ▶; no random-play button. One Stop, and Rescan. Tiles rather than a list so
+    a big card doesn't make a long page. `POST /api/sounds/play` and `/api/sounds/stop`. With an
+    HCR the page shows the HCR's WAV list (P4.5) instead; the Audio page keeps the settings and
+    links there.
+  - Upload (`POST /api/sounds/upload?folder=&replace=`, `include/sound_upload.h`, tested
+    natively): into the open folder or a new one, through a hidden temp file renamed into place,
+    with the library's naming rules. Replacing a sound asks first. Refused while the droid moves
+    (`restartBlocked()`), since the upload holds up `loop()`.
 - **Next (part 2):** the catalog itself: categories, a random-sound action for buttons, volume steps,
   and the `AM,` and CAN routes for other boards to play a sound.
 

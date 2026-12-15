@@ -8,42 +8,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/common.css">
-<style>
-.wav-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
-.wav-head label{font-size:.85rem;color:var(--text);display:flex;align-items:center;gap:.5rem}
-.wav-head select{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
-.wav-head .btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
-.wav-head .btn:hover{border-color:var(--accent);color:var(--accent)}
-.wav-msg{font-size:.8rem;color:var(--muted);line-height:1.5;padding:.7rem 0;border-bottom:1px solid var(--border)}
-.wav-list{max-height:28rem;overflow-y:auto}
-.wav-row{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
-.wav-n{font:500 .78rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
-.wav-name{flex:1;min-width:0;font-size:.88rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
-.wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
-.wav-btn:hover{border-color:var(--accent);color:var(--accent)}
-.snd-count{font-size:.85rem;color:var(--muted)}
-.snd-actions{display:flex;gap:.5rem}
-.snd-actions .btn,.snd-crumb .btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
-.snd-actions .btn:hover,.snd-crumb .btn:hover{border-color:var(--accent);color:var(--accent)}
-.snd-tiles{padding:.8rem 0}
-.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.6rem}
-.snd-tile{display:flex;align-items:stretch;min-height:4.2rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:left;overflow:hidden}
-.snd-tile:hover,.snd-tile:focus-within{border-color:var(--accent)}
-.snd-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.3rem;padding:.6rem .7rem;background:none;border:0;color:inherit;text-align:left}
-.snd-rand{width:2.6rem;flex-shrink:0;background:none;border:0;border-left:1px solid var(--border);color:var(--text);font-size:.8rem}
-.snd-rand:hover{color:var(--accent)}
-.snd-sound{flex-direction:column;justify-content:center;gap:.25rem;padding:.55rem .7rem;position:relative}
-.snd-play{position:absolute;top:.45rem;right:.55rem;font-size:.7rem;color:var(--muted)}
-.snd-sound:hover .snd-play{color:var(--accent)}
-.snd-name{font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
-.snd-folder .snd-name{font:500 .85rem/1.25 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent)}
-.snd-sub{font:400 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted)}
-.snd-crumb{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.7rem}
-.snd-back{background:none;border:0;color:var(--muted);font:500 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;padding:.3rem 0}
-.snd-back:hover{color:var(--accent)}
-.snd-here{flex:1;font-size:.9rem;color:var(--text)}
-</style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
 <body>
@@ -55,8 +19,6 @@
   <div id="status">LOADING&#8230;</div>
 </main>
 <script src="/assets/edit.js"></script>
-<script src="/assets/hcr-wavs.js"></script>
-<script src="/assets/native-sounds.js"></script>
 <script>
 var _emo = [{v:'0',l:'Happy'},{v:'1',l:'Sad'},{v:'2',l:'Mad'},{v:'3',l:'Scared'},{v:'4',l:'Overload'}];
 var _lvl = [{v:'0',l:'Moderate'},{v:'1',l:'Strong'}];
@@ -99,30 +61,13 @@ window._onConfigSaved = function(key) {
   if (key === 'audiohw') location.reload();
 };
 
-// The sound files, with play and stop: the HCR's WAVs (hcr-wavs.js), or
-// the SD card's sound library for Amidala's own player (native-sounds.js).
-function buildSoundFiles(d) {
-  var main = document.querySelector('main');
-  if (NATIVE(d)) {
-    main.insertAdjacentHTML('beforeend',
-      '<div class="section-label">Sound Files' + helpTip(
-        'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
-        '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
-        '<code>happy/chirp</code> in a folder. A folder’s own ▶ plays a random sound from it.<br><br>' +
-        'Tap a folder to see its sounds, and a sound to hear it. One sound plays at a time: playing another stops ' +
-        'the one before. Rescan after changing the card.',
-        'About the sound files') + '</div><div id="sounds"></div>');
-    NativeSounds.mount(document.getElementById('sounds'));
-    return;
-  }
-  if (!HCR(d)) return;
-  main.insertAdjacentHTML('beforeend',
-    '<div class="section-label">Sound Files' + helpTip(
-      'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
-      'Play one on channel A or B to hear it; stop stops that channel.<br><br>' +
-      'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.',
-      'About the sound files') + '</div><div id="wavs"></div>');
-  HcrWavs.mount(document.getElementById('wavs'));
+// The sound files are on their own page (/sounds), with play, stop and
+// upload; this page links there once an audio board is chosen.
+function linkSounds(d) {
+  if (!HCR_OR_NATIVE(d)) return;
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    '<div class="info-banner" style="margin-top:1.4rem">Listen to the ' + (NATIVE(d) ? 'sound library' : 'HCR’s sound files') +
+    (NATIVE(d) ? ', and upload sounds,' : '') + ' on the <a href="/sounds">Sounds</a> page.</div>');
 }
 
 // Amidala's own player is offered only on a board with its own audio
@@ -130,7 +75,7 @@ function buildSoundFiles(d) {
 fetch('/api/sounds').then(function(r) { return r.json(); }).catch(function() { return {}; })
   .then(function(lib) {
     if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});
-    buildPage(SCHEMA, '/api/config', buildSoundFiles);
+    buildPage(SCHEMA, '/api/config', linkSounds);
   });
 </script>
 </body>

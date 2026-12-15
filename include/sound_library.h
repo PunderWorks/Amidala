@@ -142,7 +142,7 @@ public:
   static constexpr size_t kMaxPathLen =
       7 /* "/sounds" */ + 1 + SoundEntry::kFolderLen - 1 + 1 + SoundEntry::kNameLen - 1 + 4 + 1;
 
-private:
+  // The sound with exactly this folder ("" for the top) and name, or -1.
   int indexOf(const char *folder, const char *name) const {
     for (uint16_t k = 0; k < fCount; k++)
       if (strcasecmp(fSounds[k].folder, folder) == 0 && strcasecmp(fSounds[k].name, name) == 0)
@@ -150,6 +150,7 @@ private:
     return -1;
   }
 
+private:
   static int compareEntries(const void *a, const void *b) {
     const SoundEntry *x = (const SoundEntry *)a, *y = (const SoundEntry *)b;
     int c = strcasecmp(x->folder, y->folder);

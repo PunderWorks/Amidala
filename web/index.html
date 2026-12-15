@@ -231,6 +231,10 @@ footer a:hover{opacity:1;}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><circle cx="12" cy="12" r="1.6" fill="var(--accent)" stroke="none"/></svg>
       <div><div class="name">Droid Control</div><div class="sub">Dome · sequences</div></div>
     </a>
+    <a class="card" href="/sounds" id="sounds-card">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z"/><path d="M15.5 9 a4 4 0 0 1 0 6"/><path d="M18 6.5 a7.5 7.5 0 0 1 0 11"/></svg>
+      <div><div class="name">Sounds</div><div class="sub" id="sounds-sub">Listen</div></div>
+    </a>
     <a class="card" href="/monitor">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="2"/><line x1="6.5" y1="9" x2="12" y2="9"/><line x1="6.5" y1="12" x2="15" y2="12"/><line x1="6.5" y1="15" x2="10" y2="15"/></svg>
       <div><div class="name">Monitor</div><div class="sub">Live log</div></div>
@@ -332,6 +336,8 @@ Promise.all([
     document.getElementById('fw-sub').textContent = 'OTA · v'+d.version;
   if (d.wifi_ip)
     document.getElementById('footer').textContent = 'SERVED LOCALLY · '+d.wifi_ip;
+  // Uploading is for Amidala's own player's SD card; an HCR's is its own.
+  if (cfg.audiohw === 'native') document.getElementById('sounds-sub').textContent = 'Listen · upload';
   if (cfg.controllertype !== 3) { // CONTROLLER_TYPE_RC
     var rc = document.getElementById('nav-rc');
     if (rc) rc.style.display = 'none';
