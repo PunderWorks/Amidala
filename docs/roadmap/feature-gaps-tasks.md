@@ -19,25 +19,32 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [x] U1 Droid Control first on the home page on phones (#322)
 - [x] U2 Audit every page on desktop and phone, as it loads and while editing (screenshots with `scripts/ui_screenshot.mjs`); fix in grouped PRs
 
-## Phase 3: Commands, Maestro and sequences
+## Phase 3: Commands and Maestro
 - [x] D3 Decision (Jessica, 2026-12-15): Amidala conducts, accessory boards perform. Direct servo and lighting outputs dropped
 - [x] P3.1 Command library (AstroPixels, PSI Pro, Flthy HP, WCB incl. Maestro, Amidala's `MA,` Maestro), from each project's docs (#335)
 - [x] P3.2 Command pickers on the Commands page (configured devices first, "show all") (#338)
 - [x] P3.3 Maestro (#275): on Amidala's own serial port with `MA,...` commands (#332, bench), or on the main port when no WCB is there (#334, bench); on a WCB, the WCB's own `;M` commands (library entries in P3.1; bench-check one-vs-every-WCB)
-- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page (channel owners: #340, bench); started with `AM,SEQ,<name>`
-- [ ] P3.5 Sequence builder page (test run, import/export, phone layout)
-- [ ] P3.6 Parallel tracks in sequences
+- [ ] P3.4-P3.6 Sequences: moved to [their own phase](#sequences-before-phase-6), just before Phase 6 (channel owners already done: #340, bench)
 - [x] P3.7 Commands to Amidala from other boards (main port, WCB mesh, CAN): an allowlisted dispatcher, dome positioning first (`AM,DOME,...`) (#339, bench)
 
-## Phase 4: Behaviour and control
-- [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
-- [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
-- [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work
+## Phase 4: Sound and behaviour
+Order (Jessica, 2026-12-15): the smaller sound and behaviour work first, then sequences.
+- [ ] P4.5 HCR API 1.1.0 and the HCR's WAV list (`<QL>`, vocalizer firmware v7) on the Audio page, with play and stop
+- [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work; play, pause and stop on the web UI to test a sound
+- [ ] P4.6 Play a WAV from a command: pick a WAV on the Commands page, so any button can play it
 - [ ] P4.4 Native audio musing from a sound category (after P4.3)
+- [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
+- [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
 
 ## Phase 5: Amidala on the PunderWorks site (not optional)
 - [ ] P5.1 Amidala feature page on punderworks.com: the experience and UI, section by section, with screenshots and a full feature list
 - [ ] P5.2 Live UI demo (the web UI with a mocked API, no hardware), linked from the feature page
+
+## Sequences (before Phase 6)
+Moved here by Jessica on 2026-12-15: a big piece of work, so it comes after the smaller items. The IDs stay P3.4-P3.6.
+- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page (channel owners: #340, bench); started with `AM,SEQ,<name>`
+- [ ] P3.5 Sequence builder page (test run, import/export, phone layout)
+- [ ] P3.6 Parallel tracks in sequences
 
 ## Phase 6: Commands and Controllers redesign (last)
 - [ ] P6.1 Redesign the Commands and Controllers pages around the jobs people do on them; agree on mockups first, keep the config keys
