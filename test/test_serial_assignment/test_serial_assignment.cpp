@@ -324,6 +324,90 @@ void test_the_maestros_port_is_claimed() {
     TEST_ASSERT_TRUE(maestroHoldsPort(h, SerialPortId::kSerial2));
 }
 
+// ---- A Maestro on the main serial port (maestroport=main) -------------------
+
+void test_main_port_is_the_maestros_alone() {
+    OptionalSerialPort p = OptionalSerialPort::kNone;
+    TEST_ASSERT_TRUE(maestroPortFromString("main", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kMain, (int)p);
+    TEST_ASSERT_EQUAL_STRING("main", optionalSerialPortToString(OptionalSerialPort::kMain));
+    // A power board can't be set to it, from config.txt or the web.
+    p = OptionalSerialPort::kNone;
+    TEST_ASSERT_FALSE(optionalSerialPortFromString("main", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)p);
+    SerialPortHolders h = holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2);
+    SerialPortValidationResult r = validateDpsPortChange(h, 1, OptionalSerialPort::kMain);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("a power board can't use the main serial port", r.reason);
+}
+
+void test_maestro_takes_the_main_port_when_nothing_needs_it() {
+    // Both reassignable ports held by motor links: the main port still works.
+    SerialPortHolders h = holders(true, SerialPortId::kSerial1, true, SerialPortId::kSerial2);
+    TEST_ASSERT_TRUE(validateMaestroPortChange(h, OptionalSerialPort::kMain).ok);
+    OptionalSerialPort stored = OptionalSerialPort::kNone;
+    TEST_ASSERT_TRUE(applyMaestroPortChange(h, OptionalSerialPort::kMain, false, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kMain, (int)stored);
+    // It claims neither reassignable port.
+    TEST_ASSERT_FALSE(maestroHoldsPort(h, SerialPortId::kSerial1));
+    TEST_ASSERT_FALSE(maestroHoldsPort(h, SerialPortId::kSerial2));
+}
+
+void test_maestro_refused_the_main_port_while_hcr_or_a_wcb_power_board_needs_it() {
+    SerialPortHolders h = holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2);
+    h.hcrAudio = true;
+    SerialPortValidationResult r = validateMaestroPortChange(h, OptionalSerialPort::kMain);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("the main serial port is the HCR's: set audio to none first", r.reason);
+    OptionalSerialPort stored = OptionalSerialPort::kNone;
+    TEST_ASSERT_FALSE(applyMaestroPortChange(h, OptionalSerialPort::kMain, false, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)stored);
+    // Serial 1 is still fine with HCR audio.
+    TEST_ASSERT_TRUE(validateMaestroPortChange(h, OptionalSerialPort::kSerial1).ok);
+
+    h = holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2,
+                OptionalSerialPort::kNone, OptionalSerialPort::kWcb);
+    r = validateMaestroPortChange(h, OptionalSerialPort::kMain);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("a power board behind a WCB uses the main serial port", r.reason);
+}
+
+void test_nothing_else_takes_the_main_port_from_the_maestro() {
+    SerialPortHolders h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
+                                      OptionalSerialPort::kMain);
+    SerialPortValidationResult r = validateDpsPortChange(h, 2, OptionalSerialPort::kWcb);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("the main serial port is the Maestro's", r.reason);
+    // Serial 1 and 2 are still free for a power board.
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 2, OptionalSerialPort::kSerial2).ok);
+    r = validateHcrAudio(h);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("the main serial port is the Maestro's: move the Maestro first", r.reason);
+    // Anywhere else, HCR audio is fine.
+    h.maestro = OptionalSerialPort::kSerial1;
+    TEST_ASSERT_TRUE(validateHcrAudio(h).ok);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 2, OptionalSerialPort::kWcb).ok);
+}
+
+// A hand-edited config.txt (or one written before audio was switched) can
+// load both: the Maestro gives way, as it does on Serial 1 and 2.
+void test_sanitize_moves_the_maestro_off_a_needed_main_port() {
+    SerialPortHolders h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
+                                      OptionalSerialPort::kMain);
+    TEST_ASSERT_FALSE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kMain, (int)h.maestro);
+    h.hcrAudio = true;
+    TEST_ASSERT_TRUE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.maestro);
+
+    h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2,
+                            OptionalSerialPort::kWcb, OptionalSerialPort::kNone),
+                    OptionalSerialPort::kMain);
+    TEST_ASSERT_EQUAL_UINT8(0, sanitizeDpsPorts(h));  // the power board stays behind its WCB
+    TEST_ASSERT_TRUE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.maestro);
+}
+
 // After loading, the Maestro gives way to a motor link and to a power board.
 void test_sanitize_turns_off_a_conflicting_maestro() {
     SerialPortHolders h = withMaestro(holders(true, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
@@ -403,6 +487,11 @@ int main(int argc, char** argv) {
     RUN_TEST(test_nothing_else_moves_onto_the_maestros_port);
     RUN_TEST(test_the_maestros_port_is_claimed);
     RUN_TEST(test_sanitize_turns_off_a_conflicting_maestro);
+    RUN_TEST(test_main_port_is_the_maestros_alone);
+    RUN_TEST(test_maestro_takes_the_main_port_when_nothing_needs_it);
+    RUN_TEST(test_maestro_refused_the_main_port_while_hcr_or_a_wcb_power_board_needs_it);
+    RUN_TEST(test_nothing_else_takes_the_main_port_from_the_maestro);
+    RUN_TEST(test_sanitize_moves_the_maestro_off_a_needed_main_port);
     RUN_TEST(test_apply_maestro_port_change_checks_live_but_not_while_loading);
     return UNITY_END();
 }

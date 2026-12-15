@@ -110,6 +110,7 @@ SerialPortHolders AmidalaConfig::serialPortHolders(const AmidalaParameters &para
                          driveNeedsSerialPort(), params.driveSerialPort, {}};
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) h.dps[i] = params.dpsPort[i];
   h.maestro = params.maestroPort;
+  h.hcrAudio = params.audiohw == AUDIO_HW_HCR;
   return h;
 }
 
@@ -1000,7 +1001,20 @@ bool AmidalaConfig::cfg_gesture(const char *cmd) {
 bool AmidalaConfig::cfg_audiohw(const char *cmd) {
   if (!startswith(cmd, "audiohw="))
     return false;
-  return parseAudioHw(cmd, P().audiohw);
+  uint8_t hw;
+  if (!parseAudioHw(cmd, hw)) return false;
+  // An HCR board needs the main serial port, so not while a Maestro has it.
+  // While loading, validateSerialPortAssignments() turns the Maestro off
+  // instead.
+  if (hw == AUDIO_HW_HCR && !fLoadingConfigFile) {
+    SerialPortValidationResult r = validateHcrAudio(serialPortHolders(P()));
+    if (!r.ok) {
+      if (fOutput) { fOutput->print(F("audiohw rejected: ")); fOutput->println(r.reason); }
+      return false;
+    }
+  }
+  P().audiohw = hw;
+  return true;
 }
 
 // ---- Simple scalar settings (single key -> single params field) ------------
@@ -1448,7 +1462,7 @@ bool AmidalaConfig::cfg_maestroport(const char *cmd) {
   AmidalaParameters &params = P();
   OptionalSerialPort port;
   if (!maestroPortFromString(cmd, &port)) {
-    if (fOutput) fOutput->println(F("Maestro port rejected: use none, serial1 or serial2"));
+    if (fOutput) fOutput->println(F("Maestro port rejected: use none, serial1, serial2 or main"));
     return false;
   }
   SerialPortHolders h = serialPortHolders(params);

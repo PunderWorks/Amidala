@@ -854,7 +854,8 @@ static void handleApiInfo() {
                       serial1Role, serial2Role, sCtrl->params.debugmode,
                       powerSeen, sCtrl->isPowerStopActive(), powerAlert.c_str(),
                       reset_reason::name(sCtrl->resetReason()),
-                      reset_reason::unexpected(sCtrl->resetReason())));
+                      reset_reason::unexpected(sCtrl->resetReason()),
+                      sCtrl->maestroOnMainPort()));
 }
 
 static void handleApiConfigGet() {
@@ -1003,6 +1004,19 @@ static void handleApiConfigPost() {
         if (!r.ok) {
             sServer.send(400, "text/plain", r.reason);
             return;
+        }
+        // Falls through to the generic processConfig() + save below.
+    }
+
+    // HCR audio needs the main serial port, so not while a Maestro has it.
+    if (key == "audiohw") {
+        uint8_t hw;
+        if (parseAudioHw(value.c_str(), hw) && hw == AUDIO_HW_HCR) {
+            SerialPortValidationResult r = validateHcrAudio(AmidalaConfig::serialPortHolders(sCtrl->params));
+            if (!r.ok) {
+                sServer.send(400, "text/plain", r.reason);
+                return;
+            }
         }
         // Falls through to the generic processConfig() + save below.
     }
@@ -2126,7 +2140,8 @@ static void handleApiMonitorPost() {
     // multicast to actual hardware, e.g. to replay/test a gadget command
     // exactly as sendSerialString()/routeOutbound() would send it.
     AmidalaParameters &params = sCtrl->params;
-    if (sServer.arg("s0") == "1") {
+    // Not while a Maestro has the main port: text there would be servo bytes.
+    if (sServer.arg("s0") == "1" && !sCtrl->maestroOnMainPort()) {
         sendSerialStringTo(SERIAL, cmd.c_str(), params.serialdelim, params.serialeol);
         monAppend((MAIN_SERIAL_TAG ": " + cmd).c_str(), 't');
     }
@@ -2788,8 +2803,9 @@ void AmidalaWiFiAP::handle() {
     }
 
     // A power board behind a WCB reads Serial 0 itself, and shows it here
-    // (AmidalaController::pollDpsWcb()).
-    if (!sCtrl || !sCtrl->dpsReadsSerial0()) monDrainSerial(sPortWCB);
+    // (AmidalaController::pollDpsWcb()). A Maestro on it sends nothing
+    // worth showing.
+    if (!sCtrl || (!sCtrl->dpsReadsSerial0() && !sCtrl->maestroOnMainPort())) monDrainSerial(sPortWCB);
     if (!portCarriesBinaryProtocol(SerialPortId::kSerial1)) {
         monDrainSerial(sPortS1);
     }

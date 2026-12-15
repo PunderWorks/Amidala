@@ -1030,6 +1030,7 @@ class _Handler(SimpleHTTPRequestHandler):
                     info["serial" + n + "_role"] = "power"
                 if _config.get("maestroport") == "serial" + n:
                     info["serial" + n + "_role"] = "maestro"
+            info["main_serial_role"] = "maestro" if _config.get("maestroport") == "main" else "wcb"
             self._json(info)
             return
         if path == "/api/power":
@@ -1644,6 +1645,10 @@ class _Handler(SimpleHTTPRequestHandler):
             if value not in ("none", "serial1", "serial2", "wcb"):
                 self._text("unrecognized port", 400)
                 return
+            # Not behind a WCB while the Maestro has the main port.
+            if value == "wcb" and _config.get("maestroport") == "main" and _config[key] != "wcb":
+                self._text("the main serial port is the Maestro's", 400)
+                return
             # Behind a WCB the board holds no port of its own.
             if value not in ("none", "wcb"):
                 dome_active = _config.get("domehw") in ("roboclaw", "saber")
@@ -1663,13 +1668,27 @@ class _Handler(SimpleHTTPRequestHandler):
             self._text("OK")
             return
 
+        # audiohw — HCR needs the main port (serial_assignment.h's validateHcrAudio()).
+        if key == "audiohw" and value == "hcr" and _config.get("maestroport") == "main":
+            self._text("the main serial port is the Maestro's: move the Maestro first", 400)
+            return
+
         # maestroport — mirrors serial_assignment.h's validateMaestroPortChange():
-        # gives way to the dome/drive links and the power boards.
+        # gives way to the dome/drive links and the power boards, and takes the
+        # main port only while HCR audio and power boards behind a WCB don't
+        # need it.
         if key == "maestroport":
-            if value not in ("none", "serial1", "serial2"):
+            if value not in ("none", "serial1", "serial2", "main"):
                 self._text("unrecognized port", 400)
                 return
-            if value != "none":
+            if value == "main":
+                if _config.get("audiohw") == "hcr":
+                    self._text("the main serial port is the HCR's: set audio to none first", 400)
+                    return
+                if "wcb" in (_config["dpsport1"], _config["dpsport2"]):
+                    self._text("a power board behind a WCB uses the main serial port", 400)
+                    return
+            elif value != "none":
                 dome_active = _config.get("domehw") in ("roboclaw", "saber")
                 drive_active = _config.get("drivehw") in ("sabertooth", "roboteq-serial", "roboteq-pwm-serial")
                 if (dome_active and _config["domeserialport"] == value) or \

@@ -1427,6 +1427,33 @@ void test_info_json_names_main_serial_port() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_label\":\"Serial 0\""));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_tag\":\"S0\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_role\":\"wcb\""));
+}
+
+// maestroport=main: the Serial Monitor hides the main port and won't send there.
+void test_info_json_main_serial_role_maestro() {
+    String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1",
+                                0, 0, false, false, false, false, 0, nullptr, nullptr, false,
+                                false, false, nullptr, nullptr, false, true);
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_role\":\"maestro\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "if (d.main_serial_role === 'maestro') {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "_sendEligible.S0 = false;"));
+}
+
+void test_full_config_json_maestro_on_main_port() {
+    AmidalaParameters p = makeParams();
+    p.maestroPort = OptionalSerialPort::kMain;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"maestroport\":\"main\""));
+}
+
+// The Serial Ports page offers the main port only while nothing else needs
+// it, and takes "Through a WCB" away from power boards while it's the Maestro's.
+void test_serial_ports_page_offers_the_main_port_to_the_maestro() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (d.audiohw === 'hcr') return 'audio is an HCR board';"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (d.dpsport1 === 'wcb' || d.dpsport2 === 'wcb') return 'a power board is behind a WCB';"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (!mainPortBusy(d) || d.maestroport === 'main')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (d.maestroport !== 'main' || d['dpsport' + slot] === 'wcb')"));
 }
 
 void test_monitor_page_uses_board_main_serial_tag() {
@@ -2069,6 +2096,9 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_info_json_contains_version_key);
     RUN_TEST(test_info_json_contains_board_rev_and_mcu);
     RUN_TEST(test_info_json_names_main_serial_port);
+    RUN_TEST(test_info_json_main_serial_role_maestro);
+    RUN_TEST(test_full_config_json_maestro_on_main_port);
+    RUN_TEST(test_serial_ports_page_offers_the_main_port_to_the_maestro);
     RUN_TEST(test_monitor_page_uses_board_main_serial_tag);
     RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
     RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);

@@ -293,6 +293,11 @@ fetch('/api/info').then(function(r) { return r.ok ? r.json() : null; }).then(fun
     s0.textContent = d.main_serial_tag;
     s0.title = d.main_serial_tag + ' — ' + (d.main_serial_label || 'the main serial port')
              + ', the WCB/body controller serial. Also a Send destination.';
+    // A Maestro on the main port (maestroport=main): nothing to show or send.
+    if (d.main_serial_role === 'maestro') {
+      _sendEligible.S0 = false;
+      s0.hidden = true;
+    }
   }
   if (d.serial1_role === 'unused') {
     _sendEligible.S1 = true;

@@ -383,6 +383,10 @@ public:
   // whenever either changes.
   void applyMaestroPort();
 
+  // Whether the Maestro has the main serial port (maestroport=main): nothing
+  // else writes to it then.
+  bool maestroOnMainPort() const { return fMaestroOpenPort == OptionalSerialPort::kMain; }
+
   // Whether a power board behind a WCB has Serial 0's input: the controller
   // reads it then, and shows it in the Serial Monitor itself.
   bool dpsReadsSerial0() const {
@@ -772,9 +776,18 @@ public:
       }
     }
 #endif
-    bool wentToMesh = fWCB.routeOutbound(str, params.outboundserial == 1, params.serialdelim);
-    if (!wentToMesh)
+    // With a Maestro on the main port, text never goes out on it: the mesh
+    // (any WCB is reached that way then) or nowhere.
+    bool mainIsMaestro = maestroOnMainPort();
+    bool wentToMesh = fWCB.routeOutbound(str, mainIsMaestro || params.outboundserial == 1, params.serialdelim);
+    if (!wentToMesh) {
+      if (mainIsMaestro) {
+        fConsole.print(F("Not sent (the main serial port is the Maestro's, and the WCB mesh isn't up): "));
+        fConsole.println(str);
+        return;
+      }
       sendSerialStringTo(SERIAL, str, params.serialdelim, params.serialeol);
+    }
     if (fSerialTxLog) fSerialTxLog(str, wentToMesh);
   }
 
