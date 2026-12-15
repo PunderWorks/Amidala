@@ -6,6 +6,9 @@
 // muse, emotes, and the delayed start-up (volumes, muse, startup emote) sent
 // kInitDelayMs after begin(), once the HCR board has booted.
 //
+// Also the vocalizer's WAV file list (hcr_wav_list.h), read after start-up
+// and on request, and playing or stopping one of its WAVs.
+//
 // The HCR driver itself sits behind HcrPort, so this is unit-testable
 // natively; src/audio.cpp adapts HCRVocalizer to it.
 #pragma once
@@ -13,6 +16,7 @@
 #include <stdint.h>
 
 #include "audio_backend.h"
+#include "hcr_wav_list.h"
 
 // What HcrAudio needs from the HCR driver.
 class HcrPort {
@@ -21,14 +25,20 @@ public:
   // Starts the driver. Called once, the first time HCR becomes active: it
   // opens the HCR's serial port, which must not be reopened while running.
   virtual void start() = 0;
-  // Drains the HCR's replies. Every loop while HCR is active.
-  virtual void update() = 0;
+  // There's no update(): HCRVocalizer::update() would read the main serial
+  // port, which other readers share. The HCR's replies reach onByte()
+  // instead, from whatever reads that port.
   virtual void setVolume(uint8_t channel, uint8_t volume) = 0;
   virtual void trigger(uint8_t emotion, uint8_t level) = 0;
   virtual void overload() = 0;
   // The muse interval, in seconds.
   virtual void museRange(uint32_t minS, uint32_t maxS) = 0;
   virtual void setMuse(bool on) = 0;
+  // <QLn>: asks for entry `index` of the SD card's WAV list.
+  virtual void requestWavInfo(long index) = 0;
+  // Channel is kChannelA or kChannelB; file is the WAV's number.
+  virtual void playWav(uint8_t channel, int file) = 0;
+  virtual void stopWav(uint8_t channel) = 0;
   virtual uint32_t nowMs() = 0;
   // Blocks for ms (pacing between back-to-back commands).
   virtual void waitMs(uint32_t ms) = 0;
@@ -66,7 +76,10 @@ public:
     uint8_t startupLevel = 0;
   };
 
-  explicit HcrAudio(HcrPort &port) : fPort(port) {}
+  explicit HcrAudio(HcrPort &port) : fPort(port) {
+    fWavs.setRequest([](void *ctx, long index) { static_cast<HcrPort *>(ctx)->requestWavInfo(index); },
+                     &fPort);
+  }
 
   void configure(const Settings &s) { fSettings = s; }
 
@@ -87,14 +100,38 @@ public:
     fInitPending = true;
   }
 
-  void end() override { fInitPending = false; }
+  void end() override {
+    fInitPending = false;
+    fWavs.reset();
+  }
 
   void process() override {
-    fPort.update();
     if (fInitPending && fPort.nowMs() - fBeganMs >= kInitDelayMs) {
       fInitPending = false;
       sendStartup();
+      fWavs.start(fPort.nowMs());
     }
+    fWavs.tick(fPort.nowMs());
+  }
+
+  // A byte from the HCR's link (the main serial port, or the WCB mesh).
+  void onByte(uint8_t b) {
+    if (fFrames.feed(b)) fWavs.onFrame(fFrames.frame(), fPort.nowMs());
+  }
+
+  const HcrWavList &wavs() const { return fWavs; }
+  void refreshWavs() { fWavs.start(fPort.nowMs()); }
+
+  // On channel A or B only: V is the vocalizer's own voice. False otherwise.
+  bool playWav(uint8_t channel, int file) {
+    if ((channel != kChannelA && channel != kChannelB) || file < 0 || file > 9999) return false;
+    fPort.playWav(channel, file);
+    return true;
+  }
+  bool stopWav(uint8_t channel) {
+    if (channel != kChannelA && channel != kChannelB) return false;
+    fPort.stopWav(channel);
+    return true;
   }
 
   void setVolume(uint8_t wheel, uint8_t volume) override {
@@ -202,6 +239,8 @@ private:
 
   HcrPort &fPort;
   Settings fSettings;
+  HcrFrameReader fFrames;
+  HcrWavList fWavs;
   bool fStarted = false;
   bool fInitPending = false;
   uint32_t fBeganMs = 0;

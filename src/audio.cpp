@@ -40,17 +40,18 @@ public:
     // (mesh vs UART0), re-read per command so both change live.
     hcr.setExternalTransport(&amidala.fHcrLink);
   }
-  // update() also drains incoming serial from the HCR board one byte per
-  // call (HCRVocalizer::receive() is private -- update() is the only way to
-  // reach it), so it runs every cycle: an occasional call wouldn't keep up
-  // if the board ever sends something, and bytes would be lost off the
-  // UART's finite RX buffer.
-  void update() override { amidala.fHCR.update(); }
+  // No HCRVocalizer::update(): it reads one byte per call from the main
+  // serial port, taking bytes from the Serial Monitor tap and AM,...
+  // commands that share it. Replies reach HcrAudio::onByte() from that
+  // shared reader instead (AmidalaController::feedMainPort()).
   void setVolume(uint8_t channel, uint8_t volume) override { amidala.fHCR.SetVolume(channel, volume); }
   void trigger(uint8_t emotion, uint8_t level) override { amidala.fHCR.Trigger(emotion, level); }
   void overload() override { amidala.fHCR.Overload(); }
   void museRange(uint32_t minS, uint32_t maxS) override { amidala.fHCR.Muse((int)minS, (int)maxS); }
   void setMuse(bool on) override { amidala.fHCR.SetMuse(on ? 1 : 0); }
+  void requestWavInfo(long index) override { amidala.fHCR.RequestWAVInfo(index); }
+  void playWav(uint8_t channel, int file) override { amidala.fHCR.PlayWAV(channel, file); }
+  void stopWav(uint8_t channel) override { amidala.fHCR.StopWAV(channel); }
   uint32_t nowMs() override { return millis(); }
   void waitMs(uint32_t ms) override { delay(ms); }
 };
@@ -59,6 +60,8 @@ VocalizerPort sVocalizerPort;
 HcrAudio sHcr(sVocalizerPort);
 
 }  // namespace
+
+HcrAudio *AmidalaAudio::hcr() { return fActive == &sHcr ? &sHcr : nullptr; }
 
 void AmidalaAudio::init(AmidalaController *controller) {
   fController = controller;

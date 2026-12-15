@@ -28,6 +28,7 @@
 #include "controller.h"
 #include "power_api.h"
 #include "power_json.h"
+#include "hcr_wavs_json.h"
 #include "sound_json.h"
 #include "config_restore_json.h"
 #include "whats_new_store.h"
@@ -1888,11 +1889,28 @@ static void handleApiHCR() {
         uint8_t emotion = (uint8_t)sServer.arg("emotion").toInt();
         uint8_t level   = (uint8_t)sServer.arg("level").toInt();
         sCtrl->fAudio.playEmote(emotion, level);
+    } else if (cmd == "play" || cmd == "stop") {
+        // A WAV from the HCR's SD card (Audio page), on channel A or B.
+        HcrAudio *hcr = sCtrl->fAudio.hcr();
+        if (!hcr) { sServer.send(409, "text/plain", "The audio board isn't an HCR."); return; }
+        String ch = sServer.arg("ch");
+        uint8_t channel = ch == "B" ? HcrAudio::kChannelB : ch == "A" ? HcrAudio::kChannelA : HcrAudio::kChannelV;
+        bool ok = cmd == "play" ? hcr->playWav(channel, sServer.arg("n").toInt()) : hcr->stopWav(channel);
+        if (!ok) { sServer.send(400, "text/plain", "Pick channel A or B and a WAV number 0-9999."); return; }
     } else {
         sServer.send(400, "text/plain", "unknown cmd");
         return;
     }
     sServer.send(200, "text/plain", "OK");
+}
+
+// GET /api/hcr/wavs: the WAVs on the HCR's SD card (hcr_wavs_json.h).
+// POST reads the list again.
+static void handleApiHcrWavs() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    HcrAudio *hcr = sCtrl->fAudio.hcr();
+    if (hcr && sServer.method() == HTTP_POST) hcr->refreshWavs();
+    sServer.send(200, "application/json", buildHcrWavsJson(hcr ? &hcr->wavs() : nullptr));
 }
 
 static void handleApiVolume() {
@@ -2733,6 +2751,8 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/gadget-cmd", HTTP_POST, handleApiGadgetCmd);
     sServer.on("/api/serial",     HTTP_POST, handleApiSerial);
     sServer.on("/api/hcr",        HTTP_POST, handleApiHCR);
+    sServer.on("/api/hcr/wavs",   HTTP_GET,  handleApiHcrWavs);
+    sServer.on("/api/hcr/wavs",   HTTP_POST, handleApiHcrWavs);
     sServer.on("/api/volume",     HTTP_POST, handleApiVolume);
     sServer.on("/api/config", HTTP_GET,  handleApiConfigGet);
     sServer.on("/api/config", HTTP_POST, handleApiConfigPost);

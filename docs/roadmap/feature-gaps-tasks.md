@@ -29,9 +29,9 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 
 ## Phase 4: Sound and behaviour
 Order (Jessica, 2026-12-15): the smaller sound and behaviour work first, then sequences.
-- [ ] P4.5 HCR API 1.1.0 and the HCR's WAV list (`<QL>`, vocalizer firmware v7) on the Audio page, with play and stop
-- [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work; play, pause and stop on the web UI to test a sound
-- [ ] P4.6 Play a WAV from a command: pick a WAV on the Commands page, so any button can play it
+- [x] P4.5 HCR API 1.1.0 and the HCR's WAV list (`<QL>`, vocalizer firmware v7) on the Audio page, with play and stop (#343, bench)
+- [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work; play and stop on the web UI to test a sound
+- [ ] P4.6 Play a WAV from a button: a "Play a WAV" action on the Controllers page, picked from the HCR's list or the sound library
 - [ ] P4.4 Native audio musing from a sound category (after P4.3)
 - [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
 - [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
