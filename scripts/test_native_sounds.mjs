@@ -36,14 +36,37 @@ test('messages for no output, an empty card and skipped files', () => {
   assert.match(N.message({...lib, skipped: 2}), /^2 files were skipped/);
 });
 
-test('rows group by folder, with a random play per folder', () => {
-  const h = N.rows(lib);
-  assert.equal((h.match(/class="snd-folder"/g) || []).length, 1);
-  assert.match(h, /data-ref="happy" onclick/);                // the folder's random play
-  assert.match(h, /data-ref="beep" onclick/);
-  assert.match(h, /data-ref="happy\/chirp" onclick/);
-  assert.ok(h.indexOf('beep') < h.indexOf('snd-folder'));      // top level first
-  assert.match(h, /it's &quot;fine&quot;/);                    // escaped
-  assert.match(h, /data-ref="happy\/it's &quot;fine&quot;"/);
-  assert.equal(N.rows(null), '');
+test('folders are counted in the API order, top level first', () => {
+  const f = JSON.parse(JSON.stringify(N.folders(lib)));
+  assert.deepEqual(f, [{folder: '', count: 1}, {folder: 'happy', count: 2}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(N.folders(null))), []);
+});
+
+test('the first view is a tile per folder, with a random play for named folders', () => {
+  const h = N.view(lib, null);
+  assert.equal((h.match(/class="snd-tile snd-folder"/g) || []).length, 2);
+  assert.match(h, /data-folder="" onclick="NativeSounds\.open/);
+  assert.match(h, />Top level</);
+  assert.match(h, /data-folder="happy"/);
+  assert.match(h, />2 sounds</);
+  assert.match(h, />1 sound</);
+  assert.equal((h.match(/class="snd-rand"/g) || []).length, 1);   // not for the top level
+  assert.match(h, /class="snd-rand"[^>]*data-ref="happy"/);
+  assert.doesNotMatch(h, /chirp/);                                 // no sounds yet
+});
+
+test('a folder shows its sounds as tiles that play, and a way back', () => {
+  const h = N.view(lib, 'happy');
+  assert.equal((h.match(/class="snd-tile snd-sound"/g) || []).length, 2);
+  assert.match(h, /data-ref="happy\/chirp" onclick="NativeSounds\.play/);
+  assert.match(h, /data-ref="happy\/it's &quot;fine&quot;"/);      // escaped
+  assert.match(h, /NativeSounds\.open\(null\)/);
+  assert.match(h, /happy · 2 sounds/);
+  assert.match(h, /data-ref="happy" onclick="NativeSounds\.play\(this\.dataset\.ref\)">&#9654; Random/);
+  assert.doesNotMatch(h, /beep/);
+  const top = N.view(lib, '');
+  assert.match(top, /data-ref="beep"/);
+  assert.doesNotMatch(top, /Random/);                              // the top level has no name
+  assert.equal(N.view(null, null), '');
+  assert.equal(N.view({...lib, sounds: []}, null), '');
 });
