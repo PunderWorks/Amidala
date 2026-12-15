@@ -443,6 +443,35 @@ and "holo and sound" starting together, each with its own waits). The builder sh
 columns, or as lanes on a timeline. Extend the P3.4 format so that a single-track sequence written
 before this still loads unchanged, with a test for that.
 
+### P3.7 Commands to Amidala from other boards
+
+Decided by Jessica on 2026-12-15, to be built after P3.2. A daughter board's sequence (a WCB stored
+sequence, a body controller, a CAN board) should be able to drive Amidala in return, starting with
+positioning the dome. Today Amidala drops every command sent to it:
+- Main port (Serial 0 / SERIAL 3): lines only reach the Serial Monitor. A power board behind a WCB
+  has its own parser, which understands only power-board lines.
+- Serial 1 and 2: read only by the Serial Monitor, and only while no link holds the port.
+- WCB Client mesh: lines go to the power-board parser, then the monitor.
+- CAN: Amidala only sends text commands; its node has no handler for commands sent to it.
+- Only the USB console's `dome=` command moves the dome, and only with a RoboClaw dome. Other dome
+  drives ignore it silently. The console's `dp=` command parses a value and does nothing.
+
+The plan:
+- One pure, tested dispatcher for an allowlist of commands, starting with the dome: go to an angle,
+  relative move, front, home, stop, random on/off, and pausing and resuming automatic dome
+  behaviour. It never changes settings, so a stray line on a wire can't rewrite the config.
+- Fed by every inbound path: main-port lines (not while the Maestro has the port), WCB mesh lines
+  and a CAN text-command handler on Amidala's node. Power-board lines still go to their parser
+  first. If PunderCAN has no receive side for text commands yet, that part goes into PunderCAN
+  first.
+- A prefix that's clearly Amidala's (e.g. `AM:DOME,90`, spelling to be decided), because the WCB
+  broadcasts lines to every port, so Amidala sees traffic meant for other boards.
+- Motion obeys `MotorLock` as controller input does: nothing moves under an e-stop, a power stop or
+  switched-off dome motors. Positioning needs the RoboClaw's position sensing; on other dome drives
+  the command is refused with a reason, not silently ignored.
+- The new commands go into the command library (P3.1), so the picker and the sequence builder offer
+  them.
+
 ## Phase 4: Behaviour and control
 
 ### P4.1 Routines (merged into P3.4)

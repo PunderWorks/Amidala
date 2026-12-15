@@ -27,6 +27,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [ ] P3.4 Sequences in `/sequences.txt` (command, sound, free native servo, digital output, wait), non-blocking runner, triggered as commands, covered by backup; servo channel owners shared with e-stop and the Servos page
 - [ ] P3.5 Sequence builder page (test run, import/export, phone layout)
 - [ ] P3.6 Parallel tracks in sequences
+- [ ] P3.7 Commands to Amidala from other boards (main port, WCB mesh, CAN): an allowlisted dispatcher, dome positioning first; after P3.2
 
 ## Phase 4: Behaviour and control
 - [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
