@@ -33,7 +33,7 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
 - [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
 - [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work
-- [ ] P4.4 Named dome presets
+- [ ] P4.4 Native audio musing from a sound category (after P4.3)
 
 ## Phase 5: Amidala on the PunderWorks site (not optional)
 - [ ] P5.1 Amidala feature page on punderworks.com: the experience and UI, section by section, with screenshots and a full feature list
