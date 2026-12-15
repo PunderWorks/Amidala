@@ -8,6 +8,9 @@
 // a random sound from that folder when it's queued. One volume (params.volume)
 // for every wheel, and mute.
 //
+// Muse (native_muse.h): random sounds from a folder while nothing else is
+// playing, run by museTick().
+//
 // Each sound can carry a Tag (who asked for it: a CAN node and its token),
 // and the player remembers the last sound that ended and why, so a board
 // can wait for its sound (PunderCAN's audio.Status). Sounds Amidala starts
@@ -22,6 +25,7 @@
 #include <string.h>
 
 #include "audio_backend.h"
+#include "native_muse.h"
 #include "sound_library.h"
 
 // What NativeAudio needs from the player.
@@ -155,6 +159,24 @@ public:
   }
   bool muted() const override { return fMuted; }
 
+  // Muse: random sounds from a folder (native_muse.h).
+  void setMuse(bool on) override { fMuse.setOn(on); }
+  bool musing() const override { return fMuse.on(); }
+  NativeMuse &muse() { return fMuse; }
+
+  // Every loop, after process(): plays a muse sound when it's time. `hold`
+  // keeps it quiet (an e-stop, a sequence running), as a sound playing,
+  // a queue or mute do.
+  void museTick(uint32_t nowMs, bool hold) {
+    bool busy = hold || fMuted || fQueued || fPort.playing();
+    int i = fMuse.tick(nowMs, busy, fLib, fPort);
+    if (i < 0) return;
+    char path[SoundLibrary::kMaxPathLen];
+    if (!fLib->path((uint16_t)i, path, sizeof(path))) return;
+    if (fCurrent[0]) finish(kCompleted);  // ended since the last process()
+    startPath(path, Tag());
+  }
+
 private:
   bool resolve(const char *ref, char *path, size_t len) {
     if (!fLib) return false;
@@ -196,4 +218,5 @@ private:
   Tag fCurrentTag;
   Finish fFinish = kNothingYet;
   Tag fFinishedTag;
+  NativeMuse fMuse;
 };

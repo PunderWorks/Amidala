@@ -47,7 +47,7 @@ struct ButtonAction {
     kSerialStr = 5,
     kI2CStr    = 6,
     kHCREmote  = 7,  // Trigger an HCR emotion (emotion, level)
-    kHCRMuse   = 8,  // Toggle HCR musing on/off
+    kHCRMuse   = 8,  // Toggle muse (random sounds) on/off: HCR or native (native_muse.h)
     kDomeCmd   = 9,  // Dome drive command (subcmd, arg)
     kVolumeStep = 10,   // Step volume up/down by params.snipsVolumeStep (dir, target)
     kThrottleStep = 11, // Step drive speed cap up/down by params.snipsThrottleStep (dir)
@@ -196,7 +196,7 @@ struct ButtonAction {
         stream->print(emote.level ? F(" Strong") : F(" Moderate"));
       break;
     case kHCRMuse:
-      stream->print(F("HCR Muse Toggle"));
+      stream->print(F("Muse Toggle"));
       break;
     case kDomeCmd:
       stream->print(F("Dome: "));

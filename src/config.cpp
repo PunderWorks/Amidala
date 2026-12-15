@@ -4,6 +4,7 @@
 #include "debug_file_logger.h"
 #include "xbee_link_key.h"
 #include "button_sound.h"
+#include "native_muse.h"
 
 void AmidalaConfig::init(AmidalaController *controller) {
   fController = controller;
@@ -1170,6 +1171,16 @@ bool AmidalaConfig::cfg_domegest(const char *cmd) {
 bool AmidalaConfig::cfg_startup(const char *cmd) {
   return boolparam(cmd, "startup=", P().startup);
 }
+// The sound library folder native muse plays from ("" = all of it).
+bool AmidalaConfig::cfg_musefolder(const char *cmd) {
+  if (!startswith(cmd, "musefolder="))
+    return false;
+  if (!validMuseFolder(cmd)) return false;
+  strcpy(P().musefolder, cmd);
+  return true;
+}
+static_assert(sizeof(AmidalaParameters::musefolder) == NativeMuse::kFolderLen, "musefolder holds a folder name");
+
 bool AmidalaConfig::cfg_rndon(const char *cmd) {
   return boolparam(cmd, "rndon=", P().rndon);
 }
@@ -1821,6 +1832,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_domegest,
     &AmidalaConfig::cfg_startup,
     &AmidalaConfig::cfg_rndon,
+    &AmidalaConfig::cfg_musefolder,
     &AmidalaConfig::cfg_ackon,
     &AmidalaConfig::cfg_mix12,
     &AmidalaConfig::cfg_autocorrect,

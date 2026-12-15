@@ -119,6 +119,20 @@ void AmidalaAudio::process() {
   if (!fController) return;
   if (fController->params.audiohw != fActiveHw) select(fController->params.audiohw);
   active().process();
+#if AMIDALA_HAS_NATIVE_AUDIO
+  if (NativeAudio *n = native()) {
+    // Muse follows its settings live (unlike the HCR's, sent at start-up).
+    const AmidalaParameters &params = fController->params;
+    uint32_t now = millis();
+    n->setMuse(params.rndon);
+    n->muse().setRange(params.mindelay, params.maxdelay);
+    n->muse().setFolder(params.musefolder);
+    // Quiet while e-stopped, or just after a sequence starts (the Snips
+    // screen's sequence name: there's no sequence player to ask yet).
+    bool hold = fController->isEstopActive() || fController->fSequences.nameAt(now)[0] != '\0';
+    n->museTick(now, hold);
+  }
+#endif
 }
 
 void AmidalaAudio::randomToggle() {
@@ -189,7 +203,16 @@ void AmidalaAudio::playButtonSound(const ButtonAction &b) {
 
 void AmidalaAudio::playEmote(uint8_t emotion, uint8_t level) { active().playEmote(emotion, level); }
 
-void AmidalaAudio::toggleMuse() { active().setMuse(!active().musing()); }
+void AmidalaAudio::toggleMuse() {
+#if AMIDALA_HAS_NATIVE_AUDIO
+  // Native muse follows params.rndon every loop (process()), so flip that.
+  if (native()) {
+    fController->params.rndon = !fController->params.rndon;
+    return;
+  }
+#endif
+  active().setMuse(!active().musing());
+}
 
 void AmidalaAudio::playAck() {
   const AmidalaParameters &params = fController->params;

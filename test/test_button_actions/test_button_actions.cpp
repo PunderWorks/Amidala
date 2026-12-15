@@ -297,7 +297,7 @@ void test_print_hcr_muse() {
     b.action = ButtonAction::kHCRMuse;
     StringPrint out;
     b.printDescription(&out);
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "HCR Muse Toggle"));
+    TEST_ASSERT_NOT_NULL(strstr(out.buf, "Muse Toggle"));
 }
 
 void test_print_appends_serial_string_for_non_serial_actions() {

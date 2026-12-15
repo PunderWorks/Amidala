@@ -269,6 +269,72 @@ void test_a_sound_that_ended_before_process_still_counts_as_completed() {
     TEST_ASSERT_EQUAL(2, r.audio.playingTag().node);
 }
 
+
+// ---- Muse (native_muse.h) ----------------------------------------------------
+
+// Muse on, 1 s, from happy/, after the first tick at t=0.
+static void museOn(Rig &r) {
+    r.audio.muse().setRange(1, 1);
+    r.audio.muse().setFolder("happy");
+    r.audio.setMuse(true);
+    r.audio.museTick(0, false);
+}
+
+void test_muse_plays_from_its_folder_when_idle() {
+    Rig r;
+    TEST_ASSERT_FALSE(r.audio.musing());
+    museOn(r);
+    TEST_ASSERT_TRUE(r.audio.musing());
+    r.audio.museTick(999, false);
+    TEST_ASSERT_EQUAL(0, (int)r.port.started.size());
+    r.audio.museTick(1000, false);
+    TEST_ASSERT_EQUAL(1, (int)r.port.started.size());
+    TEST_ASSERT_EQUAL_STRING("/sounds/happy/a.wav", r.port.started[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("/sounds/happy/a.wav", r.audio.current());
+}
+
+void test_muse_waits_while_playing_queued_muted_or_held() {
+    Rig r;
+    museOn(r);
+    r.audio.play("beep", false);
+    r.audio.play("scream", false);   // queued
+    r.audio.museTick(5000, false);   // playing
+    r.finish();                      // scream starts
+    r.audio.museTick(5500, false);
+    r.finish();
+    r.audio.museTick(6000, false);   // idle from here
+    r.audio.toggleMute();
+    r.audio.museTick(8000, false);   // muted
+    r.audio.toggleMute();
+    r.audio.museTick(9000, true);    // held (e-stop, sequence)
+    TEST_ASSERT_EQUAL(2, (int)r.port.started.size());
+    r.audio.museTick(9999, false);
+    TEST_ASSERT_EQUAL(2, (int)r.port.started.size());
+    r.audio.museTick(10000, false);
+    TEST_ASSERT_EQUAL(3, (int)r.port.started.size());
+}
+
+void test_muse_counts_a_sound_that_ended_unseen_as_completed() {
+    Rig r;
+    museOn(r);
+    r.audio.play("beep", false);
+    r.audio.museTick(100, false);
+    r.port.isPlaying = false;        // ends, with no process() yet
+    r.audio.museTick(1099, false);   // idle since its last busy tick, 100
+    TEST_ASSERT_EQUAL(1, (int)r.port.started.size());
+    r.audio.museTick(1100, false);
+    TEST_ASSERT_EQUAL(2, (int)r.port.started.size());
+    TEST_ASSERT_EQUAL(NativeAudio::kCompleted, r.audio.finished());
+}
+
+void test_muse_off_stays_quiet() {
+    Rig r;
+    museOn(r);
+    r.audio.setMuse(false);
+    for (uint32_t t = 0; t < 10000; t += 500) r.audio.museTick(t, false);
+    TEST_ASSERT_EQUAL(0, (int)r.port.started.size());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_begin_sets_the_volume);
@@ -289,6 +355,10 @@ int main() {
     RUN_TEST(test_stop_and_end_report_stopped);
     RUN_TEST(test_a_file_that_wont_play_reports_an_error);
     RUN_TEST(test_a_sound_that_ended_before_process_still_counts_as_completed);
+    RUN_TEST(test_muse_plays_from_its_folder_when_idle);
+    RUN_TEST(test_muse_waits_while_playing_queued_muted_or_held);
+    RUN_TEST(test_muse_counts_a_sound_that_ended_unseen_as_completed);
+    RUN_TEST(test_muse_off_stays_quiet);
     int r = UNITY_END();
     delete gLib;
     return r;
