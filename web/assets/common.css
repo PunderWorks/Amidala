@@ -242,6 +242,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);

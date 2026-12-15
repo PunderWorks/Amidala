@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sounds — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+.wav-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.wav-head label{font-size:.85rem;color:var(--text);display:flex;align-items:center;gap:.5rem}
+.wav-head select{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
+.btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.wav-msg{font-size:.8rem;color:var(--muted);line-height:1.5;padding:.7rem 0;border-bottom:1px solid var(--border)}
+.wav-list{max-height:none}
+.wav-row{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
+.wav-n{font:500 .78rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
+.wav-name{flex:1;min-width:0;font-size:.88rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
+.wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
+.wav-btn:hover{border-color:var(--accent);color:var(--accent)}
+.snd-count{font-size:.85rem;color:var(--muted)}
+.snd-actions{display:flex;gap:.5rem}
+.snd-up-btn{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--border)}
+.snd-up-btn[hidden],.snd-new[hidden],.snd-prog[hidden],.snd-problems[hidden]{display:none}
+.snd-new{display:flex;gap:.5rem;flex:1 1 16rem}
+.snd-new input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.35rem .55rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
+.snd-new input:focus{outline:none;border-color:var(--accent)}
+.snd-prog{padding:.8rem 0 .2rem}
+.snd-prog-label{font:500 11px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.08em;color:var(--muted);margin-bottom:.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snd-prog progress{width:100%;height:14px;appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface2);display:block;border-radius:4px}
+.snd-prog progress::-webkit-progress-bar{background:var(--surface2);border-radius:4px}
+.snd-prog progress::-webkit-progress-value{background:var(--accent);border-radius:4px}
+.snd-prog progress::-moz-progress-bar{background:var(--accent)}
+.problems{margin:.8rem 0;border:1px solid var(--danger);border-radius:4px;padding:.8rem 1rem;font-size:.78rem;line-height:1.6}
+.problems strong{color:var(--danger)}
+.problems ul{margin:.5rem 0 0;padding-left:1.1rem}
+.snd-tiles{padding:.8rem 0}
+.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.6rem}
+.snd-tile{display:flex;flex-direction:column;justify-content:center;gap:.3rem;min-height:4.2rem;padding:.6rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:left;overflow:hidden;position:relative;cursor:pointer}
+.snd-tile:hover,.snd-tile:focus-visible{border-color:var(--accent)}
+.snd-play{position:absolute;top:.45rem;right:.55rem;font-size:.7rem;color:var(--muted)}
+.snd-sound:hover .snd-play{color:var(--accent)}
+.snd-name{font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem;max-width:100%}
+.snd-folder{border-left:3px solid var(--accent)}
+.snd-folder .snd-name{font:500 .85rem/1.25 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent)}
+.snd-sub{font:400 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted)}
+.snd-crumb{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap;margin-bottom:.8rem;font-size:1rem}
+.snd-crumb .snd-up{color:var(--accent);text-decoration:none}
+.snd-crumb .snd-up:hover{text-decoration:underline}
+.snd-sep{color:var(--muted)}
+.snd-here{color:var(--text);font-weight:500}
+.snd-crumb .snd-sub{margin-left:.3rem}
+.snd-empty{font-size:.85rem;color:var(--muted)}
+</style>
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/">&#9664; BACK</a>
+  <div class="page-title"><span class="dot"></span><span class="label">Sounds</span><span class="dot"></span></div>
+</div>
+<main>
+  <div id="status">LOADING&#8230;</div>
+</main>
+<script src="/assets/edit.js"></script>
+<script src="/assets/hcr-wavs.js"></script>
+<script src="/assets/native-sounds.js"></script>
+<script>
+// The sound files on whichever audio board is set on the Audio page: the SD
+// card's library for Amidala's own player (native-sounds.js), or the HCR's
+// WAVs (hcr-wavs.js). Listen to them, and upload to Amidala's own card.
+var HELP_NATIVE =
+  'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
+  '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
+  '<code>happy/chirp</code> in a folder.<br><br>' +
+  'Tap a folder to open it, and a sound to hear it. One sound plays at a time: playing another stops ' +
+  'the one before.<br><br>' +
+  'Upload puts files in the folder you’re in; New folder makes one and uploads into it. Uploading a ' +
+  'sound that’s already there asks before replacing it. The droid has to be still while files upload. ' +
+  'Rescan after changing the card some other way.';
+var HELP_HCR =
+  'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
+  'Play one on channel A or B to hear it; stop stops that channel.<br><br>' +
+  'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.';
+
+function section(title, help, id) {
+  return '<div class="section-label">' + title + helpTip(help, 'About the sound files') + '</div><div id="' + id + '"></div>';
+}
+
+fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+  var main = document.querySelector('main');
+  if (d.audiohw === 'native') {
+    main.innerHTML = section('Sound Library', HELP_NATIVE, 'sounds');
+    NativeSounds.mount(document.getElementById('sounds'));
+  } else if (d.audiohw === 'hcr') {
+    main.innerHTML = section('HCR Sound Files', HELP_HCR, 'wavs');
+    HcrWavs.mount(document.getElementById('wavs'));
+  } else {
+    main.innerHTML = '<div class="info-banner">No audio board is set. Choose one on the ' +
+      '<a href="/config/audio">Audio</a> page to see its sounds here.</div>';
+  }
+}).catch(function() {
+  document.getElementById('status').textContent = 'Failed to load settings.';
+});
+</script>
+</body>
+</html>

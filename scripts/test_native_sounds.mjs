@@ -1,5 +1,5 @@
 // Tests for web/assets/native-sounds.js (P4.3): the SD card's sound library
-// on the Audio page, with play and stop. Node 18+ only, no npm packages:
+// on the Sounds page: play, stop and upload. Node 18+ only, no npm packages:
 //   node --test scripts/test_native_sounds.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,31 +42,67 @@ test('folders are counted in the API order, top level first', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(N.folders(null))), []);
 });
 
-test('the first view is a tile per folder, with a random play for named folders', () => {
-  const h = N.view(lib, null);
-  assert.equal((h.match(/class="snd-tile snd-folder"/g) || []).length, 2);
-  assert.match(h, /data-folder="" onclick="NativeSounds\.open/);
-  assert.match(h, />Top level</);
-  assert.match(h, /data-folder="happy"/);
+test('the top shows a tile per folder, then its own sounds, under "Sounds"', () => {
+  const h = N.view(lib, '');
+  assert.equal((h.match(/class="snd-tile snd-folder"/g) || []).length, 1);
+  assert.match(h, /data-folder="happy" onclick="NativeSounds\.open/);
   assert.match(h, />2 sounds</);
-  assert.match(h, />1 sound</);
-  assert.equal((h.match(/class="snd-rand"/g) || []).length, 1);   // not for the top level
-  assert.match(h, /class="snd-rand"[^>]*data-ref="happy"/);
-  assert.doesNotMatch(h, /chirp/);                                 // no sounds yet
+  assert.match(h, /data-ref="beep" onclick="NativeSounds\.play/);  // the top's own sound
+  assert.doesNotMatch(h, /Top level/);
+  assert.doesNotMatch(h, /chirp/);                                 // inside happy
+  assert.doesNotMatch(h, /data-folder="[^"]*"[^>]*NativeSounds\.play/);  // folders don't play
+  assert.match(h, /<nav class="snd-crumb"><span class="snd-here">Sounds<\/span><\/nav>/);
+  assert.equal(N.view(lib, null), h);                              // null is the top too
 });
 
-test('a folder shows its sounds as tiles that play, and a way back', () => {
+test('a folder shows its sounds as tiles that play, under Sounds › folder', () => {
   const h = N.view(lib, 'happy');
   assert.equal((h.match(/class="snd-tile snd-sound"/g) || []).length, 2);
   assert.match(h, /data-ref="happy\/chirp" onclick="NativeSounds\.play/);
   assert.match(h, /data-ref="happy\/it's &quot;fine&quot;"/);      // escaped
-  assert.match(h, /NativeSounds\.open\(null\)/);
-  assert.match(h, /happy · 2 sounds/);
-  assert.match(h, /data-ref="happy" onclick="NativeSounds\.play\(this\.dataset\.ref\)">&#9654; Random/);
+  assert.match(h, /class="snd-up" onclick="return NativeSounds\.open\(''\)">Sounds<\/a>/);
+  assert.match(h, /&rsaquo;<\/span><span class="snd-here">happy<\/span><span class="snd-sub">2 sounds/);
+  assert.doesNotMatch(h, /Random/);
   assert.doesNotMatch(h, /beep/);
-  const top = N.view(lib, '');
-  assert.match(top, /data-ref="beep"/);
-  assert.doesNotMatch(top, /Random/);                              // the top level has no name
-  assert.equal(N.view(null, null), '');
-  assert.equal(N.view({...lib, sounds: []}, null), '');
+  assert.doesNotMatch(h, /snd-folder/);
+});
+
+test('an empty card or folder', () => {
+  const empty = {...lib, count: 0, sounds: []};
+  assert.equal(N.view(empty, ''), '<nav class="snd-crumb"><span class="snd-here">Sounds</span></nav>');
+  assert.match(N.view(lib, 'gone'), /No sounds here/);
+  assert.match(N.view(null, ''), /Sounds/);
+});
+
+test('names follow the firmware rules (sound_upload.h)', () => {
+  assert.equal(N.nameRefusal('chirp', false), '');
+  assert.equal(N.nameRefusal('x'.repeat(47), false), '');
+  assert.match(N.nameRefusal('x'.repeat(48), false), /47 characters/);
+  assert.equal(N.nameRefusal('f'.repeat(31), true), '');
+  assert.match(N.nameRefusal('f'.repeat(32), true), /31 characters/);
+  assert.match(N.nameRefusal('', true), /Give the folder a name/);
+  assert.match(N.nameRefusal('._x', false), /start with a dot/);
+  for (const bad of ['a/b', 'a\\b', 'a:b', 'a?b', 'a*b', 'a"b', 'a<b', 'a|b', 'a\tb'])
+    assert.match(N.nameRefusal(bad, false), /can’t hold/, bad);
+  assert.match(N.nameRefusal('dots.', true), /end with a dot/);
+  assert.match(N.nameRefusal('space ', false), /end with a dot/);
+});
+
+test('an upload plan: replacements by name, refusals with why', () => {
+  const p = JSON.parse(JSON.stringify(N.plan(lib, 'happy',
+    ['CHIRP.mp3', 'new.WAV', 'song.ogg', 'new.mp3', '.hidden.mp3'])));
+  assert.deepEqual(p.upload, [
+    {file: 'CHIRP.mp3', name: 'CHIRP', replace: true},              // chirp.wav is there
+    {file: 'new.WAV', name: 'new', replace: false},
+  ]);
+  assert.deepEqual(p.refused.map((r) => r.file), ['song.ogg', 'new.mp3', '.hidden.mp3']);
+  assert.match(p.refused[0].why, /MP3 and WAV/);
+  assert.match(p.refused[1].why, /same name/);
+  const top = N.plan(lib, '', ['beep.wav', 'chirp.mp3']);
+  assert.equal(top.upload[0].replace, true);                        // beep.mp3 at the top
+  assert.equal(top.upload[1].replace, false);                       // chirp is in happy
+  const bad = N.plan(lib, 'a/b', ['x.mp3']);
+  assert.equal(bad.upload.length, 0);
+  assert.match(bad.refused[0].why, /can’t hold/);
+  assert.equal(N.plan(null, 'new', ['x.mp3']).upload[0].replace, false);
 });

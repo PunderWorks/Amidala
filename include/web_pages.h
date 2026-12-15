@@ -291,6 +291,10 @@ footer a:hover{opacity:1;}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/><circle cx="12" cy="12" r="1.6" fill="var(--accent)" stroke="none"/></svg>
       <div><div class="name">Droid Control</div><div class="sub">Dome · sequences</div></div>
     </a>
+    <a class="card" href="/sounds" id="sounds-card">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z"/><path d="M15.5 9 a4 4 0 0 1 0 6"/><path d="M18 6.5 a7.5 7.5 0 0 1 0 11"/></svg>
+      <div><div class="name">Sounds</div><div class="sub" id="sounds-sub">Listen</div></div>
+    </a>
     <a class="card" href="/monitor">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="2"/><line x1="6.5" y1="9" x2="12" y2="9"/><line x1="6.5" y1="12" x2="15" y2="12"/><line x1="6.5" y1="15" x2="10" y2="15"/></svg>
       <div><div class="name">Monitor</div><div class="sub">Live log</div></div>
@@ -392,6 +396,8 @@ Promise.all([
     document.getElementById('fw-sub').textContent = 'OTA · v'+d.version;
   if (d.wifi_ip)
     document.getElementById('footer').textContent = 'SERVED LOCALLY · '+d.wifi_ip;
+  // Uploading is for Amidala's own player's SD card; an HCR's is its own.
+  if (cfg.audiohw === 'native') document.getElementById('sounds-sub').textContent = 'Listen · upload';
   if (cfg.controllertype !== 3) { // CONTROLLER_TYPE_RC
     var rc = document.getElementById('nav-rc');
     if (rc) rc.style.display = 'none';
@@ -732,6 +738,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -1723,6 +1730,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -3292,6 +3300,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -4273,6 +4282,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -4379,42 +4389,6 @@ footer a:hover { opacity: 1; }
 .help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
 .help-pop[hidden] { display: none; }
 .help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
-</style>
-<style>
-.wav-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
-.wav-head label{font-size:.85rem;color:var(--text);display:flex;align-items:center;gap:.5rem}
-.wav-head select{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
-.wav-head .btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
-.wav-head .btn:hover{border-color:var(--accent);color:var(--accent)}
-.wav-msg{font-size:.8rem;color:var(--muted);line-height:1.5;padding:.7rem 0;border-bottom:1px solid var(--border)}
-.wav-list{max-height:28rem;overflow-y:auto}
-.wav-row{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
-.wav-n{font:500 .78rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
-.wav-name{flex:1;min-width:0;font-size:.88rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
-.wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
-.wav-btn:hover{border-color:var(--accent);color:var(--accent)}
-.snd-count{font-size:.85rem;color:var(--muted)}
-.snd-actions{display:flex;gap:.5rem}
-.snd-actions .btn,.snd-crumb .btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
-.snd-actions .btn:hover,.snd-crumb .btn:hover{border-color:var(--accent);color:var(--accent)}
-.snd-tiles{padding:.8rem 0}
-.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.6rem}
-.snd-tile{display:flex;align-items:stretch;min-height:4.2rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:left;overflow:hidden}
-.snd-tile:hover,.snd-tile:focus-within{border-color:var(--accent)}
-.snd-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.3rem;padding:.6rem .7rem;background:none;border:0;color:inherit;text-align:left}
-.snd-rand{width:2.6rem;flex-shrink:0;background:none;border:0;border-left:1px solid var(--border);color:var(--text);font-size:.8rem}
-.snd-rand:hover{color:var(--accent)}
-.snd-sound{flex-direction:column;justify-content:center;gap:.25rem;padding:.55rem .7rem;position:relative}
-.snd-play{position:absolute;top:.45rem;right:.55rem;font-size:.7rem;color:var(--muted)}
-.snd-sound:hover .snd-play{color:var(--accent)}
-.snd-name{font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
-.snd-folder .snd-name{font:500 .85rem/1.25 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent)}
-.snd-sub{font:400 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted)}
-.snd-crumb{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.7rem}
-.snd-back{background:none;border:0;color:var(--muted);font:500 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;padding:.3rem 0}
-.snd-back:hover{color:var(--accent)}
-.snd-here{flex:1;font-size:.9rem;color:var(--text)}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -4966,270 +4940,6 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
-// hcr-wavs.js -- the WAV files on the HCR's SD card, on the Audio page
-// (docs/roadmap/feature-gaps-plan.md, P4.5). GET /api/hcr/wavs gives the
-// list (include/hcr_wavs_json.h); POST /api/hcr with cmd=play/stop plays one.
-//
-// Two halves:
-//   - Plain functions (length, message, rows) with no DOM, so
-//     scripts/test_hcr_wavs.mjs runs them under Node.
-//   - mount(el): the list with play and stop, in an element of the page's.
-var HcrWavs = (function () {
-  'use strict';
-
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  // A WAV's length for the list: "0.8 s", "12.4 s", "1:05"; '' if unknown.
-  function length(ms) {
-    if (typeof ms !== 'number' || ms < 0) return '';
-    if (ms < 60000) return (Math.floor(ms / 100) / 10).toFixed(1) + ' s';
-    var s = Math.floor(ms / 1000);
-    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
-  }
-
-  // What to say above the list, or '' for nothing.
-  function message(d) {
-    if (!d || !d.available) return 'The audio board isn’t an HCR.';
-    switch (d.state) {
-      case 'idle': return 'The list is read once the HCR has started.';
-      case 'reading': return 'Reading the HCR’s files… ' + d.count + ' so far.';
-      case 'noreply':
-        return 'The HCR didn’t list its files. Listing needs vocalizer firmware v7 or later, ' +
-          'and the HCR’s replies have to reach Amidala.';
-      case 'incomplete': return 'The HCR stopped answering partway: ' + d.count + ' files listed.';
-      case 'done':
-        if (!d.count) return 'No WAV files on the HCR’s SD card.';
-        return d.truncated ? 'Showing the first ' + d.count + ' files.' : '';
-    }
-    return '';
-  }
-
-  // A file name for the list: without the number it starts with (shown in
-  // its own column) or the .wav ending. "0012 beep.wav" gives "beep".
-  function label(w) {
-    var name = String(w.name || '');
-    var m = /^0*(\d+)[ _-]+(.*)$/.exec(name);
-    if (m && Number(m[1]) === w.n && m[2]) name = m[2];
-    name = name.replace(/\.wav$/i, '');
-    return name || String(w.name || '');
-  }
-
-  // One row per WAV: number, name and length, with play and stop.
-  function rows(d) {
-    if (!d || !d.wavs) return '';
-    return d.wavs.map(function (w) {
-      return '<div class="wav-row"><span class="wav-n">' + ('000' + w.n).slice(-4) + '</span>' +
-        '<span class="wav-name" title="' + esc(w.name) + '">' + esc(label(w)) + '</span>' +
-        '<span class="wav-len">' + length(w.ms) + '</span>' +
-        '<button type="button" class="wav-btn" title="Play" aria-label="Play ' + esc(w.name) +
-        '" onclick="HcrWavs.play(' + w.n + ')">&#9654;</button>' +
-        '<button type="button" class="wav-btn" title="Stop" aria-label="Stop" ' +
-        'onclick="HcrWavs.stop()">&#9632;</button></div>';
-    }).join('');
-  }
-
-  // ---- DOM half ----
-
-  var _el = null, _timer = null;
-
-  function channel() {
-    var sel = document.getElementById('wav-ch');
-    return sel ? sel.value : 'A';
-  }
-
-  function send(params) {
-    return fetch('/api/hcr', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: new URLSearchParams(params).toString(),
-    }).then(function (r) {
-      if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
-    }).catch(function () { showToast('Failed', true); });
-  }
-
-  function play(n) { return send({cmd: 'play', n: n, ch: channel()}); }
-  function stop() { return send({cmd: 'stop', ch: channel()}); }
-
-  function render(d) {
-    var msg = message(d);
-    _el.querySelector('.wav-msg').textContent = msg;
-    _el.querySelector('.wav-msg').hidden = !msg;
-    _el.querySelector('.wav-list').innerHTML = rows(d);
-    clearTimeout(_timer);
-    if (d && d.state === 'reading') _timer = setTimeout(load, 700);
-  }
-
-  function load(method) {
-    return fetch('/api/hcr/wavs', {method: method || 'GET'})
-      .then(function (r) { return r.json(); })
-      .then(render)
-      .catch(function () { showToast('Couldn’t read the HCR’s files', true); });
-  }
-
-  function mount(el) {
-    _el = el;
-    el.innerHTML =
-      '<div class="wav-head"><label>Play on <select id="wav-ch">' +
-      '<option value="A">Channel A</option><option value="B">Channel B</option></select></label>' +
-      '<button type="button" class="btn" onclick="HcrWavs.refresh()">Refresh</button></div>' +
-      '<div class="wav-msg" hidden></div><div class="wav-list"></div>';
-    return load();
-  }
-
-  return {
-    length: length, message: message, label: label, rows: rows,
-    mount: mount, play: play, stop: stop,
-    refresh: function () { return load('POST'); },
-  };
-})();
-</script>
-<script>
-// native-sounds.js -- the sound library on the SD card (/sounds), on the
-// Audio page when Amidala's own player is the audio board (full V2;
-// docs/roadmap/feature-gaps-plan.md, P4.3). GET /api/sounds gives the list
-// (include/sound_json.h), POST /api/sounds rescans the card, and POST
-// /api/sounds/play and /api/sounds/stop try a sound.
-//
-// Tiles, so a big card doesn't make a long page: first a tile per folder
-// (with a ▶ for a random sound from it), then, inside a folder, a tile per
-// sound that plays it when tapped. One Stop, since one sound plays at a time.
-//
-// Two halves:
-//   - Plain functions (ref, folders, message, view) with no DOM, so
-//     scripts/test_native_sounds.mjs runs them under Node.
-//   - mount(el): the tiles, in an element of the page's.
-var NativeSounds = (function () {
-  'use strict';
-
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  // How a sound is named in a command: "beep", or "happy/chirp" in a folder.
-  function ref(s) { return s.folder ? s.folder + '/' + s.name : s.name; }
-
-  // The folders and how many sounds each holds, in the API's order (sounds at
-  // the top of /sounds first, as folder '').
-  function folders(d) {
-    var out = [];
-    ((d && d.sounds) || []).forEach(function (s) {
-      var last = out[out.length - 1];
-      if (last && last.folder === s.folder) last.count++;
-      else out.push({folder: s.folder, count: 1});
-    });
-    return out;
-  }
-
-  // What to say above the tiles, or '' for nothing.
-  function message(d) {
-    if (!d || !d.available) return 'This board has no audio output of its own.';
-    var parts = [];
-    if (!d.count) parts.push('No sounds on the SD card. Put MP3 or WAV files in ' + d.root +
-      ' (or in folders inside it, one level deep), then Rescan.');
-    if (d.skipped) parts.push(d.skipped + (d.skipped === 1 ? ' file was' : ' files were') +
-      ' skipped: a name too long, the same name twice (beep.mp3 and beep.wav), a folder too deep, or more than 1024 sounds.');
-    return parts.join(' ');
-  }
-
-  function plural(n) { return n + (n === 1 ? ' sound' : ' sounds'); }
-
-  // The tiles for `folder`: null for the folder tiles, '' for the sounds at
-  // the top of /sounds, or a folder's name. Names ride in data attributes,
-  // so quotes in them can't break a handler.
-  function view(d, folder) {
-    if (!d || !d.sounds || !d.sounds.length) return '';
-    var h = '';
-    if (folder === null) {
-      folders(d).forEach(function (f) {
-        var name = f.folder || 'Top level';
-        h += '<div class="snd-tile snd-folder">' +
-          '<button type="button" class="snd-open" data-folder="' + esc(f.folder) +
-          '" onclick="NativeSounds.open(this.dataset.folder)">' +
-          '<span class="snd-name">' + esc(name) + '</span><span class="snd-sub">' + plural(f.count) + '</span></button>';
-        // A random sound from a folder; the top level has no name to ask for.
-        if (f.folder) h += '<button type="button" class="snd-rand" title="Play a random sound" ' +
-          'aria-label="Play a random sound from ' + esc(f.folder) + '" data-ref="' + esc(f.folder) +
-          '" onclick="NativeSounds.play(this.dataset.ref)">&#9654;</button>';
-        h += '</div>';
-      });
-      return '<div class="snd-grid">' + h + '</div>';
-    }
-    var count = 0;
-    d.sounds.forEach(function (s) {
-      if (s.folder !== folder) return;
-      count++;
-      h += '<button type="button" class="snd-tile snd-sound" title="' + esc(ref(s)) + '.' + esc(s.format) +
-        '" data-ref="' + esc(ref(s)) + '" onclick="NativeSounds.play(this.dataset.ref)">' +
-        '<span class="snd-play">&#9654;</span><span class="snd-name">' + esc(s.name) + '</span>' +
-        '<span class="snd-sub">' + esc(s.format) + '</span></button>';
-    });
-    var crumb = '<div class="snd-crumb"><button type="button" class="snd-back" onclick="NativeSounds.open(null)">' +
-      '&#9664; All folders</button><span class="snd-here">' + esc(folder || 'Top level') + ' · ' + plural(count) + '</span>' +
-      (folder ? '<button type="button" class="btn" data-ref="' + esc(folder) +
-        '" onclick="NativeSounds.play(this.dataset.ref)">&#9654; Random</button>' : '') + '</div>';
-    return crumb + '<div class="snd-grid">' + h + '</div>';
-  }
-
-  // ---- DOM half ----
-
-  var _el = null, _data = null, _folder = null;
-
-  function post(url, params) {
-    return fetch(url, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: new URLSearchParams(params || {}).toString(),
-    }).then(function (r) {
-      if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
-    }).catch(function () { showToast('Failed', true); });
-  }
-
-  function play(r) { return post('/api/sounds/play', {ref: r}); }
-  function stop() { return post('/api/sounds/stop'); }
-
-  function render() {
-    var d = _data;
-    // A folder that a rescan took away: back to the folders.
-    if (_folder !== null && !folders(d).some(function (f) { return f.folder === _folder; })) _folder = null;
-    var msg = message(d);
-    _el.querySelector('.snd-count').textContent = d && d.available ? plural(d.count) : '';
-    _el.querySelector('.wav-msg').textContent = msg;
-    _el.querySelector('.wav-msg').hidden = !msg;
-    _el.querySelector('.snd-tiles').innerHTML = view(d, _folder);
-  }
-
-  function open(folder) {
-    _folder = folder;
-    render();
-  }
-
-  function load(method) {
-    return fetch('/api/sounds', {method: method || 'GET'})
-      .then(function (r) { return r.json(); })
-      .then(function (d) { _data = d; render(); })
-      .catch(function () { showToast('Couldn’t read the sound list', true); });
-  }
-
-  function mount(el) {
-    _el = el;
-    el.innerHTML =
-      '<div class="wav-head"><span class="snd-count"></span><span class="snd-actions">' +
-      '<button type="button" class="btn" onclick="NativeSounds.stop()">&#9632; Stop</button>' +
-      '<button type="button" class="btn" onclick="NativeSounds.rescan()">Rescan</button></span></div>' +
-      '<div class="wav-msg" hidden></div><div class="snd-tiles"></div>';
-    return load();
-  }
-
-  return {
-    ref: ref, folders: folders, message: message, view: view,
-    mount: mount, open: open, play: play, stop: stop,
-    rescan: function () { return load('POST'); },
-  };
-})();
-</script>
-<script>
 var _emo = [{v:'0',l:'Happy'},{v:'1',l:'Sad'},{v:'2',l:'Mad'},{v:'3',l:'Scared'},{v:'4',l:'Overload'}];
 var _lvl = [{v:'0',l:'Moderate'},{v:'1',l:'Strong'}];
 var _whl = [{v:'0',l:'Global (all)'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only'},{v:'3',l:'Ch B only'}];
@@ -5271,30 +4981,13 @@ window._onConfigSaved = function(key) {
   if (key === 'audiohw') location.reload();
 };
 
-// The sound files, with play and stop: the HCR's WAVs (hcr-wavs.js), or
-// the SD card's sound library for Amidala's own player (native-sounds.js).
-function buildSoundFiles(d) {
-  var main = document.querySelector('main');
-  if (NATIVE(d)) {
-    main.insertAdjacentHTML('beforeend',
-      '<div class="section-label">Sound Files' + helpTip(
-        'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
-        '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
-        '<code>happy/chirp</code> in a folder. A folder’s own ▶ plays a random sound from it.<br><br>' +
-        'Tap a folder to see its sounds, and a sound to hear it. One sound plays at a time: playing another stops ' +
-        'the one before. Rescan after changing the card.',
-        'About the sound files') + '</div><div id="sounds"></div>');
-    NativeSounds.mount(document.getElementById('sounds'));
-    return;
-  }
-  if (!HCR(d)) return;
-  main.insertAdjacentHTML('beforeend',
-    '<div class="section-label">Sound Files' + helpTip(
-      'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
-      'Play one on channel A or B to hear it; stop stops that channel.<br><br>' +
-      'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.',
-      'About the sound files') + '</div><div id="wavs"></div>');
-  HcrWavs.mount(document.getElementById('wavs'));
+// The sound files are on their own page (/sounds), with play, stop and
+// upload; this page links there once an audio board is chosen.
+function linkSounds(d) {
+  if (!HCR_OR_NATIVE(d)) return;
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    '<div class="info-banner" style="margin-top:1.4rem">Listen to the ' + (NATIVE(d) ? 'sound library' : 'HCR’s sound files') +
+    (NATIVE(d) ? ', and upload sounds,' : '') + ' on the <a href="/sounds">Sounds</a> page.</div>');
 }
 
 // Amidala's own player is offered only on a board with its own audio
@@ -5302,7 +4995,7 @@ function buildSoundFiles(d) {
 fetch('/api/sounds').then(function(r) { return r.json(); }).catch(function() { return {}; })
   .then(function(lib) {
     if (lib && lib.available) SCHEMA[1].options.splice(1, 0, {v:'native', l:'Amidala (own player)'});
-    buildPage(SCHEMA, '/api/config', buildSoundFiles);
+    buildPage(SCHEMA, '/api/config', linkSounds);
   });
 </script>
 </body>
@@ -5619,6 +5312,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -6622,6 +6316,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -7627,6 +7322,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -8732,6 +8428,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -10773,6 +10470,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -11995,6 +11693,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -13095,6 +12794,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -14178,6 +13878,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -15404,6 +15105,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -17230,6 +16932,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -18634,6 +18337,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -19784,6 +19488,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -21187,6 +20892,1490 @@ setInterval(loadLog, 15000);
 </html>
 )html";
 
+static const char WEB_PAGE_SOUNDS[] = R"html(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<script>
+(function(){
+  function show(){
+    if(document.getElementById('debugmode-badge'))return;
+    var b=document.createElement('div');
+    b.id='debugmode-badge';
+    b.style.cssText='position:fixed;bottom:14px;right:14px;z-index:9999;'
+      +'background:#8f2d3b;color:#fff;padding:.5rem .9rem;border-radius:6px;'
+      +'font:600 10px/1.3 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;'
+      +'box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none';
+    b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
+    document.body.appendChild(b);
+  }
+  function check(){
+    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
+  else check();
+})();
+</script>
+<script>
+(function(){
+  if(location.pathname.indexOf('/power')===0)return;
+  var timer=null;
+  function show(d){
+    var a=d.poweralert,b=document.getElementById('power-banner');
+    if(!a&&!d.powerstop){if(b)b.remove();return;}
+    if(!b){
+      b=document.createElement('a');
+      b.id='power-banner';
+      b.href='/power';
+      document.body.insertBefore(b,document.body.firstChild);
+    }
+    var danger=d.powerstop||(a&&a.level==='danger');
+    b.style.cssText='display:block;position:sticky;top:0;z-index:9998;margin:-24px -22px 16px;'
+      +'padding:.6rem 1rem;font:600 12px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;'
+      +'letter-spacing:.03em;text-decoration:none;color:#fff;'
+      +'background:'+(danger?'#a8323a':'#b7791f')+';box-shadow:0 2px 8px rgba(0,0,0,.25)';
+    var t=(a?a.text:'Power');
+    if(d.powerstop)t+=' — motors stopped until you resume';
+    b.textContent='⚡ '+t+'  › Power';
+  }
+  function check(){
+    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        if(!d||!d.power_seen)return;
+        show(d);
+        if(!timer)timer=setInterval(check,3000);
+      }).catch(function(){});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
+  else check();
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sounds — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Amidala web UI — shared styles.
+   Embed script inlines this into every page's <style> block.
+   In dev mode (scripts/web_dev.py) it's served as a real file from /assets/common.css. */
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+
+:root {
+  --accent:      #8f2d3b;
+  --bg:          #e9edf1;
+  --surface:     #ffffff;
+  --surface2:    #f4f7f9;
+  --border:      #dce3e9;
+  --text:        #2b333b;
+  --muted:       #707b85;
+  --danger:      #a8323a;
+  --danger-soft: rgba(168,50,58,.08);
+  --tex:         rgba(43,51,59,.07);
+  --glow:        rgba(143,45,59,.10);
+  /* legacy aliases — pages referencing --gold / --dim / --fg still work */
+  --gold: var(--accent);
+  --dim:  var(--muted);
+  --fg:   var(--text);
+}
+
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(120% 62% at 50% -12%, var(--glow), transparent 58%),
+    radial-gradient(var(--tex) .9px, transparent 1.2px),
+    radial-gradient(var(--tex) .9px, transparent 1.2px);
+  background-size: auto, 14px 14px, 23px 23px;
+  background-position: center top, 0 0, 7px 11px;
+  color: var(--text);
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  min-height: 100vh;
+  padding: 24px 22px 80px;
+}
+
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; font-family: inherit; }
+.hidden { display: none !important; }
+[hidden] { display: none !important; }
+
+/* ---- page shell ---- */
+
+.page-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 4px 0 18px; border-bottom: 1px solid var(--border);
+  max-width: 820px; margin: 0 auto;
+}
+
+.back {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .18em; color: var(--muted); transition: color .15s;
+  flex-shrink: 0; white-space: nowrap;
+}
+.back:hover { color: var(--accent); }
+
+.page-title {
+  display: flex; align-items: center; gap: 13px;
+}
+.page-title .dot {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+  display: inline-block; flex-shrink: 0;
+}
+.page-title .label {
+  font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: .16em; color: var(--text); text-transform: uppercase;
+}
+
+/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
+   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
+   controls on the first row, so E-Stop is always fully on screen, and the
+   title centred on its own row below. */
+@media (max-width: 560px) {
+  .page-header { flex-wrap: wrap; row-gap: 14px; }
+  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
+  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
+}
+
+main {
+  max-width: 820px; margin: 0 auto; padding-top: 28px;
+}
+
+#status {
+  text-align: center; padding: 2rem; color: var(--muted);
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .2em;
+}
+
+/* ---- section labels ---- */
+
+.section-label {
+  margin: 26px 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
+}
+
+/* ---- settings rows ---- */
+
+.row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--border);
+}
+.row-label {
+  font: 400 15px/1.3 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: var(--text); flex: 1;
+}
+.rv {
+  font: 500 14px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--accent);
+}
+.ri { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Helper text for a setting (SCHEMA `note:`), shown under the row while it's
+   being edited. It's its own full-width line rather than part of .ri: inline
+   next to the input, a long note made .ri (flex-shrink:0) as wide as the
+   text and squeezed the label down to a sliver. */
+.row.has-note { flex-wrap: wrap; row-gap: 6px; }
+.edit-note {
+  flex: 0 0 100%; font-size: .72rem; line-height: 1.4; color: var(--muted);
+  text-align: right;
+}
+.ri input, .ri select {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: .3rem .5rem; border-radius: 4px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .82rem;
+  min-width: 80px;
+}
+.ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
+
+/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
+   cut off at the edge, or cancel dropped under a label squeezed to a few
+   words a line. While a row is being edited, the label takes its own line
+   and the input fills the one under it. */
+@media (max-width: 560px) {
+  .row.editing { flex-wrap: wrap; row-gap: 10px; }
+  .row.editing .row-label { flex: 1 0 100%; }
+  .row.editing .ri { flex: 1 1 0; min-width: 0; }
+  .row.editing .ri > div { flex: 1; min-width: 0; }
+  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
+    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
+  }
+  .row.editing .bs { padding: 10px 14px; }
+  .row.editing .bc { padding: 9px 12px; }
+}
+
+/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
+   gets its own line on a phone, instead of a column a few words wide. */
+@media (max-width: 560px) {
+  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
+  .row.long-val .row-label { flex: 1 0 100%; }
+  .row.long-val .rv { flex: 1; line-height: 1.4; }
+}
+
+/* edit / save / cancel */
+.be {
+  background: none; border: none; padding: 4px; color: var(--muted);
+  cursor: pointer; display: flex; align-items: center;
+  opacity: .7; transition: opacity .15s, color .15s; flex-shrink: 0;
+}
+.be:hover { opacity: 1; color: var(--accent); }
+.bs {
+  background: var(--accent); border: none; border-radius: 4px;
+  padding: 5px 12px; font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .1em; color: #fff; cursor: pointer;
+  flex-shrink: 0; transition: opacity .15s;
+}
+.bs:hover { opacity: .85; }
+.bc {
+  background: none; border: 1px solid var(--border); border-radius: 4px;
+  padding: 4px 10px; font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; flex-shrink: 0; transition: border-color .15s;
+}
+.bc:hover { border-color: var(--muted); }
+
+/* action-type row button */
+.be-action {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 16px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .1em; color: var(--text); cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.be-action:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---- tabs (used on controllers + droid-control) ---- */
+
+.tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+  max-width: 820px; margin: 0 auto;
+}
+.tab {
+  flex: 1; background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted); font-family: inherit; font-size: .72rem;
+  letter-spacing: .1em; text-transform: uppercase; padding: .85rem 1rem; cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
+   sight, the page scrolling sideways) until they could shrink. */
+@media (max-width: 560px) {
+  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+}
+
+/* ---- toast ---- */
+
+.toast {
+  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: .55rem 1.4rem;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .08em;
+  pointer-events: none; white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(30,45,55,.12);
+  animation: _tfi .15s ease, _tfo .3s 1.9s ease forwards; z-index: 9999;
+}
+.toast-err { border-color: var(--danger); color: var(--danger); }
+@keyframes _tfi {
+  from { opacity:0; transform:translateX(-50%) translateY(6px) }
+  to   { opacity:1; transform:translateX(-50%) translateY(0) }
+}
+@keyframes _tfo { from{opacity:1} to{opacity:0} }
+
+/* ---- E-Stop (injected into page-header by edit.js) ---- */
+
+#estop {
+  display: inline-flex; align-items: center; gap: 9px;
+  background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 6px;
+  padding: 8px 14px; font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .2em; color: var(--danger); cursor: pointer;
+  transition: background .15s, color .15s; flex-shrink: 0;
+}
+#estop:hover { background: var(--danger); color: #fff; }
+#estop .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+/* ---- shared page utilities ---- */
+
+.info-banner {
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
+  line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
+}
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+.restart-banner {
+  max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
+  background: var(--glow); color: var(--text); padding: .7rem 1rem;
+  font-size: .78rem; line-height: 1.5; border-radius: 4px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+}
+.restart-banner button {
+  background: var(--accent); color: #fff; border: none; border-radius: 4px;
+  padding: .4rem .8rem; font-size: .72rem; font-weight: 600;
+  letter-spacing: .04em; white-space: nowrap; flex-shrink: 0;
+  transition: opacity .15s;
+}
+.restart-banner button:hover { opacity: .85; }
+.restart-banner button:disabled { opacity: .5; cursor: default; }
+
+/* sub-section heading used in droid-control + controllers */
+.sec-hdr {
+  font-size: .58rem; letter-spacing: .22em; text-transform: uppercase;
+  color: var(--muted); padding: .55rem 0 .35rem;
+  border-bottom: 1px solid var(--border); margin: .6rem 0 0;
+}
+.sub-hdr {
+  font-size: .65rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--accent); padding: .4rem 0 .25rem;
+  border-bottom: 1px solid var(--border); margin: .6rem 0 0;
+}
+
+/* touch-control buttons */
+.dc-btn, .angle-btn, .grid-btn {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: .85rem .5rem; border-radius: 4px;
+  cursor: pointer; font-size: .88rem; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .12s, border-color .12s;
+}
+.dc-btn:hover, .dc-btn:active,
+.angle-btn:hover, .angle-btn:active,
+.grid-btn:hover, .grid-btn:active { background: var(--surface2); border-color: var(--accent); }
+.grid-btn { line-height: 1.3; min-height: 3.5rem; }
+.grid-btn.full { grid-column: 1/-1; }
+
+/* ---- footer (injected by edit.js on sub-pages) ---- */
+
+footer {
+  max-width: 820px; margin: 48px auto 0; padding-bottom: 32px;
+  text-align: center;
+  font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .24em; color: var(--muted); opacity: .7;
+}
+footer a {
+  color: inherit; text-decoration: none;
+  border-bottom: 1px solid currentColor; padding-bottom: 1px;
+  transition: opacity .15s;
+}
+footer a:hover { opacity: 1; }
+
+/* ---- dark mode (colors from design system renderVals()) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent:      #cf6470;
+    --bg:          #0f1216;
+    --surface:     #161b21;
+    --surface2:    #1c232a;
+    --border:      #283139;
+    --text:        #e7ecf0;
+    --muted:       #828e98;
+    --danger:      #d05b63;
+    --danger-soft: rgba(208,91,99,.14);
+    --tex:         rgba(231,236,240,.06);
+    --glow:        rgba(207,100,112,.17);
+  }
+}
+:root[data-theme="dark"] {
+  --accent:      #cf6470;
+  --bg:          #0f1216;
+  --surface:     #161b21;
+  --surface2:    #1c232a;
+  --border:      #283139;
+  --text:        #e7ecf0;
+  --muted:       #828e98;
+  --danger:      #d05b63;
+  --danger-soft: rgba(208,91,99,.14);
+  --tex:         rgba(231,236,240,.06);
+  --glow:        rgba(207,100,112,.17);
+}
+
+/* ---- right header group (theme toggle + e-stop, injected by edit.js) ---- */
+.hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* ---- theme toggle button ---- */
+#theme-toggle {
+  background: none; border: 1px solid var(--border); border-radius: 4px;
+  padding: 5px 9px; color: var(--muted); cursor: pointer; flex-shrink: 0;
+  font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
+}
+#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
+</style>
+<style>
+.wav-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.wav-head label{font-size:.85rem;color:var(--text);display:flex;align-items:center;gap:.5rem}
+.wav-head select{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
+.btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.wav-msg{font-size:.8rem;color:var(--muted);line-height:1.5;padding:.7rem 0;border-bottom:1px solid var(--border)}
+.wav-list{max-height:none}
+.wav-row{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
+.wav-n{font:500 .78rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
+.wav-name{flex:1;min-width:0;font-size:.88rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wav-len{font:400 .75rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted);flex-shrink:0}
+.wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
+.wav-btn:hover{border-color:var(--accent);color:var(--accent)}
+.snd-count{font-size:.85rem;color:var(--muted)}
+.snd-actions{display:flex;gap:.5rem}
+.snd-up-btn{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--border)}
+.snd-up-btn[hidden],.snd-new[hidden],.snd-prog[hidden],.snd-problems[hidden]{display:none}
+.snd-new{display:flex;gap:.5rem;flex:1 1 16rem}
+.snd-new input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.35rem .55rem;border-radius:4px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.82rem}
+.snd-new input:focus{outline:none;border-color:var(--accent)}
+.snd-prog{padding:.8rem 0 .2rem}
+.snd-prog-label{font:500 11px/1.4 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.08em;color:var(--muted);margin-bottom:.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snd-prog progress{width:100%;height:14px;appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface2);display:block;border-radius:4px}
+.snd-prog progress::-webkit-progress-bar{background:var(--surface2);border-radius:4px}
+.snd-prog progress::-webkit-progress-value{background:var(--accent);border-radius:4px}
+.snd-prog progress::-moz-progress-bar{background:var(--accent)}
+.problems{margin:.8rem 0;border:1px solid var(--danger);border-radius:4px;padding:.8rem 1rem;font-size:.78rem;line-height:1.6}
+.problems strong{color:var(--danger)}
+.problems ul{margin:.5rem 0 0;padding-left:1.1rem}
+.snd-tiles{padding:.8rem 0}
+.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.6rem}
+.snd-tile{display:flex;flex-direction:column;justify-content:center;gap:.3rem;min-height:4.2rem;padding:.6rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:left;overflow:hidden;position:relative;cursor:pointer}
+.snd-tile:hover,.snd-tile:focus-visible{border-color:var(--accent)}
+.snd-play{position:absolute;top:.45rem;right:.55rem;font-size:.7rem;color:var(--muted)}
+.snd-sound:hover .snd-play{color:var(--accent)}
+.snd-name{font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem;max-width:100%}
+.snd-folder{border-left:3px solid var(--accent)}
+.snd-folder .snd-name{font:500 .85rem/1.25 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent)}
+.snd-sub{font:400 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted)}
+.snd-crumb{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap;margin-bottom:.8rem;font-size:1rem}
+.snd-crumb .snd-up{color:var(--accent);text-decoration:none}
+.snd-crumb .snd-up:hover{text-decoration:underline}
+.snd-sep{color:var(--muted)}
+.snd-here{color:var(--text);font-weight:500}
+.snd-crumb .snd-sub{margin-left:.3rem}
+.snd-empty{font-size:.85rem;color:var(--muted)}
+</style>
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/">&#9664; BACK</a>
+  <div class="page-title"><span class="dot"></span><span class="label">Sounds</span><span class="dot"></span></div>
+</div>
+<main>
+  <div id="status">LOADING&#8230;</div>
+</main>
+<script>
+/* Amidala web UI — edit-in-place widget + shared config page helpers.
+   Embed script inlines this into every config sub-page.
+   In dev mode (scripts/web_dev.py) it's served as /assets/edit.js. */
+
+// ----------------------------------------------------------------- theme ----
+
+function _toggleTheme() {
+  var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('amidala-theme', t);
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
+}
+
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
+
+// ------------------------------------------------------------------ toast ---
+
+function showToast(msg, isErr) {
+  var t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' toast-err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+}
+
+// ------------------------------------------------------- board pin labels ----
+
+// What's printed on the board next to each reassignable header. The firmware
+// sends these with /api/config (pinLabels, in assignablePins order), since
+// they differ between boards (V1: "Analog A1", "Digital D1", ...; V2:
+// "Servo 1", "GP 1", "Hall", ...). The pins themselves are the firmware's
+// internal pin ids, which mean nothing to someone holding the board -- so
+// never show those to the user; always go through pinLabel(), after
+// setPinLabels() has loaded the config.
+var _pinLabels = {};
+
+function setPinLabels(cfg) {
+  _pinLabels = {};
+  var pins = (cfg && cfg.assignablePins) || [];
+  var labels = (cfg && cfg.pinLabels) || [];
+  pins.forEach(function(pin, i) { if (labels[i]) _pinLabels[pin] = labels[i]; });
+}
+
+function pinLabel(pin) {
+  return _pinLabels[pin] || 'Unlabeled pin';
+}
+
+// -------------------------------------------------------- edit-in-place -----
+
+function startEdit(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input,select');
+  inp.dataset.orig = inp.value;
+  row.classList.add('editing');
+  row.querySelector('.rv').hidden = true;
+  row.querySelector('.ri').hidden = false;
+  var note = row.querySelector('.edit-note');
+  if (note) note.hidden = false;
+  btn.hidden = true;
+  row.querySelector('.bs').hidden = false;
+  row.querySelector('.bc').hidden = false;
+}
+
+// Hides the edit controls and shows the read-only display again. Does NOT
+// touch the input's value -- callers decide separately whether to revert it
+// (doCancel) or leave it as-is (doSave, after a successful save).
+function _closeEditUI(row) {
+  row.classList.remove('editing');
+  row.querySelector('.rv').hidden = false;
+  row.querySelector('.ri').hidden = true;
+  var note = row.querySelector('.edit-note');
+  if (note) note.hidden = true;
+  row.querySelector('.be').hidden = false;
+  row.querySelector('.bs').hidden = true;
+  row.querySelector('.bc').hidden = true;
+}
+
+function doCancel(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input,select');
+  if (inp && inp.dataset.orig !== undefined) inp.value = inp.dataset.orig;
+  _closeEditUI(row);
+}
+
+async function doSave(btn) {
+  var row = btn.closest('.row');
+  var key = row.dataset.key;
+  var rt  = row.dataset.type;
+  var inp = row.querySelector('input,select');
+  var val = inp.value;
+  var prev = btn.textContent;
+  btn.textContent = '…';
+  btn.disabled = true;
+  if (rt === 'ascii-char') {
+    val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
+  }
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      var dv = row.querySelector('.rv');
+      if (rt === 'bool' || rt === 'select') {
+        var sel = row.querySelector('select');
+        dv.textContent = sel.options[sel.selectedIndex].text;
+      } else if (rt === 'ascii-char') {
+        dv.textContent = _asciiDisp(val);
+      } else if (rt === 'password') {
+        dv.textContent = '••••••••';
+      } else {
+        var fmtFn = row.dataset.fmt;
+        dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
+      }
+      // Keep the tracked config snapshot in sync and re-evaluate any other
+      // rows whose when: predicate depends on this key, so toggling e.g. a
+      // bool field immediately shows/hides its dependent fields without a
+      // full page reload.
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      // Optional page-defined hook for keys whose "needs restart" status is
+      // stateful rather than a fixed schema property (e.g. WCB identity
+      // fields only need a restart if the mesh client is already running --
+      // see connectivity.html's refreshWCBStatus()). A plain restart:true
+      // flag can't express that, so the page re-checks its own server-side
+      // status endpoint here instead of waiting for the next full page load.
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      // The saved value must stick: update dataset.orig to it (so a future
+      // Cancel reverts to this, not the pre-edit value) and close the edit
+      // UI directly -- NOT via doCancel(), which would revert inp.value
+      // back to the old dataset.orig and silently desync the control from
+      // what was actually just saved.
+      inp.dataset.orig = val;
+      _closeEditUI(row);
+      showToast('Saved');
+    } else {
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    showToast('Network error', true);
+  }
+  btn.textContent = prev;
+  btn.disabled = false;
+}
+
+// ------------------------------------------------ schema-driven row builder --
+
+// Display helper for ascii-char type: number → printable char or named label.
+function _asciiDisp(val) {
+  var n = parseInt(val, 10);
+  if (isNaN(n)) return String(val);
+  var names = {0:'NUL', 9:'TAB', 10:'LF', 13:'CR', 27:'ESC', 32:'SP'};
+  if (names[n] !== undefined) return names[n];
+  if (n > 32 && n < 127) return String.fromCharCode(n);
+  return String(n);
+}
+
+// s.options may be a static array (most schema rows) or a function(d) that
+// computes the option list against the live _configData snapshot -- same
+// pattern as s.when(d). Used by pin-picker rows (see pins.html) so their
+// choices reflect the server-supplied assignable pool and exclude whatever
+// pin every other role currently holds, without duplicating that logic here.
+function _resolveOptions(s) {
+  if (typeof s.options === 'function') return s.options(_configData) || [];
+  return s.options || [];
+}
+
+function dispValue(s, val) {
+  if (s.type === 'bool') return val === 'y' ? 'On' : 'Off';
+  if (s.type === 'select') {
+    var found = _resolveOptions(s).find(function(op) { return op.v === String(val); });
+    return found ? found.l : val;
+  }
+  if (s.type === 'password') return '••••••••';
+  if (s.type === 'ascii-char') return _asciiDisp(val);
+  if (s.fmtFn && window[s.fmtFn]) return window[s.fmtFn](val);
+  return String(val);
+}
+
+function buildInput(s, val) {
+  if (s.type === 'bool') {
+    return '<select>'
+      + '<option value="y"' + (val === 'y' ? ' selected' : '') + '>On</option>'
+      + '<option value="n"' + (val === 'n' ? ' selected' : '') + '>Off</option>'
+      + '</select>';
+  }
+  if (s.type === 'select') {
+    var opts = _resolveOptions(s).map(function(op) {
+      return '<option value="' + op.v + '"' + (String(val) === op.v ? ' selected' : '') + '>' + op.l + '</option>';
+    }).join('');
+    return '<select>' + opts + '</select>';
+  }
+  if (s.type === 'ascii-char') {
+    var n = parseInt(val, 10);
+    var ch = (!isNaN(n) && n > 32 && n < 127) ? String.fromCharCode(n) : '';
+    return '<input type="text" maxlength="1" value="' + ch + '" style="width:3rem;text-align:center">';
+  }
+  if (s.type === 'number') {
+    return '<input type="number" value="' + val + '" min="' + (s.min || 0) + '" max="' + (s.max || 9999) + '">';
+  }
+  if (s.type === 'password') {
+    return '<input type="password" value="' + val + '" maxlength="' + (s.maxlength || 64) + '">';
+  }
+  return '<input type="text" value="' + val + '"' + (s.maxlength ? ' maxlength="' + s.maxlength + '"' : '') + '>';
+}
+
+async function doAction(btn) {
+  var cmd      = btn.dataset.cmd;
+  var endpoint = btn.dataset.endpoint || '/api/monitor';
+  var prev = btn.textContent;
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    var r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'cmd=' + encodeURIComponent(cmd)
+    });
+    showToast(r.ok ? 'Sent' : 'Failed', !r.ok);
+  } catch(e) {
+    showToast('Network error', true);
+  }
+  btn.textContent = prev;
+  btn.disabled = false;
+}
+
+var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
+
+function buildRow(s, val, hidden) {
+  var hiddenAttr = hidden ? ' hidden' : '';
+  if (s.type === 'action') {
+    return '<div class="row"' + hiddenAttr + '>'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
+      + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  var disp = dispValue(s, val);
+  var note = s.note ? '<div class="edit-note" hidden>' + s.note + '</div>' : '';
+  if (s.readOnly) {
+    return '<div class="row"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="' + (s.type || 'text') + '" data-fmt="' + (s.fmtFn || '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rv">' + disp + '</div>'
+      + '</div>';
+  }
+  return '<div class="row' + (s.note ? ' has-note' : '') + '"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="' + (s.type || 'text') + '" data-fmt="' + (s.fmtFn || '') + '" data-restart="' + (s.restart ? '1' : '') + '">'
+    + '<div class="row-label">' + s.label + '</div>'
+    + '<div class="rv">' + disp + '</div>'
+    + '<div class="ri" hidden><div style="display:flex;align-items:center">' + buildInput(s, val) + '</div></div>'
+    + '<button class="be" onclick="startEdit(this)" title="Edit">' + _pencil + '</button>'
+    + '<button class="bs" hidden onclick="doSave(this)">SAVE</button>'
+    + '<button class="bc" hidden onclick="doCancel(this)">&#10005;</button>'
+    + note
+    + '</div>';
+}
+
+// --------------------------------------------------- emergency stop button ---
+
+(function() {
+  var hdr = document.querySelector('.page-header');
+
+  // right-side group keeps the header at 3 flex children: [BACK] [TITLE] [GROUP]
+  var rg = document.createElement('div');
+  rg.className = 'hdr-right';
+
+  // theme toggle
+  var tt = document.createElement('button');
+  tt.id = 'theme-toggle';
+  tt.title = 'Toggle dark / light mode';
+  tt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
+  tt.onclick = _toggleTheme;
+  rg.appendChild(tt);
+
+  // e-stop
+  var b = document.createElement('button');
+  b.id = 'estop';
+  b.title = 'Emergency Stop — halts all motors';
+  b.innerHTML = '<span class="dot"></span>E-STOP';
+  b.onclick = function() {
+    fetch('/api/estop', { method: 'POST' })
+      .then(function(r) { showToast(r.ok ? 'Emergency stop sent' : 'Stop failed', !r.ok); })
+      .catch(function() { showToast('Stop failed', true); });
+  };
+  rg.appendChild(b);
+
+  if (hdr) hdr.appendChild(rg);
+  else document.body.appendChild(rg);
+})();
+
+// ------------------------------------------------------ restart banner -------
+
+// Sticky, browser-scoped "a setting needs a reboot to apply" flag -- same
+// mechanism already used for the theme preference (localStorage, not a
+// server round-trip). Set by doSave() whenever a saved row has
+// data-restart="1" (schema rows opt in via `restart:true`), and by any page
+// with its own stateful reboot-required logic (e.g. connectivity.html's WCB
+// panel). Cleared only once a real restart is confirmed (see _pollForRestart).
+function _flagRestartRequired() {
+  localStorage.setItem('amidala-restart-required', '1');
+  _showRestartBanner();
+}
+
+function _showRestartBanner() {
+  if (document.getElementById('restart-banner')) return;
+  var main = document.querySelector('main');
+  var b = document.createElement('div');
+  b.id = 'restart-banner';
+  b.className = 'restart-banner';
+  b.innerHTML = '<span>A restart is required for setting changes to apply.</span>'
+    + '<button onclick="_doRestart(this)">Restart Now</button>';
+  // Inserted as <main>'s previous sibling, not inside it -- buildPage()
+  // fully replaces main's innerHTML once its fetch resolves, which would
+  // otherwise wipe out a banner injected before that completes.
+  if (main) document.body.insertBefore(b, main);
+  else document.body.appendChild(b);
+}
+
+// Shared by the auto-shown restart-required banner AND any standalone
+// "Restart" button elsewhere in the UI (e.g. the Droid Status page) -- btn
+// is required, the banner/span are optional and only used when present.
+function _doRestart(btn) {
+  if (!confirm('Restart the droid now?')) return;
+  var banner = document.getElementById('restart-banner');
+  var span = banner ? banner.querySelector('span') : null;
+  btn.disabled = true;
+  btn.textContent = 'Restarting…';
+  if (span) span.textContent = 'Restarting…';
+  var refused = false;
+  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
+    // 409: Amidala can't restart now (the droid is moving, or it's updating
+    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
+    if (r.status !== 409) return;
+    refused = true;
+    return r.text().then(function(t) {
+      btn.disabled = false;
+      btn.textContent = 'Restart Now';
+      if (span) span.textContent = 'Can’t restart yet: ' + t;
+      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
+    });
+  }).catch(function() {});
+  // Fixed grace delay before polling starts -- mirrors update.html's OTA
+  // restart flow, giving the device a moment to actually begin rebooting
+  // before we start treating a fetch rejection as "still down" evidence.
+  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
+}
+
+// Polls /api/info every 2 s until Amidala answers again after a restart,
+// then calls onBack(info). Gives up after a minute and calls onTimeout().
+// Start it a few seconds after asking for the restart, so a reply from the
+// board before it goes down isn't taken for it coming back.
+function waitForRestart(onBack, onTimeout) {
+  var attempts = 0, done = false;
+  var timer = setInterval(function() {
+    if (done) return;
+    if (++attempts > 30) {
+      done = true;
+      clearInterval(timer);
+      if (onTimeout) onTimeout();
+      return;
+    }
+    fetch('/api/info', { cache: 'no-store' })
+      .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function(d) {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        onBack(d);
+      })
+      .catch(function() { /* still restarting -- wait for the next tick */ });
+  }, 2000);
+}
+
+function _pollForRestart(btn, span) {
+  waitForRestart(function() {
+    localStorage.removeItem('amidala-restart-required');
+    location.reload();
+  }, function() {
+    var msg = 'Still restarting — check the board, or reload manually.';
+    if (span) span.textContent = msg;
+    else if (btn) btn.textContent = 'Still restarting…';
+  });
+}
+
+(function() {
+  // update.html already has its own, more detailed restart-polling flow --
+  // a second generic banner there mid-flash would be confusing.
+  if (location.pathname.indexOf('update') !== -1) return;
+  if (localStorage.getItem('amidala-restart-required') === '1') _showRestartBanner();
+})();
+
+// --------------------------------------------------------------- footer -------
+
+(function() {
+  if (location.pathname.indexOf('monitor') !== -1) return;
+  var f = document.createElement('footer');
+  f.innerHTML = '<a href="https://github.com/PunderWorks/Amidala/wiki" target="_blank" rel="noopener">DOCUMENTATION</a>';
+  document.body.appendChild(f);
+})();
+
+// ------------------------------------------------- hash-based tab nav --------
+
+function initHashTabs(defaultTab, onSwitch) {
+  function activate(raw) {
+    var requested = ((raw || '').replace(/^#/, ''));
+    var tabs = document.querySelectorAll('.tab');
+    var matched = false;
+    tabs.forEach(function(el) { if (el.dataset.tab === requested) matched = true; });
+    var t = matched ? requested : defaultTab;
+    tabs.forEach(function(el) { el.classList.toggle('active', el.dataset.tab === t); });
+    if (onSwitch) onSwitch(t);
+  }
+  window.addEventListener('hashchange', function() { activate(location.hash); });
+  activate(location.hash);
+}
+
+function showHashTab(t) {
+  location.hash = '#' + t;
+}
+
+// Tracks the current page's schema + last-known config snapshot so a saved
+// edit can re-evaluate other rows' when: predicates without a full reload.
+var _schema = null;
+var _configData = null;
+
+function buildPage(SCHEMA, endpoint, callback) {
+  fetch(endpoint)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      _schema = SCHEMA;
+      _configData = d;
+      var html = '';
+      var sectionSkip = false;
+      SCHEMA.forEach(function(s) {
+        if (s.section) {
+          // Section-level when: (e.g. hardware-type gating) is still
+          // evaluated once at load -- unlike row-level when:, nothing in
+          // this codebase edits the gating key inline from the same page,
+          // so there's no live case to react to yet.
+          sectionSkip = s.when ? !s.when(d) : false;
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          return;
+        }
+        if (sectionSkip) return;
+        // Row-level when: rows are still rendered (just hidden), so they
+        // can be shown live via _applyWhenVisibility() after a save.
+        var rowHidden = !!(s.when && !s.when(d));
+        if (s.type === 'action') { html += buildRow(s, '', rowHidden); return; }
+        var val = (d[s.key] !== undefined) ? String(d[s.key]) : '?';
+        html += buildRow(s, val, rowHidden);
+      });
+      document.querySelector('main').innerHTML = html;
+      if (callback) callback(d);
+    })
+    .catch(function() {
+      var el = document.getElementById('status');
+      if (el) el.textContent = 'Failed to load settings.';
+    });
+}
+
+// Re-hides/shows every row-level when:-gated row against the current
+// _configData snapshot. Called after doSave() so toggling a gating field
+// (e.g. a bool) immediately shows/hides its dependent rows in place.
+function _applyWhenVisibility() {
+  if (!_schema || !_configData) return;
+  _schema.forEach(function(s) {
+    if (s.section || !s.when) return;
+    var row = document.querySelector('[data-key="' + s.key + '"]');
+    if (row) row.hidden = !s.when(_configData);
+  });
+}
+
+// Rebuilds the <select> for every row whose schema uses a function-based
+// options (see _resolveOptions / pins.html) against the live _configData
+// snapshot. Each row's <select> is only ever built once at page load
+// (buildRow()), so without this, saving e.g. dout1pin=40 wouldn't stop
+// servo1pin's dropdown from still offering 40 until a full page reload.
+function _refreshDynamicOptions() {
+  if (!_schema || !_configData) return;
+  _schema.forEach(function(s) {
+    if (s.section || typeof s.options !== 'function') return;
+    var row = document.querySelector('[data-key="' + s.key + '"]');
+    var sel = row && row.querySelector('select');
+    if (!sel) return;
+    var val = (_configData[s.key] !== undefined) ? String(_configData[s.key]) : sel.value;
+    sel.outerHTML = buildInput(s, val);
+  });
+}
+</script>
+<script>
+// hcr-wavs.js -- the WAV files on the HCR's SD card, on the Audio page
+// (docs/roadmap/feature-gaps-plan.md, P4.5). GET /api/hcr/wavs gives the
+// list (include/hcr_wavs_json.h); POST /api/hcr with cmd=play/stop plays one.
+//
+// Two halves:
+//   - Plain functions (length, message, rows) with no DOM, so
+//     scripts/test_hcr_wavs.mjs runs them under Node.
+//   - mount(el): the list with play and stop, in an element of the page's.
+var HcrWavs = (function () {
+  'use strict';
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // A WAV's length for the list: "0.8 s", "12.4 s", "1:05"; '' if unknown.
+  function length(ms) {
+    if (typeof ms !== 'number' || ms < 0) return '';
+    if (ms < 60000) return (Math.floor(ms / 100) / 10).toFixed(1) + ' s';
+    var s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+
+  // What to say above the list, or '' for nothing.
+  function message(d) {
+    if (!d || !d.available) return 'The audio board isn’t an HCR.';
+    switch (d.state) {
+      case 'idle': return 'The list is read once the HCR has started.';
+      case 'reading': return 'Reading the HCR’s files… ' + d.count + ' so far.';
+      case 'noreply':
+        return 'The HCR didn’t list its files. Listing needs vocalizer firmware v7 or later, ' +
+          'and the HCR’s replies have to reach Amidala.';
+      case 'incomplete': return 'The HCR stopped answering partway: ' + d.count + ' files listed.';
+      case 'done':
+        if (!d.count) return 'No WAV files on the HCR’s SD card.';
+        return d.truncated ? 'Showing the first ' + d.count + ' files.' : '';
+    }
+    return '';
+  }
+
+  // A file name for the list: without the number it starts with (shown in
+  // its own column) or the .wav ending. "0012 beep.wav" gives "beep".
+  function label(w) {
+    var name = String(w.name || '');
+    var m = /^0*(\d+)[ _-]+(.*)$/.exec(name);
+    if (m && Number(m[1]) === w.n && m[2]) name = m[2];
+    name = name.replace(/\.wav$/i, '');
+    return name || String(w.name || '');
+  }
+
+  // One row per WAV: number, name and length, with play and stop.
+  function rows(d) {
+    if (!d || !d.wavs) return '';
+    return d.wavs.map(function (w) {
+      return '<div class="wav-row"><span class="wav-n">' + ('000' + w.n).slice(-4) + '</span>' +
+        '<span class="wav-name" title="' + esc(w.name) + '">' + esc(label(w)) + '</span>' +
+        '<span class="wav-len">' + length(w.ms) + '</span>' +
+        '<button type="button" class="wav-btn" title="Play" aria-label="Play ' + esc(w.name) +
+        '" onclick="HcrWavs.play(' + w.n + ')">&#9654;</button>' +
+        '<button type="button" class="wav-btn" title="Stop" aria-label="Stop" ' +
+        'onclick="HcrWavs.stop()">&#9632;</button></div>';
+    }).join('');
+  }
+
+  // ---- DOM half ----
+
+  var _el = null, _timer = null;
+
+  function channel() {
+    var sel = document.getElementById('wav-ch');
+    return sel ? sel.value : 'A';
+  }
+
+  function send(params) {
+    return fetch('/api/hcr', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams(params).toString(),
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
+    }).catch(function () { showToast('Failed', true); });
+  }
+
+  function play(n) { return send({cmd: 'play', n: n, ch: channel()}); }
+  function stop() { return send({cmd: 'stop', ch: channel()}); }
+
+  function render(d) {
+    var msg = message(d);
+    _el.querySelector('.wav-msg').textContent = msg;
+    _el.querySelector('.wav-msg').hidden = !msg;
+    _el.querySelector('.wav-list').innerHTML = rows(d);
+    clearTimeout(_timer);
+    if (d && d.state === 'reading') _timer = setTimeout(load, 700);
+  }
+
+  function load(method) {
+    return fetch('/api/hcr/wavs', {method: method || 'GET'})
+      .then(function (r) { return r.json(); })
+      .then(render)
+      .catch(function () { showToast('Couldn’t read the HCR’s files', true); });
+  }
+
+  function mount(el) {
+    _el = el;
+    el.innerHTML =
+      '<div class="wav-head"><label>Play on <select id="wav-ch">' +
+      '<option value="A">Channel A</option><option value="B">Channel B</option></select></label>' +
+      '<button type="button" class="btn" onclick="HcrWavs.refresh()">Refresh</button></div>' +
+      '<div class="wav-msg" hidden></div><div class="wav-list"></div>';
+    return load();
+  }
+
+  return {
+    length: length, message: message, label: label, rows: rows,
+    mount: mount, play: play, stop: stop,
+    refresh: function () { return load('POST'); },
+  };
+})();
+</script>
+<script>
+// native-sounds.js -- the sound library on the SD card (/sounds), on the
+// Sounds page when Amidala's own player is the audio board (full V2;
+// docs/roadmap/feature-gaps-plan.md, P4.3). GET /api/sounds gives the list
+// (include/sound_json.h), POST /api/sounds rescans the card, POST
+// /api/sounds/play and /api/sounds/stop try a sound, and POST
+// /api/sounds/upload puts a file on the card (include/sound_upload.h).
+//
+// Tiles, so a big card doesn't make a long page: /sounds shows a tile per
+// folder, then its own sounds; a folder shows its sounds, under a
+// "Sounds › happy" breadcrumb. The open folder is the URL's #hash, so the
+// browser's back button leaves a folder. Only sounds have a ▶. One Stop,
+// since one sound plays at a time. Upload puts files in the open folder, or
+// in a new one.
+//
+// Two halves:
+//   - Plain functions (ref, folders, message, view, nameRefusal, plan) with
+//     no DOM, so scripts/test_native_sounds.mjs runs them under Node.
+//   - mount(el): the tiles, in an element of the page's.
+var NativeSounds = (function () {
+  'use strict';
+
+  var MAX_NAME = 47, MAX_FOLDER = 31;   // SoundEntry::kNameLen/kFolderLen - 1
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // How a sound is named in a command: "beep", or "happy/chirp" in a folder.
+  function ref(s) { return s.folder ? s.folder + '/' + s.name : s.name; }
+
+  // The folders and how many sounds each holds, in the API's order (which is
+  // sorted, with sounds at the top of /sounds first, as folder '').
+  function folders(d) {
+    var out = [];
+    ((d && d.sounds) || []).forEach(function (s) {
+      var last = out[out.length - 1];
+      if (last && last.folder === s.folder) last.count++;
+      else out.push({folder: s.folder, count: 1});
+    });
+    return out;
+  }
+
+  // What to say above the tiles, or '' for nothing.
+  function message(d) {
+    if (!d || !d.available) return 'This board has no audio output of its own.';
+    var parts = [];
+    if (!d.count) parts.push('No sounds on the SD card yet. Upload MP3 or WAV files, or put them in ' + d.root +
+      ' on the card (or in folders inside it, one level deep), then Rescan.');
+    if (d.skipped) parts.push(d.skipped + (d.skipped === 1 ? ' file was' : ' files were') +
+      ' skipped: a name too long, the same name twice (beep.mp3 and beep.wav), a folder too deep, or more than 1024 sounds.');
+    return parts.join(' ');
+  }
+
+  function plural(n) { return n + (n === 1 ? ' sound' : ' sounds'); }
+
+  function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
+
+  // Where you are: "Sounds" at the top, "Sounds › happy" in a folder, with
+  // "Sounds" a link back.
+  function crumb(folder, count) {
+    if (!folder) return '<nav class="snd-crumb"><span class="snd-here">Sounds</span></nav>';
+    return '<nav class="snd-crumb"><a href="#" class="snd-up" onclick="return NativeSounds.open(\'\')">Sounds</a>' +
+      '<span class="snd-sep">&rsaquo;</span><span class="snd-here">' + esc(folder) + '</span>' +
+      '<span class="snd-sub">' + plural(count) + '</span></nav>';
+  }
+
+  function soundTile(s) {
+    return '<button type="button" class="snd-tile snd-sound" title="' + esc(ref(s)) + '.' + esc(s.format) +
+      '" data-ref="' + esc(ref(s)) + '" onclick="NativeSounds.play(this.dataset.ref)">' +
+      '<span class="snd-play">&#9654;</span><span class="snd-name">' + esc(s.name) + '</span>' +
+      '<span class="snd-sub">' + esc(s.format) + '</span></button>';
+  }
+
+  // The tiles for `folder`: '' for /sounds (its folders, then its own
+  // sounds) or a folder's name. Names ride in data attributes, so quotes in
+  // them can't break a handler.
+  function view(d, folder) {
+    folder = folder || '';
+    var sounds = (d && d.sounds) || [];
+    var h = '', count = 0;
+    if (!folder) {
+      folders(d).forEach(function (f) {
+        if (!f.folder) return;
+        h += '<button type="button" class="snd-tile snd-folder" data-folder="' + esc(f.folder) +
+          '" onclick="NativeSounds.open(this.dataset.folder)">' +
+          '<span class="snd-name">' + esc(f.folder) + '</span>' +
+          '<span class="snd-sub">' + plural(f.count) + '</span></button>';
+      });
+    }
+    sounds.forEach(function (s) {
+      if (s.folder !== folder) return;
+      count++;
+      h += soundTile(s);
+    });
+    if (!h && !folder) return crumb('', 0);
+    return crumb(folder, count) + (h ? '<div class="snd-grid">' + h + '</div>' :
+      '<div class="snd-empty">No sounds here.</div>');
+  }
+
+  // Why a folder or file name can't go on the card, or '' (the firmware's
+  // rules, sound_upload.h). isFolder: a folder's name, else a sound's
+  // name without its ending.
+  function nameRefusal(name, isFolder) {
+    if (!name) return isFolder ? 'Give the folder a name.' : 'The file has no name.';
+    if (name.charAt(0) === '.') return 'A name can’t start with a dot.';
+    if (/[\x00-\x1f\/\\:*?"<>|]/.test(name)) return 'A name can’t hold / \\ : * ? " < > | .';
+    if (/[. ]$/.test(name)) return 'A name can’t end with a dot or a space.';
+    if (name.length > (isFolder ? MAX_FOLDER : MAX_NAME))
+      return isFolder ? 'A folder name is 31 characters at most.' : 'A sound’s name is 47 characters at most, without the ending.';
+    return '';
+  }
+
+  // What uploading `fileNames` into `folder` would do: the files that go
+  // (replace: true for a sound already there, by name whatever its ending),
+  // and the ones refused, with why.
+  function plan(d, folder, fileNames) {
+    folder = folder || '';
+    var out = {upload: [], refused: []}, seen = {};
+    var fr = folder ? nameRefusal(folder, true) : '';
+    fileNames.forEach(function (fn) {
+      var m = /^(.*)\.(mp3|wav)$/i.exec(fn);
+      var why = fr || (m ? nameRefusal(m[1], false) : 'Only MP3 and WAV files can be sounds.');
+      if (!why && seen[m[1].toLowerCase()]) why = 'Two files with the same name.';
+      if (why) { out.refused.push({file: fn, why: why}); return; }
+      seen[m[1].toLowerCase()] = true;
+      var replace = ((d && d.sounds) || []).some(function (s) { return same(s.folder, folder) && same(s.name, m[1]); });
+      out.upload.push({file: fn, name: m[1], replace: replace});
+    });
+    return out;
+  }
+
+  // ---- DOM half ----
+
+  var _el = null, _data = null, _folder = '', _busy = false;
+
+  function post(url, params) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams(params || {}).toString(),
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
+    }).catch(function () { showToast('Failed', true); });
+  }
+
+  function play(r) { return post('/api/sounds/play', {ref: r}); }
+  function stop() { return post('/api/sounds/stop'); }
+
+  function fromHash() {
+    try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; }
+  }
+
+  function render() {
+    var d = _data;
+    // A folder that a rescan took away (or a stale link): back to the top.
+    var real = folders(d).filter(function (f) { return f.folder && same(f.folder, _folder); })[0];
+    _folder = real ? real.folder : '';
+    var msg = message(d);
+    _el.querySelector('.snd-count').textContent = d && d.available ? plural(d.count) : '';
+    _el.querySelector('.wav-msg').textContent = msg;
+    _el.querySelector('.wav-msg').hidden = !msg;
+    _el.querySelector('.snd-up-btn').hidden = !(d && d.available);
+    _el.querySelector('.snd-tiles').innerHTML = d && d.available ? view(d, _folder) : '';
+  }
+
+  function open(folder) {
+    _folder = folder || '';
+    var h = _folder ? '#' + encodeURIComponent(_folder) : '';
+    if (location.hash !== h) history.pushState(null, '', h || location.pathname);
+    render();
+    return false;
+  }
+
+  function load(method) {
+    return fetch('/api/sounds', {method: method || 'GET'})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { _data = d; render(); })
+      .catch(function () { showToast('Couldn’t read the sound list', true); });
+  }
+
+  // ---- upload ----
+
+  function progress(text, frac) {
+    var p = _el.querySelector('.snd-prog');
+    p.hidden = !text;
+    p.querySelector('.snd-prog-label').textContent = text || '';
+    p.querySelector('progress').value = frac || 0;
+  }
+
+  function sendOne(file, folder, replace, label) {
+    return new Promise(function (resolve) {
+      var x = new XMLHttpRequest();
+      var q = '?folder=' + encodeURIComponent(folder) + (replace ? '&replace=1' : '');
+      x.open('POST', '/api/sounds/upload' + q);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) progress(label, e.loaded / e.total); };
+      x.onload = function () {
+        if (x.status === 200) {
+          try { _data = JSON.parse(x.responseText); } catch (e) { /* the next load() fixes it */ }
+          resolve('');
+        } else {
+          resolve(x.responseText || 'Upload failed');
+        }
+      };
+      x.onerror = function () { resolve('Upload failed: lost the connection'); };
+      var fd = new FormData();
+      fd.append('file', file, file.name);
+      x.send(fd);
+    });
+  }
+
+  function upload(fileList, folder) {
+    if (_busy || !fileList || !fileList.length) return Promise.resolve();
+    var files = Array.prototype.slice.call(fileList);
+    var p = plan(_data, folder, files.map(function (f) { return f.name; }));
+    var problems = p.refused.map(function (r) { return r.file + ': ' + r.why; });
+    var go = p.upload;
+    var dup = go.filter(function (u) { return u.replace; });
+    if (dup.length && !confirm('Replace ' + (dup.length === 1 ? 'the sound ' : dup.length + ' sounds ') +
+        'already called ' + dup.map(function (u) { return u.name; }).join(', ') + '?')) {
+      go = go.filter(function (u) { return !u.replace; });
+    }
+    _busy = true;
+    var done = 0, i = 0;
+    function next() {
+      if (i >= go.length) return Promise.resolve();
+      var u = go[i++], file = files.filter(function (f) { return f.name === u.file; })[0];
+      var label = 'Uploading ' + u.file + (go.length > 1 ? ' (' + i + ' of ' + go.length + ')' : '');
+      progress(label, 0);
+      return sendOne(file, folder, u.replace, label).then(function (why) {
+        if (why) problems.push(u.file + ': ' + why);
+        else done++;
+        return next();
+      });
+    }
+    return next().then(function () {
+      _busy = false;
+      progress('');
+      if (done && folder) open(folder);
+      else render();
+      if (done) showToast(done === 1 ? 'Uploaded 1 sound' : 'Uploaded ' + done + ' sounds');
+      showProblems(problems);
+    });
+  }
+
+  function showProblems(list) {
+    var el = _el.querySelector('.snd-problems');
+    el.hidden = !list.length;
+    el.innerHTML = list.length ? '<strong>Not uploaded</strong><ul>' +
+      list.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '';
+  }
+
+  // The file picker, for the open folder or, from "New folder", a new one.
+  function pick(folder) {
+    var input = _el.querySelector('.snd-file');
+    input.dataset.folder = folder || '';
+    input.value = '';
+    input.click();
+  }
+
+  function newFolder() {
+    var form = _el.querySelector('.snd-new');
+    form.hidden = !form.hidden;
+    if (!form.hidden) form.querySelector('input').focus();
+  }
+
+  function newFolderPick() {
+    var name = _el.querySelector('.snd-new input').value.trim();
+    var why = nameRefusal(name, true);
+    if (why) { showToast(why, true); return; }
+    _el.querySelector('.snd-new').hidden = true;
+    pick(name);
+  }
+
+  function mount(el) {
+    _el = el;
+    el.innerHTML =
+      '<div class="wav-head"><span class="snd-count"></span><span class="snd-actions">' +
+      '<button type="button" class="btn" onclick="NativeSounds.stop()">&#9632; Stop</button>' +
+      '<button type="button" class="btn" onclick="NativeSounds.rescan()">Rescan</button></span></div>' +
+      '<div class="wav-msg" hidden></div>' +
+      '<div class="snd-up-btn" hidden><button type="button" class="btn" onclick="NativeSounds.pickHere()">&#8679; Upload here</button>' +
+      '<button type="button" class="btn" onclick="NativeSounds.newFolder()">+ New folder</button>' +
+      '<form class="snd-new" hidden onsubmit="NativeSounds.newFolderPick();return false">' +
+      '<input type="text" maxlength="' + MAX_FOLDER + '" placeholder="Folder name" autocomplete="off">' +
+      '<button type="submit" class="btn">Choose files</button></form></div>' +
+      '<input type="file" class="snd-file" hidden multiple accept=".mp3,.wav,audio/mpeg,audio/wav">' +
+      '<div class="snd-prog" hidden><div class="snd-prog-label"></div><progress max="1" value="0"></progress></div>' +
+      '<div class="snd-problems problems" hidden></div>' +
+      '<div class="snd-tiles"></div>';
+    el.querySelector('.snd-file').addEventListener('change', function () {
+      upload(this.files, this.dataset.folder);
+    });
+    _folder = fromHash();
+    window.addEventListener('popstate', function () { _folder = fromHash(); render(); });
+    return load();
+  }
+
+  return {
+    ref: ref, folders: folders, message: message, view: view, nameRefusal: nameRefusal, plan: plan,
+    mount: mount, open: open, play: play, stop: stop, upload: upload, newFolder: newFolder,
+    newFolderPick: newFolderPick, showProblems: showProblems,
+    pickHere: function () { pick(_folder); },
+    rescan: function () { return load('POST'); },
+  };
+})();
+</script>
+<script>
+// The sound files on whichever audio board is set on the Audio page: the SD
+// card's library for Amidala's own player (native-sounds.js), or the HCR's
+// WAVs (hcr-wavs.js). Listen to them, and upload to Amidala's own card.
+var HELP_NATIVE =
+  'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
+  '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
+  '<code>happy/chirp</code> in a folder.<br><br>' +
+  'Tap a folder to open it, and a sound to hear it. One sound plays at a time: playing another stops ' +
+  'the one before.<br><br>' +
+  'Upload puts files in the folder you’re in; New folder makes one and uploads into it. Uploading a ' +
+  'sound that’s already there asks before replacing it. The droid has to be still while files upload. ' +
+  'Rescan after changing the card some other way.';
+var HELP_HCR =
+  'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
+  'Play one on channel A or B to hear it; stop stops that channel.<br><br>' +
+  'Amidala reads the list once the HCR has started. Refresh reads it again, e.g. after changing the card.';
+
+function section(title, help, id) {
+  return '<div class="section-label">' + title + helpTip(help, 'About the sound files') + '</div><div id="' + id + '"></div>';
+}
+
+fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+  var main = document.querySelector('main');
+  if (d.audiohw === 'native') {
+    main.innerHTML = section('Sound Library', HELP_NATIVE, 'sounds');
+    NativeSounds.mount(document.getElementById('sounds'));
+  } else if (d.audiohw === 'hcr') {
+    main.innerHTML = section('HCR Sound Files', HELP_HCR, 'wavs');
+    HcrWavs.mount(document.getElementById('wavs'));
+  } else {
+    main.innerHTML = '<div class="info-banner">No audio board is set. Choose one on the ' +
+      '<a href="/config/audio">Audio</a> page to see its sounds here.</div>';
+  }
+}).catch(function() {
+  document.getElementById('status').textContent = 'Failed to load settings.';
+});
+</script>
+</body>
+</html>
+)html";
+
 static const char WEB_PAGE_NETWORK[] = R"html(<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21497,6 +22686,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -22826,6 +24016,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -24484,6 +25675,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -25748,6 +26940,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -26969,6 +28162,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -28208,6 +29402,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -28642,6 +29837,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
@@ -29760,6 +30956,7 @@ main {
   color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
   line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
 }
+.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .restart-banner {
   max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
