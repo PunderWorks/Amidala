@@ -38,6 +38,7 @@ _BOARDS = {
         "pinRoles": ["analog", "analog", "servo", "servo", "servo", "servo",
                      "dout", "hall", "dout", "dout", "ppm"],
         "mainSerialLabel": "Serial 0",
+        "mainSerialTag": "S0",
         "board": "V1",
         "board_rev": "1.2",
     },
@@ -48,6 +49,7 @@ _BOARDS = {
         "pinAllowedRoles": [_SERVO_HDR] * 4 + [_ANY] * 3 + [["dout", "hall"]],
         "pinRoles": ["servo", "servo", "servo", "servo", "dout", "dout", "ppm", "hall"],
         "mainSerialLabel": "Serial 3",
+        "mainSerialTag": "S3",
         "board": "V2",
         "board_rev": "2.0",
     },
@@ -57,6 +59,7 @@ _BOARDS = {
         "pinAllowedRoles": [_SERVO_HDR] * 4 + [["dout", "hall"]],
         "pinRoles": ["servo", "servo", "servo", "servo", "hall"],
         "mainSerialLabel": "Serial 3",
+        "mainSerialTag": "S3",
         "board": "V2 Lite",
         "board_rev": "2.0",
     },
@@ -635,6 +638,8 @@ _info = {
     "board": _BOARD["board"],
     "can_available": _BOARD["board_rev"].startswith("2"),
     "board_rev": _BOARD["board_rev"],
+    "main_serial_label": _BOARD["mainSerialLabel"],
+    "main_serial_tag": _BOARD["mainSerialTag"],
     "mcu":       "ESP32-S3 N16R8",
     "reset_reason": "watchdog",
     "reset_unexpected": True,
@@ -671,7 +676,7 @@ _LOG_FILES = {
     "debug_00002.log": (
         "=== debug log session start ===\n"
         "i LOG: Amidala boot\n"
-        "r S0: BD:FLUTTER\n"
+        "r " + _BOARD["mainSerialTag"] + ": BD:FLUTTER\n"
     ),
 }
 

@@ -56,6 +56,9 @@ inline String buildInfoJson(const char* drive, const char* dome,
     json += "\"board\":\""     BOARD_NAME       "\",";
     json += "\"can_available\":" + String(AMIDALA_HAS_CAN ? "true" : "false") + ",";
     json += "\"board_rev\":\"" BOARD_REV        "\",";
+    // The main serial port's name and the tag its Serial Monitor lines carry.
+    json += "\"main_serial_label\":\"" MAIN_SERIAL_LABEL "\",";
+    json += "\"main_serial_tag\":\"" MAIN_SERIAL_TAG "\",";
     json += "\"mcu\":\""       MCU_VARIANT      "\",";
     json += "\"date\":\"" __DATE__ "\",";
     json += "\"drive\":"    + driveVal + ",";
