@@ -384,6 +384,16 @@ void AmidalaController::setup() {
         return (uint8_t)o.result;
       }, this))
     fConsole.println(F("CAN: text commands didn't attach"));
+  if (!fCanAudio.attach(
+          fCanNode,
+          [](void *ctx, uint8_t caller, const char *ref, bool queue, uint8_t token) -> uint8_t {
+            return static_cast<AmidalaController *>(ctx)->canAudioPlay(caller, ref, queue, token);
+          },
+          [](void *ctx, uint8_t caller, uint8_t op, uint8_t value) -> bool {
+            return static_cast<AmidalaController *>(ctx)->canAudioControl(caller, op, value);
+          },
+          this))
+    fConsole.println(F("CAN: audio didn't attach"));
   fCanCommands.setLog([](void *ctx, uint8_t node, const char *text, const char *outcome) {
     AmidalaController *self = static_cast<AmidalaController *>(ctx);
     if (self->fCanTxLog) self->fCanTxLog(node, text, outcome);
@@ -928,6 +938,62 @@ void AmidalaController::pollCan(uint32_t nowMs) {
   // within one loop, and at 10 Hz besides.
   updateCanSafety();
   fCanSafety.tick(nowMs);
+  // audio.Status, while Amidala's own player is the audio board.
+#if AMIDALA_HAS_NATIVE_AUDIO
+  if (NativeAudio *native = fAudio.native()) {
+    can_audio::Status st = can_audio::statusOf(*native);
+    fCanAudio.tick(&st, nowMs);
+  } else {
+    fCanAudio.tick(nullptr, nowMs);
+  }
+#else
+  fCanAudio.tick(nullptr, nowMs);
+#endif
+}
+
+// audio.Play: the own player only, tagged with the caller and its token so
+// audio.Status can say when it ends.
+uint8_t AmidalaController::canAudioPlay(uint8_t caller, const char *ref, bool queue, uint8_t token) {
+  uint8_t result = can_audio::kResultNoAudio;
+#if AMIDALA_HAS_NATIVE_AUDIO
+  if (NativeAudio *native = fAudio.native()) {
+    NativeAudio::Tag tag;
+    tag.node = caller;
+    tag.token = token;
+    result = can_audio::playResult(native->play(ref, !queue, tag));
+  }
+#endif
+  static const char *const kWhy[] = {"", "no sound by that name", "the player couldn't play it", "the queue is full",
+                                     "Amidala's own player isn't the audio board"};
+  char msg[amcmd::kMaxRef + 80];
+  if (result == can_audio::kResultOk)
+    snprintf(msg, sizeof(msg), "CAN %u: play %s%s", caller, ref, queue ? " (queued)" : "");
+  else
+    snprintf(msg, sizeof(msg), "CAN %u: play %s -- not played: %s", caller, ref, result < 5 ? kWhy[result] : "?");
+  monAppend(msg, 'i');
+  return result;
+}
+
+// audio.Control: the same as AM,AUDIO's STOP, VOL and MUTE.
+bool AmidalaController::canAudioControl(uint8_t caller, uint8_t op, uint8_t value) {
+  amcmd::Command c;
+  switch (can_audio::controlAction(op, value, params.audiohw != AUDIO_HW_NONE)) {
+  case can_audio::Action::kStop: c.op = amcmd::Op::kAudioStop; break;
+  case can_audio::Action::kSetVolume:
+    c.op = amcmd::Op::kAudioVolume;
+    c.arg = value;
+    break;
+  case can_audio::Action::kMute: c.op = amcmd::Op::kAudioMuteOn; break;
+  case can_audio::Action::kUnmute: c.op = amcmd::Op::kAudioMuteOff; break;
+  case can_audio::Action::kToggleMute: c.op = amcmd::Op::kAudioMuteToggle; break;
+  default: {
+    char msg[64];
+    snprintf(msg, sizeof(msg), "CAN %u: audio control %u,%u refused", caller, op, value);
+    monAppend(msg, 'i');
+    return false;
+  }
+  }
+  return runAudioCommand(c).result == amcmd::Result::kOk;
 }
 #endif
 

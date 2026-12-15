@@ -524,8 +524,14 @@ as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and
   player only), `STOP`, `VOL,<0-100>`, `VOL,+n/-n`, and `MUTE,ON/OFF/TOGGLE`. Volume is live, not a
   setting. In the command library's "Amidala itself" device, so buttons and saved commands can use
   them, and other boards can send them over serial, the WCB mesh or CAN's text command.
-- **Next:** CAN's typed audio services (PunderCAN `punderworks.audio`: Play 238, Control 239,
-  Status 20720), so CAN boards can play sounds without text commands.
+- **Part 3 (bench): CAN audio services** (PunderCAN `punderworks.audio`, already in v0.3.1).
+  `audio.Play` (238) plays a sound or folder by name, now or queued, tagged with the caller's node
+  and token; `audio.Control` (239) stops, sets the volume and mutes, the same as `AM,AUDIO`;
+  `audio.Status` (20720) goes out on every change and at 1 Hz while Amidala's own player is the audio
+  board, with what's playing for whom and the last sound that ended and why. Logic in
+  `include/can_audio.h` (tested natively), the node adapter in `include/can_audio_server.h`, and the
+  player's tags and finish reasons in `native_audio.h`. V2 Lite answers Play with `RESULT_NO_AUDIO`.
+  With this, P4.3 is done.
 
 ### P4.4 Musing from a sound category
 
