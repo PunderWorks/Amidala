@@ -19,18 +19,17 @@ that does the work. `(bench)` means the PR's bench-check list still needs real h
 - [x] U1 Droid Control first on the home page on phones (#322)
 - [x] U2 Audit every page on desktop and phone, as it loads and while editing (screenshots with `scripts/ui_screenshot.mjs`); fix in grouped PRs
 
-## Phase 3: Servos, lighting and accessories
-- [ ] D3 Decision (Jessica): main board, CAN accessory boards, or both
-- [ ] P3.1 PCA9685 servo outputs (V1/V2; hidden on V2 Lite)
-- [ ] P3.2 Pololu Maestro outputs and stored-script playback
-- [ ] P3.3 Servo calibration, names, groups, open/closed positions and release-after
-- [ ] P3.4 Sequences on SD: parser, import/export, triggers; stop holds position
-- [ ] P3.5 Holo projector twitch
-- [ ] P3.6 AstroPixels / PSI Pro / Flthy command pickers on the Serial Strings page
-- [ ] P3.7 Body LED strip (only if D3 puts it on the main board)
+## Phase 3: Commands, Maestro and sequences
+- [x] D3 Decision (Jessica, 2026-12-15): Amidala conducts, accessory boards perform. Direct servo and lighting outputs dropped
+- [ ] P3.1 Command library (AstroPixels, PSI Pro, Flthy HP, WCB incl. Maestro, Amidala's own), from each project's docs
+- [ ] P3.2 Command pickers on the Commands page (configured devices first, "show all")
+- [ ] P3.3 Maestro: through the WCB first (library entries; bench-check one-vs-every-WCB), then on Amidala's own serial port
+- [ ] P3.4 Sequences in `/sequences.txt` (command, sound, wait), non-blocking runner, triggered as commands, covered by backup
+- [ ] P3.5 Sequence builder page (test run, import/export, phone layout)
+- [ ] P3.6 Parallel tracks in sequences
 
 ## Phase 4: Behaviour and control
-- [ ] P4.1 Routines (steps: command, sound, sequence, dome preset, wait, lights)
+- [x] P4.1 Routines: merged into P3.4 Sequences (Jessica, 2026-12-15)
 - [ ] P4.2 Event profiles (Special events, like Christmas, Halloween, etc. Modes may disable certain servos or behaviors, select special color or sound modes)
 - [ ] P4.3 Sound catalog (names, categories, random sound, volume steps), merged into the native audio work
 - [ ] P4.4 Named dome presets
