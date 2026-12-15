@@ -120,6 +120,7 @@ private:
 #include "wifi_ap.h"
 
 #include "serial_output.h"
+#include "maestro_command.h"
 
 class AmidalaController : public SetupEvent, public AnimatedEvent {
 public:
@@ -376,6 +377,11 @@ public:
   // params.dpsPort/dpsBaud/dpsWcb. Called from setup() and whenever any
   // changes.
   void applyDpsSerialPorts();
+
+  // Opens, moves or releases the Maestro's serial port to match
+  // params.maestroPort/maestroBaud (issue #275). Called from setup() and
+  // whenever either changes.
+  void applyMaestroPort();
 
   // Whether a power board behind a WCB has Serial 0's input: the controller
   // reads it then, and shows it in the Serial Monitor itself.
@@ -737,6 +743,23 @@ public:
   void (*fCanTxLog)(uint8_t node, const char *text, const char *outcome) = nullptr;
 
   void sendSerialString(const char *str) {
+    // Pieces for a Maestro on Amidala's own port (maestro_command.h) go to
+    // it as Pololu-protocol bytes; the rest, if any, go on below.
+    char notMaestro[256];
+    if (fMaestroSerial && strlen(str) < sizeof(notMaestro)) {
+      maestro::RouteResult r = maestro::route(str, (char)params.serialdelim, params.maestroDev,
+                                              sendMaestroPacket, this, notMaestro, sizeof(notMaestro));
+      if (r.bad) {
+        fConsole.print(F("Maestro: "));
+        fConsole.print(r.bad);
+        fConsole.print(F(" command(s) not sent (malformed, or the port was busy): "));
+        fConsole.println(str);
+      }
+      if (r.sent || r.bad) {
+        if (!notMaestro[0]) return;
+        str = notMaestro;
+      }
+    }
 #if AMIDALA_HAS_CAN
     // Pieces with a CAN route go to their board over CAN (can_routes.h);
     // the rest, if any, go on below as before.
@@ -805,6 +828,12 @@ private:
   OptionalSerialPort fDpsOpenPort[kDpsSerialSlots] = {};
   uint32_t fDpsOpenBaud[kDpsSerialSlots] = {};
   char fDpsOpenWcb[kDpsSerialSlots][dps::kWcbRouteLen] = {};
+  // The Maestro's port as opened (applyMaestroPort()); null when there's none.
+  OptionalSerialPort fMaestroOpenPort = OptionalSerialPort::kNone;
+  uint32_t fMaestroOpenBaud = 0;
+  HardwareSerial *fMaestroSerial = nullptr;
+  // Writes one packet to the Maestro's port (maestro::route()'s SendFn).
+  static bool sendMaestroPacket(void *ctx, const maestro::Packet &packet);
   // Boards behind a WCB: commands go to the WCB on Serial 0 (SERIAL), whose
   // baud isn't theirs to change.
   class WcbTx : public dps::SerialTx {

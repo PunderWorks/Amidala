@@ -267,6 +267,108 @@ void test_apply_dps_port_change_checks_live_but_not_while_loading() {
     TEST_ASSERT_FALSE(applyDpsPortChange(h, 3, OptionalSerialPort::kNone, true, &stored).ok);
 }
 
+// ---- Pololu Maestro port (issue #275) ---------------------------------------
+
+static SerialPortHolders withMaestro(SerialPortHolders h, OptionalSerialPort m) {
+    h.maestro = m;
+    return h;
+}
+
+void test_maestro_port_strings_exclude_wcb() {
+    OptionalSerialPort p = OptionalSerialPort::kNone;
+    TEST_ASSERT_TRUE(maestroPortFromString("serial2", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)p);
+    TEST_ASSERT_TRUE(maestroPortFromString("none", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)p);
+    // A Maestro on a WCB takes the WCB's own ;M commands instead.
+    TEST_ASSERT_FALSE(maestroPortFromString("wcb", &p));
+    TEST_ASSERT_FALSE(maestroPortFromString("serial3", &p));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)p);  // untouched
+}
+
+void test_maestro_takes_a_free_port_only() {
+    // Dome on Serial 2, drive needs no port: Serial 1 is free.
+    SerialPortHolders h = holders(true, SerialPortId::kSerial2, false, SerialPortId::kSerial2);
+    TEST_ASSERT_TRUE(validateMaestroPortChange(h, OptionalSerialPort::kSerial1).ok);
+    TEST_ASSERT_TRUE(validateMaestroPortChange(h, OptionalSerialPort::kNone).ok);
+    SerialPortValidationResult r = validateMaestroPortChange(h, OptionalSerialPort::kSerial2);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by the dome or drive", r.reason);
+    // A power board on Serial 1 takes it.
+    h = holders(true, SerialPortId::kSerial2, false, SerialPortId::kSerial2, OptionalSerialPort::kSerial1);
+    r = validateMaestroPortChange(h, OptionalSerialPort::kSerial1);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by a power board", r.reason);
+    TEST_ASSERT_FALSE(validateMaestroPortChange(h, OptionalSerialPort::kWcb).ok);
+}
+
+void test_nothing_else_moves_onto_the_maestros_port() {
+    SerialPortHolders h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
+                                      OptionalSerialPort::kSerial1);
+    SerialPortValidationResult r = validateDpsPortChange(h, 1, OptionalSerialPort::kSerial1);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by the Maestro", r.reason);
+    TEST_ASSERT_TRUE(validateDpsPortChange(h, 1, OptionalSerialPort::kSerial2).ok);
+    r = validateMotorPortAgainstDps(h, SerialPortId::kSerial1);
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_STRING("port already used by the Maestro", r.reason);
+    TEST_ASSERT_TRUE(validateMotorPortAgainstDps(h, SerialPortId::kSerial2).ok);
+}
+
+// The Serial Monitor and Commands page keep off a Maestro's port.
+void test_the_maestros_port_is_claimed() {
+    SerialPortHolders h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
+                                      OptionalSerialPort::kSerial2);
+    TEST_ASSERT_TRUE(portClaimed(h, SerialPortId::kSerial2));
+    TEST_ASSERT_FALSE(portClaimed(h, SerialPortId::kSerial1));
+    TEST_ASSERT_TRUE(maestroHoldsPort(h, SerialPortId::kSerial2));
+}
+
+// After loading, the Maestro gives way to a motor link and to a power board.
+void test_sanitize_turns_off_a_conflicting_maestro() {
+    SerialPortHolders h = withMaestro(holders(true, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
+                                      OptionalSerialPort::kSerial1);
+    TEST_ASSERT_TRUE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.maestro);
+
+    h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2,
+                            OptionalSerialPort::kNone, OptionalSerialPort::kSerial2),
+                    OptionalSerialPort::kSerial2);
+    TEST_ASSERT_EQUAL_UINT8(0, sanitizeDpsPorts(h));  // the power board keeps its port
+    TEST_ASSERT_TRUE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.maestro);
+
+    // A free port, or none, stays as it is.
+    h = withMaestro(holders(false, SerialPortId::kSerial1, false, SerialPortId::kSerial2),
+                    OptionalSerialPort::kSerial2);
+    TEST_ASSERT_FALSE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)h.maestro);
+    h.maestro = OptionalSerialPort::kNone;
+    TEST_ASSERT_FALSE(sanitizeMaestroPort(h));
+    // "wcb" can't be loaded, but if it got in it's turned off.
+    h.maestro = OptionalSerialPort::kWcb;
+    TEST_ASSERT_TRUE(sanitizeMaestroPort(h));
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.maestro);
+}
+
+void test_apply_maestro_port_change_checks_live_but_not_while_loading() {
+    SerialPortHolders h = holders(true, SerialPortId::kSerial1, false, SerialPortId::kSerial2);
+    OptionalSerialPort stored = OptionalSerialPort::kNone;
+    // Live: the dome's port is refused and nothing changes.
+    TEST_ASSERT_FALSE(applyMaestroPortChange(h, OptionalSerialPort::kSerial1, false, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)stored);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kNone, (int)h.maestro);
+    TEST_ASSERT_TRUE(applyMaestroPortChange(h, OptionalSerialPort::kSerial2, false, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)stored);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial2, (int)h.maestro);
+    // Loading: assigned as written (sanitizeMaestroPort() sorts it out after).
+    TEST_ASSERT_TRUE(applyMaestroPortChange(h, OptionalSerialPort::kSerial1, true, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial1, (int)stored);
+    // "wcb" is refused either way.
+    TEST_ASSERT_FALSE(applyMaestroPortChange(h, OptionalSerialPort::kWcb, true, &stored).ok);
+    TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial1, (int)stored);
+}
+
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -295,5 +397,12 @@ int main(int argc, char** argv) {
     RUN_TEST(test_claimed_ports);
     RUN_TEST(test_sanitize_drops_conflicting_power_boards);
     RUN_TEST(test_apply_dps_port_change_checks_live_but_not_while_loading);
+
+    RUN_TEST(test_maestro_port_strings_exclude_wcb);
+    RUN_TEST(test_maestro_takes_a_free_port_only);
+    RUN_TEST(test_nothing_else_moves_onto_the_maestros_port);
+    RUN_TEST(test_the_maestros_port_is_claimed);
+    RUN_TEST(test_sanitize_turns_off_a_conflicting_maestro);
+    RUN_TEST(test_apply_maestro_port_change_checks_live_but_not_while_loading);
     return UNITY_END();
 }

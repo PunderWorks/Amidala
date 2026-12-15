@@ -164,6 +164,9 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"dpsbaud2=",        String(params.dpsBaud[1])},
         {"dpswcb1=",         String(params.dpsWcb[0])},
         {"dpswcb2=",         String(params.dpsWcb[1])},
+        {"maestroport=",     String(optionalSerialPortToString(params.maestroPort))},
+        {"maestrobaud=",     String(params.maestroBaud)},
+        {"maestrodev=",      String(params.maestroDev)},
     };
     constexpr unsigned kNumKeys = sizeof(keys) / sizeof(keys[0]);
     // One pin<N>role= line per pin in this board's pool (pin_assignment.h).

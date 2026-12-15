@@ -104,7 +104,8 @@ void test_no_change_when_all_keys_present() {
         "pin5role=dout\npin6role=servo\npin39role=servo\npin40role=dout\n"
         "pin41role=hall\npin42role=servo\npin47role=dout\n"
         "domeserialport=serial2\ndriveserialport=serial1\n"
-        "dpsport1=none\ndpsport2=none\ndpsbaud1=115200\ndpsbaud2=115200\ndpswcb1=\ndpswcb2=\n";
+        "dpsport1=none\ndpsport2=none\ndpsbaud1=115200\ndpsbaud2=115200\ndpswcb1=\ndpswcb2=\n"
+        "maestroport=none\nmaestrobaud=9600\nmaestrodev=12\n";
     seedFile(full);
     AmidalaParameters p = makeParams();
     TEST_ASSERT_TRUE(ensureConfigDefaults(p));
