@@ -112,6 +112,12 @@ jobs:
       - name: Install PlatformIO Core and gcovr
         run: pip install --upgrade platformio gcovr
 
+      # Logic in the web UI's own JavaScript (e.g. web/assets/command-picker.js),
+      # tested with Node's built-in runner: no npm packages, and the runner
+      # image's preinstalled Node is enough.
+      - name: Run web UI JavaScript tests
+        run: node --test scripts/test_*.mjs
+
       # PlatformIO's test runner doesn't show a test program's stderr, so a
       # sanitizer finding only shows up as an ERRORED suite (on Linux, as
       # "signal SIGHUP": the sanitizer exits with status 1). Write the

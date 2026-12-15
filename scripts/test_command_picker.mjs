@@ -1,0 +1,147 @@
+// Tests for web/assets/command-picker.js (P3.2): building a command from the
+// command library and reading one back. Node 18+ only, no npm packages:
+//   node --test scripts/test_command_picker.mjs
+// CI runs it in the native test job.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ctx = vm.createContext({});
+for (const f of ['web/assets/command-library.js', 'web/assets/command-picker.js'])
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, {filename: f});
+const CP = ctx.CommandPicker;
+// Objects made inside the vm have another realm's prototypes, which
+// deepStrictEqual counts as different: compare plain copies.
+const plain = (o) => JSON.parse(JSON.stringify(o));
+
+// Every set of values the tests try for a command: the defaults, each
+// parameter's limits and every choice, each optional left out and given.
+function valueSets(dev, cmd) {
+  const ps = CP.params(dev, cmd);
+  const base = plain(CP.defaults(dev, cmd));
+  for (const p of ps) if (base[p.k] === '' && !p.o) base[p.k] = p.c ? p.c[0][0] : p.len !== undefined ? 'A'.repeat(p.ml || 1) : String(p.min);
+  const sets = [base];
+  for (const p of ps) {
+    let vs;
+    if (p.c) vs = p.c.map((c) => c[0]);
+    else if (p.len !== undefined) vs = [p.chars === '0-9A-Fa-f' ? 'a'.repeat(p.ml || 1) : 'A'.repeat(p.ml || 1), (p.chars === '0-9A-Fa-f' ? 'F' : 'z').repeat(p.len)];
+    else vs = [String(p.min), String(p.max)];
+    if (p.o) vs.push('');
+    for (const v of vs) sets.push({...base, [p.k]: v});
+  }
+  return sets;
+}
+
+test('every library command reads back to the values that built it', () => {
+  let n = 0;
+  for (const dev of CP.devices()) {
+    for (const cmd of dev.cmds) {
+      for (const vals of valueSets(dev, cmd)) {
+        const sel = {dev: dev.id, cmd: cmd.id, vals, via: null};
+        assert.deepEqual(plain(CP.problems(sel)), [], `${dev.id}/${cmd.id} ${JSON.stringify(vals)}`);
+        const s = CP.build(sel);
+        assert.ok(s.length <= CP.MAX_LEN, s);
+        // The command itself reads back to exactly these values...
+        assert.deepEqual(plain(CP.match(dev, cmd, s)), vals, `${dev.id}/${cmd.id}: ${s}`);
+        // ...and parse(), trying this device first, finds a command of it
+        // that writes the same string.
+        const m = CP.parse(s, [dev.id]);
+        assert.ok(m, `${dev.id}/${cmd.id}: ${s} not found`);
+        assert.equal(m.dev, dev.id);
+        assert.equal(CP.build(m), s);
+        n++;
+      }
+    }
+  }
+  assert.ok(n > 300, `only ${n} commands tried`);
+});
+
+test('fill pads a number to its width and leaves an optional out', () => {
+  const ap = CP.device('astropixels');
+  assert.equal(CP.fill(ap, CP.command(ap, 'open'), {g: '00'}), ':OP00');
+  const ma = CP.device('amidala');
+  const sub = CP.command(ma, 'sub');
+  assert.equal(CP.fill(ma, sub, {dev: '', n: '3', par: ''}), 'MA,sub,3');
+  assert.equal(CP.fill(ma, sub, {dev: '12', n: '3', par: '500'}), 'MA12,sub,3,500');
+  const fl = CP.device('flthyhp');
+  assert.equal(CP.fill(fl, CP.command(fl, 'leia'), {d: 'F', t: '15'}), 'F001|15');
+});
+
+test('a command inside a WCB serial port command is read as its device', () => {
+  const sel = {dev: 'astropixels', cmd: 'open', vals: {g: '00'}, via: {w: '', port: '2'}};
+  assert.equal(CP.build(sel), ';S2:OP00');
+  assert.deepEqual(plain(CP.parse(';S2:OP00')), sel);
+  const onOther = {...sel, via: {w: '3', port: '2'}};
+  assert.equal(CP.build(onOther), ';W3,;S2:OP00');
+  assert.deepEqual(plain(CP.parse(';W3,;S2:OP00')), onOther);
+  // Text that isn't a library command stays the WCB's own serial command.
+  const raw = CP.parse(';S2hello');
+  assert.equal(raw.dev, 'wcb');
+  assert.equal(raw.cmd, 'serial');
+  assert.equal(raw.via, null);
+  // Amidala's own and the WCB's commands never go through a WCB port.
+  assert.equal(CP.routable(CP.device('amidala')), false);
+  assert.equal(CP.routable(CP.device('wcb')), false);
+  assert.equal(CP.routable(CP.device('psipro')), true);
+});
+
+test('strings that are not library commands are not matched', () => {
+  for (const s of ['', 'hello', 'MA,sub', 'MA,sub,128', 'MA,sub,03', ':OP13', ':OP1', ';S6:OP00', ';S0x',
+                   'DM:ALARM', ';L10,ON', ';L1,COL,12345', ';L1,COL,GG0000'])
+    assert.equal(CP.parse(s), null, s);
+});
+
+test('the device order decides between identical templates', () => {
+  // "@0T1" is both an AstroPixels logic mode and a PSI Pro pattern.
+  assert.equal(CP.parse('@0T1', ['psipro', 'astropixels']).dev, 'psipro');
+  assert.equal(CP.parse('@0T1', ['astropixels', 'psipro']).dev, 'astropixels');
+});
+
+test('problems name each bad value', () => {
+  const p = (cmd, vals, via = null) => plain(CP.problems({dev: cmd[0], cmd: cmd[1], vals, via}));
+  assert.deepEqual(p(['amidala', 'target'], {dev: '', ch: '24', v: '6000'}), ['Channel: 0 to 23']);
+  assert.deepEqual(p(['amidala', 'target'], {dev: '', ch: '', v: '6000'}), ['Channel is needed']);
+  assert.deepEqual(p(['amidala', 'target'], {dev: '', ch: '1.5', v: '6000'}), ['Channel: a whole number']);
+  assert.deepEqual(p(['astropixels', 'text'], {l: '1', s: ''}), ['Text is needed']);
+  assert.deepEqual(p(['astropixels', 'text'], {l: '1', s: 'hi!'}), ['Text: letters, digits and spaces']);
+  assert.deepEqual(p(['wcb', 'wled-color'], {id: '1', v: 'FFF'}), ['Color (hex): 6 to 8 characters']);
+  assert.deepEqual(p(['amidala', 'nope'], {}), ['Pick an action']);
+  assert.deepEqual(p(['astropixels', 'open'], {g: '00'}, {w: '', port: '9'}), ['Port: 1 to 5']);
+});
+
+test('a command too long for a WCB serial port, or for Amidala, is refused', () => {
+  const long = 'A'.repeat(20);
+  // 23 characters is fine on its own...
+  assert.deepEqual(plain(CP.problems({dev: 'astropixels', cmd: 'text', vals: {l: '1', s: long}, via: null})), []);
+  // ...and inside a WCB command too, but a WCB's text is 60 at most.
+  const ok = {dev: 'astropixels', cmd: 'text', vals: {l: '1', s: long}, via: {w: '20', port: '1'}};
+  assert.deepEqual(plain(CP.problems(ok)), []);
+  const big = {dev: 'wcb', cmd: 'serial', vals: {w: '20', port: '1', s: '~'.repeat(60)}, via: null};
+  assert.deepEqual(plain(CP.problems(big)), []);
+  assert.ok(CP.build(big).length <= CP.MAX_LEN);
+});
+
+test('the delimiter split shows the lines a command goes out as', () => {
+  assert.equal(CP.delimiterSplit(';S2:OP00', '|'), null);
+  assert.deepEqual(plain(CP.delimiterSplit(';S2:OP00', ':')), [';S2', 'OP00']);
+  assert.deepEqual(plain(CP.delimiterSplit(':OP00', ':')), ['', 'OP00']);
+  assert.deepEqual(plain(CP.delimiterSplit('F001|15', '|')), ['F001', '15']);
+  assert.equal(CP.delimiterSplit('anything', ''), null);
+});
+
+test('configured devices follow the droid\'s own settings', () => {
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n'})), ['wcb']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'serial1', wcbenable: 'n'})), ['amidala', 'wcb']);
+  // The Maestro on the main port leaves no wired WCB; the mesh is still one.
+  assert.deepEqual(plain(CP.configured({maestroport: 'main', wcbenable: 'n'})), ['amidala']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'main', wcbenable: 'y'})), ['amidala', 'wcb']);
+});
+
+test('devices in use are found from saved commands', () => {
+  assert.deepEqual(plain(CP.inUse([':OP00', 'DM:ALARM', ';S2F001|10', ':CL00'])), ['astropixels', 'flthyhp']);
+  assert.deepEqual(plain(CP.inUse([])), []);
+});

@@ -56,6 +56,8 @@ The correct workflow for any UI change:
 
 `web_dev.py` serves `web/` directly and mocks the firmware REST API, so no hardware is needed to iterate on the UI.
 
+Logic in the UI's own JavaScript that's worth testing (building and reading command strings, say) goes in its own `web/assets/*.js` file with no DOM in its logic half, and gets a test in `scripts/test_*.mjs` run with Node's built-in runner (`node --test scripts/test_*.mjs`, Node 18+, no npm packages). CI runs them in the native test job. `scripts/test_command_picker.mjs` shows how to load a page script into a `vm` context.
+
 ### Screenshots in UI PRs
 
 Any PR that changes what a page looks like, or adds a page, shows it in its description, so it can be reviewed without checking out the branch.
