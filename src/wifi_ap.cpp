@@ -579,6 +579,12 @@ static bool rewriteSoundBanks() {
 static String buttonActionStr(const ButtonAction& b) {
     String s = String(b.action);
     switch (b.action) {
+    case ButtonAction::kPlaySound: {
+        char text[button_sound::kFormatLen];
+        if (button_sound::format(sCtrl->params, b, text, sizeof(text))) s += "," + String(text);
+        else s = "0";  // an empty slot: nothing to play
+        break;
+    }
     case ButtonAction::kSerialStr:
         s += "," + String(b.serialid);
         break;
@@ -682,6 +688,24 @@ static void parseButtonAction(ButtonAction& b, const String& value) {
     }
     default: break;
     }
+}
+
+// Sets `b` from a web value, as parseButtonAction() does; a kPlaySound goes
+// through button_sound::parse(). Refused, `b` keeps what it had and `why`
+// says why.
+static bool setButtonAction(ButtonAction& b, const String& value, const char*& why) {
+    if (value.toInt() != ButtonAction::kPlaySound) {
+        parseButtonAction(b, value);
+        return true;
+    }
+    ButtonAction old = b;
+    int c1 = value.indexOf(',');
+    button_sound::Parse r = c1 > 0 ? button_sound::parse(sCtrl->params, b, value.c_str() + c1 + 1)
+                                   : button_sound::Parse::kBad;
+    if (r == button_sound::Parse::kOk) return true;
+    b = old;
+    why = button_sound::refusal(r);
+    return false;
 }
 
 // Rewrite all b=, lb=, ab= lines in config.txt from current params
@@ -1336,16 +1360,17 @@ static void handleApiConfigPost() {
             return;
         }
 
+        ButtonAction* arr = (layer == "long")   ? sCtrl->params.LB
+                          : (layer == "alt")    ? sCtrl->params.AB
+                          : (layer == "double") ? sCtrl->params.DB
+                          :                      sCtrl->params.B;
+        const char* why = nullptr;
+        if (!setButtonAction(arr[idx], value, why)) { sServer.send(409, "text/plain", why); return; }
         // Regular action: clear alt/mute role if this button previously held it
         if (layer == "press") {
             if (sCtrl->params.altbtn    == (uint8_t)btnNum) { sCtrl->params.altbtn    = 0; updateConfigFile("altbtn",    "0"); }
             if (sCtrl->params.mutebutton == (uint8_t)btnNum) { sCtrl->params.mutebutton = 0; updateConfigFile("mutebutton","0"); }
         }
-        ButtonAction* arr = (layer == "long")   ? sCtrl->params.LB
-                          : (layer == "alt")    ? sCtrl->params.AB
-                          : (layer == "double") ? sCtrl->params.DB
-                          :                      sCtrl->params.B;
-        parseButtonAction(arr[idx], value);
         bool ok = rewriteButtons();
         sServer.send(ok ? 200 : 500, "text/plain", ok ? "OK" : "SD write failed — change applied in memory only");
         return;
@@ -1376,8 +1401,9 @@ static void handleApiConfigPost() {
         String act = c1 > 0 ? value.substring(c1 + 1) : "0";
         GestureAction& g = sCtrl->params.G[sCtrl->params.gcount];
         memset(&g, 0, sizeof(g));
+        const char* why = nullptr;
+        if (!setButtonAction(g.action, act, why)) { sServer.send(409, "text/plain", why); return; }
         g.gesture.setGesture(seq.c_str());
-        parseButtonAction(g.action, act);
         sCtrl->params.gcount++;
         bool ok = rewriteGestures();
         sServer.send(ok ? 200 : 500, "text/plain", ok ? "OK" : "SD write failed — change applied in memory only");
@@ -1393,8 +1419,9 @@ static void handleApiConfigPost() {
         int    c1  = value.indexOf(',');
         String seq = c1 > 0 ? value.substring(0, c1) : value;
         String act = c1 > 0 ? value.substring(c1 + 1) : "0";
+        const char* why = nullptr;
+        if (!setButtonAction(sCtrl->params.G[idx].action, act, why)) { sServer.send(409, "text/plain", why); return; }
         sCtrl->params.G[idx].gesture.setGesture(seq.c_str());
-        parseButtonAction(sCtrl->params.G[idx].action, act);
         bool ok = rewriteGestures();
         sServer.send(ok ? 200 : 500, "text/plain", ok ? "OK" : "SD write failed — change applied in memory only");
         return;

@@ -44,6 +44,14 @@
 .card-note{font-size:.65rem;color:var(--muted);margin:.3rem 0;flex-basis:100%}
 .card-note.bind-warn{color:var(--danger)}
 .bind-row label{font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:.25rem}
+.snd-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.15rem 0 .25rem 80px}
+.snd-row .act-sel{flex:1 1 180px}
+.snd-row .snd-ch{flex:0 0 auto}
+.snd-why{font-size:.65rem;color:var(--danger);margin:.1rem 0 .3rem 80px;line-height:1.5}
+.snd-note{font-size:.65rem;color:var(--muted);margin:.1rem 0 .3rem 80px;line-height:1.5}
+.gest-snd{max-width:820px;margin:0 auto;border-bottom:1px solid var(--border);padding-bottom:.3rem}
+.gest-snd .snd-row,.gest-snd .snd-why,.gest-snd .snd-note{margin-left:calc(72px + .6rem)}
+#new-snd .snd-row,#new-snd .snd-why,#new-snd .snd-note{margin-left:0}
 .capture-status{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.7rem 0;gap:.6rem;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--text)}
 .capture-status .cap-seq{font-family:ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.12em;min-width:1.5rem}
 .capture-status .cap-hint{flex:1;color:var(--muted)}
@@ -71,8 +79,13 @@
 </div>
 <div id="main"><div id="status">LOADING&#8230;</div></div>
 <script src="/assets/edit.js"></script>
+<script src="/assets/sound-action.js"></script>
 <script>
 var _cfg = null;
+// "Play a Sound" (sound-action.js): the sound library (native audio) or the
+// HCR's WAV list, read once; and the selects switched to it whose sound isn't
+// chosen yet ('b:N:LAYER', 'g:INDEX' or 'new'), so nothing is saved until then.
+var _sndLib = null, _sndWavs = null, _sndPending = {}, _newSound = '';
 var _tab = 'btn';
 
 var CONTROLLER_TYPE_SNIPS     = 1;
@@ -211,6 +224,7 @@ function load() {
       document.getElementById('ctrl-type-sel').value = String(d.controllertype || 0);
       renderControlTypeNote();
       render();
+      loadSoundLists().then(render);
     })
     .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
 }
@@ -246,6 +260,57 @@ function renderAnalog(analog) {
     [11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });
   }
   document.getElementById('main').innerHTML = h + '</div>';
+}
+
+// What the sound pickers list: the sound library or the HCR's WAVs.
+function loadSoundLists() {
+  var hw = _cfg.audiohw;
+  var url = hw === 'native' ? '/api/sounds' : hw === 'hcr' ? '/api/hcr/wavs' : null;
+  if (!url) return Promise.resolve();
+  return fetch(url).then(function(r) { return r.json(); }).then(function(d) {
+    if (hw === 'native') _sndLib = d; else _sndWavs = d;
+  }).catch(function() {});
+}
+
+// The sound picker under an action select on 'snd', and why it won't play
+// when it won't. `act` is the saved action (or null).
+function soundRow(key, act) {
+  var hw = _cfg.audiohw, cur = SoundAction.current(act, hw), h = '';
+  if (hw === 'native') {
+    h += '<div class="snd-row"><select class="act-sel" aria-label="Sound" onchange="pickSound(\'' + key + '\',this.value)">' +
+         SoundAction.nativeOptions(_sndLib, cur.ref) + '</select></div>';
+  } else if (hw === 'hcr') {
+    h += '<div class="snd-row"><select class="act-sel" aria-label="WAV" id="wav-' + key + '" onchange="pickWav(\'' + key + '\')">' +
+         SoundAction.hcrOptions(_sndWavs, cur.wav) + '</select>' +
+         '<select class="act-sel snd-ch" aria-label="Channel" id="ch-' + key + '" onchange="pickWav(\'' + key + '\')">' +
+         SoundAction.channelOptions(cur.src) + '</select></div>';
+  }
+  var why = SoundAction.why(act, hw, _sndLib, _sndWavs);
+  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
+  else if (hw === 'hcr' && _sndWavs && !(_sndWavs.wavs || []).length)
+    h += '<div class="snd-note">No WAVs listed yet: the <a href="/sounds">Sounds</a> page reads the HCR’s files.</div>';
+  else if (hw === 'native' && _sndLib && !(_sndLib.sounds || []).length)
+    h += '<div class="snd-note">No sounds on the SD card yet: add some on the <a href="/sounds">Sounds</a> page.</div>';
+  return h;
+}
+
+function pickSound(key, ref) {
+  if (ref) saveSound(key, SoundAction.nativeValue(ref));
+}
+
+function pickWav(key) {
+  var wav = document.getElementById('wav-' + key).value;
+  var ch  = document.getElementById('ch-' + key).value;
+  if (wav !== '') saveSound(key, SoundAction.hcrValue(ch === 'B' ? SoundAction.HCR_B : SoundAction.HCR_A, wav));
+}
+
+var LAYER_NAMES = {p: 'press', l: 'long', a: 'alt', d: 'double'};
+function saveSound(key, value) {
+  if (key === 'new') { _newSound = value; return; }
+  delete _sndPending[key];
+  var k = key.split(':');
+  if (k[0] === 'b') apiPost('btn_' + k[1] + '_' + LAYER_NAMES[k[2]], value);
+  else apiPost('gesture_' + k[1], _cfg.gestures[+k[1]].seq + ',' + value);
 }
 
 function opt(v, label, sel) {
@@ -287,6 +352,10 @@ function actionOptions(sel) {
     h += '</optgroup>';
   });
 
+  var sndLabel = SoundAction.optionLabel(_cfg.audiohw);
+  if (sndLabel || sel === 'snd') {
+    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel) + '</optgroup>';
+  }
   h += '<optgroup label="Value Adjust">';
   h += opt('10,1,0', 'Volume Up',        sel);
   h += opt('10,0,0', 'Volume Down',      sel);
@@ -343,6 +412,7 @@ function actToVal(act) {
   if (act.t === 14) return '14';
   if (act.t === 15) return '15';
   if (act.t === 16) return '16,' + (act.x || 0);
+  if (act.t === SoundAction.TYPE) return 'snd';
   return '0';
 }
 
@@ -351,10 +421,13 @@ function getBtnValue(n, lyr) {
     if (_cfg.altbtn     === n) return 'altbtn';
     if (_cfg.mutebutton === n) return 'mutebutton';
   }
-  var btns = _cfg.buttons || [];
-  var btn  = btns[n - 1];
-  if (!btn) return '0';
-  return actToVal(btn[lyr]);
+  if (_sndPending['b:' + n + ':' + lyr]) return 'snd';
+  return actToVal(btnAct(n, lyr));
+}
+
+function btnAct(n, lyr) {
+  var btn = (_cfg.buttons || [])[n - 1];
+  return btn ? btn[lyr] : null;
 }
 
 function apiPost(key, value, cb) {
@@ -394,6 +467,9 @@ function driveMode(n) {
 
 function saveBtn(n, lyr, sel) {
   var val = sel.value;
+  // Play a Sound: saved once a sound is chosen in the picker below.
+  if (val === 'snd') { _sndPending['b:' + n + ':' + lyr] = true; render(); return; }
+  delete _sndPending['b:' + n + ':' + lyr];
   var layerName = lyr === 'p' ? 'press' : lyr === 'l' ? 'long' : lyr === 'a' ? 'alt' : 'double';
   if (val === 'altbtn' || val === 'mutebutton') apiPost(val, String(n));
   else apiPost('btn_' + n + '_' + layerName, val);
@@ -704,19 +780,20 @@ function renderBtnCard(n, showAlt, altbtn, mutebutton, names) {
   if (isMute) title += '<span class="badge">MUTE</span>';
   var h = '<div class="btn-card">';
   h += '<div class="btn-title">' + title + '</div>';
-  h += '<div class="lyr-row"><div class="lyr-label">Press</div>';
-  h += '<select name="btn-' + n + '-press" class="act-sel" onchange="saveBtn(' + n + ',\'p\',this)">' + actionOptions(getBtnValue(n, 'p')) + '</select></div>';
-  h += '<div class="lyr-row"><div class="lyr-label">Long Press</div>';
-  h += '<select name="btn-' + n + '-long" class="act-sel" onchange="saveBtn(' + n + ',\'l\',this)">' + actionOptions(getBtnValue(n, 'l')) + '</select></div>';
-  if (showDbl) {
-    h += '<div class="lyr-row"><div class="lyr-label">Double Press</div>';
-    h += '<select name="btn-' + n + '-double" class="act-sel" onchange="saveBtn(' + n + ',\'d\',this)">' + actionOptions(getBtnValue(n, 'd')) + '</select></div>';
-  }
-  if (showAlt) {
-    h += '<div class="lyr-row"><div class="lyr-label">Alt Press</div>';
-    h += '<select name="btn-' + n + '-alt" class="act-sel" onchange="saveBtn(' + n + ',\'a\',this)">' + actionOptions(getBtnValue(n, 'a')) + '</select></div>';
-  }
+  h += layerRow(n, 'p', 'Press');
+  h += layerRow(n, 'l', 'Long Press');
+  if (showDbl) h += layerRow(n, 'd', 'Double Press');
+  if (showAlt) h += layerRow(n, 'a', 'Alt Press');
   h += '</div>';
+  return h;
+}
+
+// One layer's action select, and the sound picker when it plays a sound.
+function layerRow(n, lyr, label) {
+  var val = getBtnValue(n, lyr);
+  var h = '<div class="lyr-row"><div class="lyr-label">' + label + '</div>';
+  h += '<select name="btn-' + n + '-' + LAYER_NAMES[lyr] + '" class="act-sel" onchange="saveBtn(' + n + ',\'' + lyr + '\',this)">' + actionOptions(val) + '</select></div>';
+  if (val === 'snd') h += soundRow('b:' + n + ':' + lyr, _sndPending['b:' + n + ':' + lyr] ? null : btnAct(n, lyr));
   return h;
 }
 
@@ -724,6 +801,8 @@ function gestToVal(g) { return actToVal({t: g.t, x: g.x, y: g.y}); }
 
 function saveGest(i, seq, sel) {
   var val = sel.value;
+  if (val === 'snd') { _sndPending['g:' + i] = true; render(); return; }
+  if (_sndPending['g:' + i]) { delete _sndPending['g:' + i]; render(); }
   var body = seq + (val !== '0' ? ',' + val : ',0');
   fetch('/api/config', {
     method: 'POST',
@@ -733,19 +812,31 @@ function saveGest(i, seq, sel) {
     .catch(function() { showToast('Network error', true); });
 }
 
-function delGest(i) { apiPost('gesture_del_' + i, ''); }
+function delGest(i) { _sndPending = {}; apiPost('gesture_del_' + i, ''); }
+
+// The add form's action: its sound picker shows while it's on 'snd'.
+function newActChanged(sel) {
+  _newSound = '';
+  var box = document.getElementById('new-snd');
+  box.innerHTML = sel.value === 'snd' ? soundRow('new', null) : '';
+  box.style.display = sel.value === 'snd' ? '' : 'none';
+}
 
 function addGest() {
   var seqEl = document.getElementById('new-seq');
   var actEl = document.getElementById('new-act');
   var seq   = seqEl.value.trim().toUpperCase();
   var val   = actEl.value;
+  if (val === 'snd') {
+    if (!_newSound) { showToast('Choose a sound first', true); return; }
+    val = _newSound;
+  }
   // Digits 1-9 are joystick grid positions; A-D are triangle/circle/cross/
   // square taps mixed into the stroke (see Gesture::matches() in core.h) —
   // a captured gesture can legitimately end in a button tap.
   if (!seq || !/^[1-9A-D]+$/.test(seq)) { showToast('Enter a valid sequence (digits 1–9, A–D)', true); return; }
   var body  = seq + (val !== '0' ? ',' + val : ',0');
-  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; });
+  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; });
 }
 
 // ---- Gesture capture (issue #138) -------------------------------------------
@@ -856,18 +947,22 @@ function renderGestures() {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      h += '<div class="gest-row">';
+      var gval = _sndPending['g:' + i] ? 'snd' : gestToVal(g);
+      var snd  = gval === 'snd';
+      h += '<div class="gest-row"' + (snd ? ' style="border-bottom:none"' : '') + '>';
       h += '<div class="gest-seq">' + g.seq + '</div>';
-      h += '<select name="gest-' + i + '-action" class="act-sel" style="flex:1" onchange="saveGest(' + i + ',\'' + g.seq + '\',this)">' + actionOptions(gestToVal(g)) + '</select>';
+      h += '<select name="gest-' + i + '-action" class="act-sel" style="flex:1" onchange="saveGest(' + i + ',\'' + g.seq + '\',this)">' + actionOptions(gval) + '</select>';
       h += '<button class="gest-del" onclick="delGest(' + i + ')" title="Delete gesture">&#10005;</button>';
       h += '</div>';
+      if (snd) h += '<div class="gest-snd">' + soundRow('g:' + i, _sndPending['g:' + i] ? null : g) + '</div>';
     });
   }
   h += '<div class="add-form">';
   h += '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8">';
   h += '<button class="add-btn" id="capture-btn" onclick="startCapture()">Capture Gesture</button>';
-  h += '<select id="new-act" class="act-sel" style="flex:1 1 180px">' + actionOptions('0') + '</select>';
+  h += '<select id="new-act" class="act-sel" style="flex:1 1 180px" onchange="newActChanged(this)">' + actionOptions('0') + '</select>';
   h += '<button class="add-btn" id="add-btn-main" onclick="addGest()">Add</button>';
+  h += '<div id="new-snd" style="display:none;flex-basis:100%"></div>';
   h += '</div>';
   h += '<div class="capture-status" id="capture-status" style="display:none"></div>';
   document.getElementById('main').innerHTML = h;

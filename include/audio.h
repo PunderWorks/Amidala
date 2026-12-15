@@ -24,6 +24,7 @@
 #endif
 
 class AmidalaController;
+struct ButtonAction;
 
 class AmidalaAudio {
 public:
@@ -63,6 +64,11 @@ public:
   // If snd == 0, selects the next/random file based on the bank's mode.
   // Prints "Invalid" when the active backend can't play sound banks.
   void playSound(int sndbank, int snd = 0);
+
+  // A kPlaySound button or gesture (button_sound.h): a sound library sound
+  // or folder, played at once, or an HCR WAV on channel A or B. Says on the
+  // console why when the audio board can't play it.
+  void playButtonSound(const ButtonAction &b);
 
   // Trigger an emote (emotion + level).
   void playEmote(uint8_t emotion, uint8_t level);

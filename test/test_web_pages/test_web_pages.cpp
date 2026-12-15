@@ -1805,6 +1805,31 @@ void test_buttonActionJson_kSerialStr_emits_index() {
     TEST_ASSERT_FALSE(contains(j.c_str(), "\"y\""));
 }
 
+// kPlaySound (button_sound.h): source, number, and the sound library name.
+void test_buttonActionJson_kPlaySound_native_names_the_sound() {
+    AmidalaParameters p = makeParams();
+    TEST_ASSERT_TRUE(button_sound::Parse::kOk == button_sound::parse(p, p.B[0], "0,0,happy/chirp"));
+    String j = buttonActionJson(p.B[0], &p);
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"t\":17"));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"x\":0"));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"r\":\"happy/chirp\""));
+    // In the full config, for buttons and gestures alike.
+    TEST_ASSERT_TRUE(button_sound::Parse::kOk == button_sound::parse(p, p.G[0].action, "2,42"));
+    p.G[0].gesture.setGesture("258");
+    p.gcount = 1;
+    String full = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(full.c_str(), "{\"p\":{\"t\":17,\"x\":0,\"y\":0,\"r\":\"happy/chirp\"}"));
+    TEST_ASSERT_TRUE(contains(full.c_str(), "\"seq\":\"258\",\"t\":17,\"x\":2,\"y\":42}"));
+}
+
+void test_buttonActionJson_kPlaySound_hcr_has_no_name() {
+    ButtonAction b = makeAction(ButtonAction::kNone);
+    button_sound::set(b, ButtonAction::kPlayHcrA, 12);
+    String j = buttonActionJson(b);
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"x\":1,\"y\":12"));
+    TEST_ASSERT_FALSE(contains(j.c_str(), "\"r\""));
+}
+
 void test_buttonActionJson_kSerialStr_index_one() {
     ButtonAction b = makeAction(ButtonAction::kSerialStr);
     b.serialid = 1;
@@ -2229,6 +2254,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_buttonActionJson_kNone_emits_type_only);
     RUN_TEST(test_buttonActionJson_kHCRMuse_emits_type_only);
     RUN_TEST(test_buttonActionJson_kSerialStr_emits_index);
+    RUN_TEST(test_buttonActionJson_kPlaySound_native_names_the_sound);
+    RUN_TEST(test_buttonActionJson_kPlaySound_hcr_has_no_name);
     RUN_TEST(test_buttonActionJson_kSerialStr_index_one);
     RUN_TEST(test_buttonActionJson_kHCREmote_emits_emotion_and_level);
     RUN_TEST(test_buttonActionJson_kHCREmote_happy_moderate);

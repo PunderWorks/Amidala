@@ -286,6 +286,9 @@ struct AmidalaParameters {
   ButtonAction AB[MAX_BUTTONS];   // Alt-button layer (dispatched when altbtn is held)
   ButtonAction DB[MAX_BUTTONS];   // Double-press layer
   GestureAction G[MAX_GESTURES];
+  // The sounds kPlaySound actions play from the sound library, by slot
+  // (button_sound.h). A slot no action points at is free.
+  char soundRefs[kSoundRefSlots][kSoundRefLen];
   DigitalOut D[kAssignablePinCount];  // matches the assignable pool size -- no hardware ceiling on DOUT
                      // count below that, unlike Servo's LEDC-channel limit
   SerialString Str[MAX_SERIAL_STRINGS];

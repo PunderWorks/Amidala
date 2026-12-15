@@ -3,6 +3,7 @@
 #include "debug.h"
 #include "controller.h"
 #include "native_player.h"
+#include "button_sound.h"
 
 #ifdef USE_VOLUME_WHEEL_DEBUG
 #define VOLUME_DEBUG_PRINT(wheel, vol) \
@@ -154,6 +155,36 @@ void AmidalaAudio::toggleMute() { active().toggleMute(); }
 
 void AmidalaAudio::playSound(int sndbank, int snd) {
   if (!active().playSound(sndbank, snd)) fController->fConsole.println(F("Invalid"));
+}
+
+void AmidalaAudio::playButtonSound(const ButtonAction &b) {
+  const AmidalaParameters &params = fController->params;
+  uint8_t src = button_sound::source(b);
+  const char *why = button_sound::whyNot(src, params.audiohw);
+  if (!why && src == ButtonAction::kPlayNative) {
+#if AMIDALA_HAS_NATIVE_AUDIO
+    NativeAudio *n = native();
+    const char *ref = button_sound::ref(params, b);
+    if (!n || !ref) {
+      why = "Nothing to play.";
+    } else {
+      NativeAudio::Result r = n->play(ref, true);
+      if (r == NativeAudio::kNotFound) why = "That sound isn't on the SD card.";
+      else if (r == NativeAudio::kFailed) why = "That sound couldn't be played.";
+    }
+#else
+    why = "This board has no audio player of its own.";
+#endif
+  } else if (!why) {
+    HcrAudio *h = hcr();
+    if (!h || !h->playWav(src == ButtonAction::kPlayHcrB ? HcrAudio::kChannelB : HcrAudio::kChannelA,
+                          button_sound::number(b)))
+      why = "The HCR can't play that WAV.";
+  }
+  if (why) {
+    fController->fConsole.print(F("Sound: "));
+    fController->fConsole.println(why);
+  }
 }
 
 void AmidalaAudio::playEmote(uint8_t emotion, uint8_t level) { active().playEmote(emotion, level); }

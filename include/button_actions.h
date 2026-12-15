@@ -30,6 +30,13 @@
 
 // ---- ButtonAction -----------------------------------------------------------
 
+// Sound names that kPlayNative actions play, kept in params.soundRefs
+// (button_sound.h): a name doesn't fit in an action. Identical names share a
+// slot, so this many different sounds across every button and gesture.
+static const uint8_t kSoundRefSlots = 64;
+// "folder/name" with a NUL: SoundLibrary's 31 + 1 + 47 + 1.
+static const uint8_t kSoundRefLen = 80;
+
 struct ButtonAction {
   enum {
     kNone      = 0,
@@ -48,7 +55,15 @@ struct ButtonAction {
     kMotorsToggle = 13,     // Switch foot and dome motors off/on together (no args)
     kDriveMotorsToggle = 14, // Switch only the foot motors off/on (no args)
     kDomeMotorToggle = 15,  // Switch only the dome motor off/on (no args)
-    kDriveMode = 16         // Next drive mode (choice 0) or mode 1-3 (drive_modes.h)
+    kDriveMode = 16,        // Next drive mode (choice 0) or mode 1-3 (drive_modes.h)
+    kPlaySound = 17         // Play a sound or a WAV (button_sound.h): play.code
+  };
+
+  // kPlaySound's source, in play.code's top two bits (button_sound.h).
+  enum PlaySource {
+    kPlayNative = 0,  // the sound library; the low bits are a params.soundRefs slot
+    kPlayHcrA   = 1,  // an HCR WAV on channel A; the low bits are its number
+    kPlayHcrB   = 2   // the same on channel B
   };
 
   // Sub-commands for kDomeCmd.  Stored in dome.subcmd.
@@ -107,6 +122,9 @@ struct ButtonAction {
     struct {
       uint8_t choice;    // 0 = next mode, 1-3 = that mode
     } drivemode;
+    struct {
+      uint16_t code;     // source << 14 | number (button_sound.h)
+    } play;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).
@@ -227,6 +245,18 @@ struct ButtonAction {
       } else {
         stream->print(F("Drive Mode "));
         stream->print(drivemode.choice);
+      }
+      break;
+    case kPlaySound:
+      // The sound's name lives in params.soundRefs, out of reach here.
+      if ((play.code >> 14) == kPlayNative) {
+        stream->print(F("Play Sound (slot "));
+        stream->print(play.code & 0x3FFF);
+        stream->print(F(")"));
+      } else {
+        stream->print(F("Play HCR WAV #"));
+        stream->print(play.code & 0x3FFF);
+        stream->print((play.code >> 14) == kPlayHcrB ? F(" on B") : F(" on A"));
       }
       break;
     }
