@@ -557,6 +557,33 @@ it.
 `scripts/web_dev.py`) and publish it, so people can try every page with no hardware. Mark it
 clearly as a demo, and make sure nothing in it can reach a real droid.
 
+## Phase 6: Redesign the Commands and Controllers pages
+
+Last, after everything else (Jessica, 2026-12-15). U2 made both pages usable on a phone, but
+they grew one feature at a time and are still unwieldy: Controllers is one long page (triggers,
+controller settings, button assignments, analog inputs) and Commands is a flat list with
+favourites, hidden, utility and categories added on top. Phase 3 adds more to both (library
+pickers, sequences as commands), so the redesign waits until those have landed and the pages hold
+everything they will need to.
+
+### P6.1 Commands and Controllers UX redesign
+
+**Why.** These are the two pages a builder spends the most time on when setting up a droid, and
+the hardest to find your way around.
+
+**How.**
+- Design first, code second. Start from the jobs people do on each page (map a button to a
+  command, find and fire a command, set up a new controller, tune a trigger) and how often they do
+  them, on desktop and on a phone.
+- Mock the new layouts (with `scripts/web_dev.py` and `scripts/ui_screenshot.mjs`, or a design
+  sketch) and agree on them with Jessica before rebuilding anything.
+- Keep the saved config and `/api/config` keys as they are, so backups and existing droids carry
+  over. A pure UI change needs no migration.
+- Keep the P3.2 picker and the P3.5 sequence builder as their own components, so the redesign
+  rehouses them instead of rewriting them.
+- Rebuild in a few PRs, each with before/after screenshots (desktop, phone, light theme).
+- Reshoot the P5.1 screenshots of these pages afterwards.
+
 ## Dropped (2026-12-11)
 
 Kept here so the reasons aren't lost.
