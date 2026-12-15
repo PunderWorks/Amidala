@@ -499,8 +499,10 @@ as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and
   - `src/native_player.cpp`: a task on core 0 decodes WAV and MP3 (vendored dr_wav 0.14.6 and
     dr_mp3 0.7.4, public domain / MIT-0) to the PCM5102A through IDF's `i2s_std` driver, with the
     mute pin low between sounds.
-  - The Audio page lists `/sounds` by folder with play and stop (a folder's ▶ plays a random
-    sound), plus Rescan. `POST /api/sounds/play` and `/api/sounds/stop`.
+  - The Audio page shows `/sounds` as tiles: a tile per folder (with a ▶ for a random sound from
+    it), and inside a folder a tile per sound that plays it. One Stop, and Rescan. Tiles rather than
+    a list so a big card doesn't make a long page (Jessica, 2026-12-15). `POST /api/sounds/play` and
+    `/api/sounds/stop`.
 - **Next (part 2):** the catalog itself: categories, a random-sound action for buttons, volume steps,
   and the `AM,` and CAN routes for other boards to play a sound.
 

@@ -4395,10 +4395,26 @@ footer a:hover { opacity: 1; }
 .wav-btn{width:2rem;height:2rem;flex-shrink:0;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text);font-size:.75rem;padding:0}
 .wav-btn:hover{border-color:var(--accent);color:var(--accent)}
 .snd-count{font-size:.85rem;color:var(--muted)}
-.snd-folder{display:flex;align-items:center;gap:.6rem;padding:.6rem 0 .45rem;border-bottom:1px solid var(--border)}
-.snd-folder-name{flex:1;font:500 .8rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.04em}
-.snd-folder-note{font-size:.72rem;color:var(--muted)}
-.snd-in-folder{padding-left:1rem}
+.snd-actions{display:flex;gap:.5rem}
+.snd-actions .btn,.snd-crumb .btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
+.snd-actions .btn:hover,.snd-crumb .btn:hover{border-color:var(--accent);color:var(--accent)}
+.snd-tiles{padding:.8rem 0}
+.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.6rem}
+.snd-tile{display:flex;align-items:stretch;min-height:4.2rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:left;overflow:hidden}
+.snd-tile:hover,.snd-tile:focus-within{border-color:var(--accent)}
+.snd-open{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.3rem;padding:.6rem .7rem;background:none;border:0;color:inherit;text-align:left}
+.snd-rand{width:2.6rem;flex-shrink:0;background:none;border:0;border-left:1px solid var(--border);color:var(--text);font-size:.8rem}
+.snd-rand:hover{color:var(--accent)}
+.snd-sound{flex-direction:column;justify-content:center;gap:.25rem;padding:.55rem .7rem;position:relative}
+.snd-play{position:absolute;top:.45rem;right:.55rem;font-size:.7rem;color:var(--muted)}
+.snd-sound:hover .snd-play{color:var(--accent)}
+.snd-name{font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
+.snd-folder .snd-name{font:500 .85rem/1.25 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent)}
+.snd-sub{font:400 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted)}
+.snd-crumb{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.7rem}
+.snd-back{background:none;border:0;color:var(--muted);font:500 .72rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;padding:.3rem 0}
+.snd-back:hover{color:var(--accent)}
+.snd-here{flex:1;font-size:.9rem;color:var(--text)}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -5076,10 +5092,14 @@ var HcrWavs = (function () {
 // (include/sound_json.h), POST /api/sounds rescans the card, and POST
 // /api/sounds/play and /api/sounds/stop try a sound.
 //
+// Tiles, so a big card doesn't make a long page: first a tile per folder
+// (with a ▶ for a random sound from it), then, inside a folder, a tile per
+// sound that plays it when tapped. One Stop, since one sound plays at a time.
+//
 // Two halves:
-//   - Plain functions (ref, message, rows) with no DOM, so
+//   - Plain functions (ref, folders, message, view) with no DOM, so
 //     scripts/test_native_sounds.mjs runs them under Node.
-//   - mount(el): the list with play and stop, in an element of the page's.
+//   - mount(el): the tiles, in an element of the page's.
 var NativeSounds = (function () {
   'use strict';
 
@@ -5090,7 +5110,19 @@ var NativeSounds = (function () {
   // How a sound is named in a command: "beep", or "happy/chirp" in a folder.
   function ref(s) { return s.folder ? s.folder + '/' + s.name : s.name; }
 
-  // What to say above the list, or '' for nothing.
+  // The folders and how many sounds each holds, in the API's order (sounds at
+  // the top of /sounds first, as folder '').
+  function folders(d) {
+    var out = [];
+    ((d && d.sounds) || []).forEach(function (s) {
+      var last = out[out.length - 1];
+      if (last && last.folder === s.folder) last.count++;
+      else out.push({folder: s.folder, count: 1});
+    });
+    return out;
+  }
+
+  // What to say above the tiles, or '' for nothing.
   function message(d) {
     if (!d || !d.available) return 'This board has no audio output of its own.';
     var parts = [];
@@ -5101,36 +5133,48 @@ var NativeSounds = (function () {
     return parts.join(' ');
   }
 
-  var STOP = '<button type="button" class="wav-btn" title="Stop" aria-label="Stop" onclick="NativeSounds.stop()">&#9632;</button>';
+  function plural(n) { return n + (n === 1 ? ' sound' : ' sounds'); }
 
-  function playBtn(r, label) {
-    // The name rides in a data attribute: quotes in it can't break the handler.
-    return '<button type="button" class="wav-btn" title="Play" aria-label="Play ' + esc(label) +
-      '" data-ref="' + esc(r) + '" onclick="NativeSounds.play(this.dataset.ref)">&#9654;</button>';
-  }
-
-  // The sounds, a heading per folder (top-level sounds first, as the API
-  // sorts them). A folder's own ▶ plays a random sound from it.
-  function rows(d) {
-    if (!d || !d.sounds) return '';
-    var h = '', folder = null;
+  // The tiles for `folder`: null for the folder tiles, '' for the sounds at
+  // the top of /sounds, or a folder's name. Names ride in data attributes,
+  // so quotes in them can't break a handler.
+  function view(d, folder) {
+    if (!d || !d.sounds || !d.sounds.length) return '';
+    var h = '';
+    if (folder === null) {
+      folders(d).forEach(function (f) {
+        var name = f.folder || 'Top level';
+        h += '<div class="snd-tile snd-folder">' +
+          '<button type="button" class="snd-open" data-folder="' + esc(f.folder) +
+          '" onclick="NativeSounds.open(this.dataset.folder)">' +
+          '<span class="snd-name">' + esc(name) + '</span><span class="snd-sub">' + plural(f.count) + '</span></button>';
+        // A random sound from a folder; the top level has no name to ask for.
+        if (f.folder) h += '<button type="button" class="snd-rand" title="Play a random sound" ' +
+          'aria-label="Play a random sound from ' + esc(f.folder) + '" data-ref="' + esc(f.folder) +
+          '" onclick="NativeSounds.play(this.dataset.ref)">&#9654;</button>';
+        h += '</div>';
+      });
+      return '<div class="snd-grid">' + h + '</div>';
+    }
+    var count = 0;
     d.sounds.forEach(function (s) {
-      if (s.folder !== folder) {
-        folder = s.folder;
-        if (folder) h += '<div class="snd-folder"><span class="snd-folder-name">' + esc(folder) + '/</span>' +
-          '<span class="snd-folder-note">random</span>' + playBtn(folder, 'a random sound from ' + folder) + STOP + '</div>';
-      }
-      h += '<div class="wav-row' + (s.folder ? ' snd-in-folder' : '') + '">' +
-        '<span class="wav-name" title="' + esc(ref(s)) + '.' + esc(s.format) + '">' + esc(s.name) + '</span>' +
-        '<span class="wav-len">' + esc(s.format) + '</span>' + playBtn(ref(s), ref(s)) +
-        STOP + '</div>';
+      if (s.folder !== folder) return;
+      count++;
+      h += '<button type="button" class="snd-tile snd-sound" title="' + esc(ref(s)) + '.' + esc(s.format) +
+        '" data-ref="' + esc(ref(s)) + '" onclick="NativeSounds.play(this.dataset.ref)">' +
+        '<span class="snd-play">&#9654;</span><span class="snd-name">' + esc(s.name) + '</span>' +
+        '<span class="snd-sub">' + esc(s.format) + '</span></button>';
     });
-    return h;
+    var crumb = '<div class="snd-crumb"><button type="button" class="snd-back" onclick="NativeSounds.open(null)">' +
+      '&#9664; All folders</button><span class="snd-here">' + esc(folder || 'Top level') + ' · ' + plural(count) + '</span>' +
+      (folder ? '<button type="button" class="btn" data-ref="' + esc(folder) +
+        '" onclick="NativeSounds.play(this.dataset.ref)">&#9654; Random</button>' : '') + '</div>';
+    return crumb + '<div class="snd-grid">' + h + '</div>';
   }
 
   // ---- DOM half ----
 
-  var _el = null;
+  var _el = null, _data = null, _folder = null;
 
   function post(url, params) {
     return fetch(url, {
@@ -5145,33 +5189,42 @@ var NativeSounds = (function () {
   function play(r) { return post('/api/sounds/play', {ref: r}); }
   function stop() { return post('/api/sounds/stop'); }
 
-  function render(d) {
+  function render() {
+    var d = _data;
+    // A folder that a rescan took away: back to the folders.
+    if (_folder !== null && !folders(d).some(function (f) { return f.folder === _folder; })) _folder = null;
     var msg = message(d);
-    _el.querySelector('.snd-count').textContent = d && d.available ? d.count + (d.count === 1 ? ' sound' : ' sounds') : '';
+    _el.querySelector('.snd-count').textContent = d && d.available ? plural(d.count) : '';
     _el.querySelector('.wav-msg').textContent = msg;
     _el.querySelector('.wav-msg').hidden = !msg;
-    _el.querySelector('.wav-list').innerHTML = rows(d);
+    _el.querySelector('.snd-tiles').innerHTML = view(d, _folder);
+  }
+
+  function open(folder) {
+    _folder = folder;
+    render();
   }
 
   function load(method) {
     return fetch('/api/sounds', {method: method || 'GET'})
       .then(function (r) { return r.json(); })
-      .then(render)
+      .then(function (d) { _data = d; render(); })
       .catch(function () { showToast('Couldn’t read the sound list', true); });
   }
 
   function mount(el) {
     _el = el;
     el.innerHTML =
-      '<div class="wav-head"><span class="snd-count"></span>' +
-      '<button type="button" class="btn" onclick="NativeSounds.rescan()">Rescan</button></div>' +
-      '<div class="wav-msg" hidden></div><div class="wav-list"></div>';
+      '<div class="wav-head"><span class="snd-count"></span><span class="snd-actions">' +
+      '<button type="button" class="btn" onclick="NativeSounds.stop()">&#9632; Stop</button>' +
+      '<button type="button" class="btn" onclick="NativeSounds.rescan()">Rescan</button></span></div>' +
+      '<div class="wav-msg" hidden></div><div class="snd-tiles"></div>';
     return load();
   }
 
   return {
-    ref: ref, message: message, rows: rows,
-    mount: mount, play: play, stop: stop,
+    ref: ref, folders: folders, message: message, view: view,
+    mount: mount, open: open, play: play, stop: stop,
     rescan: function () { return load('POST'); },
   };
 })();
@@ -5228,7 +5281,8 @@ function buildSoundFiles(d) {
         'The MP3 and WAV files in <code>/sounds</code> on Amidala’s SD card, and in folders inside it ' +
         '(one level deep). A sound is named by its file name without the ending: <code>beep</code>, or ' +
         '<code>happy/chirp</code> in a folder. A folder’s own ▶ plays a random sound from it.<br><br>' +
-        'One sound plays at a time: ▶ stops the one playing. Rescan after changing the card.',
+        'Tap a folder to see its sounds, and a sound to hear it. One sound plays at a time: playing another stops ' +
+        'the one before. Rescan after changing the card.',
         'About the sound files') + '</div><div id="sounds"></div>');
     NativeSounds.mount(document.getElementById('sounds'));
     return;
