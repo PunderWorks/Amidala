@@ -46,6 +46,29 @@
 .cat-row-count{font-size:.72rem;color:var(--muted)}
 .cat-del{background:none;border:none;color:var(--muted);font-size:.95rem;padding:.1rem .3rem;cursor:pointer;opacity:.6;line-height:1}
 .cat-del:hover{opacity:1;color:var(--danger,#c0392b)}
+/* Build from library (command-picker.js) */
+.pk-open{align-self:flex-start;background:none;border:1px dashed var(--border);color:var(--muted);padding:.3rem .7rem;font-family:inherit;font-size:.75rem;letter-spacing:.06em;cursor:pointer;border-radius:4px}
+.pk-open:hover{border-color:var(--accent);color:var(--accent)}
+.pk-note{font-size:.72rem;color:var(--muted);margin-top:.25rem}
+.pk{border:1px solid var(--border);border-radius:6px;background:var(--surface2);padding:.55rem .65rem;display:flex;flex-direction:column;gap:.4rem}
+.pk-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.pk-title{font:600 .66rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.pk-x{white-space:nowrap;background:none;border:none;color:var(--muted);font-family:inherit;font-size:.72rem;cursor:pointer;padding:.1rem .2rem;text-decoration:underline}
+.pk-x:hover{color:var(--accent)}
+.pk-row{display:grid;grid-template-columns:minmax(7rem,34%) 1fr;gap:.5rem;align-items:center}
+.pk-lbl{font-size:.78rem;color:var(--text);display:flex;flex-direction:column}
+.pk-hint{font-size:.66rem;color:var(--muted)}
+.pk select,.ss-fields .pk input[type=text],.ss-fields .pk input[type=number]{width:100%;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;font-family:inherit;font-size:.8rem;box-sizing:border-box;border-radius:4px}
+.pk select:focus,.ss-fields .pk input:focus{outline:none;border-color:var(--accent)}
+.pk-all{display:flex;align-items:center;gap:.35rem;font-size:.74rem;color:var(--muted);cursor:pointer;justify-self:start}
+.ss-fields .pk-all input{width:14px;height:14px;margin:0;accent-color:var(--accent)}
+.pk-desc,.pk-src{font-size:.72rem;color:var(--muted);line-height:1.35}
+.pk-src{border-top:1px solid var(--border);padding-top:.35rem}
+.pk-err{font-size:.74rem;color:var(--danger,#c0392b)}
+.pk-warn{font-size:.74rem;color:#c8a84b;line-height:1.45}
+[data-theme=light] .pk-warn{color:#7a5d12}
+.pk-warn code{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:0 .25rem;font-size:.72rem;color:var(--text)}
+@media (max-width:480px){.pk-row{grid-template-columns:1fr;gap:.2rem}.pk-row>span:empty{display:none}}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -62,6 +85,8 @@
 </main>
 <datalist id="cat-list"></datalist>
 <script src="/assets/edit.js"></script>
+<script src="/assets/command-library.js"></script>
+<script src="/assets/command-picker.js"></script>
 <script>
 var _d = [];           // [{n, s}, ...] — user-defined sstr entries only
 var _favs = [];        // 1-based sstr indices that are favorites
@@ -71,9 +96,12 @@ var _cats = [];        // [{name, idx:[...]}, ...] — categories
 var _serverCatCount = 0;
 var _ed = -1;          // 0-based index of row being edited, -1 = none
 var _isNew = false;
+var _cfg = {};         // /api/config, for the picker: maestroport, wcbenable, serialdelim
+var _autoName = '';    // the name the picker last filled in, so it can follow along
 
 function load() {
   fetch('/api/config').then(function(r){return r.json();}).then(function(d){
+    _cfg = d;
     var allSstr = d.sstr || [];
     var userCnt = (d.sstr_user_cnt !== undefined) ? d.sstr_user_cnt : allSstr.length;
     _d = allSstr.slice(0, userCnt).map(function(x){return {id:x.id, n:x.n, s:x.s};});
@@ -116,7 +144,8 @@ function editRow(i, name, s, cat, fav, hid, util, id) {
     +'<div class="ss-idx">'+ob+'<br>'+idLabel+'</div>'
     +'<div class="ss-fields">'
     +'<input type="text" id="ed-name" value="'+esc(name)+'" placeholder="Name" autocomplete="off">'
-    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off">'
+    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off" spellcheck="false" oninput="CommandPicker.rawEdited(this.value)">'
+    +'<div id="pk-host"></div>'
     +'<input type="text" id="ed-cat" value="'+esc(cat)+'" placeholder="Category (optional)" list="cat-list" autocomplete="off">'
     +'<div class="ss-checkrow">'
     +'<label><input type="checkbox" id="ed-fav"'+(fav?' checked':'')+'>&#9733; Favorite</label>'
@@ -186,9 +215,34 @@ function render() {
   if (_isNew) {
     var ev = document.getElementById('ed-val'); if (ev) ev.value = '';
     var en = document.getElementById('ed-name'); if (en) { en.value = ''; en.focus(); }
+    attachPicker('');
   } else if (_ed >= 0) {
     var el = document.getElementById('ed-name'); if (el) el.focus();
+    attachPicker(_d[_ed].s);
   }
+}
+
+// The library picker in the edit row. "This droid's" devices: the ones its
+// settings point at, and the ones its saved commands already use.
+function attachPicker(s) {
+  var mine = CommandPicker.configured(_cfg);
+  CommandPicker.inUse(_d.map(function(r){return r.s;})).forEach(function(id){
+    if (mine.indexOf(id) < 0) mine.push(id);
+  });
+  _autoName = '';
+  CommandPicker.attach('pk-host', {
+    mine: mine,
+    delim: _cfg.serialdelim ? String.fromCharCode(_cfg.serialdelim) : '',
+    onString: pickerString
+  }, s);
+}
+
+// The picker built a command: put it in the string field, and name the
+// command after the action unless a name of the user's own is there.
+function pickerString(s, name) {
+  var ev = document.getElementById('ed-val'); if (ev) ev.value = s;
+  var en = document.getElementById('ed-name');
+  if (en && (!en.value.trim() || en.value === _autoName)) { en.value = name; _autoName = name; }
 }
 
 function sendStr(s) {
@@ -203,6 +257,8 @@ function sendStr(s) {
 function sendCurrent() {
   var el = document.getElementById('ed-val');
   var s = el ? el.value.trim() : '';
+  var pe = CommandPicker.problem();
+  if (pe) { showToast(pe, true); return; }
   if (!s) { showToast('No string to send', true); return; }
   sendStr(s);
 }
@@ -304,6 +360,8 @@ function shiftMetaAfterDelete(deletedOb) {
 
 function saveEdit(i) {
   var form = readForm();
+  var pe = CommandPicker.problem();
+  if (pe) { showToast(pe, true); return; }
   if (!form.n||!form.s){showToast('Name and string required',true);return;}
   if (form.n.indexOf('|')>=0){showToast('Name cannot contain |',true);return;}
   var ob = i+1;
@@ -321,6 +379,8 @@ function saveEdit(i) {
 
 function saveNew() {
   var form = readForm();
+  var pe = CommandPicker.problem();
+  if (pe) { showToast(pe, true); return; }
   if (!form.n||!form.s){showToast('Name and string required',true);return;}
   if (form.n.indexOf('|')>=0){showToast('Name cannot contain |',true);return;}
   postConfig('sstr_add', form.n+'|'+form.s).then(function(){

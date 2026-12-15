@@ -398,6 +398,22 @@ void test_serial_strings_page_has_send_button() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "/api/gadget-cmd"));
 }
 
+// P3.2: the command library and its picker are inlined into the Commands page
+// (and only there: the library is ~21 KB of flash per page that links it).
+void test_serial_strings_page_has_library_picker() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "var COMMAND_LIBRARY ="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "var CommandPicker ="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "id=\"pk-host\""));
+    // Editing the text by hand lets the picker follow it or let go of it.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "CommandPicker.rawEdited(this.value)"));
+    // Save and Send refuse a command the picker says is wrong.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "CommandPicker.problem()"));
+    // The delimiter warning needs the droid's delimiter.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "_cfg.serialdelim"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "var COMMAND_LIBRARY ="));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "var COMMAND_LIBRARY ="));
+}
+
 void test_serial_strings_page_has_filter_bar() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "sstr-filter"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "Filter commands"));
@@ -1988,6 +2004,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_serial_strings_page_has_add_and_delete_ui);
     RUN_TEST(test_serial_strings_page_has_send_button);
     RUN_TEST(test_serial_strings_page_has_filter_bar);
+    RUN_TEST(test_serial_strings_page_has_library_picker);
     RUN_TEST(test_serial_strings_page_respects_user_cnt);
 
     // Gadgets config page

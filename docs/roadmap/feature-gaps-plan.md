@@ -352,6 +352,16 @@ still work as they do today.
 - Editing a command made from the library reopens the picker with its parameters filled in when the
   string still matches the template, and falls back to the raw editor when it doesn't.
 
+**Done (#338).** `web/assets/command-picker.js`, tested by `scripts/test_command_picker.mjs`
+(Node's runner, in CI).
+- Amidala can't see what sits behind a WCB, so "this droid's devices" are the ones its settings
+  point at (the Maestro port for `MA,`, the main port or mesh for the WCB) plus any device a saved
+  command already uses.
+- An accessory board's command can be sent through a WCB serial port (`;S2:OP00`), and reads back
+  that way.
+- When the command contains the droid's delimiter, the picker shows the lines it would really go
+  out as.
+
 ### P3.3 Maestro
 
 Issue #275. Decided with Jessica (2026-12-15): two separate paths.

@@ -8143,6 +8143,29 @@ footer a:hover { opacity: 1; }
 .cat-row-count{font-size:.72rem;color:var(--muted)}
 .cat-del{background:none;border:none;color:var(--muted);font-size:.95rem;padding:.1rem .3rem;cursor:pointer;opacity:.6;line-height:1}
 .cat-del:hover{opacity:1;color:var(--danger,#c0392b)}
+/* Build from library (command-picker.js) */
+.pk-open{align-self:flex-start;background:none;border:1px dashed var(--border);color:var(--muted);padding:.3rem .7rem;font-family:inherit;font-size:.75rem;letter-spacing:.06em;cursor:pointer;border-radius:4px}
+.pk-open:hover{border-color:var(--accent);color:var(--accent)}
+.pk-note{font-size:.72rem;color:var(--muted);margin-top:.25rem}
+.pk{border:1px solid var(--border);border-radius:6px;background:var(--surface2);padding:.55rem .65rem;display:flex;flex-direction:column;gap:.4rem}
+.pk-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.pk-title{font:600 .66rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.pk-x{white-space:nowrap;background:none;border:none;color:var(--muted);font-family:inherit;font-size:.72rem;cursor:pointer;padding:.1rem .2rem;text-decoration:underline}
+.pk-x:hover{color:var(--accent)}
+.pk-row{display:grid;grid-template-columns:minmax(7rem,34%) 1fr;gap:.5rem;align-items:center}
+.pk-lbl{font-size:.78rem;color:var(--text);display:flex;flex-direction:column}
+.pk-hint{font-size:.66rem;color:var(--muted)}
+.pk select,.ss-fields .pk input[type=text],.ss-fields .pk input[type=number]{width:100%;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;font-family:inherit;font-size:.8rem;box-sizing:border-box;border-radius:4px}
+.pk select:focus,.ss-fields .pk input:focus{outline:none;border-color:var(--accent)}
+.pk-all{display:flex;align-items:center;gap:.35rem;font-size:.74rem;color:var(--muted);cursor:pointer;justify-self:start}
+.ss-fields .pk-all input{width:14px;height:14px;margin:0;accent-color:var(--accent)}
+.pk-desc,.pk-src{font-size:.72rem;color:var(--muted);line-height:1.35}
+.pk-src{border-top:1px solid var(--border);padding-top:.35rem}
+.pk-err{font-size:.74rem;color:var(--danger,#c0392b)}
+.pk-warn{font-size:.74rem;color:#c8a84b;line-height:1.45}
+[data-theme=light] .pk-warn{color:#7a5d12}
+.pk-warn code{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:0 .25rem;font-size:.72rem;color:var(--text)}
+@media (max-width:480px){.pk-row{grid-template-columns:1fr;gap:.2rem}.pk-row>span:empty{display:none}}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -8650,6 +8673,636 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
+// command-library.js -- the command library (docs/roadmap/feature-gaps-plan.md, P3.1).
+//
+// Known commands for the boards a droid sends commands to, so the Commands
+// page can build a command string from a form instead of from memory. Pure
+// data: adding a device or a command needs no firmware change, only an edit
+// here and `python3 scripts/embed_web.py`. It is served from flash, so keep
+// it small.
+//
+// Every command comes from its project's own documentation or source, cited
+// in the device's "src". Don't add a command from memory.
+//
+// Shape (strict JSON after "COMMAND_LIBRARY =", so test_command_library can
+// read it too):
+//   devices[]: {id, name, note?, src: [citations], cmds: [...]}
+//   cmds[]:    {id, name, desc, t: template, p?: [params]}
+//   t:         the command's text, with {key} where each parameter goes.
+//              Every {key} is a parameter, and every parameter is used once.
+//   defs:      {name: param, ...} parameters several of the device's commands
+//              share; a command's param {k, use: name} is that one.
+//   params[]:  {k: key, n: label, then one of:
+//                c: [[value, label], ...]   a choice
+//                min, max, w?               a whole number; w pads it with
+//                                           leading zeros to w digits
+//                len, ml?, chars            text: at most len characters
+//                                           (at least ml, default 1), from
+//                                           the regex class `chars`
+//              o: 1 makes it optional: left out it adds nothing; given, it
+//              adds pre + value + post. d is the value the form starts on.
+//
+// A template is the device's real syntax, delimiters and all: whether a
+// command fits this droid's delimiter (serialdelim) is the picker's check,
+// not the library's.
+var COMMAND_LIBRARY = {"devices": [
+{
+"id": "amidala",
+"name": "Maestro on Amidala's port",
+"note": "A Pololu Maestro wired to Amidala's own serial port (Serial Ports page). Leave the device number out to use the one set there.",
+"src": ["Amidala include/maestro_command.h (#332, #334)", "Pololu Maestro Servo Controller User's Guide (0J40), sections 5.c, 5.e, 5.f"],
+"defs": {
+ "dev": {"n": "Device number", "min": 0, "max": 127, "o": 1},
+ "ch": {"n": "Channel", "min": 0, "max": 23, "d": 0}
+},
+"cmds": [
+ {"id": "sub", "name": "Run subroutine", "desc": "Restarts the Maestro's script at a subroutine, optionally with a number pushed on its stack.", "t": "MA{dev},sub,{n}{par}", "p": [{"k": "dev", "use": "dev"}, {"k": "n", "n": "Subroutine", "min": 0, "max": 127, "d": 0}, {"k": "par", "n": "Parameter", "min": 0, "max": 16383, "o": 1, "pre": ","}]},
+ {"id": "stop", "name": "Stop script", "desc": "Stops the running script.", "t": "MA{dev},stopScript", "p": [{"k": "dev", "use": "dev"}]},
+ {"id": "home", "name": "Go home", "desc": "Sends every channel to its home position.", "t": "MA{dev},goHome", "p": [{"k": "dev", "use": "dev"}]},
+ {"id": "target", "name": "Move servo", "desc": "Moves a channel to a target in quarter-microseconds (6000 = 1500 µs); 0 turns it off.", "t": "MA{dev},setTarget,{ch},{v}", "p": [{"k": "dev", "use": "dev"}, {"k": "ch", "use": "ch"}, {"k": "v", "n": "Target (¼ µs)", "min": 0, "max": 16383, "d": 6000}]},
+ {"id": "speed", "name": "Servo speed", "desc": "Limits a channel's speed; 0 is unlimited.", "t": "MA{dev},setSpeed,{ch},{v}", "p": [{"k": "dev", "use": "dev"}, {"k": "ch", "use": "ch"}, {"k": "v", "n": "Speed", "min": 0, "max": 16383, "d": 0}]},
+ {"id": "accel", "name": "Servo acceleration", "desc": "Limits a channel's acceleration; 0 is unlimited.", "t": "MA{dev},setAccel,{ch},{v}", "p": [{"k": "dev", "use": "dev"}, {"k": "ch", "use": "ch"}, {"k": "v", "n": "Acceleration", "min": 0, "max": 255, "d": 0}]}
+]
+},
+{
+"id": "astropixels",
+"name": "AstroPixels",
+"note": "AstroPixelsPlus firmware: Marcduino commands on its Serial2 header at 9600 baud.",
+"src": ["github.com/reeltwo/AstroPixelsPlus README.md, MarcduinoPanel.h and MarcduinoSequence.h at 09ec5eb (2026-01-11)"],
+"defs": {
+ "logics": {"n": "Logics", "c": [["0", "All"], ["1", "Front"], ["2", "Rear"]]},
+ "display": {"n": "Display", "c": [["1", "Top front"], ["2", "Bottom front"], ["3", "Rear"]]},
+ "panels": {"n": "Panels", "c": [["00", "All"], ["01", "Group 1"], ["02", "Group 2"], ["03", "Group 3"], ["04", "Group 4"], ["05", "Group 5"], ["06", "Group 6"], ["07", "Group 7"], ["08", "Group 8"], ["09", "Group 9"], ["10", "Group 10"], ["11", "Top panels"], ["12", "Bottom panels"]]},
+ "holo": {"n": "Holo", "c": [["1", "Front"], ["2", "Rear"], ["3", "Top"]]}
+},
+"cmds": [
+ {"id": "logics", "name": "Logic display mode", "desc": "Sets the logic displays to an effect.", "t": "@{l}T{m}", "p": [{"k": "l", "use": "logics"}, {"k": "m", "n": "Mode", "c": [["1", "Normal"], ["2", "Flashing color"], ["3", "Alarm"], ["4", "Failure"], ["5", "Red alert"], ["6", "Leia"], ["11", "March"]]}]},
+ {"id": "effect", "name": "Logic effect", "desc": "Runs a logic engine effect with a color, speed and length.", "t": "@APLE{l}{e}{c}{s}{n}", "p": [{"k": "l", "use": "logics"}, {"k": "e", "n": "Effect", "c": [["00", "Normal"], ["01", "Alarm"], ["02", "Failure"], ["03", "Leia"], ["04", "March"], ["05", "Single color"], ["06", "Flashing color"], ["07", "Flip flop color"], ["08", "Flip flop alt"], ["09", "Color swap"], ["10", "Rainbow"], ["11", "Red alert"], ["12", "Mic bright"], ["13", "Mic rainbow"], ["14", "Lights out"], ["15", "Display text"], ["16", "Text scrolling left"], ["17", "Text scrolling right"], ["18", "Text scrolling up"], ["19", "Roaming pixel"], ["21", "Vertical scan line"], ["22", "Fire"], ["23", "PSI color wipe"], ["99", "Random"]]}, {"k": "c", "n": "Color", "c": [["0", "Default"], ["1", "Red"], ["2", "Orange"], ["3", "Yellow"], ["4", "Green"], ["5", "Cyan"], ["6", "Blue"], ["7", "Purple"], ["8", "Magenta"], ["9", "Pink"]]}, {"k": "s", "n": "Speed", "min": 1, "max": 9, "d": 5}, {"k": "n", "n": "Seconds (00 = continuous)", "min": 0, "max": 99, "w": 2, "d": 0}]},
+ {"id": "text", "name": "Logic text", "desc": "Scrolls text left across a logic display.", "t": "@{l}M{s}", "p": [{"k": "l", "use": "display"}, {"k": "s", "n": "Text", "len": 20, "chars": "A-Za-z0-9 "}]},
+ {"id": "font", "name": "Logic font", "desc": "Sets a logic display's font.", "t": "@{l}P{f}", "p": [{"k": "l", "use": "display"}, {"k": "f", "n": "Font", "c": [["60", "Latin"], ["61", "Aurabesh"]]}]},
+ {"id": "open", "name": "Open panels", "desc": "Opens a panel group.", "t": ":OP{g}", "p": [{"k": "g", "use": "panels"}]},
+ {"id": "close", "name": "Close panels", "desc": "Closes a panel group.", "t": ":CL{g}", "p": [{"k": "g", "use": "panels"}]},
+ {"id": "flutter", "name": "Flutter panels", "desc": "Flutters a panel group.", "t": ":OF{g}", "p": [{"k": "g", "n": "Panels", "c": [["00", "All"], ["01", "Group 1"], ["02", "Group 2"], ["03", "Group 3"], ["04", "Group 4"], ["05", "Group 5"], ["06", "Group 6"], ["07", "Group 7"], ["08", "Group 8"], ["09", "Group 9"], ["10", "Group 10"]]}]},
+ {"id": "sequence", "name": "Sequence", "desc": "Runs a built-in Marcduino sequence.", "t": ":SE{s}", "p": [{"k": "s", "n": "Sequence", "c": [["00", "Stop"], ["01", "Scream"], ["02", "Wave"], ["03", "Smirk wave"], ["04", "Open-close wave"], ["05", "Beep cantina"], ["06", "Short circuit"], ["07", "Cantina"], ["08", "Leia message"], ["09", "Disco"], ["50", "Scream, no panels"], ["51", "Scream, panels"], ["52", "Wave, panels"], ["53", "Smirk wave, panels"], ["54", "Open wave"], ["55", "Marching ants"], ["56", "Faint"], ["57", "Rhythmic"]]}]},
+ {"id": "holo", "name": "Holo light", "desc": "Turns a holoprojector's light on or off.", "t": "*{a}0{h}", "p": [{"k": "a", "n": "Light", "c": [["ON", "On"], ["OF", "Off"]]}, {"k": "h", "use": "holo"}]},
+ {"id": "holo-reset", "name": "Reset holos", "desc": "Resets all holoprojectors.", "t": "*ST00"},
+ {"id": "holo-random", "name": "Holo random move", "desc": "Moves a holoprojector to a random position.", "t": "*RD0{h}", "p": [{"k": "h", "use": "holo"}]},
+ {"id": "holo-effect", "name": "Holo effect", "desc": "Runs a light effect on a holoprojector.", "t": "*HPS{e}0{h}", "p": [{"k": "e", "n": "Effect", "c": [["3", "Pulse"], ["6", "Rainbow"]]}, {"k": "h", "use": "holo"}]},
+ {"id": "holo-position", "name": "Holo position", "desc": "Points a holoprojector at a preset position.", "t": "*HP{p}0{h}", "p": [{"k": "p", "n": "Position", "c": [["0", "Down"], ["1", "Center"], ["2", "Up"], ["3", "Left"], ["4", "Upper left"], ["5", "Lower left"], ["6", "Right"], ["7", "Upper right"], ["8", "Lower right"]]}, {"k": "h", "use": "holo"}]},
+ {"id": "holo-nod", "name": "Holo nod", "desc": "Nods a holoprojector.", "t": "*HN0{h}", "p": [{"k": "h", "use": "holo"}]}
+]
+},
+{
+"id": "flthyhp",
+"name": "FlthyHP holoprojectors",
+"note": "Serial at 9600 baud. The optional |seconds runs a command for that long.",
+"src": ["github.com/ryan-sondgeroth/FlthyHPs README.md, docs/README.md and PCA9685/FlthyHPs_v2.1.ino at aea19d8 (2026-04-07)"],
+"defs": {
+ "holos": {"n": "Holos", "c": [["F", "Front"], ["R", "Rear"], ["T", "Top"], ["A", "All"], ["X", "Front and rear"], ["Y", "Front and top"], ["Z", "Rear and top"]]},
+ "secs": {"n": "Seconds", "min": 1, "max": 999, "o": 1, "pre": "|"},
+ "color": {"n": "Color", "c": [["0", "Random"], ["1", "Red"], ["2", "Yellow"], ["3", "Green"], ["4", "Cyan"], ["5", "Blue"], ["6", "Magenta"], ["7", "Orange"], ["8", "Purple"], ["9", "White"]]}
+},
+"cmds": [
+ {"id": "leia", "name": "Leia", "desc": "Random shades of blue, like Leia's hologram.", "t": "{d}001{t}", "p": [{"k": "d", "use": "holos"}, {"k": "t", "use": "secs"}]},
+ {"id": "projector", "name": "Color projector", "desc": "Like Leia, in a color.", "t": "{d}002{c}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "c", "use": "color"}, {"k": "t", "use": "secs"}]},
+ {"id": "pulse", "name": "Dim pulse", "desc": "A color slowly pulses on and off.", "t": "{d}003{c}{s}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "c", "use": "color"}, {"k": "s", "n": "Speed", "min": 0, "max": 9, "d": 5}, {"k": "t", "use": "secs"}]},
+ {"id": "cycle", "name": "Cycle", "desc": "Cycles the LEDs in a color.", "t": "{d}004{c}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "c", "use": "color"}, {"k": "t", "use": "secs"}]},
+ {"id": "solid", "name": "Solid color", "desc": "Sets the LEDs to one color.", "t": "{d}005{c}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "c", "use": "color"}, {"k": "t", "use": "secs"}]},
+ {"id": "rainbow", "name": "Rainbow", "desc": "Runs the rainbow sequence.", "t": "{d}006{t}", "p": [{"k": "d", "use": "holos"}, {"k": "t", "use": "secs"}]},
+ {"id": "short", "name": "Short circuit", "desc": "The LEDs flash, slowing over time.", "t": "{d}007{c}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "c", "use": "color"}, {"k": "t", "use": "secs"}]},
+ {"id": "clear", "name": "Clear LEDs", "desc": "Clears the LEDs and sets the automatic LED twitch and the off color.", "t": "{d}0{m}", "p": [{"k": "d", "use": "holos"}, {"k": "m", "n": "Then", "c": [["96", "Auto off, no off color"], ["971", "Auto default, no off color"], ["972", "Auto random, no off color"], ["98", "Auto off, off color"], ["991", "Auto default, off color"], ["992", "Auto random, off color"]]}]},
+ {"id": "position", "name": "Move to position", "desc": "Sends the holos to a preset position.", "t": "{d}101{p}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "p", "n": "Position", "c": [["0", "Down"], ["1", "Center"], ["2", "Up"], ["3", "Left"], ["4", "Upper left"], ["5", "Lower left"], ["6", "Right"], ["7", "Upper right"], ["8", "Lower right"]]}, {"k": "t", "use": "secs"}]},
+ {"id": "random", "name": "Random position", "desc": "Sends the holos to a random position.", "t": "{d}104{t}", "p": [{"k": "d", "use": "holos"}, {"k": "t", "use": "secs"}]},
+ {"id": "wag", "name": "Wag", "desc": "Wags the holos.", "t": "{d}10{w}{t}", "p": [{"k": "d", "use": "holos"}, {"k": "w", "n": "Direction", "c": [["5", "Left and right"], ["6", "Up and down"]]}, {"k": "t", "use": "secs"}]},
+ {"id": "twitch", "name": "Auto twitch", "desc": "Turns the automatic servo twitch off or on.", "t": "{d}19{e}", "p": [{"k": "d", "use": "holos"}, {"k": "e", "n": "Twitch", "c": [["8", "Off"], ["9", "On"]]}]},
+ {"id": "special", "name": "Special sequence", "desc": "Runs a combined LED and servo sequence on all holos.", "t": "S{s}", "p": [{"k": "s", "n": "Sequence", "c": [["1", "Leia mode"], ["4", "Clear, all off, no off color"], ["5", "Clear, auto default, no off color"], ["6", "Clear, auto random, no off color"], ["7", "Clear, all off, off color"], ["8", "Clear, auto default, off color"], ["9", "Clear, auto random, off color"]]}]}
+]
+},
+{
+"id": "psipro",
+"name": "PSI Pro",
+"note": "Maxstang's PSI Pro, JawaLite commands. Its serial runs at 2400 baud unless the sketch was built for 9600.",
+"src": ["github.com/nhutchison/PSIPro README.md, version 1.7 (5e80597, 2020-12-30)"],
+"cmds": [
+ {"id": "mode", "name": "Pattern", "desc": "Plays a pattern, then goes back to the default one.", "t": "@{a}T{m}{t}", "p": [{"k": "a", "n": "PSIs", "c": [["0", "All"], ["4", "Front"], ["5", "Rear"]]}, {"k": "m", "n": "Pattern", "c": [["0", "Off"], ["1", "Default (swipe)"], ["2", "Flash"], ["3", "Alarm"], ["4", "Short circuit"], ["5", "Scream"], ["6", "Leia message"], ["7", "I heart U"], ["8", "Quarter panel sweep"], ["9", "Heart / pulse monitor"], ["10", "Star Wars title scroll"], ["11", "Imperial March"], ["12", "Disco ball"], ["13", "Disco ball, forever"], ["14", "Rebel symbol"], ["15", "Knight Rider"], ["16", "White, forever"], ["17", "Red, forever"], ["18", "Green, forever"], ["19", "Lightsaber battle"], ["20", "Star Wars intro"], ["21", "VU meter"], ["92", "VU meter, forever"]]}, {"k": "t", "n": "Seconds", "min": 1, "max": 99, "o": 1, "pre": "|"}]},
+ {"id": "default", "name": "Default pattern", "desc": "Goes back to the default (swipe) pattern.", "t": "@0D"},
+ {"id": "always", "name": "Pattern length", "desc": "Whether a pattern ends after its time or plays until the next command.", "t": "@0P{v}", "p": [{"k": "v", "n": "Patterns", "c": [["0", "End after their time"], ["1", "Play until the next command"]]}]},
+ {"id": "pot", "name": "Brightness control", "desc": "Uses the brightness knob, or the brightness set by command.", "t": "@1P{v}", "p": [{"k": "v", "n": "Brightness from", "c": [["0", "The knob"], ["1", "Commands"]]}]},
+ {"id": "bright", "name": "Brightness, saved", "desc": "Sets the brightness and saves it on the PSI.", "t": "@2P{v}", "p": [{"k": "v", "n": "Brightness", "min": 0, "max": 200, "d": 20}]},
+ {"id": "bright-temp", "name": "Brightness, for now", "desc": "Sets the brightness without saving it; 0 goes back to the saved one.", "t": "@3P{v}", "p": [{"k": "v", "n": "Brightness", "min": 0, "max": 200, "d": 0}]}
+]
+},
+{
+"id": "wcb",
+"name": "WCB",
+"note": "Wireless Communication Board. Uses the WCB's default command character ';'. 'On WCB' sends the command to another WCB on the mesh.",
+"src": ["github.com/greghulette/Wireless_Communication_Board-WCB wiki Command-Reference, MP3-Trigger, WLED-Control and HCR-Vocalizer pages at fa3a96b (2026-12-06), firmware v7.1.2", "MP3 Trigger tracks 1-255: SparkFun MP3 Trigger Hookup Guide V2.4, serial control protocol", "WLED presets 1-250: kno.wled.ge JSON API"],
+"defs": {
+ "wcb": {"n": "On WCB", "min": 1, "max": 20, "o": 1, "pre": ";W", "post": ","},
+ "maestro": {"n": "Maestro", "c": [["0", "All"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"], ["7", "7"], ["8", "8"], ["9", "This WCB's"]]},
+ "ch": {"n": "Channel", "min": 0, "max": 23, "d": 0},
+ "track": {"n": "Track", "min": 1, "max": 255, "d": 1},
+ "wled": {"n": "WLED", "min": 1, "max": 9, "d": 1}
+},
+"cmds": [
+ {"id": "serial", "name": "Send to a serial port", "desc": "Sends text out one of a WCB's serial ports.", "t": "{w};S{port}{s}", "p": [{"k": "w", "use": "wcb"}, {"k": "port", "n": "Port", "min": 1, "max": 5, "d": 1}, {"k": "s", "n": "Text", "len": 60, "chars": " -~"}]},
+ {"id": "seq", "name": "Stored sequence", "desc": "Runs a command sequence stored on the WCB.", "t": "{w};SEQ{key}", "p": [{"k": "w", "use": "wcb"}, {"k": "key", "n": "Name", "len": 15, "chars": "A-Za-z0-9"}]},
+ {"id": "m-sub", "name": "Maestro subroutine", "desc": "Runs a Maestro script subroutine, optionally with a number pushed on its stack.", "t": ";M{m},sub,{n}{par}", "p": [{"k": "m", "use": "maestro"}, {"k": "n", "n": "Subroutine", "min": 0, "max": 127, "d": 0}, {"k": "par", "n": "Parameter", "min": 0, "max": 16383, "o": 1, "pre": ","}]},
+ {"id": "m-target", "name": "Maestro move servo", "desc": "Moves a channel to a target in quarter-microseconds (6000 = 1500 µs).", "t": ";M{m},setTarget,{ch},{v}", "p": [{"k": "m", "use": "maestro"}, {"k": "ch", "use": "ch"}, {"k": "v", "n": "Target (¼ µs)", "min": 0, "max": 16383, "d": 6000}]},
+ {"id": "m-speed", "name": "Maestro servo speed", "desc": "Limits a channel's speed; 0 is unlimited.", "t": ";M{m},setSpeed,{ch},{v}", "p": [{"k": "m", "use": "maestro"}, {"k": "ch", "use": "ch"}, {"k": "v", "n": "Speed", "min": 0, "max": 16383, "d": 0}]},
+ {"id": "m-accel", "name": "Maestro servo acceleration", "desc": "Limits a channel's acceleration; 0 is unlimited.", "t": ";M{m},setAccel,{ch},{v}", "p": [{"k": "m", "use": "maestro"}, {"k": "ch", "use": "ch"}, {"k": "v", "n": "Acceleration", "min": 0, "max": 255, "d": 0}]},
+ {"id": "m-home", "name": "Maestro go home", "desc": "Sends every channel to its home position.", "t": ";M{m},goHome", "p": [{"k": "m", "use": "maestro"}]},
+ {"id": "m-stop", "name": "Maestro stop script", "desc": "Stops the running Maestro script.", "t": ";M{m},stopScript", "p": [{"k": "m", "use": "maestro"}]},
+ {"id": "mp3-play", "name": "MP3 Trigger play", "desc": "Plays a track on the WCB's MP3 Trigger, by file name order.", "t": "{w};A,PLAY,{n}", "p": [{"k": "w", "use": "wcb"}, {"k": "n", "use": "track"}]},
+ {"id": "mp3-stop", "name": "MP3 Trigger stop", "desc": "Stops the MP3 Trigger.", "t": "{w};A,STOP", "p": [{"k": "w", "use": "wcb"}]},
+ {"id": "mp3-vol", "name": "MP3 Trigger volume", "desc": "Sets the MP3 Trigger's volume: 0 is loudest, 64 silent.", "t": "{w};A,VOL,{v}", "p": [{"k": "w", "use": "wcb"}, {"k": "v", "n": "Volume (0 loudest)", "min": 0, "max": 64, "d": 20}]},
+ {"id": "dfp-folder", "name": "DFPlayer play", "desc": "Plays /folder/track.mp3 on the WCB's DFPlayer Mini.", "t": "{w};D,FOLDER,{f},{n}", "p": [{"k": "w", "use": "wcb"}, {"k": "f", "n": "Folder", "min": 1, "max": 99, "d": 1}, {"k": "n", "use": "track"}]},
+ {"id": "dfp-stop", "name": "DFPlayer stop", "desc": "Stops the DFPlayer Mini.", "t": "{w};D,STOP", "p": [{"k": "w", "use": "wcb"}]},
+ {"id": "dfp-vol", "name": "DFPlayer volume", "desc": "Sets the DFPlayer's volume: 0 is silent, 30 loudest.", "t": "{w};D,VOL,{v}", "p": [{"k": "w", "use": "wcb"}, {"k": "v", "n": "Volume (30 loudest)", "min": 0, "max": 30, "d": 20}]},
+ {"id": "hcr-stim", "name": "HCR emotion", "desc": "Stimulates an emotion on the WCB's HCR Vocalizer.", "t": "{w};H,STIM,{e},{l}", "p": [{"k": "w", "use": "wcb"}, {"k": "e", "n": "Emotion", "c": [["H", "Happy"], ["S", "Sad"], ["M", "Mad"], ["C", "Scared"]]}, {"k": "l", "n": "Strength", "c": [["MOD", "Moderate"], ["STRONG", "Strong"]]}]},
+ {"id": "hcr-overload", "name": "HCR overload", "desc": "Plays the overload (electrocution) vocalization.", "t": "{w};H,OVERLOAD", "p": [{"k": "w", "use": "wcb"}]},
+ {"id": "hcr-muse", "name": "HCR muse", "desc": "Turns musing off, on, or the other way.", "t": "{w};H,MUSE,{v}", "p": [{"k": "w", "use": "wcb"}, {"k": "v", "n": "Muse", "c": [["0", "Off"], ["1", "On"], ["TOGGLE", "Toggle"]]}]},
+ {"id": "hcr-play", "name": "HCR play WAV", "desc": "Plays a WAV file by number on channel A or B.", "t": "{w};H,PLAY,{ch},{n}", "p": [{"k": "w", "use": "wcb"}, {"k": "ch", "n": "Channel", "c": [["A", "A"], ["B", "B"]]}, {"k": "n", "n": "File", "min": 0, "max": 9999, "d": 0}]},
+ {"id": "hcr-vol", "name": "HCR volume", "desc": "Sets a channel's volume.", "t": "{w};H,VOL,{ch},{v}", "p": [{"k": "w", "use": "wcb"}, {"k": "ch", "n": "Channel", "c": [["V", "Vocalizer"], ["A", "A"], ["B", "B"]]}, {"k": "v", "n": "Volume", "min": 0, "max": 100, "d": 80}]},
+ {"id": "hcr-stop", "name": "HCR stop", "desc": "Stops all HCR audio and emotes.", "t": "{w};H,STOP", "p": [{"k": "w", "use": "wcb"}]},
+ {"id": "wled-power", "name": "WLED power", "desc": "Turns a WLED node on, off, or the other way.", "t": ";L{id},{v}", "p": [{"k": "id", "use": "wled"}, {"k": "v", "n": "Power", "c": [["ON", "On"], ["OFF", "Off"], ["TOGGLE", "Toggle"]]}]},
+ {"id": "wled-preset", "name": "WLED preset", "desc": "Recalls a preset made in WLED's own web page.", "t": ";L{id},PS,{n}", "p": [{"k": "id", "use": "wled"}, {"k": "n", "n": "Preset", "min": 1, "max": 250, "d": 1}]},
+ {"id": "wled-bri", "name": "WLED brightness", "desc": "Sets a WLED node's brightness.", "t": ";L{id},BRI,{v}", "p": [{"k": "id", "use": "wled"}, {"k": "v", "n": "Brightness", "min": 0, "max": 255, "d": 128}]},
+ {"id": "wled-color", "name": "WLED color", "desc": "Sets a WLED node to a solid color, RRGGBB in hex (RRGGBBWW for RGBW).", "t": ";L{id},COL,{v}", "p": [{"k": "id", "use": "wled"}, {"k": "v", "n": "Color (hex)", "len": 8, "ml": 6, "chars": "0-9A-Fa-f"}]}
+]
+}
+]};
+</script>
+<script>
+// command-picker.js -- builds a command from the command library
+// (docs/roadmap/feature-gaps-plan.md, P3.2). Needs command-library.js first.
+//
+// Two halves:
+//   - Plain functions (fill, match, parse, problems, ...) that know the
+//     library's format. No DOM, so scripts/test_command_picker.mjs runs them
+//     under Node.
+//   - A small form (attach/open/close) that a page mounts in an element of
+//     its own. The Commands page uses it in its edit row; keep it
+//     self-contained so other pages (sequences, a redesign) can rehouse it.
+//
+// A value in `vals` is the text that goes in the template, before any
+// pre/post: a choice's value, text as typed, a number as plain digits (fill
+// adds the zero padding). '' leaves an optional parameter out.
+var CommandPicker = (function () {
+  'use strict';
+
+  var LIB = (typeof COMMAND_LIBRARY !== 'undefined') ? COMMAND_LIBRARY : {devices: []};
+  var MAX_LEN = 99;  // SerialString.str is char[100]
+
+  // ---- the library -------------------------------------------------------
+
+  function devices() { return LIB.devices; }
+
+  function device(id) {
+    for (var i = 0; i < LIB.devices.length; i++) if (LIB.devices[i].id === id) return LIB.devices[i];
+    return null;
+  }
+
+  function command(dev, id) {
+    var cs = (dev && dev.cmds) || [];
+    for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i];
+    return null;
+  }
+
+  // The command's parameters, each {k, use} swapped for the device's def.
+  function params(dev, cmd) {
+    return (cmd.p || []).map(function (p) {
+      if (!p.use) return p;
+      var d = (dev.defs || {})[p.use] || {}, r = {}, k;
+      for (k in d) r[k] = d[k];
+      for (k in p) if (k !== 'use') r[k] = p[k];
+      return r;
+    });
+  }
+
+  function isChoice(p) { return !!p.c; }
+  function isText(p) { return p.len !== undefined; }
+
+  // The value a fresh form starts on.
+  function defaultValue(p) {
+    if (p.d !== undefined) return String(p.d);
+    if (p.o) return '';
+    if (isChoice(p)) return p.c[0][0];
+    if (isText(p)) return '';
+    return String(p.min);
+  }
+
+  function defaults(dev, cmd) {
+    var v = {};
+    params(dev, cmd).forEach(function (p) { v[p.k] = defaultValue(p); });
+    return v;
+  }
+
+  function describeChars(chars) {
+    var known = {
+      'A-Za-z0-9 ': 'letters, digits and spaces',
+      'A-Za-z0-9': 'letters and digits',
+      '0-9A-Fa-f': 'hex digits (0-9, A-F)',
+      ' -~': 'plain printable characters'
+    };
+    return known[chars] || ('only ' + chars);
+  }
+
+  // '' when `v` is a good value for `p`, otherwise what's wrong with it.
+  function check(p, v) {
+    v = (v === undefined || v === null) ? '' : String(v);
+    if (v === '') return p.o ? '' : p.n + ' is needed';
+    if (isChoice(p)) {
+      for (var i = 0; i < p.c.length; i++) if (p.c[i][0] === v) return '';
+      return p.n + ': pick one from the list';
+    }
+    if (isText(p)) {
+      var ml = p.ml || 1;
+      if (v.length < ml || v.length > p.len)
+        return p.n + ': ' + (ml === p.len ? ml : ml + ' to ' + p.len) + ' characters';
+      if (!new RegExp('^[' + p.chars + ']+$').test(v)) return p.n + ': ' + describeChars(p.chars);
+      return '';
+    }
+    if (!/^\d+$/.test(v)) return p.n + ': a whole number';
+    var n = parseInt(v, 10);
+    if (n < p.min || n > p.max) return p.n + ': ' + p.min + ' to ' + p.max;
+    return '';
+  }
+
+  // ['lit', 'key', 'lit', 'key', 'lit'...]: literals at even indexes.
+  function tokens(t) { return t.split(/\{(\w+)\}/); }
+
+  function piece(p, v) {
+    v = (v === undefined || v === null) ? '' : String(v);
+    if (v === '') return '';
+    if (!isChoice(p) && !isText(p)) {
+      v = String(parseInt(v, 10));
+      while (p.w && v.length < p.w) v = '0' + v;
+    }
+    return (p.pre || '') + v + (p.post || '');
+  }
+
+  // The command text for these values (not checked: see problems()).
+  function fill(dev, cmd, vals) {
+    var byKey = {};
+    params(dev, cmd).forEach(function (p) { byKey[p.k] = p; });
+    return tokens(cmd.t).map(function (tk, i) {
+      return (i % 2 === 0) ? tk : piece(byKey[tk], vals[tk]);
+    }).join('');
+  }
+
+  // A number as written in a command back to plain digits, or null when
+  // fill() would never have written it that way.
+  function canonNumber(p, raw) {
+    if (!/^\d+$/.test(raw)) return null;
+    if (p.w ? raw.length !== p.w : (raw.length > 1 && raw.charAt(0) === '0')) return null;
+    return String(parseInt(raw, 10));
+  }
+
+  // Ways parameter `p` can be read from s at pos: [{v, end}], longest first.
+  function candidates(p, s, pos) {
+    var out = [], pre = p.pre || '', post = p.post || '';
+    if (s.substr(pos, pre.length) === pre) {
+      var at = pos + pre.length, raws = [], L;
+      if (isChoice(p)) {
+        p.c.forEach(function (c) { if (s.substr(at, c[0].length) === c[0]) raws.push(c[0]); });
+        raws.sort(function (a, b) { return b.length - a.length; });
+      } else if (isText(p)) {
+        for (L = Math.min(p.len, s.length - at); L >= (p.ml || 1); L--) raws.push(s.substr(at, L));
+      } else {
+        for (L = p.w || String(p.max).length; L >= (p.w || 1); L--)
+          if (at + L <= s.length) raws.push(s.substr(at, L));
+      }
+      raws.forEach(function (raw) {
+        var v = (isChoice(p) || isText(p)) ? raw : canonNumber(p, raw);
+        if (v === null || v === '' || check(p, v) !== '') return;
+        var end = at + raw.length;
+        if (s.substr(end, post.length) !== post) return;
+        out.push({v: v, end: end + post.length});
+      });
+    }
+    if (p.o) out.push({v: '', end: pos});
+    return out;
+  }
+
+  // The values that make `cmd` produce exactly s, or null.
+  function match(dev, cmd, s) {
+    var tk = tokens(cmd.t), byKey = {}, vals = {};
+    params(dev, cmd).forEach(function (p) { byKey[p.k] = p; });
+    function go(i, pos) {
+      if (i === tk.length) return pos === s.length;
+      if (i % 2 === 0) {
+        if (s.substr(pos, tk[i].length) !== tk[i]) return false;
+        return go(i + 1, pos + tk[i].length);
+      }
+      var p = byKey[tk[i]], cs = candidates(p, s, pos);
+      for (var j = 0; j < cs.length; j++) {
+        vals[p.k] = cs[j].v;
+        if (go(i + 1, cs[j].end)) return true;
+      }
+      delete vals[p.k];
+      return false;
+    }
+    return go(0, 0) ? vals : null;
+  }
+
+  // ---- sending through a WCB serial port -----------------------------------
+  // An accessory board is often wired to a WCB, not to Amidala: then the
+  // command goes inside the WCB's "send to a serial port" command.
+
+  function viaCommand() {
+    var wcb = device('wcb');
+    return wcb ? {dev: wcb, cmd: command(wcb, 'serial')} : null;
+  }
+
+  // Whether a device's commands can be sent through a WCB serial port.
+  function routable(dev) { return !!viaCommand() && dev.id !== 'wcb' && dev.id !== 'amidala'; }
+
+  // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
+  function build(sel) {
+    var dev = device(sel.dev), cmd = command(dev, sel.cmd);
+    var inner = fill(dev, cmd, sel.vals);
+    if (!sel.via) return inner;
+    var v = viaCommand();
+    return fill(v.dev, v.cmd, {w: sel.via.w, port: sel.via.port, s: inner});
+  }
+
+  // What stops sel from being saved, as a list of messages ([] when none).
+  function problems(sel) {
+    var dev = device(sel.dev), cmd = dev && command(dev, sel.cmd);
+    if (!cmd) return ['Pick an action'];
+    var out = [];
+    params(dev, cmd).forEach(function (p) {
+      var e = check(p, sel.vals[p.k]);
+      if (e) out.push(e);
+    });
+    if (sel.via) {
+      var v = viaCommand(), inner = fill(dev, cmd, sel.vals);
+      params(v.dev, v.cmd).forEach(function (p) {
+        var e = check(p, p.k === 's' ? inner : sel.via[p.k]);
+        if (e) out.push(p.k === 's' ? 'Too long to send through a WCB: ' + inner.length + ' characters, ' + p.len + ' at most' : e);
+      });
+    }
+    if (!out.length) {
+      var s = build(sel);
+      if (s.length > MAX_LEN) out.push('Too long: ' + s.length + ' characters, ' + MAX_LEN + ' at most');
+    }
+    return out;
+  }
+
+  // The library command s was made from, or null. ids: the device ids to try,
+  // in order of preference (a few templates are the same on two devices).
+  // A command inside a WCB serial port command counts as that device's.
+  function parse(s, ids) {
+    ids = ids || LIB.devices.map(function (d) { return d.id; });
+    var v = viaCommand(), outer = v ? match(v.dev, v.cmd, s) : null;
+    if (outer) {
+      var inner = find(outer.s, ids, true);
+      if (inner) { inner.via = {w: outer.w, port: outer.port}; return inner; }
+    }
+    return find(s, ids, false);
+  }
+
+  function find(s, ids, routedOnly) {
+    for (var i = 0; i < ids.length; i++) {
+      var dev = device(ids[i]);
+      if (!dev || (routedOnly && !routable(dev))) continue;
+      for (var j = 0; j < dev.cmds.length; j++) {
+        var vals = match(dev, dev.cmds[j], s);
+        if (vals) return {dev: dev.id, cmd: dev.cmds[j].id, vals: vals, via: null};
+      }
+    }
+    return null;
+  }
+
+  // The devices this droid's own settings point at (cfg: /api/config).
+  function configured(cfg) {
+    var ids = [];
+    if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
+    // The main serial port goes to a WCB unless the Maestro has it.
+    if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');
+    return ids;
+  }
+
+  // The devices already used by these command strings.
+  function inUse(strings) {
+    var ids = [];
+    strings.forEach(function (s) {
+      var m = parse(s);
+      if (m && ids.indexOf(m.dev) < 0) ids.push(m.dev);
+    });
+    return ids;
+  }
+
+  // The lines a command goes out as when it holds the droid's delimiter
+  // (serial_output.h ends a line at every one), or null when it doesn't.
+  function delimiterSplit(s, delim) {
+    if (!delim || s.indexOf(delim) < 0) return null;
+    return s.split(delim);
+  }
+
+  // ---- the form ------------------------------------------------------------
+
+  var ui = {host: null, ctx: null, open: false, showAll: false, sel: null, note: ''};
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // Devices in the order the form offers them: this droid's first.
+  function order() {
+    var mine = ui.ctx.mine || [], ids = [];
+    LIB.devices.forEach(function (d) { if (mine.indexOf(d.id) >= 0) ids.push(d.id); });
+    LIB.devices.forEach(function (d) { if (mine.indexOf(d.id) < 0) ids.push(d.id); });
+    return ids;
+  }
+
+  function listed() {
+    var mine = ui.ctx.mine || [];
+    if (ui.showAll || !mine.length) return order();
+    return order().filter(function (id) { return mine.indexOf(id) >= 0; });
+  }
+
+  // Mounts the form in element `hostId`. ctx: {mine: [device ids], delim,
+  // onString(s, name)}. Opens filled in when s came from the library.
+  function attach(hostId, ctx, s) {
+    ui.host = hostId; ui.ctx = ctx; ui.note = '';
+    var m = s ? parse(s, order()) : null;
+    if (m) { ui.sel = m; ui.open = true; ui.showAll = (ctx.mine || []).indexOf(m.dev) < 0; }
+    else { ui.sel = null; ui.open = false; ui.showAll = false; }
+    draw();
+  }
+
+  function open() {
+    var ids = listed(), dev = device(ids[0]);
+    ui.open = true; ui.note = '';
+    ui.sel = {dev: dev.id, cmd: dev.cmds[0].id, vals: defaults(dev, dev.cmds[0]), via: null};
+    draw(); emit();
+  }
+
+  function close() { ui.open = false; ui.sel = null; draw(); }
+
+  // The text field was edited by hand: follow it while it still matches a
+  // library command, and let go when it doesn't.
+  function rawEdited(s) {
+    if (!ui.open) return;
+    var m = parse(s, order());
+    if (m) { ui.sel = m; if ((ui.ctx.mine || []).indexOf(m.dev) < 0) ui.showAll = true; draw(); return; }
+    ui.open = false; ui.sel = null;
+    ui.note = 'Not a library command any more, so it\'s edited as text.';
+    draw();
+  }
+
+  // What stops the form's command being saved, or '' (always '' when closed).
+  function problem() { return ui.open && ui.sel ? problems(ui.sel).join('; ') : ''; }
+
+  function setShowAll(on) {
+    ui.showAll = on;
+    if (listed().indexOf(ui.sel.dev) < 0) { setDevice(listed()[0]); return; }
+    draw();
+  }
+
+  function setDevice(id) {
+    var dev = device(id);
+    ui.sel = {dev: id, cmd: dev.cmds[0].id, vals: defaults(dev, dev.cmds[0]), via: null};
+    draw(); emit();
+  }
+
+  function setCommand(id) {
+    var dev = device(ui.sel.dev), cmd = command(dev, id);
+    ui.sel.cmd = id; ui.sel.vals = defaults(dev, cmd);
+    draw(); emit();
+  }
+
+  function setVia(on) {
+    ui.sel.via = on ? defaults(viaCommand().dev, viaCommand().cmd) : null;
+    if (ui.sel.via) delete ui.sel.via.s;
+    draw(); emit();
+  }
+
+  // A parameter field changed: update the values, then only the preview, so
+  // the field being typed in keeps its focus.
+  function changed() {
+    var root = document.getElementById(ui.host);
+    root.querySelectorAll('[data-pk]').forEach(function (el) {
+      var k = el.getAttribute('data-pk');
+      if (k.indexOf('via.') === 0) ui.sel.via[k.slice(4)] = el.value.trim();
+      else ui.sel.vals[k] = isTextField(el) ? el.value : el.value.trim();
+    });
+    drawOutput(); emit();
+  }
+
+  function isTextField(el) { return el.getAttribute('data-text') === '1'; }
+
+  function emit() {
+    if (!ui.sel || problems(ui.sel).length) return;
+    ui.ctx.onString(build(ui.sel), command(device(ui.sel.dev), ui.sel.cmd).name);
+  }
+
+  function field(p, key, val) {
+    var attrs = ' data-pk="' + esc(key) + '" id="pk-f-' + esc(key) + '"';
+    if (isChoice(p)) {
+      var h = '<select' + attrs + ' onchange="CommandPicker.changed()">';
+      if (p.o) h += '<option value="">(leave out)</option>';
+      p.c.forEach(function (c) {
+        h += '<option value="' + esc(c[0]) + '"' + (c[0] === val ? ' selected' : '') + '>' + esc(c[1]) + '</option>';
+      });
+      return h + '</select>';
+    }
+    if (isText(p))
+      return '<input type="text" data-text="1"' + attrs + ' maxlength="' + p.len + '" value="' + esc(val) +
+        '" autocomplete="off" spellcheck="false" oninput="CommandPicker.changed()">';
+    return '<input type="number" inputmode="numeric"' + attrs + ' min="' + p.min + '" max="' + p.max +
+      '" value="' + esc(val) + '"' + (p.o ? ' placeholder="leave out"' : '') + ' oninput="CommandPicker.changed()">';
+  }
+
+  function hint(p) {
+    if (isChoice(p)) return '';
+    if (isText(p)) return 'up to ' + p.len + ', ' + describeChars(p.chars);
+    return p.min + '–' + p.max + (p.o ? ', optional' : '');
+  }
+
+  function row(p, key, val) {
+    return '<label class="pk-row" for="pk-f-' + esc(key) + '"><span class="pk-lbl">' + esc(p.n) +
+      (hint(p) ? '<span class="pk-hint">' + esc(hint(p)) + '</span>' : '') + '</span>' + field(p, key, val) + '</label>';
+  }
+
+  function draw() {
+    var root = document.getElementById(ui.host);
+    if (!root) return;
+    if (!ui.open) {
+      root.innerHTML = '<button type="button" class="pk-open" onclick="CommandPicker.open()">&#9776; Build from library</button>' +
+        (ui.note ? '<div class="pk-note">' + esc(ui.note) + '</div>' : '');
+      return;
+    }
+    var dev = device(ui.sel.dev), cmd = command(dev, ui.sel.cmd), mine = ui.ctx.mine || [];
+    var h = '<div class="pk"><div class="pk-head"><span class="pk-title">Build from library</span>' +
+      '<button type="button" class="pk-x" onclick="CommandPicker.close()" title="Edit as text">Edit as text</button></div>';
+    h += '<label class="pk-row" for="pk-dev"><span class="pk-lbl">Device</span><select id="pk-dev" onchange="CommandPicker.setDevice(this.value)">';
+    listed().forEach(function (id) {
+      h += '<option value="' + id + '"' + (id === dev.id ? ' selected' : '') + '>' + esc(device(id).name) + '</option>';
+    });
+    h += '</select></label>';
+    if (mine.length && mine.length < LIB.devices.length)
+      h += '<div class="pk-row"><span></span><label class="pk-all"><input type="checkbox"' + (ui.showAll ? ' checked' : '') +
+        ' onchange="CommandPicker.setShowAll(this.checked)">Show all devices</label></div>';
+    h += '<label class="pk-row" for="pk-cmd"><span class="pk-lbl">Action</span><select id="pk-cmd" onchange="CommandPicker.setCommand(this.value)">';
+    dev.cmds.forEach(function (c) {
+      h += '<option value="' + c.id + '"' + (c.id === cmd.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    });
+    h += '</select></label>';
+    h += '<div class="pk-desc">' + esc(cmd.desc) + '</div>';
+    params(dev, cmd).forEach(function (p) { h += row(p, p.k, ui.sel.vals[p.k]); });
+    if (routable(dev)) {
+      h += '<label class="pk-row" for="pk-via"><span class="pk-lbl">Sent</span><select id="pk-via" onchange="CommandPicker.setVia(this.value===\'wcb\')">' +
+        '<option value="direct"' + (ui.sel.via ? '' : ' selected') + '>As is</option>' +
+        '<option value="wcb"' + (ui.sel.via ? ' selected' : '') + '>Through a WCB serial port</option></select></label>';
+      if (ui.sel.via) {
+        var v = viaCommand();
+        params(v.dev, v.cmd).forEach(function (p) {
+          if (p.k !== 's') h += row(p, 'via.' + p.k, ui.sel.via[p.k]);
+        });
+      }
+    }
+    h += '<div id="pk-out"></div>';
+    if (dev.note) h += '<div class="pk-src">' + esc(dev.note) + '</div>';
+    root.innerHTML = h + '</div>';
+    drawOutput();
+  }
+
+  function drawOutput() {
+    var out = document.getElementById('pk-out');
+    if (!out) return;
+    var errs = problems(ui.sel), h = '';
+    if (errs.length) {
+      h = errs.map(function (e) { return '<div class="pk-err">' + esc(e) + '</div>'; }).join('');
+    } else {
+      var s = build(ui.sel), lines = delimiterSplit(s, ui.ctx.delim);
+      if (lines) {
+        h = '<div class="pk-warn">This droid ends a command at every <code>' + esc(ui.ctx.delim) +
+          '</code> (General &rarr; Delimiter), so this goes out as ' + lines.length + ' lines: ' +
+          lines.map(function (l) { return '<code>' + (l ? esc(l) : '(empty)') + '</code>'; }).join(' ') +
+          '. Change the delimiter to a character this device doesn\'t use.</div>';
+      }
+    }
+    out.innerHTML = h;
+  }
+
+  return {
+    // logic
+    devices: devices, device: device, command: command, params: params,
+    defaults: defaults, check: check, fill: fill, match: match, build: build,
+    problems: problems, parse: parse, routable: routable, configured: configured,
+    inUse: inUse, delimiterSplit: delimiterSplit, MAX_LEN: MAX_LEN,
+    // form
+    attach: attach, open: open, close: close, rawEdited: rawEdited, problem: problem,
+    setShowAll: setShowAll, setDevice: setDevice, setCommand: setCommand, setVia: setVia,
+    changed: changed
+  };
+})();
+</script>
+<script>
 var _d = [];           // [{n, s}, ...] — user-defined sstr entries only
 var _favs = [];        // 1-based sstr indices that are favorites
 var _hidden = [];      // 1-based sstr indices hidden from Droid Control
@@ -8658,9 +9311,12 @@ var _cats = [];        // [{name, idx:[...]}, ...] — categories
 var _serverCatCount = 0;
 var _ed = -1;          // 0-based index of row being edited, -1 = none
 var _isNew = false;
+var _cfg = {};         // /api/config, for the picker: maestroport, wcbenable, serialdelim
+var _autoName = '';    // the name the picker last filled in, so it can follow along
 
 function load() {
   fetch('/api/config').then(function(r){return r.json();}).then(function(d){
+    _cfg = d;
     var allSstr = d.sstr || [];
     var userCnt = (d.sstr_user_cnt !== undefined) ? d.sstr_user_cnt : allSstr.length;
     _d = allSstr.slice(0, userCnt).map(function(x){return {id:x.id, n:x.n, s:x.s};});
@@ -8703,7 +9359,8 @@ function editRow(i, name, s, cat, fav, hid, util, id) {
     +'<div class="ss-idx">'+ob+'<br>'+idLabel+'</div>'
     +'<div class="ss-fields">'
     +'<input type="text" id="ed-name" value="'+esc(name)+'" placeholder="Name" autocomplete="off">'
-    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off">'
+    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off" spellcheck="false" oninput="CommandPicker.rawEdited(this.value)">'
+    +'<div id="pk-host"></div>'
     +'<input type="text" id="ed-cat" value="'+esc(cat)+'" placeholder="Category (optional)" list="cat-list" autocomplete="off">'
     +'<div class="ss-checkrow">'
     +'<label><input type="checkbox" id="ed-fav"'+(fav?' checked':'')+'>&#9733; Favorite</label>'
@@ -8773,9 +9430,34 @@ function render() {
   if (_isNew) {
     var ev = document.getElementById('ed-val'); if (ev) ev.value = '';
     var en = document.getElementById('ed-name'); if (en) { en.value = ''; en.focus(); }
+    attachPicker('');
   } else if (_ed >= 0) {
     var el = document.getElementById('ed-name'); if (el) el.focus();
+    attachPicker(_d[_ed].s);
   }
+}
+
+// The library picker in the edit row. "This droid's" devices: the ones its
+// settings point at, and the ones its saved commands already use.
+function attachPicker(s) {
+  var mine = CommandPicker.configured(_cfg);
+  CommandPicker.inUse(_d.map(function(r){return r.s;})).forEach(function(id){
+    if (mine.indexOf(id) < 0) mine.push(id);
+  });
+  _autoName = '';
+  CommandPicker.attach('pk-host', {
+    mine: mine,
+    delim: _cfg.serialdelim ? String.fromCharCode(_cfg.serialdelim) : '',
+    onString: pickerString
+  }, s);
+}
+
+// The picker built a command: put it in the string field, and name the
+// command after the action unless a name of the user's own is there.
+function pickerString(s, name) {
+  var ev = document.getElementById('ed-val'); if (ev) ev.value = s;
+  var en = document.getElementById('ed-name');
+  if (en && (!en.value.trim() || en.value === _autoName)) { en.value = name; _autoName = name; }
 }
 
 function sendStr(s) {
@@ -8790,6 +9472,8 @@ function sendStr(s) {
 function sendCurrent() {
   var el = document.getElementById('ed-val');
   var s = el ? el.value.trim() : '';
+  var pe = CommandPicker.problem();
+  if (pe) { showToast(pe, true); return; }
   if (!s) { showToast('No string to send', true); return; }
   sendStr(s);
 }
@@ -8891,6 +9575,8 @@ function shiftMetaAfterDelete(deletedOb) {
 
 function saveEdit(i) {
   var form = readForm();
+  var pe = CommandPicker.problem();
+  if (pe) { showToast(pe, true); return; }
   if (!form.n||!form.s){showToast('Name and string required',true);return;}
   if (form.n.indexOf('|')>=0){showToast('Name cannot contain |',true);return;}
   var ob = i+1;
@@ -8908,6 +9594,8 @@ function saveEdit(i) {
 
 function saveNew() {
   var form = readForm();
+  var pe = CommandPicker.problem();
+  if (pe) { showToast(pe, true); return; }
   if (!form.n||!form.s){showToast('Name and string required',true);return;}
   if (form.n.indexOf('|')>=0){showToast('Name cannot contain |',true);return;}
   postConfig('sstr_add', form.n+'|'+form.s).then(function(){
