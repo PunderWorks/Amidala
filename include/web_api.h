@@ -11,6 +11,7 @@
 #include "params.h"
 #include "version.h"
 #include "pin_assignment.h"
+#include "servo_channels.h"
 
 // ---------------------------------------------------------------------------
 // Hex string helper (8 uppercase hex digits, no prefix)
@@ -302,6 +303,10 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += ",\"t\":";   json += String(p.S[i].t);
         json += ",\"sp\":";  json += String(p.S[i].s);
         json += ",\"r\":";   json += String(p.S[i].r ? 1 : 0);
+        // "o": who owns the channel in this build (servo_channels.h), when
+        // the drive or dome does.
+        const char *owner = servo_channels::label(servo_channels::ownerOf(servo_channels::build(), i));
+        if (*owner) { json += ",\"o\":\""; json += owner; json += "\""; }
         json += "}";
     }
     json += "],";

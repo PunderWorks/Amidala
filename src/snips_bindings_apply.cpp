@@ -7,6 +7,7 @@
 #include "button_dispatch.h"
 #include "dome_flick.h"
 #include "snips_drive.h"
+#include "servo_channels.h"
 
 // See src/servo.cpp: the base-class reference avoids pulling in
 // ServoDispatchDirect.h's ISR handlers a second time.
@@ -69,7 +70,9 @@ void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPack
 
   for (int i = 0; i < out.servoCount; i++) {
     const SnipsBindings::ServoMove &m = out.servos[i];
-    if (m.channel >= 1 && m.channel <= params.getServoCount())
+    // Never a channel the drive or dome owns (servo_channels.h).
+    if (m.channel >= 1 && m.channel <= params.getServoCount() &&
+        servo_channels::isFree(servo_channels::build(), m.channel - 1))
       servoDispatch.moveTo(m.channel - 1, m.pos);
   }
 

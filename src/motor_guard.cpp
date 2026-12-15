@@ -4,6 +4,7 @@
 // stop pulse when loop() stalls.
 #include "controller.h"
 #include "motor_guard.h"
+#include "servo_channels.h"
 
 #include <esp_timer.h>
 
@@ -35,9 +36,10 @@ void AmidalaController::refreshMotorTimeouts(uint32_t nowMs) {
 
 // ---- The freeze timer -------------------------------------------------------
 
-// The servoDispatch channels that drive motors over PWM, as emergencyStop()
-// and domeEmergencyStop() name them: 1 drive left, 0 drive right, 3 dome.
-// The Roboteq throttle channel isn't a motor; it's left alone.
+// The servoDispatch channels that drive motors over PWM: servo_channels.h's
+// motor channels for this build, the same ones emergencyStop() and
+// domeEmergencyStop() centre. The throttle channel isn't a motor; it's left
+// alone.
 #if DRIVE_SYSTEM == DRIVE_SYSTEM_PWM || DRIVE_SYSTEM == DRIVE_SYSTEM_ROBOTEQ_PWM || \
     DRIVE_SYSTEM == DRIVE_SYSTEM_ROBOTEQ_PWM_SERIAL
 #define GUARD_DRIVE_PWM 1
@@ -47,15 +49,9 @@ void AmidalaController::refreshMotorTimeouts(uint32_t nowMs) {
 #endif
 
 #if defined(GUARD_DRIVE_PWM) || defined(GUARD_DOME_PWM)
-static const uint8_t kMotorChannels[] = {
-#ifdef GUARD_DRIVE_PWM
-    1, 0,
-#endif
-#ifdef GUARD_DOME_PWM
-    3,
-#endif
-};
-static constexpr size_t kMotorChannelCount = sizeof(kMotorChannels);
+static uint8_t kMotorChannels[3];
+static const size_t kMotorChannelCount =
+    servo_channels::motorChannels(servo_channels::build(), kMotorChannels);
 
 // Reeltwo's LEDC resolution for servo PWM (ServoDispatchDirect.h's
 // DEFAULT_TIMER_WIDTH): 14 bits on the S3, 16 on the classic ESP32.
@@ -67,7 +63,7 @@ static constexpr uint8_t kServoPwmBits = 14;
 
 // Written by the loop task, read by the timer only while the loop is
 // stalled, so the two never touch it at the same time.
-static struct { uint8_t pin; uint32_t duty; } sStopOutputs[kMotorChannelCount];
+static struct { uint8_t pin; uint32_t duty; } sStopOutputs[3];
 static motor_guard::FreezeGuard *sFreeze = nullptr;
 
 void AmidalaController::captureStopOutputs() {

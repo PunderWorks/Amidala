@@ -12,6 +12,7 @@
 #include "config_file.h"
 #include "debug_file_logger.h"
 #include "monitor_buf.h"
+#include "servo_channels.h"
 #include "monitor_drain.h"
 #include <esp_heap_caps.h>
 #include <esp_system.h>
@@ -152,10 +153,12 @@ void AmidalaController::emergencyStop() {
 #ifdef DRIVE_SYSTEM
   fTankDrive->stop();
   fTankDrive->setEnable(false);
-  // Force neutral PWM signals as a safety backup
-  servoDispatch.moveTo(1, 0.5); // Drive Left
-  servoDispatch.moveTo(0, 0.5); // Drive Right
-  // If using serial, the Roboteq script handles its own RWD 100 watchdog
+  // Force neutral on the drive's PWM motor channels as a safety backup. A
+  // serial drive owns none, so a servo on those outputs is left alone (a
+  // serial Roboteq's script has its own RWD 100 watchdog).
+  const servo_channels::Channels ch = servo_channels::build();
+  if (ch.driveLeft != servo_channels::kNone) servoDispatch.moveTo(ch.driveLeft, 0.5);
+  if (ch.driveRight != servo_channels::kNone) servoDispatch.moveTo(ch.driveRight, 0.5);
 #endif
 }
 
@@ -163,10 +166,10 @@ void AmidalaController::domeEmergencyStop() {
 #ifdef DOME_DRIVE
   fDomeDrive->stop();
   fDomeDrive->setEnable(false);
-#if DOME_DRIVE != DOME_DRIVE_ROBOCLAW
-  // Force neutral PWM signal as a safety backup (PWM/Sabertooth only).
-  servoDispatch.moveTo(3, 0.5); // Dome
-#endif
+  // Force neutral on a PWM dome's channel as a safety backup. A Sabertooth
+  // or RoboClaw dome is on a serial port and owns no servo channel.
+  const servo_channels::Channels ch = servo_channels::build();
+  if (ch.dome != servo_channels::kNone) servoDispatch.moveTo(ch.dome, 0.5);
 #endif
 }
 

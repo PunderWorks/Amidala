@@ -11271,6 +11271,7 @@ td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor
 .be:hover,.bs:hover,.bc:hover{opacity:1;color:var(--accent)}
 .rev-yes{color:var(--accent)}
 .rev-no{color:var(--muted)}
+.owner{display:block;font-size:.65rem;color:var(--muted);letter-spacing:.04em;white-space:nowrap}
 /* A phone can't fit eight columns: show each channel as a card, its number as
    the heading, the edit buttons beside it, and the values in a grid of
    labelled cells. */
@@ -11821,13 +11822,18 @@ function render() {
   function td(label, body, cls) {
     return '<td data-l="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + body + '</td>';
   }
+  // The drive or dome's channels in this build: still calibrated here, but
+  // nothing else (analog inputs, sequences) moves them.
+  function owner(s) {
+    return s.o ? '<span class="owner" title="The ' + s.o.toLowerCase() + ' uses this output">' + s.o + '</span>' : '';
+  }
   function num(id, v, min, max) {
     return '<input type="number" id="' + id + '" value="' + v + '" min="' + min + '" max="' + max + '">';
   }
   for (var i = 0; i < _d.length; i++) {
     var s = _d[i];
     if (i === _ed) {
-      h += '<tr>' + td('Servo', i+1) +
+      h += '<tr>' + td('Servo', (i+1) + owner(s)) +
         td('Min', num('emin', s.min, 0, 180)) + td('Max', num('emax', s.max, 0, 180)) +
         td('Neutral', num('en', s.n, 0, 180)) + td('Deadzone', num('ed', s.d, 0, 180)) +
         td('Trim', num('et', s.t, -180, 180)) + td('Speed', num('esp', s.sp, 1, 100)) +
@@ -11836,7 +11842,7 @@ function render() {
                '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>', 'act') +
         '</tr>';
     } else {
-      h += '<tr>' + td('Servo', i+1) +
+      h += '<tr>' + td('Servo', (i+1) + owner(s)) +
         td('Min', s.min) + td('Max', s.max) + td('Neutral', s.n) + td('Deadzone', s.d) +
         td('Trim', s.t) + td('Speed', s.sp) +
         td('Reversed', s.r ? 'Yes' : 'No', s.r ? 'rev-yes' : 'rev-no') +
@@ -15611,6 +15617,7 @@ function renderAnalogInputs() {
     if (t === BIND_TARGET_SERVO) {
       h += '<label>channel <input type="number" name="bind-' + i + '-arg" min="1" max="8" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)"></label>';
     }
+    var servoOwner = t === BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
     if (t === BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
       // Hidden without an Alt button; a saved one is kept for when it's set.
@@ -15635,6 +15642,7 @@ function renderAnalogInputs() {
     if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
     if (t === BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
     // Saved before the checks existed, or both sides changed since.
+    if (servoOwner) h += '<div class="card-note bind-warn">&#9888; Servo ' + b.a + ' is the ' + escAttr(servoOwner.toLowerCase()) + '\'s output, so this input won\'t move it. Pick another channel.</div>';
     if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
     if (Number(b.sh) && !b.x) h += '<div class="card-note">This input also drives another row: both happen together.</div>';
     h += '</div>';

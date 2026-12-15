@@ -790,6 +790,29 @@ void test_full_config_json_servos_array() {
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"servos\":["));
 }
 
+// Each servo names its owner when this build's drive or dome uses it
+// (servo_channels.h): the Servos page labels it, the Controllers page warns.
+void test_full_config_json_servos_name_their_owner() {
+    AmidalaParameters p = makeParams();
+    for (int i = 0; i < 5; i++) p.pinRole[i] = PinRoleType::kServo;
+    String json = buildFullConfigJson(p);
+    servo_channels::Channels c = servo_channels::build();
+    for (int ch = 0; ch < 5; ch++) {
+        const char* owner = servo_channels::label(servo_channels::ownerOf(c, ch));
+        if (!*owner) continue;
+        std::string want = std::string("\"o\":\"") + owner + "\"";
+        TEST_ASSERT_TRUE_MESSAGE(contains(json.c_str(), want.c_str()), want.c_str());
+    }
+    // A free channel carries no "o".
+    int owned = 0;
+    for (int ch = 0; ch < 5; ch++) owned += !servo_channels::isFree(c, ch);
+    int count = 0;
+    for (const char* q = json.c_str(); (q = strstr(q, "\"o\":\"")) != nullptr; q++) count++;
+    TEST_ASSERT_EQUAL(owned, count);
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "function owner(s)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "servoOwner"));
+}
+
 void test_full_config_json_servos_channel_fields() {
     AmidalaParameters p = makeParams();
     // makeParams() leaves pinRole[] all-zero (kDout), so getServoCount()
@@ -2083,6 +2106,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_full_config_json_reflects_changed_serialbaud);
     RUN_TEST(test_full_config_json_servos_array);
     RUN_TEST(test_full_config_json_servos_channel_fields);
+    RUN_TEST(test_full_config_json_servos_name_their_owner);
     RUN_TEST(test_full_config_json_assignable_pins_array);
     RUN_TEST(test_full_config_json_pin_role_fields);
     RUN_TEST(test_full_config_json_pin_role_fields_reflect_reassignment);
