@@ -1899,6 +1899,24 @@ void test_buttonActionJson_wraps_in_braces() {
 
 // Buttons, Analog, Gestures: analog set-up has its own tab, shown only for
 // controllers that have analog inputs; press actions stay on Buttons.
+// Long how-to text sits behind a "?" popover (helpTip() in edit.js, inlined
+// into each page that links it) instead of filling the page.
+void test_long_help_is_behind_popovers() {
+    const char *pages[] = {WEB_PAGE_CONTROLLERS, WEB_PAGE_DRIVE, WEB_PAGE_SERIAL_PORTS, WEB_PAGE_POWER_CIRCUIT};
+    for (const char *p : pages) {
+        TEST_ASSERT_TRUE(contains(p, "function helpTip(html, label)"));
+        TEST_ASSERT_TRUE(contains(p, "function toggleHelp(btn, ev)"));
+        TEST_ASSERT_TRUE(contains(p, ".help-pop {"));
+    }
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'How analog inputs work')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Joystick grid positions')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "'How drive modes work')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'Setting up a Maestro')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'Connecting a power board')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "'How capacity is learned')"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER_CIRCUIT, "<div class=\"hint\">Leave it at 0"));
+}
+
 void test_controllers_page_has_an_analog_tab() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "data-tab=\"btn\"    onclick=\"showHashTab('btn')\">Buttons</button>\n"
                                                     "  <button class=\"tab\" data-tab=\"analog\" onclick=\"showHashTab('analog')\">Analog</button>\n"
@@ -2212,5 +2230,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_has_an_analog_tab);
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
+    RUN_TEST(test_long_help_is_behind_popovers);
     return UNITY_END();
 }

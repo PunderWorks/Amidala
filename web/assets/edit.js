@@ -12,6 +12,54 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+// ----------------------------------------------------------------- help ---
+
+// A "?" button that shows `html` (how something works) in a popover, so long
+// explanations don't fill the page. Put it after a heading or label:
+//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
+// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
+function helpTip(html, label) {
+  // Inside a <label>, a click on the text would focus the field: don't.
+  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
+    (label || 'How this works') + '" title="' + (label || 'How this works') +
+    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
+}
+
+function closeHelp() {
+  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
+  });
+}
+
+function toggleHelp(btn, ev) {
+  if (ev) ev.stopPropagation();
+  var open = btn.getAttribute('aria-expanded') === 'true';
+  closeHelp();
+  if (open) return;
+  var pop = btn.nextElementSibling;
+  pop.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, kept on screen; above it when there's no room below.
+  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
+window.addEventListener('scroll', function (e) {
+  // Scrolling a long popover itself keeps it open.
+  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+}, true);
+window.addEventListener('resize', closeHelp);
+
 // ------------------------------------------------------------------ toast ---
 
 function showToast(msg, isErr) {

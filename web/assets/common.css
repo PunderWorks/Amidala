@@ -340,3 +340,11 @@ footer a:hover { opacity: 1; }
   font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
 }
 #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
+.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
+.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
+.help-pop[hidden] { display: none; }
+.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
