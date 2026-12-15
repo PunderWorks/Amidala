@@ -12,8 +12,7 @@
 // already there needs `replace`; it takes the old file's place even when
 // the ending differs (beep.mp3 for beep.wav), since a name is one sound.
 //
-// Plain C++: the card is a SoundUploadFs, a thin adapter in the firmware
-// (src/wifi_ap.cpp) and a fake in test/test_sound_upload.
+// Plain C++: the card is a SoundFs (sound_fs.h).
 
 #pragma once
 
@@ -21,20 +20,8 @@
 #include <string.h>
 #include <strings.h>
 
+#include "sound_fs.h"
 #include "sound_library.h"
-
-// The SD card, as an upload needs it. One file is open for writing at a time.
-class SoundUploadFs {
-public:
-  virtual ~SoundUploadFs() {}
-  virtual bool exists(const char *path) = 0;
-  virtual bool mkdir(const char *path) = 0;
-  virtual bool openWrite(const char *path) = 0;   // creates or truncates
-  virtual size_t write(const uint8_t *data, size_t len) = 0;
-  virtual void close() = 0;
-  virtual bool remove(const char *path) = 0;
-  virtual bool rename(const char *from, const char *to) = 0;
-};
 
 namespace sound_upload {
 
@@ -86,7 +73,7 @@ public:
   // Checks the upload and opens the temp file. Returns why it's refused, or
   // nullptr; a refused upload ignores its writes, and end() returns the same
   // reason.
-  const char *begin(SoundUploadFs &fs, const SoundLibrary &lib, const char *folder, const char *fileName,
+  const char *begin(SoundFs &fs, const SoundLibrary &lib, const char *folder, const char *fileName,
                     bool replace) {
     abort();
     fFs = &fs;
@@ -172,7 +159,7 @@ private:
     fOpen = false;
   }
 
-  SoundUploadFs *fFs = nullptr;
+  SoundFs *fFs = nullptr;
   const char *fRefusal = nullptr;
   bool fOpen = false;
   size_t fBytes = 0;

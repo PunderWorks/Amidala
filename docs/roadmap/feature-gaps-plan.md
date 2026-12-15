@@ -510,6 +510,11 @@ as the HCR WAV list (P4.5). No pause: the HCR has no pause command, and play and
     natively): into the open folder or a new one, through a hidden temp file renamed into place,
     with the library's naming rules. Replacing a sound asks first. Refused while the droid moves
     (`restartBlocked()`), since the upload holds up `loop()`.
+- **Organizing (stacked on #344, bench):** make an empty folder, delete an empty one, and move sounds
+  between folders by drag and drop (onto a folder tile, the "Sounds" breadcrumb or the "Move to" bar),
+  or on a phone with Select mode and the bar (Jessica, 2026-12-15). `include/sound_organize.h`,
+  tested natively; the library keeps a folder list so empty folders show. `POST /api/sounds/folder`,
+  `/folder/delete` and `/move`.
 - **Next (part 2):** the catalog itself: categories, a random-sound action for buttons, volume steps,
   and the `AM,` and CAN routes for other boards to play a sound.
 

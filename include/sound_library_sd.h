@@ -24,6 +24,7 @@ inline void scanSoundLibrary(SoundLibrary &lib) {
       if (!f.isDirectory()) {
         lib.add("", f.name(), (uint32_t)f.size());
       } else if (f.name()[0] != '.') {
+        lib.addFolder(f.name());  // listed even while it's empty
         for (File g = f.openNextFile(); g; g = f.openNextFile()) {
           loop_watchdog::feed();
           if (g.isDirectory()) lib.noteSkipped();   // deeper than one folder

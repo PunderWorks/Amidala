@@ -156,16 +156,76 @@ void test_clear_empties_the_library() {
     TEST_ASSERT_EQUAL(1, lib->skipped());
 }
 
+void test_folders_are_listed_empty_or_not() {
+    TEST_ASSERT_TRUE(lib->addFolder("sad"));
+    lib->add("Happy", "chirp.wav", 1);        // a sound's folder is listed too
+    TEST_ASSERT_TRUE(lib->addFolder("happy"));  // already there, as "Happy"
+    TEST_ASSERT_FALSE(lib->addFolder(""));
+    TEST_ASSERT_FALSE(lib->addFolder(".hidden"));
+    TEST_ASSERT_FALSE(lib->addFolder("a/b"));
+    TEST_ASSERT_FALSE(lib->addFolder(std::string(32, 'f').c_str()));
+    lib->finish();
+    TEST_ASSERT_EQUAL(2, lib->folderCount());
+    TEST_ASSERT_EQUAL_STRING("Happy", lib->folderAt(0));   // sorted, first spelling kept
+    TEST_ASSERT_EQUAL_STRING("sad", lib->folderAt(1));
+    TEST_ASSERT_EQUAL_STRING("", lib->folderAt(9));
+    TEST_ASSERT_EQUAL_STRING("Happy", lib->folderNamed("HAPPY"));
+    TEST_ASSERT_NULL(lib->folderNamed("glad"));
+    TEST_ASSERT_NULL(lib->folderNamed(nullptr));
+    TEST_ASSERT_EQUAL(1, lib->soundsIn("happy"));
+    TEST_ASSERT_EQUAL(0, lib->soundsIn("sad"));
+    TEST_ASSERT_EQUAL(0, lib->soundsIn(nullptr));
+    lib->clear();
+    TEST_ASSERT_EQUAL(0, lib->folderCount());
+}
+
+void test_only_an_empty_folder_is_removed() {
+    lib->addFolder("sad");
+    lib->addFolder("tmp");
+    lib->add("happy", "chirp.wav", 1);
+    TEST_ASSERT_FALSE(lib->removeFolder("happy"));
+    TEST_ASSERT_FALSE(lib->removeFolder("glad"));
+    TEST_ASSERT_TRUE(lib->removeFolder("SAD"));
+    TEST_ASSERT_EQUAL(2, lib->folderCount());
+    TEST_ASSERT_EQUAL_STRING("tmp", lib->folderAt(0));
+    TEST_ASSERT_EQUAL_STRING("happy", lib->folderAt(1));
+}
+
+void test_folders_stop_at_kMaxFolders() {
+    char name[8];
+    for (int i = 0; i < SoundLibrary::kMaxFolders; i++) {
+        snprintf(name, sizeof(name), "f%03d", i);
+        TEST_ASSERT_TRUE(lib->addFolder(name));
+    }
+    TEST_ASSERT_FALSE(lib->addFolder("onemore"));
+    TEST_ASSERT_EQUAL(SoundLibrary::kMaxFolders, lib->folderCount());
+}
+
+void test_set_folder_moves_a_sound_into_a_listed_folder() {
+    lib->addFolder("Sad");
+    lib->add("", "beep.mp3", 1);
+    lib->finish();
+    TEST_ASSERT_FALSE(lib->setFolder(0, "glad"));    // not a folder
+    TEST_ASSERT_FALSE(lib->setFolder(5, "sad"));
+    TEST_ASSERT_FALSE(lib->setFolder(0, nullptr));
+    TEST_ASSERT_TRUE(lib->setFolder(0, "sad"));
+    TEST_ASSERT_EQUAL_STRING("Sad", lib->at(0).folder);  // the listed spelling
+    TEST_ASSERT_TRUE(lib->setFolder(0, ""));
+    TEST_ASSERT_EQUAL_STRING("", lib->at(0).folder);
+}
+
 void test_json_lists_every_sound() {
     lib->add("happy", "chirp.wav", 2048);
     lib->add("", "be\"ep.mp3", 10);
     lib->add("", "x.txt", 1);
     lib->add("", "x.wav", 1);
     lib->add("", "X.mp3", 1);   // duplicate: skipped
+    lib->addFolder("empty");
     lib->finish();
     String json = buildSoundsJson(lib);
     TEST_ASSERT_EQUAL_STRING(
-        "{\"available\":true,\"root\":\"/sounds\",\"count\":3,\"skipped\":1,\"sounds\":["
+        "{\"available\":true,\"root\":\"/sounds\",\"count\":3,\"skipped\":1,"
+        "\"folders\":[\"empty\",\"happy\"],\"sounds\":["
         "{\"folder\":\"\",\"name\":\"be\\\"ep\",\"format\":\"mp3\",\"bytes\":10},"
         "{\"folder\":\"\",\"name\":\"x\",\"format\":\"wav\",\"bytes\":1},"
         "{\"folder\":\"happy\",\"name\":\"chirp\",\"format\":\"wav\",\"bytes\":2048}]}",
@@ -174,7 +234,7 @@ void test_json_lists_every_sound() {
 
 void test_json_without_native_audio() {
     TEST_ASSERT_EQUAL_STRING(
-        "{\"available\":false,\"root\":\"/sounds\",\"count\":0,\"skipped\":0,\"sounds\":[]}",
+        "{\"available\":false,\"root\":\"/sounds\",\"count\":0,\"skipped\":0,\"folders\":[],\"sounds\":[]}",
         buildSoundsJson(nullptr).c_str());
 }
 
@@ -200,6 +260,10 @@ int main(int argc, char **argv) {
     RUN_TEST(test_paths);
     RUN_TEST(test_longest_path_fits_kMaxPathLen);
     RUN_TEST(test_clear_empties_the_library);
+    RUN_TEST(test_folders_are_listed_empty_or_not);
+    RUN_TEST(test_only_an_empty_folder_is_removed);
+    RUN_TEST(test_folders_stop_at_kMaxFolders);
+    RUN_TEST(test_set_folder_moves_a_sound_into_a_listed_folder);
     RUN_TEST(test_json_lists_every_sound);
     RUN_TEST(test_json_without_native_audio);
     RUN_TEST(test_sd_clock_falls_back_on_the_last_tries);

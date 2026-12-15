@@ -1924,6 +1924,12 @@ void test_sounds_page_shows_the_audio_boards_files() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "HcrWavs.mount(document.getElementById('wavs'));"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "function play(r) { return post('/api/sounds/play', {ref: r}); }"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "x.open('POST', '/api/sounds/upload' + q);"));
+    // Organizing: folders and moves, by drag and drop or Select mode.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "change('/api/sounds/folder', {name: name})"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "change('/api/sounds/folder/delete', {name: name})"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "change('/api/sounds/move', {ref: r, to: to})"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "el.addEventListener('drop', function (e) {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, ".snd-movebar{position:fixed;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "return send({cmd: 'play', n: n, ch: channel()});"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "fetch('/api/hcr/wavs', {method: method || 'GET'})"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "function helpTip(html, label)"));

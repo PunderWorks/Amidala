@@ -918,6 +918,8 @@ _MOCK_SOUNDS = [
     ("happy", "chirp", "mp3", 12044), ("happy", "whistle", "wav", 88200),
     ("sad", "moan", "mp3", 20480),
 ]
+# Folders in /sounds, empty ones too (sound_library.h's folder list).
+_MOCK_FOLDERS = ["happy", "mad", "sad"]
 
 
 # GET /api/network (network_json.h): V2 boards only. Two sample boards on
@@ -1013,10 +1015,61 @@ def _sound_upload_refusal(folder, filename, replace):
     return None
 
 
+def _folder_named(name):
+    return next((f for f in _MOCK_FOLDERS if f.lower() == name.lower()), None)
+
+
+def _sound_organize(path, params):
+    """sound_organize.h, enough to try the Sounds page's organizing."""
+    if _BOARD["board"] != "V2":
+        return "This board has no audio output of its own."
+    if path == "/api/sounds/folder":
+        name = params.get("name", "")
+        if not name or name.startswith(".") or re.search(r'[\x00-\x1f/\\:*?"<>|]', name) or len(name) > 31:
+            return "That can't be a folder's name."
+        if _folder_named(name):
+            return "There's already a folder by that name."
+        _MOCK_FOLDERS.append(name)
+        print(f"  SOUND   new folder {name}")
+        return None
+    if path == "/api/sounds/folder/delete":
+        f = _folder_named(params.get("name", ""))
+        if not f:
+            return "No folder by that name: rescan the card?"
+        if any(s[0].lower() == f.lower() for s in _MOCK_SOUNDS):
+            return "Move the folder's sounds out first."
+        _MOCK_FOLDERS.remove(f)
+        print(f"  SOUND   deleted folder {f}")
+        return None
+    ref, to = params.get("ref", ""), params.get("to", "")
+    folder, _, name = ref.rpartition("/")
+    i = next((k for k, s in enumerate(_MOCK_SOUNDS)
+              if s[0].lower() == folder.lower() and s[1].lower() == name.lower()), None)
+    if i is None:
+        return "No sound by that name: rescan the card?"
+    if to:
+        to = _folder_named(to)
+        if not to:
+            return "No folder by that name: rescan the card?"
+    if folder.lower() == to.lower():
+        return None
+    if any(s[0].lower() == to.lower() and s[1].lower() == name.lower() for s in _MOCK_SOUNDS):
+        return "There's already a sound by that name there."
+    _MOCK_SOUNDS[i] = (to,) + _MOCK_SOUNDS[i][1:]
+    _MOCK_SOUNDS.sort(key=lambda s: (s[0].lower(), s[1].lower()))
+    print(f"  SOUND   moved {ref} to {to or '/sounds'}")
+    return None
+
+
 def _sounds_json():
     if _BOARD["board"] != "V2":
         return {"available": False, "root": "/sounds", "count": 0, "skipped": 0, "sounds": []}
+    for f, _, _, _ in _MOCK_SOUNDS:
+        if f and f.lower() not in [x.lower() for x in _MOCK_FOLDERS]:
+            _MOCK_FOLDERS.append(f)
+    _MOCK_FOLDERS.sort(key=str.lower)
     return {"available": True, "root": "/sounds", "count": len(_MOCK_SOUNDS), "skipped": 0,
+            "folders": list(_MOCK_FOLDERS),
             "sounds": [{"folder": f, "name": n, "format": fmt, "bytes": b}
                        for f, n, fmt, b in _MOCK_SOUNDS]}
 
@@ -1297,6 +1350,13 @@ class _Handler(SimpleHTTPRequestHandler):
 
         if path == "/api/sounds":   # rescan
             self._json(_sounds_json())
+            return
+        if path in ("/api/sounds/folder", "/api/sounds/folder/delete", "/api/sounds/move"):
+            why = _sound_organize(path, params)
+            if why:
+                self._text(why, 409)
+            else:
+                self._json(_sounds_json())
             return
         if path in ("/api/sounds/play", "/api/sounds/stop"):
             if _BOARD["board"] != "V2":

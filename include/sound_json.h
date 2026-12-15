@@ -2,7 +2,10 @@
 // JSON for GET /api/sounds: what's in the sound library (sound_library.h).
 //
 //   {"available":true,"root":"/sounds","count":2,"skipped":0,
+//    "folders":["happy","sad"],
 //    "sounds":[{"folder":"","name":"beep","format":"mp3","bytes":1234},...]}
+//
+// `folders` lists every folder in /sounds, empty ones too.
 //
 // `available` is false on boards without Amidala's own audio player (V1,
 // V2 Lite), with no sounds. Pure, so it's natively testable; relies on
@@ -16,15 +19,22 @@
 inline String buildSoundsJson(const SoundLibrary *lib) {
   String json;
   if (!lib) {
-    json = "{\"available\":false,\"root\":\"/sounds\",\"count\":0,\"skipped\":0,\"sounds\":[]}";
+    json = "{\"available\":false,\"root\":\"/sounds\",\"count\":0,\"skipped\":0,\"folders\":[],\"sounds\":[]}";
     return json;
   }
-  json.reserve(96 + (size_t)lib->count() * 72);
+  json.reserve(96 + (size_t)lib->folderCount() * 24 + (size_t)lib->count() * 72);
   char buf[96];
   snprintf(buf, sizeof(buf), "{\"available\":true,\"root\":\"%s\",\"count\":%u,\"skipped\":%u,",
            SoundLibrary::kRoot, (unsigned)lib->count(), (unsigned)lib->skipped());
   json += buf;
-  json += "\"sounds\":[";
+  json += "\"folders\":[";
+  for (uint16_t i = 0; i < lib->folderCount(); i++) {
+    if (i) json += ',';
+    json += '"';
+    monJsonAppendEscaped(json, lib->folderAt(i));
+    json += '"';
+  }
+  json += "],\"sounds\":[";
   for (uint16_t i = 0; i < lib->count(); i++) {
     const SoundEntry &e = lib->at(i);
     if (i) json += ',';
