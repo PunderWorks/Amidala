@@ -52,7 +52,7 @@ var COMMAND_LIBRARY = {"devices": [
 {
 "id": "self",
 "name": "Amidala itself",
-"note": "Amidala's own commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. The dome commands need a RoboClaw dome, and nothing moves while the e-stop, a power stop or switched-off dome motors hold it.",
+"note": "Amidala's own commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. The dome commands need a RoboClaw dome, and nothing moves while the e-stop, a power stop or switched-off dome motors hold it. The audio commands work on whichever audio board is set; playing a sound by name needs Amidala's own player.",
 "src": ["Amidala include/amidala_command.h (P3.7)"],
 "cmds": [
  {"id": "dome-angle", "name": "Dome to angle", "desc": "Turns the dome to an angle; 0 is the front.", "t": "AM,DOME,{a}", "p": [{"k": "a", "n": "Angle", "min": 0, "max": 359, "d": 0}]},
@@ -62,7 +62,12 @@ var COMMAND_LIBRARY = {"devices": [
  {"id": "dome-stop", "name": "Stop dome", "desc": "Stops the dome, and random movement with it.", "t": "AM,DOME,STOP"},
  {"id": "dome-random", "name": "Random dome", "desc": "Turns random dome movement on or off.", "t": "AM,DOME,RANDOM,{v}", "p": [{"k": "v", "n": "Random", "c": [["ON", "On"], ["OFF", "Off"]]}]},
  {"id": "dome-pause", "name": "Pause dome automation", "desc": "Holds automatic dome movement while a sequence runs (30 seconds when left out).", "t": "AM,DOME,PAUSE{s}", "p": [{"k": "s", "n": "Seconds", "min": 1, "max": 300, "o": 1, "pre": ","}]},
- {"id": "dome-resume", "name": "Resume dome automation", "desc": "Ends the pause.", "t": "AM,DOME,RESUME"}
+ {"id": "dome-resume", "name": "Resume dome automation", "desc": "Ends the pause.", "t": "AM,DOME,RESUME"},
+ {"id": "audio-play", "name": "Play sound", "desc": "Plays a sound from Amidala's sound library now: a name (beep), a folder and name (happy/chirp), or a folder for a random sound from it (happy). Amidala's own player only (full V2).", "t": "AM,AUDIO,PLAY,{r}", "p": [{"k": "r", "n": "Sound", "len": 79, "chars": "A-Za-z0-9 _/().,'&!#+=@~-"}]},
+ {"id": "audio-stop", "name": "Stop sound", "desc": "Stops what's playing.", "t": "AM,AUDIO,STOP"},
+ {"id": "audio-vol", "name": "Set volume", "desc": "Sets the volume (the volume wheel's channels on an HCR). Not saved: it lasts until the next change or restart.", "t": "AM,AUDIO,VOL,{v}", "p": [{"k": "v", "n": "Volume", "min": 0, "max": 100, "d": 50}]},
+ {"id": "audio-vol-step", "name": "Turn volume up or down", "desc": "Turns the volume up or down by a step, kept to 0-100.", "t": "AM,AUDIO,VOL,{s}{n}", "p": [{"k": "s", "n": "Direction", "c": [["+", "+ (up)"], ["-", "- (down)"]]}, {"k": "n", "n": "Step", "min": 1, "max": 100, "d": 10}]},
+ {"id": "audio-mute", "name": "Mute", "desc": "Mutes or unmutes the sound; unmuting brings the volume back.", "t": "AM,AUDIO,MUTE,{v}", "p": [{"k": "v", "n": "Mute", "c": [["ON", "On"], ["OFF", "Off"], ["TOGGLE", "Toggle"]]}]}
 ]
 },
 {

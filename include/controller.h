@@ -620,6 +620,8 @@ public:
   // board, the console, or a button or saved command that sends one. `from`
   // labels the Serial Monitor line. Defined in src/controller.cpp.
   amcmd::Outcome runAmidalaCommand(const char* line, const char* from);
+  // The AM,AUDIO,... half of it.
+  amcmd::Outcome runAudioCommand(const amcmd::Command &c);
 
   // A byte read from the main serial port, by wifi_ap.cpp's monitor tap or by
   // pollDpsWcb() while a power board behind a WCB reads the port. Not while

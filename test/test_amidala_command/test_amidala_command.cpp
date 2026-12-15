@@ -177,6 +177,93 @@ void test_check_needs_calibration_and_home_to_position() {
 static std::vector<std::string> sRan;
 static void record(void *, const char *piece) { sRan.push_back(piece); }
 
+static std::string playRef(const char *line) {
+  Command c;
+  Outcome o = parsed(line, &c);
+  TEST_ASSERT_EQUAL_MESSAGE((int)Result::kOk, (int)o.result, line);
+  TEST_ASSERT_EQUAL_MESSAGE((int)Op::kAudioPlay, (int)c.op, line);
+  return c.ref;
+}
+
+void test_parse_audio_play_takes_the_rest_of_the_line() {
+  TEST_ASSERT_EQUAL_STRING("beep", playRef("AM,AUDIO,PLAY,beep").c_str());
+  TEST_ASSERT_EQUAL_STRING("happy/chirp", playRef("am,audio,play,happy/chirp\r\n").c_str());
+  TEST_ASSERT_EQUAL_STRING("happy", playRef("AM,AUDIO,PLAY,happy").c_str());          // a folder: random
+  TEST_ASSERT_EQUAL_STRING("hello, world", playRef("AM,AUDIO,PLAY,hello, world").c_str());
+  TEST_ASSERT_EQUAL_STRING("a,b,c,d,e", playRef("AM,AUDIO,PLAY,a,b,c,d,e").c_str());  // past Fields::kMax
+  TEST_ASSERT_EQUAL_STRING("STOP", playRef("AM,AUDIO,PLAY,STOP").c_str());            // a sound called stop
+  TEST_ASSERT_EQUAL_STRING("beep", playRef("AM,AUDIO,PLAY,  beep  ").c_str());
+  std::string longest = "AM,AUDIO,PLAY," + std::string(amcmd::kMaxRef - 1, 'x');
+  TEST_ASSERT_EQUAL(amcmd::kMaxRef - 1, playRef(longest.c_str()).size());
+}
+
+void test_parse_audio_play_refusals() {
+  expectBad("AM,AUDIO,PLAY", Result::kInvalid, "PLAY needs a sound");
+  expectBad("AM,AUDIO,PLAY,", Result::kInvalid, "PLAY needs a sound");
+  expectBad("AM,AUDIO,PLAY,   ", Result::kInvalid, "PLAY needs a sound");
+  std::string tooLong = "AM,AUDIO,PLAY," + std::string(amcmd::kMaxRef, 'x');
+  expectBad(tooLong.c_str(), Result::kInvalid, "that sound's name is too long");
+  expectBad("AM,AUDIO,PLAY,a\tb", Result::kInvalid, "a sound's name can't hold control characters");
+}
+
+void test_parse_audio_stop_volume_and_mute() {
+  expectOk("AM,AUDIO,STOP", Op::kAudioStop, 0);
+  expectOk("AM,AUDIO,VOL,0", Op::kAudioVolume, 0);
+  expectOk("am,audio,vol,100", Op::kAudioVolume, 100);
+  expectOk("AM,AUDIO,VOL,+10", Op::kAudioVolumeStep, 10);
+  expectOk("AM,AUDIO,VOL,-5", Op::kAudioVolumeStep, -5);
+  expectOk("AM,AUDIO,MUTE,ON", Op::kAudioMuteOn, 0);
+  expectOk("AM,AUDIO,MUTE,off", Op::kAudioMuteOff, 0);
+  expectOk("AM,AUDIO,MUTE,Toggle", Op::kAudioMuteToggle, 0);
+}
+
+void test_parse_audio_rejects_bad_commands_with_a_reason() {
+  expectBad("AM,AUDIO", Result::kInvalid, "AUDIO needs PLAY, STOP, VOL or MUTE");
+  expectBad("AM,AUDIO,", Result::kInvalid, "AUDIO needs PLAY, STOP, VOL or MUTE");
+  expectBad("AM,AUDIO,SING", Result::kUnknown, "unknown AUDIO action");
+  expectBad("AM,AUDIO,STOP,NOW", Result::kInvalid, "too many values");
+  expectBad("AM,AUDIO,VOL", Result::kInvalid, "VOL needs 0 to 100, or +n / -n");
+  expectBad("AM,AUDIO,VOL,", Result::kInvalid, "VOL needs 0 to 100, or +n / -n");
+  expectBad("AM,AUDIO,VOL,101", Result::kInvalid, "volume 0 to 100");
+  expectBad("AM,AUDIO,VOL,loud", Result::kInvalid, "volume 0 to 100");
+  expectBad("AM,AUDIO,VOL,+0", Result::kInvalid, "turn the volume by 1 to 100");
+  expectBad("AM,AUDIO,VOL,-101", Result::kInvalid, "turn the volume by 1 to 100");
+  expectBad("AM,AUDIO,VOL,50,60", Result::kInvalid, "VOL needs 0 to 100, or +n / -n");
+  expectBad("AM,AUDIO,MUTE", Result::kInvalid, "MUTE needs ON, OFF or TOGGLE");
+  expectBad("AM,AUDIO,MUTE,MAYBE", Result::kInvalid, "MUTE needs ON, OFF or TOGGLE");
+  expectBad("AM,AUDIO,MUTE,ON,1,2", Result::kInvalid, "too many values");
+}
+
+void test_audio_commands_are_audio_and_dome_ones_arent() {
+  TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioPlay));
+  TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioMuteToggle));
+  TEST_ASSERT_FALSE(amcmd::isAudio(Op::kDomeResume));
+  TEST_ASSERT_FALSE(amcmd::isAudio(Op::kDomeGoTo));
+}
+
+void test_check_audio_needs_a_board_and_play_needs_names() {
+  Command play, vol;
+  play.op = Op::kAudioPlay;
+  vol.op = Op::kAudioVolume;
+  amcmd::AudioState none, hcr, native;
+  hcr.board = true;
+  native.board = native.byName = true;
+  TEST_ASSERT_EQUAL_STRING("no audio board is set", amcmd::checkAudio(vol, none).why);
+  TEST_ASSERT_EQUAL((int)Result::kRefused, (int)amcmd::checkAudio(play, none).result);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkAudio(vol, hcr).result);
+  TEST_ASSERT_EQUAL_STRING("only Amidala's own player plays sounds by name", amcmd::checkAudio(play, hcr).why);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkAudio(play, native).result);
+}
+
+void test_stepped_volume_stays_in_range() {
+  TEST_ASSERT_EQUAL(60, amcmd::steppedVolume(50, 10));
+  TEST_ASSERT_EQUAL(100, amcmd::steppedVolume(95, 10));
+  TEST_ASSERT_EQUAL(0, amcmd::steppedVolume(5, -10));
+  TEST_ASSERT_EQUAL(0, amcmd::steppedVolume(0, -100));
+  TEST_ASSERT_EQUAL(100, amcmd::steppedVolume(100, 100));
+}
+
+
 void test_route_runs_amidala_pieces_and_keeps_the_rest() {
   char rest[64];
   sRan.clear();
@@ -250,6 +337,13 @@ int main(int, char **) {
   RUN_TEST(test_check_refuses_movement_while_motor_lock_stops_the_dome);
   RUN_TEST(test_dome_stopped_reason_names_each_lock);
   RUN_TEST(test_check_needs_calibration_and_home_to_position);
+  RUN_TEST(test_parse_audio_play_takes_the_rest_of_the_line);
+  RUN_TEST(test_parse_audio_play_refusals);
+  RUN_TEST(test_parse_audio_stop_volume_and_mute);
+  RUN_TEST(test_parse_audio_rejects_bad_commands_with_a_reason);
+  RUN_TEST(test_audio_commands_are_audio_and_dome_ones_arent);
+  RUN_TEST(test_check_audio_needs_a_board_and_play_needs_names);
+  RUN_TEST(test_stepped_volume_stays_in_range);
   RUN_TEST(test_route_runs_amidala_pieces_and_keeps_the_rest);
   RUN_TEST(test_route_cuts_an_overlong_piece_but_still_runs_it);
   RUN_TEST(test_line_reader_splits_on_cr_and_lf);
