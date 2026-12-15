@@ -400,7 +400,7 @@ A sequence is a named list of steps that runs in order:
 - set a digital output on, off or toggle (`ButtonAction::kDigitalOut`);
 - wait N ms.
 
-Moving the dome to a preset (P4.4) can be added as a step type once it exists. Steps without a wait
+A "move the dome to an angle" step can be added with P3.7, which adds dome commands. Steps without a wait
 between them run back to back, so "at the same time" works in a single list.
 
 - **Storage:** `/sequences.txt` on the SD card, next to `config.txt`, because the sequences could
@@ -506,11 +506,20 @@ Builds on native audio (V2) and HCR:
 Coordinate with the native audio player work already on the roadmap (`sound_library.h`). Don't
 duplicate it.
 
-### P4.4 Dome presets
+### P4.4 Musing from a sound category
 
-Named dome angles ("front", "left 90") with import and export. "Move to preset" is an action usable
-from buttons, sequences (P3.4) and serial. Needs a homed encoder dome (Roboclaw); hidden otherwise. Homing
-and stall timeouts already exist (`kHomingTimeoutMs`, `setStallTimeout`). Reuse them.
+Added by Jessica on 2026-12-15. Muse (random idle chatter) today belongs to the HCR: Amidala turns it on
+and off and sets its interval (`AudioBackend::setMuse()`, `HcrAudio`'s `museRange()`), and the HCR
+picks the sounds itself. Native audio (V2) has no muse yet.
+
+Give native audio a muse that plays a random sound from a chosen category of the P4.3 sound catalog
+(e.g. "chatter" or "beeps") at a random interval. Use the same on/off toggle (the `kHCRMuse` button
+action, generalised to any backend), the same min/max interval settings, and mute. It also needs:
+- no back-to-back repeats;
+- a pause while another sound plays, a sequence runs, or the droid is e-stopped;
+- the category choosable per event profile (P4.2) once those exist.
+
+Depends on P4.3 for categories. Coordinate with the native audio player work, as P4.3 does.
 
 ## Phase 5: Amidala on the PunderWorks site
 
@@ -571,3 +580,7 @@ Kept here so the reasons aren't lost.
 
   Accessory boards already do these jobs (AstroPixels, a Maestro, a body controller), and Amidala
   sends them commands instead. A Maestro keeps its own calibration in Maestro Control Center.
+- **Named dome presets (2026-12-15, Jessica).** These were saved, named dome angles with their own
+  import and export. Buttons already have a "go to angle" dome action, and sequences (P3.4) and
+  commands from other boards (P3.7) will take an angle directly, so a separate preset store adds
+  little. If naming a spot ever matters, let a sequence's dome step carry a label instead.
