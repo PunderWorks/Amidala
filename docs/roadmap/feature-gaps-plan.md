@@ -296,7 +296,7 @@ editor, XBee status) and #327 stopped Power, Droid Control's tabs, Controllers, 
 Monitor running off the screen. Left alone: the light-theme toggle's faint border, and RC Radio's
 two near-identical info boxes.
 
-## Phase 3: Commands, Maestro and sequences
+## Phase 3: Commands and Maestro
 
 ### D3 Decided (Jessica, 2026-12-15): Amidala conducts, accessory boards perform
 
@@ -307,7 +307,8 @@ CAN. So Phase 3 is about making those commands easy to build and to put on a tim
 
 - a library of known commands, and pickers that build command strings from it;
 - Maestro control, first through the WCB and later on Amidala's own serial port;
-- sequences (timed lists of commands), with a builder page.
+- sequences (timed lists of commands), with a builder page. These moved to
+  [their own phase](#sequences-before-phase-6), just before Phase 6, keeping their IDs.
 
 Amidala's own outputs stay as they are, with no new output hardware:
 - **Native servos.** Up to 8 channels, on header pins given the servo role on the Pins page, with
@@ -400,6 +401,190 @@ That was considered and left out: the WCB's own commands cover it.)
   baud);
 - hides it as a Send target in the Serial Monitor.
 
+### P3.7 Commands to Amidala from other boards
+
+Decided by Jessica on 2026-12-15, to be built after P3.2. A daughter board's sequence (a WCB stored
+sequence, a body controller, a CAN board) should be able to drive Amidala in return, starting with
+positioning the dome. Today Amidala drops every command sent to it:
+- Main port (Serial 0 / SERIAL 3): lines only reach the Serial Monitor. A power board behind a WCB
+  has its own parser, which understands only power-board lines.
+- Serial 1 and 2: read only by the Serial Monitor, and only while no link holds the port.
+- WCB Client mesh: lines go to the power-board parser, then the monitor.
+- CAN: Amidala only sends text commands; its node has no handler for commands sent to it.
+- Only the USB console's `dome=` command moves the dome, and only with a RoboClaw dome. Other dome
+  drives ignore it silently. The console's `dp=` command parses a value and does nothing.
+
+The plan:
+- One pure, tested dispatcher for an allowlist of commands, starting with the dome: go to an angle,
+  relative move, front, home, stop, random on/off, and pausing and resuming automatic dome
+  behaviour. It never changes settings, so a stray line on a wire can't rewrite the config.
+- Fed by every inbound path: main-port lines (not while the Maestro has the port), WCB mesh lines
+  and a CAN text-command handler on Amidala's node. Power-board lines still go to their parser
+  first. If PunderCAN has no receive side for text commands yet, that part goes into PunderCAN
+  first.
+- A prefix that's clearly Amidala's (e.g. `AM:DOME,90`, spelling to be decided), because the WCB
+  broadcasts lines to every port, so Amidala sees traffic meant for other boards.
+- Motion obeys `MotorLock` as controller input does: nothing moves under an e-stop, a power stop or
+  switched-off dome motors. Positioning needs the RoboClaw's position sensing; on other dome drives
+  the command is refused with a reason, not silently ignored.
+- The new commands go into the command library (P3.1), so the picker and the sequence builder offer
+  them.
+
+**Done (#339, bench).** Spelled `AM,DOME,...` (Jessica, 2026-12-15): commas and no colon, so a
+sender that splits at `:` can't cut it. `include/amidala_command.h` parses, checks and routes,
+and `test/test_amidala_command` tests it.
+- **Commands:**
+  - `<angle>`, `+n`/`-n`, `FRONT`, `HOME`, `STOP`;
+  - `RANDOM,ON|OFF`;
+  - `PAUSE[,s]`, `RESUME`.
+- **Where they're read:**
+  - main-port lines (from both of its readers);
+  - WCB mesh lines;
+  - CAN, through PunderCAN's `TextCommandServer`, which already existed, so PunderCAN needed no
+    change. Its answer is the result and the reason.
+  - the USB console and the Serial Monitor's Send.
+- **Run locally:** a button or saved command that sends `AM,...` runs it on Amidala instead of
+  sending it out, so the library entries ("Amidala itself") work from the Commands page too.
+- **Refusals:** each one is logged with its reason.
+  - Every command needs a RoboClaw dome.
+  - Moves are refused under MotorLock, and before calibration or homing.
+  - Stop, random off, pause and resume always run.
+- **Left for later:** Serial 1 and 2 (they're usually a motor link or a power board).
+
+## Phase 4: Sound and behaviour
+
+Reordered by Jessica on 2026-12-15: these smaller items come before sequences, which are a big
+piece of work. The order is P4.5, P4.3, P4.6, P4.4, then P4.2 (event profiles pick sounds and
+categories, so they come after the catalog and musing).
+
+### P4.1 Routines (merged into P3.4)
+
+Routines are sequences: see [P3.4](#p34-sequences). Merged by Jessica on 2026-12-15.
+
+### P4.2 Event profiles
+
+Profiles for special events (Christmas, Halloween, a convention). Switching to one changes how the
+droid behaves for the event, for example:
+- turning off certain servos or behaviours;
+- picking special light colours or modes;
+- picking special sounds or a sound set.
+
+Details to settle when we get here: what a profile can change (a set of config overrides is the
+simple version), how it's switched (web UI, a button), and whether it survives a restart. Lights are
+commands to accessory boards (D3), so a profile's light choices are commands or sequences (P3.4).
+Sound options depend on P4.3.
+
+### P4.3 Sound catalog
+
+Builds on native audio (V2) and HCR:
+- named sounds and categories;
+- import labels from file names;
+- a random-sound action;
+- volume steps.
+
+Coordinate with the native audio player work already on the roadmap (`sound_library.h`). Don't
+duplicate it.
+
+**Testing a sound from the web UI** (Jessica, 2026-12-15): each sound in the catalog gets play,
+pause and stop buttons, so a builder can hear it before giving it a name or a category. Use the
+same controls as the HCR WAV list (P4.5). Pause is native audio only: the HCR has no pause command
+(HCR API 1.1.0 has `PlayWAV` and `StopWAV`), so on an HCR the list shows play and stop.
+
+### P4.4 Musing from a sound category
+
+Added by Jessica on 2026-12-15. Muse (random idle chatter) today belongs to the HCR: Amidala turns it on
+and off and sets its interval (`AudioBackend::setMuse()`, `HcrAudio`'s `museRange()`), and the HCR
+picks the sounds itself. Native audio (V2) has no muse yet.
+
+Give native audio a muse that plays a random sound from a chosen category of the P4.3 sound catalog
+(e.g. "chatter" or "beeps") at a random interval. Use the same on/off toggle (the `kHCRMuse` button
+action, generalised to any backend), the same min/max interval settings, and mute. It also needs:
+- no back-to-back repeats;
+- a pause while another sound plays, a sequence runs, or the droid is e-stopped;
+- the category choosable per event profile (P4.2) once those exist.
+
+Depends on P4.3 for categories. Coordinate with the native audio player work, as P4.3 does.
+
+### P4.5 HCR WAV list on the Audio page
+
+Added by Jessica on 2026-12-15. Vocalizer firmware (hex) v7 can list the WAV files on its SD card,
+and [HCR API 1.1.0](https://github.com/thePunderWoman/HumanCyborgRelationsAPI) supports it:
+`RequestWAVInfo(index)` sends `<QLn>`, and each reply (`QL,index,number,duration,name`) comes back
+through `update()` to `onWAVInfo()` as an `HCRWAVInfo` (file number, length in ms, name).
+`GetWAVCount()` gives the number of files. `HCR_BUFFER_SIZE` is now 64 by default, so names of up
+to about 38 characters fit.
+
+- Bump `HumanCyborgRelationsAPI` to `1.1.0` in `platformio.ini`, in the firmware envs and
+  `env:native` alike (they must stay on the same tag).
+- Read the list in the background, one request per reply, without blocking `loop()`. Keep it in
+  memory with its count. Re-read it on request ("Refresh") and when the HCR reconnects. Put the
+  stepping logic (next index, end of list, a timeout when an older firmware never answers) in a
+  pure header with tests.
+- On the Audio page, when the audio board is an HCR: the list of WAVs (number, name, length), each
+  with play and stop. Play sends `PlayWAV` on a chosen channel (A or B). Show "This HCR doesn't
+  list its files (needs vocalizer firmware v7)" when nothing comes back, and an empty list when the
+  card has no WAVs.
+- Works over every HCR link Amidala supports (direct serial and through the WCB, `hcrlink`); check
+  that replies make it back through the WCB route.
+- Mock it in `scripts/web_dev.py`, and add screenshots to the PR.
+
+### P4.6 Play a WAV from a command
+
+Added by Jessica on 2026-12-15. On the Commands page, the command picker (P3.2) offers "Play a WAV"
+under "Amidala itself": pick from the HCR's list (P4.5), or from the sound library on native audio
+(P4.3), and it saves an `AM,` command for it. Buttons, gestures and favourites then play it the way
+they fire any other command, with no new button wiring.
+
+- A new allowlisted `AM,` command for it (e.g. `AM,WAV,<number>[,<channel>]`), in `amcmd::parse()`
+  and `check()` with tests, and in the library's "Amidala itself" device. Settle the exact form in
+  the PR.
+- The picker shows the WAV's name, but the saved command holds its number, so it still works if
+  the list hasn't been read yet.
+- Refused with a reason when no audio board is set.
+
+## Phase 5: Amidala on the PunderWorks site
+
+Not optional. The PunderWorks site (the `PunderWorks/punderworks` repo, Astro) describes the
+Amidala boards (`src/content/boards/amidala.md`, `amidala-lite.md`) but not what it's like to run a
+droid on Amidala. Republic Command's site sells the experience; Amidala needs a page that does the
+same, and says what sets it apart: open source (GPL-2), free, and no account needed.
+
+### P5.1 Amidala feature page
+
+**Why.** Builders pick a control system from its website. The board page lists hardware; nothing
+shows the web UI, Droid Control on a phone, the safety work or how much is configurable without
+editing code.
+
+**How.**
+- A page on punderworks.com for the Amidala experience, linked from the board pages, in the site's
+  own style.
+- A section per area, each with what it does, why it's good and real screenshots: Droid Control
+  (phone first), drive and dome (drive modes, center-stick safeguard, dome flick), controllers
+  (XBee, Snips, Bluetooth, RC; buttons, gestures, analog triggers), commands and gadgets, audio,
+  power (DroidPowerSense circuits, graphs, cutoffs), safety (e-stop, failsafe, motion permit),
+  connectivity (Wi-Fi AP, WCB mesh, CAN on V2), backup/restore and Wi-Fi updates with release notes.
+- A long, complete feature list, grouped by section, kept in step with the firmware.
+- Screenshots from `scripts/ui_screenshot.mjs` against `scripts/web_dev.py`, desktop and phone,
+  dark and light. Reshoot them when the UI changes.
+- The coolness matters as much as the list: lead each section with what it lets you do with the
+  droid, not with settings.
+
+### P5.2 Live UI demo
+
+**Why.** Clicking around the real UI convinces people more than screenshots do, and P5.1 links to
+it.
+
+**How.** Build `web/` statically with a JavaScript mock of the API (ported from
+`scripts/web_dev.py`) and publish it, so people can try every page with no hardware. Mark it
+clearly as a demo, and make sure nothing in it can reach a real droid.
+
+## Sequences (before Phase 6)
+
+Moved here by Jessica on 2026-12-15, from Phase 3: sequences and their builder are a big piece of
+work, so the smaller sound and behaviour items in Phase 4 come first. They keep their IDs
+(P3.4-P3.6), so earlier PRs and commits still point at the right place. The servo channel owners,
+P3.4's first PR, are already done (#340).
+
 ### P3.4 Sequences
 
 A sequence is a named list of steps that runs in order:
@@ -473,137 +658,6 @@ After P3.5 is in use: a sequence can have several tracks that run side by side (
 and "holo and sound" starting together, each with its own waits). The builder shows tracks as
 columns, or as lanes on a timeline. Extend the P3.4 format so that a single-track sequence written
 before this still loads unchanged, with a test for that.
-
-### P3.7 Commands to Amidala from other boards
-
-Decided by Jessica on 2026-12-15, to be built after P3.2. A daughter board's sequence (a WCB stored
-sequence, a body controller, a CAN board) should be able to drive Amidala in return, starting with
-positioning the dome. Today Amidala drops every command sent to it:
-- Main port (Serial 0 / SERIAL 3): lines only reach the Serial Monitor. A power board behind a WCB
-  has its own parser, which understands only power-board lines.
-- Serial 1 and 2: read only by the Serial Monitor, and only while no link holds the port.
-- WCB Client mesh: lines go to the power-board parser, then the monitor.
-- CAN: Amidala only sends text commands; its node has no handler for commands sent to it.
-- Only the USB console's `dome=` command moves the dome, and only with a RoboClaw dome. Other dome
-  drives ignore it silently. The console's `dp=` command parses a value and does nothing.
-
-The plan:
-- One pure, tested dispatcher for an allowlist of commands, starting with the dome: go to an angle,
-  relative move, front, home, stop, random on/off, and pausing and resuming automatic dome
-  behaviour. It never changes settings, so a stray line on a wire can't rewrite the config.
-- Fed by every inbound path: main-port lines (not while the Maestro has the port), WCB mesh lines
-  and a CAN text-command handler on Amidala's node. Power-board lines still go to their parser
-  first. If PunderCAN has no receive side for text commands yet, that part goes into PunderCAN
-  first.
-- A prefix that's clearly Amidala's (e.g. `AM:DOME,90`, spelling to be decided), because the WCB
-  broadcasts lines to every port, so Amidala sees traffic meant for other boards.
-- Motion obeys `MotorLock` as controller input does: nothing moves under an e-stop, a power stop or
-  switched-off dome motors. Positioning needs the RoboClaw's position sensing; on other dome drives
-  the command is refused with a reason, not silently ignored.
-- The new commands go into the command library (P3.1), so the picker and the sequence builder offer
-  them.
-
-**Done (#339, bench).** Spelled `AM,DOME,...` (Jessica, 2026-12-15): commas and no colon, so a
-sender that splits at `:` can't cut it. `include/amidala_command.h` parses, checks and routes,
-and `test/test_amidala_command` tests it.
-- **Commands:**
-  - `<angle>`, `+n`/`-n`, `FRONT`, `HOME`, `STOP`;
-  - `RANDOM,ON|OFF`;
-  - `PAUSE[,s]`, `RESUME`.
-- **Where they're read:**
-  - main-port lines (from both of its readers);
-  - WCB mesh lines;
-  - CAN, through PunderCAN's `TextCommandServer`, which already existed, so PunderCAN needed no
-    change. Its answer is the result and the reason.
-  - the USB console and the Serial Monitor's Send.
-- **Run locally:** a button or saved command that sends `AM,...` runs it on Amidala instead of
-  sending it out, so the library entries ("Amidala itself") work from the Commands page too.
-- **Refusals:** each one is logged with its reason.
-  - Every command needs a RoboClaw dome.
-  - Moves are refused under MotorLock, and before calibration or homing.
-  - Stop, random off, pause and resume always run.
-- **Left for later:** Serial 1 and 2 (they're usually a motor link or a power board).
-
-## Phase 4: Behaviour and control
-
-### P4.1 Routines (merged into P3.4)
-
-Routines are sequences: see [P3.4](#p34-sequences). Merged by Jessica on 2026-12-15.
-
-### P4.2 Event profiles
-
-Profiles for special events (Christmas, Halloween, a convention). Switching to one changes how the
-droid behaves for the event, for example:
-- turning off certain servos or behaviours;
-- picking special light colours or modes;
-- picking special sounds or a sound set.
-
-Details to settle when we get here: what a profile can change (a set of config overrides is the
-simple version), how it's switched (web UI, a button), and whether it survives a restart. Lights are
-commands to accessory boards (D3), so a profile's light choices are commands or sequences (P3.4).
-Sound options depend on P4.3.
-
-### P4.3 Sound catalog
-
-Builds on native audio (V2) and HCR:
-- named sounds and categories;
-- import labels from file names;
-- a random-sound action;
-- volume steps.
-
-Coordinate with the native audio player work already on the roadmap (`sound_library.h`). Don't
-duplicate it.
-
-### P4.4 Musing from a sound category
-
-Added by Jessica on 2026-12-15. Muse (random idle chatter) today belongs to the HCR: Amidala turns it on
-and off and sets its interval (`AudioBackend::setMuse()`, `HcrAudio`'s `museRange()`), and the HCR
-picks the sounds itself. Native audio (V2) has no muse yet.
-
-Give native audio a muse that plays a random sound from a chosen category of the P4.3 sound catalog
-(e.g. "chatter" or "beeps") at a random interval. Use the same on/off toggle (the `kHCRMuse` button
-action, generalised to any backend), the same min/max interval settings, and mute. It also needs:
-- no back-to-back repeats;
-- a pause while another sound plays, a sequence runs, or the droid is e-stopped;
-- the category choosable per event profile (P4.2) once those exist.
-
-Depends on P4.3 for categories. Coordinate with the native audio player work, as P4.3 does.
-
-## Phase 5: Amidala on the PunderWorks site
-
-Not optional. The PunderWorks site (the `PunderWorks/punderworks` repo, Astro) describes the
-Amidala boards (`src/content/boards/amidala.md`, `amidala-lite.md`) but not what it's like to run a
-droid on Amidala. Republic Command's site sells the experience; Amidala needs a page that does the
-same, and says what sets it apart: open source (GPL-2), free, and no account needed.
-
-### P5.1 Amidala feature page
-
-**Why.** Builders pick a control system from its website. The board page lists hardware; nothing
-shows the web UI, Droid Control on a phone, the safety work or how much is configurable without
-editing code.
-
-**How.**
-- A page on punderworks.com for the Amidala experience, linked from the board pages, in the site's
-  own style.
-- A section per area, each with what it does, why it's good and real screenshots: Droid Control
-  (phone first), drive and dome (drive modes, center-stick safeguard, dome flick), controllers
-  (XBee, Snips, Bluetooth, RC; buttons, gestures, analog triggers), commands and gadgets, audio,
-  power (DroidPowerSense circuits, graphs, cutoffs), safety (e-stop, failsafe, motion permit),
-  connectivity (Wi-Fi AP, WCB mesh, CAN on V2), backup/restore and Wi-Fi updates with release notes.
-- A long, complete feature list, grouped by section, kept in step with the firmware.
-- Screenshots from `scripts/ui_screenshot.mjs` against `scripts/web_dev.py`, desktop and phone,
-  dark and light. Reshoot them when the UI changes.
-- The coolness matters as much as the list: lead each section with what it lets you do with the
-  droid, not with settings.
-
-### P5.2 Live UI demo
-
-**Why.** Clicking around the real UI convinces people more than screenshots do, and P5.1 links to
-it.
-
-**How.** Build `web/` statically with a JavaScript mock of the API (ported from
-`scripts/web_dev.py`) and publish it, so people can try every page with no hardware. Mark it
-clearly as a demo, and make sure nothing in it can reach a real droid.
 
 ## Phase 6: Redesign the Commands and Controllers pages
 
