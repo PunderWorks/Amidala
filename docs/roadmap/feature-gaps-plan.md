@@ -296,85 +296,123 @@ editor, XBee status) and #327 stopped Power, Droid Control's tabs, Controllers, 
 Monitor running off the screen. Left alone: the light-theme toggle's faint border, and RC Radio's
 two near-identical info boxes.
 
-## Phase 3: Servos, lighting, accessories
+## Phase 3: Commands, Maestro and sequences
 
-### D3 Decision (Jessica): where servo controllers and lighting live
+### D3 Decided (Jessica, 2026-12-15): Amidala conducts, accessory boards perform
 
-Choose one:
-- **(a) On the main board.** I2C PCA9685 and serial Maestro. V2 Lite has no I2C header; V1 and V2
-  do, so check the pin maps.
-- **(b) On CAN accessory boards.** A PunderWorks servo/lighting node takes commands over CAN.
-- **(c) Both.** Main board first, with the same sequence format sent over CAN later.
+Amidala doesn't drive servos or lighting itself. Accessory boards do: AstroPixels (logics, PSI,
+holoprojectors with their own twitch), a Maestro, a PCA9685 on another controller, a body controller.
+Amidala's job is to send them the right commands at the right time, over serial, the WCB mesh or
+CAN. So Phase 3 is about making those commands easy to build and to put on a timeline:
 
-Phase 3 tasks assume (c) until decided. Don't start P3.2 or later before D3 is answered.
+- a library of known commands, and pickers that build command strings from it;
+- Maestro control, first through the WCB and later on Amidala's own serial port;
+- sequences (timed lists of commands), with a builder page.
 
-### P3.1 PCA9685 servo outputs
+The existing direct-GPIO servo outputs stay as they are, but aren't extended. The tasks this
+decision dropped are listed under [Dropped](#dropped-2026-12-11).
 
-Reeltwo already has `ServoDispatchPCA9685.h`.
-- Add a setting to enable a PCA9685 at an I2C address, with up to 2 boards and 32 channels.
-- Channels join the existing servo list after the direct GPIO servos, with the same per-servo
-  settings (min/max pulse, neutral).
-- Settings apply live where Reeltwo allows. Features degrade gracefully: no chip found means a status
-  note, not a crash.
-- Not available on V2 Lite (no I2C header). The UI hides it.
+### P3.1 Command library
 
-### P3.2 Pololu Maestro servo outputs
+A data file of known commands, grouped by device: AstroPixels, PSI Pro, Flthy HP, the WCB (including
+its Maestro commands, see P3.3) and Amidala's own (`DM:` dome commands, HCR). Jessica's body
+controller is left out: its commands are custom to her droid.
 
-Use the Maestro's serial protocol (compact or Pololu protocol) on an assignable serial port.
-- Set targets with per-servo calibration.
-- Play the Maestro's stored scripts by number (a "restart script at subroutine" command).
-- Put the protocol encoder in a pure header with byte-exact tests.
+- Each entry has a name, a short description and a template with typed parameters (a choice list, a
+  number with a range, or text), e.g. AstroPixels "holo effect" takes a holo (front, rear, top, all),
+  an effect and a duration.
+- Take every command set from its project's public documentation, and cite the source and version in
+  the file. Don't write a command from memory.
+- Pure data, embedded with the web UI, so adding a device needs no firmware change. Keep it small:
+  it's served from flash.
+- A test fills in every template with each parameter's limits and checks that the result is valid:
+  under the 100-character limit for a command, no stray delimiter, and every parameter used.
 
-### P3.3 Servo calibration and groups
+### P3.2 Command pickers on the Commands page
 
-- Per-servo min, centre and max; reverse; speed and acceleration (Reeltwo `ServoEasing`); open and
-  closed positions; a name.
-- Named groups (e.g. "dome panels") that move together.
-- Optional release after open/close: disable the output after a configurable delay to stop buzzing.
-- A "test" control on the servo page moves one servo with a dead-man hold (see P1.5).
+"Add from library" on the Commands page: pick a device, then an action, then fill in its parameters,
+see the resulting string, and save it as an ordinary command (name, string, category). Raw strings
+still work as they do today.
+
+- By default, show only the devices this droid has set up: configured gadgets, serial ports, CAN
+  routes and the WCB. "Show all" lists the whole library.
+- Editing a command made from the library reopens the picker with its parameters filled in when the
+  string still matches the template, and falls back to the raw editor when it doesn't.
+
+### P3.3 Maestro
+
+**Through the WCB first.** That's the common setup, and WCB firmware 6.0 and later already has
+Maestro support:
+- `;Mxyy` runs subroutine `yy` on Maestro `x` (0 = every Maestro);
+- from WCB 6.2.0, there are also servo commands such as `;M2,setTarget,0,6000`, `;M2,stopScript` and
+  `;M0,goHome`;
+- the WCBs learn which board hosts which Maestro (`?MAESTRO` routing table), so a command reaches a
+  Maestro on any WCB.
+
+Source: the WCB wiki's Maestro Control and Command Reference pages. Recheck them when starting this
+task. So on this path, Amidala needs no Maestro protocol code: the Maestro commands go in the P3.1
+library (with the WCB version each needs), and they're sent like any other command. The Maestro's own
+scripts hold the servo moves, set up in Maestro Control Center, and Amidala triggers them.
+
+**Check on the bench first:** whether a `;M` command that Amidala broadcasts to every WCB runs once or
+once per WCB. HCR commands did the latter (#219). If so, send Maestro commands only to the WCB
+that hosts that Maestro, the way `sendHcrToHost()` sends HCR commands, and add a test for it.
+
+**Then on Amidala's own serial port** (second PR). A Maestro wired straight to one of Amidala's ports:
+- the same text commands are turned into Pololu-protocol bytes (restart script at subroutine, stop
+  script, set target) and written to the port assigned to the Maestro;
+- the encoder is a pure header with byte-exact tests;
+- the port assignment is a runtime setting, like the other serial devices.
 
 ### P3.4 Sequences
 
-- Define a text sequence format on SD (one file per sequence). Each step: time, servo or group,
-  position, easing. Reeltwo's `ServoSequencer` can play them.
-- Import and export as files. Trigger from buttons, serial strings and CAN text commands.
-- Stop holds servos in place; it doesn't release them.
-- Put the parser in a pure header with tests.
+A sequence is a named list of steps that runs in order:
+- send a command: a saved one (by its stable id, so later edits to that command carry through) or a
+  raw string;
+- play a sound;
+- wait N ms.
+Moving the dome to a preset (P4.4) can be added as a step type once it exists. Steps without a wait
+between them run back to back, so "at the same time" works in a single list.
 
-### P3.5 Holo projector twitch
+- **Storage:** `/sequences.txt` on the SD card, next to `config.txt`, because the sequences could
+  get long. A plain text format, one sequence per block, with the parser and writer in a pure header
+  with tests (including a round trip and malformed input).
+- **Backup and restore** (P2.1) must cover it: one backup, with config and sequences together, so
+  a restore brings both back.
+- **Running:** a runner that never blocks `loop()`, in a pure header with tests using a fake clock.
+  One sequence plays at a time. Starting another stops the first, unless that turns out to be wrong
+  in use.
+- **Triggering:** each sequence also appears as a command, so buttons, gestures, favorites, the
+  Droid Control page and serial can start it with no new wiring. Stop is a command too.
+- **Safety:** an e-stop or a motor lock stops the runner before the existing e-stop commands go
+  out. A stopped sequence sends nothing more; it doesn't try to undo what it already sent.
 
-Random pan/tilt movement for the holo projectors within bounds, with activity weights and on/off
-timing. Put the random scheduler in a pure header with a seeded RNG for tests.
+This replaces P4.1 Routines (Jessica, 2026-12-15).
 
-### P3.6 Lighting command menus
+### P3.5 Sequence builder page
 
-The Serial Strings page offers prebuilt command pickers for AstroPixels, PSI Pro and Flthy HP (their
-public command sets), so builders don't type raw strings. This is data and UI only; the routing
-already exists (serial, WCB, CAN routes).
+A page to build sequences from the commands Amidala knows about:
+- a list of steps, each with an editor: pick a saved command, a library command (P3.1 picker) or a
+  sound, or set a wait;
+- reorder steps, duplicate and delete them;
+- show the total running time;
+- test-run the sequence from the page, with a stop button that's always visible while it runs;
+- import and export one sequence or all of them as a file.
 
-### P3.7 Body LED strip (optional, after D3)
+Phone layout matters here: builders edit at events. Screenshots in the PR, per `AGENTS.md`.
 
-WS2812 strip with simple effects (solid, chase, pulse, random), colour, brightness, speed and length.
-If D3 says accessories go on CAN boards, skip this on the main board.
+### P3.6 Parallel tracks in sequences
+
+After P3.5 is in use: a sequence can have several tracks that run side by side (e.g. "dome panels"
+and "holo and sound" starting together, each with its own waits). The builder shows tracks as
+columns, or as lanes on a timeline. Extend the P3.4 format so that a single-track sequence written
+before this still loads unchanged, with a test for that.
 
 ## Phase 4: Behaviour and control
 
-### P4.1 Routines
+### P4.1 Routines (merged into P3.4)
 
-A named routine is a list of steps:
-- run a serial string or command;
-- play a sound;
-- run a sequence;
-- move the dome to a preset;
-- wait N ms;
-- set lights.
-
-Routines run without blocking `loop()`, can be stopped, and are triggered from buttons, the web UI and
-serial. Use `ServoSequencer`-style timing. The step runner goes in a pure header with tests. Storage
-in config.txt or `/routines/*.txt`.
-
-**Discuss before starting.** Amidala already does some of this, so this may be a rethink of what
-exists rather than a new feature. Start by writing up what's there today.
+Routines are sequences: see [P3.4](#p34-sequences). Merged by Jessica on 2026-12-15.
 
 ### P4.2 Event profiles
 
@@ -385,8 +423,9 @@ droid behaves for the event, for example:
 - picking special sounds or a sound set.
 
 Details to settle when we get here: what a profile can change (a set of config overrides is the
-simple version), how it's switched (web UI, a button), and whether it survives a restart. Light and
-sound options depend on D3 and P4.3.
+simple version), how it's switched (web UI, a button), and whether it survives a restart. Lights are
+commands to accessory boards (D3), so a profile's light choices are commands or sequences (P3.4).
+Sound options depend on P4.3.
 
 ### P4.3 Sound catalog
 
@@ -402,7 +441,7 @@ duplicate it.
 ### P4.4 Dome presets
 
 Named dome angles ("front", "left 90") with import and export. "Move to preset" is an action usable
-from buttons, routines and serial. Needs a homed encoder dome (Roboclaw); hidden otherwise. Homing
+from buttons, sequences (P3.4) and serial. Needs a homed encoder dome (Roboclaw); hidden otherwise. Homing
 and stall timeouts already exist (`kHomingTimeoutMs`, `setStallTimeout`). Reuse them.
 
 ## Phase 5: Amidala on the PunderWorks site
@@ -456,3 +495,11 @@ Kept here so the reasons aren't lost.
   reliably reach the internet: laptops can't, and phones only sometimes fall back to mobile data.
 - **Personality profiles, the Web Control page for phones, Droid profiles on Snips, and a touchscreen
   remote.** Removed from the list by Jessica.
+- **Direct servo and lighting outputs on the main board (2026-12-15, D3).** These items went:
+  - P3.1 PCA9685 servo outputs;
+  - P3.3 servo calibration, names and groups;
+  - P3.5 holo projector twitch;
+  - P3.7 body LED strip.
+
+  Accessory boards already do these jobs (AstroPixels, a Maestro, a body controller), and Amidala
+  sends them commands instead. A Maestro keeps its own calibration in Maestro Control Center.
