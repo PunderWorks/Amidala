@@ -31,6 +31,8 @@ test('the link it answered on', () => {
   assert.equal(C.link(board()), 'main serial port');
   assert.equal(C.link(board({link: 'mesh', node: 5})), 'WCB mesh, node 5');
   assert.equal(C.link(board({link: 'mesh'})), 'WCB mesh');
+  assert.equal(C.link(board({link: 'can', node: 30})), 'CAN node 30');
+  assert.equal(C.link(board({link: 'can'})), 'CAN bus');
   assert.equal(C.link(board({link: ''})), '—');
 });
 

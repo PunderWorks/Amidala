@@ -5,10 +5,12 @@
 //
 // The library's CapiClient does the protocol. This adds what Amidala needs
 // around it:
-// - two ports: the main serial port (through the WCB) and the WCB Client
-//   mesh. A board heard on the mesh is sent its requests by unicast to the
-//   mesh node it answered from, so a WCB never copies them onto a serial
-//   port too (docs/boards.md: one path per board).
+// - three ports: the main serial port (through the WCB), the WCB Client
+//   mesh, and CAN (V2, #363). A board heard on the mesh is sent its requests
+//   by unicast to the mesh node it answered from, so a WCB never copies them
+//   onto a serial port too (docs/boards.md: one path per board). On CAN the
+//   library's PunderCanClientPort does the per-node calls; the transport
+//   hands it the lines.
 // - which boards are registered: only those are pinged, at startup and every
 //   kPingMs. The roll call runs only when the user asks.
 // - each board's capabilities, read with CAPS? when it's new, reflashed or
@@ -32,7 +34,7 @@ namespace capi_hub {
 
 namespace cap = capabilities;
 
-enum Port : uint8_t { kMainPort = 0, kMeshPort = 1, kPortCount = 2 };
+enum Port : uint8_t { kMainPort = 0, kMeshPort = 1, kCanPort = 2, kPortCount = 3 };
 
 // How long between pings of each registered board.
 constexpr uint32_t kPingMs = 30000;
@@ -54,6 +56,12 @@ public:
   virtual bool meshReady() = 0;
   virtual bool meshBroadcast(const char *line) = 0;
   virtual bool meshSend(uint8_t node, const char *line) = 0;
+  // CAN, on boards that have it: Amidala's node is on the bus.
+  virtual bool canReady() { return false; }
+  // One request line to the CAN client port, which calls the node(s).
+  virtual bool canSend(const char *line, size_t size) { (void)line, (void)size; return false; }
+  // The CAN node a board answered from, or 0.
+  virtual uint8_t canNodeFor(const char *id) { (void)id; return 0; }
 
 protected:
   ~Transport() {}
@@ -246,9 +254,15 @@ public:
       json += ",\"status\":\"";
       json += statusName(b.status);
       json += "\",\"link\":\"";
-      json += !b.portKnown ? "" : b.port == kMeshPort ? "mesh" : "main";
+      json += !b.portKnown ? "" : b.port == kMeshPort ? "mesh" : b.port == kCanPort ? "can" : "main";
       json += "\",\"node\":";
-      json += (b.portKnown && b.port == kMeshPort && x.meshKnown) ? String((unsigned)x.meshNode) : String("null");
+      uint8_t canNode = (b.portKnown && b.port == kCanPort) ? fTransport.canNodeFor(b.id) : 0;
+      if (b.portKnown && b.port == kMeshPort && x.meshKnown)
+        json += String((unsigned)x.meshNode);
+      else if (canNode)
+        json += String((unsigned)canNode);
+      else
+        json += "null";
       json += ",\"registered\":";
       json += x.registered ? "true" : "false";
       json += ",\"unsaved\":";
@@ -282,6 +296,9 @@ public:
   }
 
   const cap::CapiClient &client() const { return fClient; }
+  // For the CAN client port, which passes the board's answers straight to
+  // the client (receive() with kCanPort).
+  cap::CapiClient &clientForCan() { return fClient; }
   const BoardExtra &extra(uint8_t i) const { return fExtra[i]; }
   int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
 
@@ -303,6 +320,10 @@ private:
     buf[size] = '\0';
     if (port == kMainPort) {
       if (fTransport.mainReady()) fTransport.writeMain(buf);
+      return;
+    }
+    if (port == kCanPort) {
+      if (fTransport.canReady()) fTransport.canSend(buf, size);
       return;
     }
     if (!fTransport.meshReady()) return;

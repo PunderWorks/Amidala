@@ -953,7 +953,7 @@ _MOCK_FOLDERS = ["happy", "mad", "sad"]
 
 # GET /api/capi (capi_hub.h): daughter boards that speak the Capabilities
 # API (#361). ASTRO is registered; a roll call (POST /api/capi/find) runs for
-# 1.5 s and then also finds BODY on the mesh.
+# 1.5 s and then also finds BODY on the mesh (and, on V2, PERI on CAN).
 _capi = {"rollcall_until": 0.0, "found": False, "registered": {"ASTRO"}}
 
 _CAPI_BOARDS = [
@@ -965,6 +965,12 @@ _CAPI_BOARDS = [
      "date": "2026-12-15", "status": "reporting", "link": "mesh", "node": 4, "unsaved": True,
      "caps": [{"name": "SERVO", "version": 1, "count": 6}, {"name": "CMD", "version": 1, "count": 24}]},
 ]
+# V2 also asks on the CAN bus (#363), and finds a board there.
+if _BOARD["board_rev"].startswith("2"):
+    _CAPI_BOARDS.append(
+        {"id": "PERI", "name": "Periscope Lifter", "type": "ESP32-C3", "firmware": "0.3.0+g51c0a9e",
+         "date": "2026-12-12", "status": "reporting", "link": "can", "node": 30, "unsaved": False,
+         "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "CANFW", "version": 1, "count": None}]})
 
 
 def _capi_json():
@@ -976,6 +982,8 @@ def _capi_json():
         reg = b["id"] in _capi["registered"]
         if not reg and not _capi["found"]:
             continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue  # Amidala asks on CAN only while CAN is on
         d = dict(b, registered=reg, capsRead=reg)
         if not reg:
             d.update(type="", caps=[], unsaved=False)
