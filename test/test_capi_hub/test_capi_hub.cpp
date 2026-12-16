@@ -7,6 +7,8 @@
 #include <vector>
 #include "arduino_mock.h"
 #include "capi_hub.h"
+#include <capabilities/pundercan/exchange.h>
+#include "punder_can/static_node.h"
 #include <unity.h>
 
 void setUp(void) {}
@@ -16,7 +18,9 @@ namespace cap = capabilities;
 
 // Records what the hub sends, as lines without their checksum.
 struct FakeTransport : capi_hub::Transport {
-  bool main = true, mesh = true;
+  bool main = true, mesh = true, can = false;
+  std::vector<std::string> canLines;
+  uint8_t canNode = 0;  // what canNodeFor() answers
   std::vector<std::string> mainLines;
   std::vector<std::string> meshBroadcasts;
   std::vector<std::pair<uint8_t, std::string>> meshSends;
@@ -37,7 +41,14 @@ struct FakeTransport : capi_hub::Transport {
     meshSends.push_back(std::make_pair(node, body(line)));
     return true;
   }
+  bool canReady() override { return can; }
+  bool canSend(const char *line, size_t size) override {
+    canLines.push_back(body(std::string(line, size).c_str()));
+    return true;
+  }
+  uint8_t canNodeFor(const char *) override { return canNode; }
   void clear() {
+    canLines.clear();
     mainLines.clear();
     meshBroadcasts.clear();
     meshSends.clear();
@@ -327,6 +338,120 @@ void test_reflash_after_restart_rereads_and_resaves() {
   TEST_ASSERT_EQUAL_STRING("ASTRO,ASTRO board,1.0+gnew,2026-12-16,7", line);
 }
 
+// ---- CAN ----
+
+void test_roll_call_goes_out_on_can_only_when_can_is_up() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  TEST_ASSERT_EQUAL(0, (int)t.canLines.size());  // CAN off (V1, or switched off)
+  for (uint32_t now = 0; now <= 2000; now += 50) hub.tick(now);
+
+  t.can = true;
+  hub.startRollCall(3000);
+  TEST_ASSERT_EQUAL(1, (int)t.canLines.size());
+  TEST_ASSERT_EQUAL_STRING(t.mainLines.back().c_str(), t.canLines[0].c_str());
+}
+
+void test_can_board_shows_its_node_and_is_pinged_on_can() {
+  FakeTransport t;
+  t.can = true;
+  t.canNode = 30;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string nonce = nonceOf(t.canLines[0]);
+  std::string line = here("BODY", nonce);
+  hub.clientForCan().receive(capi_hub::kCanPort, line.c_str(), line.size(), 100);
+  for (uint32_t now = 0; now <= 2000; now += 50) hub.tick(now);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"link\":\"can\",\"node\":30"));
+
+  TEST_ASSERT_TRUE(hub.registerBoard("BODY", 2000));
+  t.clear();
+  hub.tick(2050);
+  TEST_ASSERT_EQUAL(1, (int)t.canLines.size());
+  TEST_ASSERT_EQUAL(0, t.canLines[0].find("CAPI,BODY,CAPS?"));
+  TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL(0, (int)t.meshBroadcasts.size());
+}
+
+// Amidala's CAN node and a board on node 30 that answers CAPI with the
+// library's Board, joined by a two-node bus.
+struct CanPort : punder_can::CanBus {
+  std::vector<CanardCANFrame> out;
+  bool send(const CanardCANFrame &f) override {
+    out.push_back(f);
+    return true;
+  }
+};
+
+static uint32_t sNow = 1000;
+static uint32_t clockNow() { return sNow; }
+
+struct CanTransport : FakeTransport {
+  capabilities::PunderCanClientPort *port = nullptr;
+  bool canReady() override { return port != nullptr; }
+  bool canSend(const char *line, size_t size) override { return port->send(line, size); }
+  uint8_t canNodeFor(const char *id) override { return port->port().nodeFor(cap::Span::of(id)); }
+};
+
+struct CanRig {
+  static constexpr cap::BoardDescription kDescription = {
+      "BODY", "Body board", "ESP32-S3", "2.1+gdef", "2026-12-16", "", 0};
+  punder_can::AmidalaNode amidala;
+  punder_can::SmallNode boardNode;
+  cap::Board board{kDescription, nullptr, nullptr, 41};
+  cap::PunderCanBoard boardLink{board};
+  CanPort pa, pb;
+  CanTransport t;
+  capi_hub::Hub hub{t, 7};
+  capabilities::PunderCanClientPort port{amidala, hub.clientForCan(), capi_hub::kCanPort, &clockNow};
+
+  CanRig() {
+    t.main = false;
+    t.mesh = false;
+    t.port = &port;
+    TEST_ASSERT_TRUE(boardLink.attach(boardNode));
+    amidala.start(10, &pa, sNow);
+    boardNode.start(30, &pb, sNow);
+    run(sNow + 3000);
+  }
+
+  void run(uint32_t to) {
+    for (uint32_t now = sNow + 10; now <= to; now += 10) {
+      sNow = now;
+      amidala.tick(now);
+      boardNode.tick(now);
+      hub.tick(now);
+      for (int guard = 0; guard < 200 && (!pa.out.empty() || !pb.out.empty()); guard++) {
+        std::vector<CanardCANFrame> a, b;
+        a.swap(pa.out);
+        b.swap(pb.out);
+        for (const CanardCANFrame &f : b) amidala.onFrame(f, now);
+        for (const CanardCANFrame &f : a) boardNode.onFrame(f, now);
+      }
+    }
+  }
+};
+constexpr cap::BoardDescription CanRig::kDescription;
+
+void test_board_on_can_is_found_and_its_capabilities_read() {
+  CanRig r;
+  TEST_ASSERT_TRUE(r.hub.startRollCall(sNow));
+  r.run(sNow + 2500);
+  TEST_ASSERT_EQUAL(1, r.hub.client().boardCount());
+  std::string j = json(r.hub);
+  TEST_ASSERT_TRUE(contains(j, "\"id\":\"BODY\""));
+  TEST_ASSERT_TRUE(contains(j, "\"link\":\"can\",\"node\":30"));
+  TEST_ASSERT_TRUE(contains(j, "\"firmware\":\"2.1+gdef\""));
+
+  TEST_ASSERT_TRUE(r.hub.registerBoard("BODY", sNow));
+  r.run(sNow + 500);
+  j = json(r.hub);
+  TEST_ASSERT_TRUE(contains(j, "\"capsRead\":true"));
+  TEST_ASSERT_TRUE(contains(j, "\"type\":\"ESP32-S3\""));
+  TEST_ASSERT_TRUE(contains(j, "\"status\":\"reporting\""));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_roll_call_goes_out_on_both_ports_and_finds_boards);
@@ -343,5 +468,8 @@ int main(int, char **) {
   RUN_TEST(test_registry_round_trip_and_startup_ping);
   RUN_TEST(test_registry_rejects_malformed_lines);
   RUN_TEST(test_reflash_after_restart_rereads_and_resaves);
+  RUN_TEST(test_roll_call_goes_out_on_can_only_when_can_is_up);
+  RUN_TEST(test_can_board_shows_its_node_and_is_pinged_on_can);
+  RUN_TEST(test_board_on_can_is_found_and_its_capabilities_read);
   return UNITY_END();
 }

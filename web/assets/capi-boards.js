@@ -28,6 +28,7 @@ var CapiBoards = (function () {
   function link(b) {
     if (b.link === 'mesh') return b.node != null ? 'WCB mesh, node ' + b.node : 'WCB mesh';
     if (b.link === 'main') return 'main serial port';
+    if (b.link === 'can') return b.node != null ? 'CAN node ' + b.node : 'CAN bus';
     return '—';
   }
 

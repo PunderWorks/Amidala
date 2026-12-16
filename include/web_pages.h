@@ -23414,7 +23414,7 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 </div>
 <main>
   <div class="pw-sec">Daughter boards</div>
-  <div class="react">Boards that speak the Capabilities API, such as the dome and body controllers, tell Amidala what they are and what they can do. Amidala asks on the main serial port and the WCB mesh.</div>
+  <div class="react">Boards that speak the Capabilities API, such as the dome and body controllers, tell Amidala what they are and what they can do. Amidala asks on the main serial port<span id="capi-can" hidden>, the CAN bus</span> and the WCB mesh.</div>
   <div id="capi-warn"></div>
   <div class="fw-row"><button id="capi-find" onclick="capiFind()">Find boards</button></div>
   <div id="capi"></div>
@@ -24007,6 +24007,7 @@ var CapiBoards = (function () {
   function link(b) {
     if (b.link === 'mesh') return b.node != null ? 'WCB mesh, node ' + b.node : 'WCB mesh';
     if (b.link === 'main') return 'main serial port';
+    if (b.link === 'can') return b.node != null ? 'CAN node ' + b.node : 'CAN bus';
     return '—';
   }
 
@@ -24295,6 +24296,7 @@ function render(d) {
     document.getElementById('cmd-sec').hidden = true;
     return;
   }
+  document.getElementById('capi-can').hidden = false;
   st.textContent = '';
   st.hidden = true;  // its padding would leave a gap under the daughter boards
   // Not while a setting is being edited.

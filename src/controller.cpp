@@ -1468,6 +1468,9 @@ void AmidalaController::processDomeCmd(uint8_t subcmd, uint8_t arg) {
 // ---- Capabilities API (capi_hub.h, #361) ----
 
 #include "esp_random.h"
+#if AMIDALA_HAS_CAN
+#include <capabilities/pundercan/exchange.h>
+#endif
 
 namespace {
 // CAPI lines out: the main serial port (not while the Maestro has it), and
@@ -1491,7 +1494,19 @@ struct CapiTransport : capi_hub::Transport {
     if (ok && ctrl->fSerialTxLog) ctrl->fSerialTxLog(line, true);
     return ok;
   }
+#if AMIDALA_HAS_CAN
+  // CAN (#363): the library's client port makes one Exchange call per node.
+  capabilities::PunderCanClientPort *can = nullptr;
+  bool canReady() override {
+    return can && ctrl->params.can && ctrl->canNode().state() == punder_can::Node::State::kOnline;
+  }
+  bool canSend(const char *line, size_t size) override { return can && can->send(line, size); }
+  uint8_t canNodeFor(const char *id) override {
+    return can ? can->port().nodeFor(capabilities::Span::of(id)) : 0;
+  }
+#endif
 };
+uint32_t capiClock() { return millis(); }
 CapiTransport sCapiTransport;
 }  // namespace
 
@@ -1500,6 +1515,12 @@ capi_hub::Hub &AmidalaController::capi() {
   if (!hub) {
     sCapiTransport.ctrl = this;
     hub = new capi_hub::Hub(sCapiTransport, esp_random());
+#if AMIDALA_HAS_CAN
+    // Answers arrive while the CAN node runs (pollCan()), straight to the
+    // hub's client on its CAN port.
+    sCapiTransport.can = new capabilities::PunderCanClientPort(fCanNode, hub->clientForCan(),
+                                                               capi_hub::kCanPort, &capiClock);
+#endif
   }
   return *hub;
 }
