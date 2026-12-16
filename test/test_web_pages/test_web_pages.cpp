@@ -1273,8 +1273,20 @@ void test_network_page_reads_the_network_api_and_saves_can_settings() {
     // The Power page no longer edits Amidala's node ID; it points here.
     TEST_ASSERT_FALSE(contains(WEB_PAGE_POWER, "dpscannode"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "href=\"/network\""));
-    // The home page shows the Network card only on a board with CAN.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "if (d.can_available) document.getElementById('net-card')"));
+    // The home page shows the Network card on every board (daughter boards,
+    // #361), and mentions the CAN bus only on a board that has one.
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "id=\"net-card\" style=\"display:none\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "if (d.can_available) document.getElementById('net-sub')"));
+}
+
+// The daughter boards (Capabilities API, #361): the page reads /api/capi and
+// finds, registers, re-reads and forgets boards through it.
+void test_network_page_finds_and_registers_capi_boards() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "fetch('/api/capi')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "post('/api/capi/find')"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/'+op+'?id='"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/forget?id='"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "var CapiBoards"));  // capi-boards.js, inlined
 }
 
 void test_network_page_uploads_and_starts_board_updates() {
@@ -2229,6 +2241,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_serial_ports_page_offers_the_main_port_to_the_maestro);
     RUN_TEST(test_monitor_page_uses_board_main_serial_tag);
     RUN_TEST(test_network_page_reads_the_network_api_and_saves_can_settings);
+    RUN_TEST(test_network_page_finds_and_registers_capi_boards);
     RUN_TEST(test_update_page_offers_install_anyway_and_shows_the_board);
     RUN_TEST(test_update_page_checks_it_can_restart_first);
     RUN_TEST(test_network_page_uploads_and_starts_board_updates);

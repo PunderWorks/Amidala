@@ -154,6 +154,53 @@ static bool rewriteGadgetConfig() {
     return true;
 }
 
+// ---- Capabilities API boards (#361) ----------------------------------------
+// The registered boards live in config.txt as "capiboard=" lines (the
+// registry line capi_hub.h writes), so backup and restore carry them.
+
+static void loadCapiRegistry() {
+    if (!sCtrl) return;
+    File f = SD.open("/config.txt", "r");
+    if (!f) return;
+    while (f.available()) {
+        String line = f.readStringUntil('\n');
+        line.trim();
+        if (line.startsWith("capiboard=") && !sCtrl->capi().loadRegistryLine(line.c_str() + 10)) {
+            monAppend((String("CAPI: skipped a stored board: ") + line).c_str(), 'i');
+        }
+    }
+    f.close();
+}
+
+static void rewriteCapiRegistry() {
+    if (!sCtrl) return;
+    String path = "/config.txt";
+    File f = SD.open(path, "r");
+    if (!f) return;
+    String out;
+    while (f.available()) {
+        String line = f.readStringUntil('\n');
+        line.trim();
+        if (!line.startsWith("capiboard=")) { out += line; out += "\n"; }
+    }
+    f.close();
+    capi_hub::Hub &hub = sCtrl->capi();
+    char entry[capi_hub::kRegistryLineSize];
+    for (uint8_t i = 0; hub.registryLine(i, entry, sizeof(entry)); i++) {
+        out += "capiboard=";
+        out += entry;
+        out += "\n";
+    }
+    SD.remove(path);
+    File wf = SD.open(path, "w");
+    if (!wf) {
+        monAppend("CAPI: couldn't save the registered boards", 'i');
+        return;
+    }
+    wf.print(out);
+    wf.close();
+}
+
 static String buildGadgetsCfgJson() {
     String j = "[";
     for (uint8_t i = 0; i < GADGET_COUNT; i++) {
@@ -1657,6 +1704,43 @@ static void handleApiNetwork() {
 #endif
 }
 
+// GET /api/capi: the daughter boards the Capabilities API knows
+// (capi_hub.h): found by a roll call, or registered.
+static void handleApiCapi() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    String json;
+    json.reserve(1024);
+    sCtrl->capi().appendJson(json);
+    sServer.send(200, "application/json", json);
+}
+
+// POST /api/capi/find: starts a roll call on the main port and the mesh.
+static void handleApiCapiFind() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    if (!sCtrl->capi().startRollCall(millis())) {
+        sServer.send(409, "text/plain", "already looking");
+        return;
+    }
+    monAppend("CAPI: looking for boards", 'i');
+    sServer.send(200, "text/plain", "OK");
+}
+
+// POST /api/capi/register|forget|reread?id=ID
+enum class CapiOp { kRegister, kForget, kReread };
+static void handleApiCapiBoard(CapiOp op) {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String id = sServer.arg("id");
+    capi_hub::Hub &hub = sCtrl->capi();
+    bool ok = op == CapiOp::kRegister ? hub.registerBoard(id.c_str(), millis())
+            : op == CapiOp::kForget   ? hub.forgetBoard(id.c_str())
+                                      : hub.reread(id.c_str(), millis());
+    if (!ok) {
+        sServer.send(404, "text/plain", op == CapiOp::kRegister ? "no board with that id" : "that board isn't registered");
+        return;
+    }
+    sServer.send(200, "text/plain", "OK");
+}
+
 #if AMIDALA_HAS_CAN
 // POST /api/network/image (a file upload): stages a firmware image for a
 // board on CAN (can_update.h). The upload handler takes the chunks, then
@@ -2780,6 +2864,8 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
         monAppend(buf, outcome ? 'i' : 't');
     };
     loadGadgetConfig();
+    loadCapiRegistry();
+    sCtrl->fCapiSave = rewriteCapiRegistry;
     sUserSerialCount = sCtrl->params.serialcount; // snapshot before builtin injection
     injectBuiltinSerialCmds();
 
@@ -2901,6 +2987,11 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/restartcheck", HTTP_GET, handleApiRestartCheck);
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
     sServer.on("/api/network", HTTP_GET, handleApiNetwork);
+    sServer.on("/api/capi", HTTP_GET, handleApiCapi);
+    sServer.on("/api/capi/find", HTTP_POST, handleApiCapiFind);
+    sServer.on("/api/capi/register", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kRegister); });
+    sServer.on("/api/capi/forget", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kForget); });
+    sServer.on("/api/capi/reread", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kReread); });
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);

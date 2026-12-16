@@ -407,6 +407,10 @@ void AmidalaController::setup() {
   fDpsSerial.setMesh(&fDpsWcbMesh);
   fWCB.setLineSink([](void *ctx, uint8_t sender, const char *command) {
     AmidalaController *self = static_cast<AmidalaController *>(ctx);
+    if (strncmp(command, "CAPI,", 5) == 0) {  // a daughter board's CAPI reply
+      self->capi().feedMesh(sender, command, millis());
+      return;
+    }
     if (amcmd::isMine(command)) {
       char from[12];
       snprintf(from, sizeof(from), "MESH W%u", sender);
@@ -1039,6 +1043,7 @@ void AmidalaController::animate() {
   if (params.btcontrolleron) gBTGamepad.animate();
   fXBeeAT.checkTimeout(millis());
   fWCB.poll(params);
+  tickCapi(millis());
   if (params.wifion)
     fWiFiAP.handle();
   checkDoublePressPending();
@@ -1458,4 +1463,53 @@ void AmidalaController::processDomeCommand(const char* cmd) {
 
 void AmidalaController::processDomeCmd(uint8_t subcmd, uint8_t arg) {
   executeDomeAction(subcmd, arg);
+}
+
+// ---- Capabilities API (capi_hub.h, #361) ----
+
+#include "esp_random.h"
+
+namespace {
+// CAPI lines out: the main serial port (not while the Maestro has it), and
+// the WCB Client mesh.
+struct CapiTransport : capi_hub::Transport {
+  AmidalaController *ctrl = nullptr;
+  bool mainReady() override { return !ctrl->maestroOnMainPort(); }
+  void writeMain(const char *line) override {
+    SERIAL.print(line);
+    writeEolTo(SERIAL, ctrl->params.serialeol);
+    if (ctrl->fSerialTxLog) ctrl->fSerialTxLog(line, false);
+  }
+  bool meshReady() override { return ctrl->fWCB.isRunning(); }
+  bool meshBroadcast(const char *line) override {
+    bool ok = ctrl->fWCB.broadcast(line);
+    if (ok && ctrl->fSerialTxLog) ctrl->fSerialTxLog(line, true);
+    return ok;
+  }
+  bool meshSend(uint8_t node, const char *line) override {
+    bool ok = ctrl->fWCB.sendTo(node, line);
+    if (ok && ctrl->fSerialTxLog) ctrl->fSerialTxLog(line, true);
+    return ok;
+  }
+};
+CapiTransport sCapiTransport;
+}  // namespace
+
+capi_hub::Hub &AmidalaController::capi() {
+  static capi_hub::Hub *hub = nullptr;
+  if (!hub) {
+    sCapiTransport.ctrl = this;
+    hub = new capi_hub::Hub(sCapiTransport, esp_random());
+  }
+  return *hub;
+}
+
+void AmidalaController::tickCapi(uint32_t nowMs) {
+  capi_hub::Hub &hub = capi();
+  hub.tick(nowMs);
+  while (const char *line = hub.takeLog()) {
+    fConsole.print(F("CAPI: "));
+    fConsole.println(line);
+  }
+  if (fCapiSave && hub.takeRegistryChanged()) fCapiSave();
 }

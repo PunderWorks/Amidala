@@ -188,6 +188,15 @@ void test_gadget_lines_are_accepted_without_the_parser() {
   TEST_ASSERT_EQUAL(1, (int)p.seen.size());
 }
 
+// Registered Capabilities API boards (#361) are read by the web server too.
+void test_capi_board_lines_are_accepted_without_the_parser() {
+  FakeParser p;
+  Report r = checkText("domespeed=50\ncapiboard=ASTRO,Astro,1.0+gabc,2026-12-16,7\n", p);
+  TEST_ASSERT_TRUE(r.ok());
+  TEST_ASSERT_EQUAL_UINT32(2, r.accepted);
+  TEST_ASSERT_EQUAL(1, (int)p.seen.size());
+}
+
 // "Restore anyway": a file with some lines this firmware doesn't take (an
 // old key) can be forced; one with nothing accepted, or too big, can't.
 void test_can_force_only_a_file_with_accepted_settings() {
@@ -459,6 +468,7 @@ int main(int, char **) {
   RUN_TEST(test_file_at_the_limit_is_checked);
   RUN_TEST(test_file_with_no_settings_is_not_ok);
   RUN_TEST(test_gadget_lines_are_accepted_without_the_parser);
+  RUN_TEST(test_capi_board_lines_are_accepted_without_the_parser);
   RUN_TEST(test_can_force_only_a_file_with_accepted_settings);
   RUN_TEST(test_out_of_memory_is_not_ok);
   RUN_TEST(test_install_writes_new_then_keeps_old_as_backup);

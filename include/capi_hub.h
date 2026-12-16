@@ -1,0 +1,460 @@
+// capi_hub.h
+// Amidala's side of the Capabilities API (CAPI, PunderWorks/CapabilitiesAPI):
+// finds the daughter boards on its links with the roll call, keeps the ones
+// the user registers, pings them, and reads what each one can do (#361).
+//
+// The library's CapiClient does the protocol. This adds what Amidala needs
+// around it:
+// - two ports: the main serial port (through the WCB) and the WCB Client
+//   mesh. A board heard on the mesh is sent its requests by unicast to the
+//   mesh node it answered from, so a WCB never copies them onto a serial
+//   port too (docs/boards.md: one path per board).
+// - which boards are registered: only those are pinged, at startup and every
+//   kPingMs. The roll call runs only when the user asks.
+// - each board's capabilities, read with CAPS? when it's new, reflashed or
+//   the user asks.
+// - the registry file (one board per line, see registryLine()) and the JSON
+//   the Network page reads.
+//
+// Pure: no Arduino calls. The firmware gives it a Transport, feeds it lines
+// and calls tick(); tests do the same with fakes.
+#pragma once
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <CapabilitiesAPI.h>
+
+#include "json_text.h"
+
+namespace capi_hub {
+
+namespace cap = capabilities;
+
+enum Port : uint8_t { kMainPort = 0, kMeshPort = 1, kPortCount = 2 };
+
+// How long between pings of each registered board.
+constexpr uint32_t kPingMs = 30000;
+// Boards the hub can keep: registered ones plus what a roll call finds.
+constexpr uint8_t kMaxBoards = 12;
+// Capabilities kept per board for the page.
+constexpr uint8_t kMaxCaps = 8;
+// The registry file's longest line: id, name, firmware, date and rev.
+constexpr size_t kRegistryLineSize = 96;
+
+// What the hub sends with. Implemented over SERIAL and WCBClientController in
+// the firmware.
+class Transport {
+public:
+  // The main serial port can carry CAPI now (false while the Maestro owns it).
+  virtual bool mainReady() = 0;
+  // One line on the main serial port; the transport adds the line ending.
+  virtual void writeMain(const char *line) = 0;
+  virtual bool meshReady() = 0;
+  virtual bool meshBroadcast(const char *line) = 0;
+  virtual bool meshSend(uint8_t node, const char *line) = 0;
+
+protected:
+  ~Transport() {}
+};
+
+struct CapEntry {
+  char name[cap::kMaxCapabilityNameLength + 1];
+  uint8_t version;
+  bool hasCount;
+  uint8_t count;
+};
+
+// What the hub keeps beside each of the client's boards, by the same index.
+struct BoardExtra {
+  bool registered;
+  bool meshKnown;  // heard on the mesh, from node meshNode
+  uint8_t meshNode;
+  bool wantCaps;   // send CAPS? when the board is free
+  bool capsRead;   // caps[] holds the answer to the latest CAPS?
+  bool readingCaps;
+  uint8_t capCount;
+  CapEntry caps[kMaxCaps];
+  char boardType[cap::kMaxBoardTypeLength + 1];
+  bool dirty;      // unsaved settings on the board (HDR)
+  uint32_t nextPingMs;
+};
+
+class Hub : private cap::ClientLink, private cap::ClientListener {
+public:
+  Hub(Transport &t, uint32_t nonceSeed)
+      : fTransport(t), fClient(kPortCount, *this, *this, nonceSeed) {
+    memset(fExtra, 0, sizeof(fExtra));
+  }
+
+  // ---- Lines in ----
+
+  // A byte from the main serial port. Lines that aren't CAPI replies are
+  // ignored here (they still go wherever they went before).
+  void feedMain(char c, uint32_t nowMs) {
+    if (fMainLines.feed(c)) fClient.receive(kMainPort, fMainLines.line(), fMainLines.size(), nowMs);
+  }
+
+  // A whole line from WCB Client mesh node `node`.
+  void feedMesh(uint8_t node, const char *line, uint32_t nowMs) {
+    if (!line || strncmp(line, "CAPI,", 5) != 0) return;
+    size_t n = strlen(line);
+    while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n')) n--;
+    fMeshNode = node;
+    fMeshNodeValid = true;
+    fClient.receive(kMeshPort, line, n, nowMs);
+    fMeshNodeValid = false;
+  }
+
+  // ---- Driving ----
+
+  // Call every loop: ends roll call rounds, times out requests, pings
+  // registered boards when they're due, and reads capabilities.
+  void tick(uint32_t nowMs) {
+    fClient.tick(nowMs);
+    if (fClient.rollCallRunning()) return;  // its traffic first
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      BoardExtra &x = fExtra[i];
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!x.registered || b.busy || b.status == cap::BoardStatus::kDuplicate) continue;
+      if (x.wantCaps && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendCaps(i, nowMs);
+        continue;
+      }
+      if ((int32_t)(nowMs - x.nextPingMs) >= 0) {
+        if (fClient.ping(i, nowMs)) x.nextPingMs = nowMs + kPingMs;
+      }
+    }
+  }
+
+  // Asks every board on every port to answer (the Network page's Find
+  // boards). False while one is already running.
+  bool startRollCall(uint32_t nowMs) {
+    if (fClient.rollCallRunning()) return false;
+    fClient.startRollCall(nowMs);
+    return true;
+  }
+  bool rollCallRunning() const { return fClient.rollCallRunning(); }
+
+  // Registers a board a roll call found. It's pinged from now on, and its
+  // capabilities are read. False if no board has that id.
+  bool registerBoard(const char *id, uint32_t nowMs) {
+    int i = find(id);
+    if (i < 0) return false;
+    BoardExtra &x = fExtra[i];
+    if (!x.registered) {
+      x.registered = true;
+      fRegistryChanged = true;
+    }
+    x.wantCaps = true;
+    x.nextPingMs = nowMs;
+    return true;
+  }
+
+  // Stops pinging a board and drops it from the registry. It stays listed
+  // until restart, as a found board the user can register again.
+  bool forgetBoard(const char *id) {
+    int i = find(id);
+    if (i < 0 || !fExtra[i].registered) return false;
+    fExtra[i].registered = false;
+    fExtra[i].wantCaps = false;
+    fRegistryChanged = true;
+    return true;
+  }
+
+  // Reads a registered board's capabilities again (the page's Re-read).
+  bool reread(const char *id, uint32_t nowMs) {
+    int i = find(id);
+    if (i < 0 || !fExtra[i].registered) return false;
+    fExtra[i].wantCaps = true;
+    fExtra[i].nextPingMs = nowMs;  // ping first if its port isn't known
+    return true;
+  }
+
+  // ---- The registry file ----
+
+  // One registered board from the file: "id,name,firmware,date,rev", rev
+  // empty when the board doesn't track one. Pinged at the first tick.
+  // False for a malformed line, which is skipped.
+  bool loadRegistryLine(const char *line) {
+    char f[5][cap::kMaxFirmwareLength + 1];
+    if (!splitFields(line, f)) return false;
+    bool hasRev = f[4][0] != '\0';
+    uint16_t rev = 0;
+    if (hasRev) {
+      cap::Span s = cap::Span::of(f[4]);
+      uint32_t v;
+      if (cap::parseDecimal(s, 65535, v) != cap::NumberStatus::kOk) return false;
+      rev = (uint16_t)v;
+    }
+    int i = fClient.remember(f[0], f[1], f[2], f[3], hasRev, rev);
+    if (i < 0) return false;
+    fExtra[i].registered = true;
+    fExtra[i].wantCaps = true;  // read once it answers
+    fExtra[i].nextPingMs = 0;
+    return true;
+  }
+
+  // The registered boards, one line each, for the file.
+  uint8_t registeredCount() const {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) n += fExtra[i].registered ? 1 : 0;
+    return n;
+  }
+  // The n-th registered board's line, without a line ending.
+  bool registryLine(uint8_t n, char *out, size_t size) const {
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (!fExtra[i].registered) continue;
+      if (n-- != 0) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      char rev[8] = "";
+      if (b.hasConfigRev) snprintf(rev, sizeof(rev), "%u", (unsigned)b.configRev);
+      int w = snprintf(out, size, "%s,%s,%s,%s,%s", b.id, b.name, b.firmware, b.firmwareDate, rev);
+      return w > 0 && (size_t)w < size;
+    }
+    return false;
+  }
+  // Something the file holds changed since the last call; the caller saves.
+  bool takeRegistryChanged() {
+    bool c = fRegistryChanged;
+    fRegistryChanged = false;
+    return c;
+  }
+
+  // ---- What the page shows ----
+
+  // {"rollcall":bool,"boards":[{...}]}
+  void appendJson(String &json) const {
+    json += "{\"rollcall\":";
+    json += fClient.rollCallRunning() ? "true" : "false";
+    json += ",\"boards\":[";
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const cap::KnownBoard &b = fClient.board(i);
+      const BoardExtra &x = fExtra[i];
+      if (i) json += ',';
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"type\":";
+      json_text::appendString(json, x.boardType);
+      json += ",\"firmware\":";
+      json_text::appendString(json, b.firmware);
+      json += ",\"date\":";
+      json_text::appendString(json, b.firmwareDate);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",\"link\":\"";
+      json += !b.portKnown ? "" : b.port == kMeshPort ? "mesh" : "main";
+      json += "\",\"node\":";
+      json += (b.portKnown && b.port == kMeshPort && x.meshKnown) ? String((unsigned)x.meshNode) : String("null");
+      json += ",\"registered\":";
+      json += x.registered ? "true" : "false";
+      json += ",\"unsaved\":";
+      json += x.dirty ? "true" : "false";
+      json += ",\"capsRead\":";
+      json += x.capsRead ? "true" : "false";
+      json += ",\"caps\":[";
+      for (uint8_t c = 0; c < x.capCount; c++) {
+        if (c) json += ',';
+        json += "{\"name\":";
+        json_text::appendString(json, x.caps[c].name);
+        json += ",\"version\":";
+        json += String((unsigned)x.caps[c].version);
+        json += ",\"count\":";
+        json += x.caps[c].hasCount ? String((unsigned)x.caps[c].count) : String("null");
+        json += '}';
+      }
+      json += "]}";
+    }
+    json += "]}";
+  }
+
+  // Log lines for the Serial Monitor ("CAPI: ..."), one per call, oldest
+  // first. nullptr when there's nothing new.
+  const char *takeLog() {
+    if (fLogCount == 0) return nullptr;
+    memcpy(fLogOut, fLog[fLogHead], sizeof(fLogOut));
+    fLogHead = (fLogHead + 1) % kLogSlots;
+    fLogCount--;
+    return fLogOut;
+  }
+
+  const cap::CapiClient &client() const { return fClient; }
+  const BoardExtra &extra(uint8_t i) const { return fExtra[i]; }
+  int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
+
+  static const char *statusName(cap::BoardStatus s) {
+    switch (s) {
+    case cap::BoardStatus::kReporting: return "reporting";
+    case cap::BoardStatus::kNotReporting: return "not reporting";
+    case cap::BoardStatus::kDuplicate: return "duplicate";
+    default: return "unknown";
+    }
+  }
+
+private:
+  // ---- ClientLink ----
+  void send(uint8_t port, const char *line, size_t size) override {
+    char buf[cap::kRequestBufferSize];
+    if (size >= sizeof(buf)) return;
+    memcpy(buf, line, size);
+    buf[size] = '\0';
+    if (port == kMainPort) {
+      if (fTransport.mainReady()) fTransport.writeMain(buf);
+      return;
+    }
+    if (!fTransport.meshReady()) return;
+    // A request for a board heard on the mesh goes to its node only.
+    int i = targetIndex(buf);
+    if (i >= 0 && fExtra[i].meshKnown)
+      fTransport.meshSend(fExtra[i].meshNode, buf);
+    else
+      fTransport.meshBroadcast(buf);
+  }
+
+  // ---- ClientListener ----
+  void boardSeen(uint8_t board, cap::BoardChange change) override {
+    BoardExtra &x = fExtra[board];
+    const cap::KnownBoard &b = fClient.board(board);
+    if (b.port == kMeshPort && fMeshNodeValid) {
+      x.meshKnown = true;
+      x.meshNode = fMeshNode;
+    } else if (b.port == kMainPort) {
+      x.meshKnown = false;
+    }
+    if (change == cap::BoardChange::kNew || change == cap::BoardChange::kReflashed) {
+      x.capsRead = false;
+      if (x.registered) x.wantCaps = true;
+    }
+    if (change == cap::BoardChange::kReflashed) log("%s was reflashed (%s)", b.id, b.firmware);
+    // The registry keeps the firmware and config_rev it last saw, so a
+    // reflash is noticed across Amidala's own restarts too.
+    if (x.registered && change != cap::BoardChange::kNone) fRegistryChanged = true;
+  }
+
+  void duplicateId(uint8_t board) override {
+    log("two boards answer as %s: nothing is sent to it until one is changed", fClient.board(board).id);
+  }
+
+  void notReporting(uint8_t board) override {
+    fExtra[board].readingCaps = false;
+    if (fExtra[board].registered) log("%s isn't answering", fClient.board(board).id);
+  }
+
+  void replyLine(uint8_t board, const cap::Reply &reply) override {
+    BoardExtra &x = fExtra[board];
+    if (!x.readingCaps) return;
+    if (reply.kind == cap::ReplyKind::kHeader) {
+      copySpan(x.boardType, sizeof(x.boardType), reply.info.boardType);
+      x.dirty = reply.info.dirty;
+    } else if (reply.kind == cap::ReplyKind::kCapability && x.capCount < kMaxCaps) {
+      CapEntry &e = x.caps[x.capCount++];
+      copySpan(e.name, sizeof(e.name), reply.entry.name);
+      e.version = reply.entry.version;
+      e.hasCount = reply.entry.hasCount;
+      e.count = reply.entry.count;
+    }
+  }
+
+  void requestDone(uint8_t board, cap::RequestOutcome outcome) override {
+    BoardExtra &x = fExtra[board];
+    if (!x.readingCaps) return;
+    x.readingCaps = false;
+    x.capsRead = outcome == cap::RequestOutcome::kComplete;
+    // A board whose firmware or config_rev the HDR changed is saved with
+    // the new values.
+    if (x.registered) fRegistryChanged = true;
+  }
+
+  void rollCallDone() override {
+    log("roll call done: %s board(s) known", (unsigned)fClient.boardCount());
+  }
+
+  void tableFull() override { log("too many boards: one wasn't kept", ""); }
+
+  // ---- Helpers ----
+  void sendCaps(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.verb = cap::Verb::kCapsQuery;
+    r.capability = cap::Capability::kCaps;
+    BoardExtra &x = fExtra[i];
+    x.capCount = 0;
+    x.readingCaps = true;
+    if (fClient.send(i, r, nowMs)) {
+      x.wantCaps = false;
+      x.nextPingMs = nowMs + kPingMs;  // its answer shows it's there
+    } else {
+      x.readingCaps = false;
+    }
+  }
+
+  // The board a request line is for: its second field.
+  int targetIndex(const char *line) const {
+    const char *p = strchr(line, ',');
+    if (!p) return -1;
+    p++;
+    const char *e = strchr(p, ',');
+    if (!e) return -1;
+    return fClient.find(cap::Span::of(p, (size_t)(e - p)));
+  }
+
+  static void copySpan(char *out, size_t size, cap::Span s) {
+    size_t n = s.size < size - 1 ? s.size : size - 1;
+    memcpy(out, s.data, n);
+    out[n] = '\0';
+  }
+
+  // Splits a registry line into its five fields. Fields can't hold commas
+  // (the protocol's rule for all of them).
+  static bool splitFields(const char *line, char (&f)[5][cap::kMaxFirmwareLength + 1]) {
+    if (!line) return false;
+    uint8_t n = 0;
+    size_t len = 0;
+    const char *p = line;
+    for (;; p++) {
+      char c = *p;
+      bool end = c == '\0' || c == '\r' || c == '\n';
+      if (c == ',' || end) {
+        f[n][len] = '\0';
+        n++;
+        len = 0;
+        if (end) break;
+        if (n == 5) return false;  // a sixth field
+        continue;
+      }
+      if (len >= cap::kMaxFirmwareLength) return false;
+      f[n][len++] = c;
+    }
+    return n == 5 && f[0][0] != '\0';
+  }
+
+  // Log lines wait here until the firmware prints them.
+  static constexpr uint8_t kLogSlots = 4;
+  void log(const char *fmt, const char *a, const char *b = "") {
+    if (fLogCount == kLogSlots) return;  // the oldest ones are still unread
+    snprintf(fLog[(fLogHead + fLogCount) % kLogSlots], sizeof(fLog[0]), fmt, a, b);
+    fLogCount++;
+  }
+  void log(const char *fmt, unsigned n) {
+    char num[8];
+    snprintf(num, sizeof(num), "%u", n);
+    log(fmt, num);
+  }
+
+  Transport &fTransport;
+  cap::StaticCapiClient<kMaxBoards> fClient;
+  BoardExtra fExtra[kMaxBoards];
+  cap::ReplyLineReader fMainLines;
+  uint8_t fMeshNode = 0;
+  bool fMeshNodeValid = false;
+  bool fRegistryChanged = false;
+  char fLog[kLogSlots][96] = {};
+  uint8_t fLogHead = 0;
+  uint8_t fLogCount = 0;
+  char fLogOut[96] = "";
+};
+
+}  // namespace capi_hub

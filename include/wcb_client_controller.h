@@ -92,6 +92,9 @@ public:
     // One command to WCB `wcb` (ensured delivery). False if the mesh isn't
     // live or the library refused it.
     bool sendTo(uint8_t wcb, const char *cmd);
+    // One line to every node on the mesh, as it is (no delimiter splitting).
+    // False if the mesh isn't live or the library refused it.
+    bool broadcast(const char *line);
 
     // Gets every mesh command poll() drains, before the monitor does (the
     // power boards' lines behind a WCB, dps_serial_link.h).

@@ -24,6 +24,18 @@
 .alert.ok{border:1px solid var(--accent)}
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
+.capi-t .c-act{white-space:nowrap;text-align:right}
+/* Phones: each daughter board as a stack of labelled lines. */
+@media (max-width:600px){
+  .capi-t,.capi-t tbody,.capi-t tr,.capi-t td{display:block}
+  .capi-t tr.hd{display:none}
+  .capi-t tr{padding:.5rem 0;border-bottom:1px solid var(--border)}
+  .capi-t td{border:none;padding:.15rem .2rem}
+  .capi-t td[data-l]::before{content:attr(data-l);display:inline-block;width:5.5rem;color:var(--muted);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase}
+  .capi-t td[data-l] .full{margin-left:5.5rem}
+  .capi-t .c-id{font-weight:600}
+  .capi-t .c-act{text-align:left;padding-top:.4rem}
+}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -33,10 +45,18 @@
   <div class="page-title"><span class="dot"></span><span class="label">Network</span><span class="dot"></span></div>
 </div>
 <main>
+  <div class="pw-sec">Daughter boards</div>
+  <div class="react">Boards that speak the Capabilities API, such as the dome and body controllers, tell Amidala what they are and what they can do. Amidala asks on the main serial port and the WCB mesh.</div>
+  <div id="capi-warn"></div>
+  <div class="fw-row"><button id="capi-find" onclick="capiFind()">Find boards</button></div>
+  <div id="capi"></div>
+  <div class="react" id="capi-hint" hidden></div>
+  <div id="can-sec">
   <div id="status">LOADING&#8230;</div>
   <div id="settings"></div>
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
+  </div>
   <div id="cmd-sec" hidden>
     <div class="pw-sec">Commands over CAN</div>
     <div class="react">Amidala sends a command to a board over CAN when it starts with that board’s prefix, such as BD: for the body controller. Anything else, or a command for a board that’s off the bus, goes over the WCB or serial as before.</div>
@@ -50,6 +70,7 @@
   </div>
 </main>
 <script src="/assets/edit.js"></script>
+<script src="/assets/capi-boards.js"></script>
 <script>
 // The CAN bus: Amidala's own node (on/off, its ID), the bus's state, and
 // every other board it has heard, from GET /api/network.
@@ -248,15 +269,14 @@ function clearImage() { post('/api/network/clear', 'Image removed'); }
 
 function render(d) {
   var st = document.getElementById('status');
-  if (!d.available) {
-    st.textContent = 'This board has no CAN bus.';
-    document.getElementById('settings').innerHTML = '';
-    document.getElementById('nodes').innerHTML = '';
+  if (!d.available) {  // V1: no CAN bus, so only the daughter boards
+    document.getElementById('can-sec').hidden = true;
     document.getElementById('fw-sec').hidden = true;
     document.getElementById('cmd-sec').hidden = true;
     return;
   }
   st.textContent = '';
+  st.hidden = true;  // its padding would leave a gap under the daughter boards
   // Not while a setting is being edited.
   var el = document.getElementById('settings');
   var a = document.activeElement;
@@ -271,9 +291,37 @@ function render(d) {
   document.getElementById('fw-state').innerHTML = fwStateHtml(d);
 }
 
+// ---- Daughter boards (Capabilities API, capi-boards.js) ----
+
+function renderCapi(d) {
+  document.getElementById('capi-warn').innerHTML = CapiBoards.warnings(d).map(function(w) {
+    return '<div class="alert warn">'+esc(w)+'</div>';
+  }).join('');
+  document.getElementById('capi').innerHTML = CapiBoards.tableHtml(d);
+  var find = document.getElementById('capi-find');
+  find.disabled = d.rollcall;
+  find.textContent = d.rollcall ? 'Looking…' : 'Find boards';
+  var hint = document.getElementById('capi-hint');
+  hint.textContent = CapiBoards.hint(d);
+  hint.hidden = !hint.textContent;
+}
+
+function capiFind() { post('/api/capi/find'); }
+function capiPost(op, id) { post('/api/capi/'+op+'?id='+encodeURIComponent(id), op === 'register' ? 'Registered' : 'Reading it again'); }
+function capiForget(id) {
+  if (!confirm('Forget '+id+'? Amidala stops checking on it until you register it again.')) return;
+  post('/api/capi/forget?id='+encodeURIComponent(id), 'Forgotten');
+}
+
 function load() {
+  fetch('/api/capi').then(function(r){ return r.json(); }).then(renderCapi)
+    .catch(function(){ document.getElementById('capi').innerHTML = '<div class="empty">Couldn’t reach Amidala.</div>'; });
   fetch('/api/network').then(function(r){ return r.json(); }).then(render)
-    .catch(function(){ document.getElementById('status').textContent = 'Couldn’t reach Amidala.'; });
+    .catch(function(){
+      var st = document.getElementById('status');
+      st.textContent = 'Couldn’t reach Amidala.';
+      st.hidden = false;
+    });
 }
 
 load();
