@@ -1287,6 +1287,9 @@ void test_network_page_finds_and_registers_capi_boards() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/'+op+'?id='"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/forget?id='"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "var CapiBoards"));  // capi-boards.js, inlined
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "id=\"capi-routes\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "CapiBoards.routesTableHtml"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "Manual overrides (CAN)"));
 }
 
 void test_network_page_uploads_and_starts_board_updates() {

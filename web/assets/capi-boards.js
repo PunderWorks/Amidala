@@ -92,11 +92,60 @@ var CapiBoards = (function () {
       + sorted(d.boards).map(rowHtml).join('') + '</table>';
   }
 
-  // Warnings above the table: a duplicate ID stops Amidala using it.
+  // Warnings above the table: a duplicate ID or a prefix clash stops Amidala using it.
+  function joinList(items) {
+    if (!items || !items.length) return '';
+    if (items.length === 1) return items[0];
+    return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+  }
+
   function warnings(d) {
-    return d.boards.filter(function (b) { return b.status === 'duplicate'; }).map(function (b) {
+    var list = (d.boards || []).filter(function (b) { return b.status === 'duplicate'; }).map(function (b) {
       return 'Two boards answer as ' + b.id + '. Amidala sends it nothing until one of them gets a different ID.';
     });
+    (d.clashes || []).forEach(function (c) {
+      list.push('Prefix "' + c.prefix + '" is declared by ' + joinList(c.boards)
+        + '. Amidala routes it to neither until one board stops declaring it.');
+    });
+    return list;
+  }
+
+  // Active command routes declared by registered boards, skipping clashed prefixes.
+  function routes(d) {
+    var clashed = Object.create(null);
+    (d.clashes || []).forEach(function (c) { clashed[c.prefix] = true; });
+    var list = [];
+    (d.boards || []).forEach(function (b) {
+      if (!b.registered || !b.capsRead) return;
+      var off = b.status !== 'reporting';
+      var lnk = link(b);
+      (b.prefixes || []).forEach(function (px) {
+        if (clashed[px]) return;
+        list.push({prefix: px, id: b.id, name: b.name || '', link: lnk, off: off});
+      });
+    });
+    list.sort(function (a, b) {
+      return a.prefix < b.prefix ? -1 : a.prefix > b.prefix ? 1 : 0;
+    });
+    return list;
+  }
+
+  function routesTableHtml(d) {
+    var list = routes(d);
+    if (!list.length) {
+      if ((d.clashes || []).length) return '<div class="empty">No active command routes.</div>';
+      return '<div class="empty">No command routes yet. Register a board that declares command prefixes to route its commands automatically.</div>';
+    }
+    var rows = list.map(function (r) {
+      var sub = r.name ? '<span class="full">' + esc(r.name) + '</span>' : '';
+      var lnk = esc(r.link) + (r.off ? '<span class="full">not reporting</span>' : '');
+      return '<tr' + (r.off ? ' class="off"' : '') + '>'
+        + '<td class="rt-px"><code>' + esc(r.prefix) + '</code></td>'
+        + '<td>' + esc(r.id) + sub + '</td>'
+        + '<td>' + lnk + '</td></tr>';
+    }).join('');
+    return '<table class="nodes routes-t"><thead><tr class="hd"><th>Prefix</th><th>Board</th><th>Link</th></tr></thead><tbody>'
+      + rows + '</tbody></table>';
   }
 
   // A line under the table once a roll call has found boards to register.
@@ -110,5 +159,6 @@ var CapiBoards = (function () {
   }
 
   return {status: status, link: link, caps: caps, sorted: sorted, rowHtml: rowHtml,
-          tableHtml: tableHtml, warnings: warnings, hint: hint};
+          tableHtml: tableHtml, warnings: warnings, hint: hint, routes: routes,
+          routesTableHtml: routesTableHtml};
 })();

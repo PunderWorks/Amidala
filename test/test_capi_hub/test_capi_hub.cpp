@@ -7,6 +7,8 @@
 #include <vector>
 #include "arduino_mock.h"
 #include "capi_hub.h"
+#include "capi_routes.h"
+#include "can_routes.h"
 #include <capabilities/pundercan/exchange.h>
 #include "punder_can/static_node.h"
 #include <unity.h>
@@ -396,7 +398,7 @@ struct CanTransport : FakeTransport {
 
 struct CanRig {
   static constexpr cap::BoardDescription kDescription = {
-      "BODY", "Body board", "ESP32-S3", "2.1+gdef", "2026-12-16", "", 0};
+      "BODY", "Body board", "ESP32-S3", "2.1+gdef", "2026-12-16", "", 0, "BD:"};
   punder_can::AmidalaNode amidala;
   punder_can::SmallNode boardNode;
   cap::Board board{kDescription, nullptr, nullptr, 41};
@@ -450,6 +452,428 @@ void test_board_on_can_is_found_and_its_capabilities_read() {
   TEST_ASSERT_TRUE(contains(j, "\"capsRead\":true"));
   TEST_ASSERT_TRUE(contains(j, "\"type\":\"ESP32-S3\""));
   TEST_ASSERT_TRUE(contains(j, "\"status\":\"reporting\""));
+  TEST_ASSERT_TRUE(contains(j, "\"prefixes\":[\"BD:\"]"));
+}
+
+// ---- Prefixes and command routing (#363 steps 3-5) ----
+
+struct BoardSpec {
+  const char *id;
+  capi_hub::Port port;
+  uint8_t node;
+  std::vector<const char *> prefixes;
+};
+
+static void sendCapsForBoard(capi_hub::Hub &hub, const BoardSpec &spec, uint32_t &now) {
+  auto sendReply = [&](const std::string &line, uint32_t at) {
+    if (spec.port == capi_hub::kMainPort) {
+      feedMainLine(hub, line, at);
+    } else if (spec.port == capi_hub::kMeshPort) {
+      hub.feedMesh(spec.node, line.c_str(), at);
+    } else {
+      hub.clientForCan().receive(capi_hub::kCanPort, line.c_str(), line.size(), at);
+    }
+  };
+  uint32_t t0 = now + 10;
+  sendReply(signed_(std::string("CAPI,") + spec.id + ",CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0," + spec.id), t0);
+  for (const char *px : spec.prefixes) {
+    t0 += 10;
+    sendReply(signed_(std::string("CAPI,") + spec.id + ",CAPS,PREFIX," + px), t0);
+  }
+  t0 += 10;
+  sendReply(signed_(std::string("CAPI,") + spec.id + ",CAPS,END"), t0);
+  now = t0 + 10;
+}
+
+// Finds, registers, and reads CAPS? (including prefixes) for all `specs` in one roll call.
+static void setupBoards(capi_hub::Hub &hub, FakeTransport &t,
+                        const std::vector<BoardSpec> &specs, uint32_t &now) {
+  hub.startRollCall(now);
+  for (const BoardSpec &s : specs) {
+    if (s.port == capi_hub::kMainPort) {
+      feedMainLine(hub, here(s.id, nonceOf(t.mainLines.back())), now + 50);
+    } else if (s.port == capi_hub::kMeshPort) {
+      hub.feedMesh(s.node, here(s.id, nonceOf(t.meshBroadcasts.back())).c_str(), now + 50);
+    } else {
+      std::string h = here(s.id, nonceOf(t.canLines.back()));
+      hub.clientForCan().receive(capi_hub::kCanPort, h.c_str(), h.size(), now + 50);
+    }
+  }
+  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+
+  for (const BoardSpec &s : specs) {
+    TEST_ASSERT_TRUE(hub.registerBoard(s.id, now));
+  }
+  for (const BoardSpec &s : specs) {
+    hub.tick(now);  // sends CAPS? for the next pending board
+    sendCapsForBoard(hub, s, now);
+  }
+}
+
+// Convenience wrapper for single-board tests.
+static void setupBoardWithPrefixes(capi_hub::Hub &hub, FakeTransport &t, const char *id,
+                                   capi_hub::Port port, uint8_t node,
+                                   const std::vector<const char *> &prefixes, uint32_t &now) {
+  setupBoards(hub, t, {{id, port, node, prefixes}}, now);
+}
+
+struct FakeSender : capi_routes::Sender {
+  bool acceptMain = true;
+  bool acceptMesh = true;
+  bool acceptCan = true;
+  std::vector<std::string> mainSent;
+  std::vector<std::pair<uint8_t, std::string>> meshSent;
+  std::vector<std::pair<uint8_t, std::string>> canSent;
+
+  bool sendMain(const char *piece) override {
+    if (!acceptMain) return false;
+    mainSent.push_back(piece);
+    return true;
+  }
+  bool sendMesh(uint8_t node, const char *piece) override {
+    if (!acceptMesh) return false;
+    meshSent.push_back({node, piece});
+    return true;
+  }
+  bool sendCan(uint8_t node, const char *piece) override {
+    if (!acceptCan) return false;
+    canSent.push_back({node, piece});
+    return true;
+  }
+};
+
+void test_prefixes_collected_and_replaced_on_reread() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0,
+                         {"DM:", ":", "*", "@", "#AP", "~RT"}, now);
+
+  const capi_hub::BoardExtra &x = hub.extra(0);
+  TEST_ASSERT_EQUAL(6, x.prefixCount);
+  TEST_ASSERT_EQUAL_STRING("DM:", x.prefixes[0]);
+  TEST_ASSERT_EQUAL_STRING("~RT", x.prefixes[5]);
+
+  std::string j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"prefixes\":[\"DM:\",\":\",\"*\",\"@\",\"#AP\",\"~RT\"]"));
+  TEST_ASSERT_TRUE(contains(j, "\"clashes\":[]"));
+
+  // Re-reading replaces old prefixes instead of appending.
+  TEST_ASSERT_TRUE(hub.reread("ASTRO", now));
+  hub.tick(now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,DM:"), now + 30);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,:OP"), now + 40);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 50);
+
+  TEST_ASSERT_EQUAL(2, x.prefixCount);
+  TEST_ASSERT_EQUAL_STRING("DM:", x.prefixes[0]);
+  TEST_ASSERT_EQUAL_STRING(":OP", x.prefixes[1]);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"prefixes\":[\"DM:\",\":OP\"]"));
+}
+
+void test_invalid_prefixes_and_duplicates_ignored() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,"), now + 20);            // empty
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD :"), now + 30);        // space
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,123456789"), now + 40);   // > 8 chars
+  feedMainLine(hub, "CAPI,ASTRO,CAPS,PREFIX,\x01*00", now + 50);              // non-printable / bad sum
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD:"), now + 60);         // valid
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD:"), now + 70);         // duplicate on same board
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 80);
+
+  TEST_ASSERT_EQUAL(1, hub.extra(0).prefixCount);
+  TEST_ASSERT_EQUAL_STRING("BD:", hub.extra(0).prefixes[0]);
+}
+
+void test_prefix_cap_is_eight() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0,
+                         {"P0:", "P1:", "P2:", "P3:", "P4:", "P5:", "P6:", "P7:", "P8:", "P9:"}, now);
+  const capi_hub::BoardExtra &x = hub.extra(0);
+  TEST_ASSERT_EQUAL(8, x.prefixCount);
+  TEST_ASSERT_EQUAL_STRING("P0:", x.prefixes[0]);
+  TEST_ASSERT_EQUAL_STRING("P7:", x.prefixes[7]);
+}
+
+void test_longest_prefix_match_wins() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoards(hub, t, {
+      {"ASTRO", capi_hub::kMainPort, 0, {":"}},
+      {"BODY", capi_hub::kMeshPort, 4, {":OP"}},
+  }, now);
+
+  FakeSender sender;
+  char rest[128];
+  uint8_t n = capi_routes::routeCommand(":OP01|:SE00", '|', hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(2, n);
+  TEST_ASSERT_EQUAL_STRING("", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.meshSent.size());
+  TEST_ASSERT_EQUAL(4, sender.meshSent[0].first);
+  TEST_ASSERT_EQUAL_STRING(":OP01", sender.meshSent[0].second.c_str());
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING(":SE00", sender.mainSent[0].c_str());
+}
+
+void test_prefix_matching_is_case_sensitive() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoardWithPrefixes(hub, t, "BODY", capi_hub::kMeshPort, 4, {"BD:"}, now);
+
+  FakeSender sender;
+  char rest[128];
+  uint8_t n = capi_routes::routeCommand("bd:stop|Bd:STOP|BD:STOP", '|', hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(1, n);
+  TEST_ASSERT_EQUAL_STRING("bd:stop|Bd:STOP", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.meshSent.size());
+  TEST_ASSERT_EQUAL_STRING("BD:STOP", sender.meshSent[0].second.c_str());
+}
+
+void test_prefix_clash_routes_to_neither_and_logs_once() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoards(hub, t, {
+      {"ASTRO", capi_hub::kMainPort, 0, {"DM:", ":"}},
+      {"BODY", capi_hub::kMeshPort, 4, {"BD:", ":"}},
+  }, now);
+
+  std::string j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"clashes\":[{\"prefix\":\":\",\"boards\":[\"ASTRO\",\"BODY\"]}]"));
+
+  int clashLogs = 0;
+  while (const char *l = hub.takeLog()) {
+    if (strstr(l, "prefix \":\"") && strstr(l, "ASTRO, BODY")) clashLogs++;
+  }
+  TEST_ASSERT_EQUAL(1, clashLogs);
+
+  // Re-reading ASTRO with the same clashed prefix must not log the clash again.
+  TEST_ASSERT_TRUE(hub.reread("ASTRO", now));
+  hub.tick(now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,DM:"), now + 30);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,:"), now + 40);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 50);
+  now += 60;
+  while (const char *l = hub.takeLog()) {
+    TEST_ASSERT_NULL(strstr(l, "prefix \":\""));
+  }
+
+  FakeSender sender;
+  char rest[128];
+  uint8_t n = capi_routes::routeCommand(":OP01|DM:OPEN|BD:STOP", '|', hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(2, n);
+  TEST_ASSERT_EQUAL_STRING(":OP01", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN", sender.mainSent[0].c_str());
+  TEST_ASSERT_EQUAL(1, (int)sender.meshSent.size());
+  TEST_ASSERT_EQUAL_STRING("BD:STOP", sender.meshSent[0].second.c_str());
+
+  // Forgetting BODY resolves the clash, so ":" now routes to ASTRO.
+  TEST_ASSERT_TRUE(hub.forgetBoard("BODY"));
+  TEST_ASSERT_TRUE(contains(json(hub), "\"clashes\":[]"));
+  FakeSender sender2;
+  TEST_ASSERT_EQUAL_UINT8(1, capi_routes::routeCommand(":OP01", '|', hub, sender2, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender2.mainSent.size());
+}
+
+void test_unregistered_and_not_reporting_boards_do_not_route() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  // Unregistered board found in roll call cannot route.
+  hub.startRollCall(now);
+  feedMainLine(hub, here("ASTRO", nonceOf(t.mainLines.back())), now + 50);
+  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+
+  FakeSender sender;
+  char rest[128];
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN", '|', hub, sender, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN", rest);
+
+  // Register and read prefixes, then let ASTRO go silent (not reporting).
+  setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0, {"DM:"}, now);
+  TEST_ASSERT_EQUAL_UINT8(1, capi_routes::routeCommand("DM:OPEN", '|', hub, sender, rest, sizeof(rest)));
+
+  now += capi_hub::kPingMs + 100;
+  hub.tick(now);  // sends WHO? ping
+  for (uint32_t end = now + 1000; now < end; now += 50) hub.tick(now);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kNotReporting, hub.client().board(0).status);
+
+  FakeSender sender2;
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN", '|', hub, sender2, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN", rest);
+  TEST_ASSERT_TRUE(sender2.mainSent.empty());
+}
+
+void test_each_link_type_picks_right_send() {
+  FakeTransport t;
+  t.can = true;
+  t.canNode = 30;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoards(hub, t, {
+      {"ASTRO", capi_hub::kMainPort, 0, {"DM:"}},
+      {"BODY", capi_hub::kMeshPort, 4, {"BD:"}},
+      {"PERI", capi_hub::kCanPort, 30, {"PS:"}},
+  }, now);
+
+  FakeSender sender;
+  char rest[256];
+  uint8_t n = capi_routes::routeCommand("DM:OPEN|BD:STOP|PS:UP", '|', hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(3, n);
+  TEST_ASSERT_EQUAL_STRING("", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN", sender.mainSent[0].c_str());
+  TEST_ASSERT_EQUAL(1, (int)sender.meshSent.size());
+  TEST_ASSERT_EQUAL(4, sender.meshSent[0].first);
+  TEST_ASSERT_EQUAL_STRING("BD:STOP", sender.meshSent[0].second.c_str());
+  TEST_ASSERT_EQUAL(1, (int)sender.canSent.size());
+  TEST_ASSERT_EQUAL(30, sender.canSent[0].first);
+  TEST_ASSERT_EQUAL_STRING("PS:UP", sender.canSent[0].second.c_str());
+
+  // With CAN off, the CAN board's piece falls back.
+  t.can = false;
+  FakeSender sender2;
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("PS:UP", '|', hub, sender2, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("PS:UP", rest);
+  TEST_ASSERT_TRUE(sender2.canSent.empty());
+
+  // A piece exceeding the CAN text command limit falls back too.
+  t.can = true;
+  std::string longCan = "PS:" + std::string(125, 'X');
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand(longCan.c_str(), '|', hub, sender2, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING(longCan.c_str(), rest);
+}
+
+void test_maestro_held_main_port_falls_back() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0, {"DM:"}, now);
+
+  t.main = false;  // Maestro holds the main port
+  FakeSender sender;
+  char rest[128];
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN", '|', hub, sender, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN", rest);
+  TEST_ASSERT_TRUE(sender.mainSent.empty());
+}
+
+void test_failed_send_falls_back() {
+  FakeTransport t;
+  t.can = true;
+  t.canNode = 30;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoards(hub, t, {
+      {"ASTRO", capi_hub::kMainPort, 0, {"DM:"}},
+      {"BODY", capi_hub::kMeshPort, 4, {"BD:"}},
+      {"PERI", capi_hub::kCanPort, 30, {"PS:"}},
+  }, now);
+
+  FakeSender sender;
+  sender.acceptMain = false;
+  sender.acceptMesh = false;
+  sender.acceptCan = false;
+  char rest[128];
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN|BD:STOP|PS:UP", '|', hub, sender, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN|BD:STOP|PS:UP", rest);
+}
+
+void test_manual_canroute_beats_declared_prefix() {
+  FakeTransport t;
+  t.can = true;
+  t.canNode = 30;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoards(hub, t, {
+      {"ASTRO", capi_hub::kMainPort, 0, {":"}},
+      {"BODY", capi_hub::kMeshPort, 4, {"BD:"}},
+  }, now);
+
+  can_routes::Route manual[can_routes::kMaxRoutes];
+  TEST_ASSERT_TRUE(can_routes::parseRoute("30,BD:", manual[0]));
+
+  std::vector<std::pair<uint8_t, std::string>> manualCan;
+  auto sendManual = [](void *ctx, uint8_t node, const char *text) -> bool {
+    static_cast<std::vector<std::pair<uint8_t, std::string>> *>(ctx)->push_back({node, text});
+    return true;
+  };
+
+  // Same two-stage order as controller.h: manual can_routes first, then capi_routes.
+  const char *cmd = "BD:STOP|:OP01|OTHER";
+  char rest1[128];
+  uint8_t n1 = can_routes::routeCommand(cmd, '|', manual, can_routes::kMaxRoutes, sendManual, &manualCan,
+                                      rest1, sizeof(rest1));
+  TEST_ASSERT_EQUAL_UINT8(1, n1);
+  TEST_ASSERT_EQUAL_STRING(":OP01|OTHER", rest1);
+
+  FakeSender sender;
+  char rest2[128];
+  uint8_t n2 = capi_routes::routeCommand(rest1, '|', hub, sender, rest2, sizeof(rest2));
+  TEST_ASSERT_EQUAL_UINT8(1, n2);
+  TEST_ASSERT_EQUAL_STRING("OTHER", rest2);
+
+  TEST_ASSERT_EQUAL(1, (int)manualCan.size());
+  TEST_ASSERT_EQUAL(30, manualCan[0].first);
+  TEST_ASSERT_EQUAL_STRING("BD:STOP", manualCan[0].second.c_str());
+  TEST_ASSERT_TRUE(sender.meshSent.empty());  // BODY on mesh did not get BD:STOP
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING(":OP01", sender.mainSent[0].c_str());
+}
+
+void test_am_commands_are_never_routed() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0, {"AM,", "A"}, now);
+
+  FakeSender sender;
+  char rest[128];
+  uint8_t n = capi_routes::routeCommand("AM,DOME,90|am,audio,stop|A123", '|', hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(1, n);
+  TEST_ASSERT_EQUAL_STRING("AM,DOME,90|am,audio,stop", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING("A123", sender.mainSent[0].c_str());
+}
+
+void test_multi_piece_command_splits_across_boards_and_fallback() {
+  FakeTransport t;
+  t.can = true;
+  t.canNode = 30;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  setupBoards(hub, t, {
+      {"ASTRO", capi_hub::kMainPort, 0, {"DM:", ":"}},
+      {"BODY", capi_hub::kMeshPort, 4, {"BD:"}},
+      {"PERI", capi_hub::kCanPort, 30, {"PS:"}},
+  }, now);
+
+  FakeSender sender;
+  char rest[128];
+  uint8_t n = capi_routes::routeCommand("|DM:OPEN|UNKNOWN1|BD:STOP||PS:UP|UNKNOWN2|", '|',
+                                        hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(3, n);
+  TEST_ASSERT_EQUAL_STRING("UNKNOWN1|UNKNOWN2", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING("DM:OPEN", sender.mainSent[0].c_str());
+  TEST_ASSERT_EQUAL(1, (int)sender.meshSent.size());
+  TEST_ASSERT_EQUAL_STRING("BD:STOP", sender.meshSent[0].second.c_str());
+  TEST_ASSERT_EQUAL(1, (int)sender.canSent.size());
+  TEST_ASSERT_EQUAL_STRING("PS:UP", sender.canSent[0].second.c_str());
 }
 
 int main(int, char **) {
@@ -471,5 +895,18 @@ int main(int, char **) {
   RUN_TEST(test_roll_call_goes_out_on_can_only_when_can_is_up);
   RUN_TEST(test_can_board_shows_its_node_and_is_pinged_on_can);
   RUN_TEST(test_board_on_can_is_found_and_its_capabilities_read);
+  RUN_TEST(test_prefixes_collected_and_replaced_on_reread);
+  RUN_TEST(test_invalid_prefixes_and_duplicates_ignored);
+  RUN_TEST(test_prefix_cap_is_eight);
+  RUN_TEST(test_longest_prefix_match_wins);
+  RUN_TEST(test_prefix_matching_is_case_sensitive);
+  RUN_TEST(test_prefix_clash_routes_to_neither_and_logs_once);
+  RUN_TEST(test_unregistered_and_not_reporting_boards_do_not_route);
+  RUN_TEST(test_each_link_type_picks_right_send);
+  RUN_TEST(test_maestro_held_main_port_falls_back);
+  RUN_TEST(test_failed_send_falls_back);
+  RUN_TEST(test_manual_canroute_beats_declared_prefix);
+  RUN_TEST(test_am_commands_are_never_routed);
+  RUN_TEST(test_multi_piece_command_splits_across_boards_and_fallback);
   return UNITY_END();
 }

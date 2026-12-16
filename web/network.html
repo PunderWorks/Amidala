@@ -25,6 +25,9 @@
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
 .capi-t .c-act{white-space:nowrap;text-align:right}
+.routes-t .rt-px{white-space:nowrap}
+.routes-t code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.76rem;padding:.1rem .32rem;border-radius:3px;background:var(--surface2);border:1px solid var(--border)}
+#can-overrides{margin-top:.3rem}
 /* Phones: each daughter board as a stack of labelled lines. */
 @media (max-width:600px){
   .capi-t,.capi-t tbody,.capi-t tr,.capi-t td{display:block}
@@ -57,10 +60,17 @@
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
   </div>
+  <div id="capi-routes-sec">
+    <div class="pw-sec">Command routes</div>
+    <div class="react">Amidala sends each command to the registered board whose declared prefix matches it, using the longest match. Anything else goes over the WCB mesh or main serial port as before.</div>
+    <div id="capi-routes"></div>
+  </div>
   <div id="cmd-sec" hidden>
-    <div class="pw-sec">Commands over CAN</div>
-    <div class="react">Amidala sends a command to a board over CAN when it starts with that board’s prefix, such as BD: for the body controller. Anything else, or a command for a board that’s off the bus, goes over the WCB or serial as before.</div>
-    <div id="routes"></div>
+    <details id="can-overrides">
+      <summary>Manual overrides (CAN)</summary>
+      <div class="react">Manual overrides win over board-declared prefixes. Use them for boards on CAN that don’t speak the Capabilities API, or to steer a prefix to a specific CAN node. Anything that doesn’t match, or whose node is off the bus, falls through to board prefixes and then WCB or serial.</div>
+      <div id="routes"></div>
+    </details>
   </div>
   <div id="fw-sec" hidden>
     <div class="pw-sec">Board firmware</div>
@@ -299,6 +309,7 @@ function renderCapi(d) {
     return '<div class="alert warn">'+esc(w)+'</div>';
   }).join('');
   document.getElementById('capi').innerHTML = CapiBoards.tableHtml(d);
+  document.getElementById('capi-routes').innerHTML = CapiBoards.routesTableHtml(d);
   var find = document.getElementById('capi-find');
   find.disabled = d.rollcall;
   find.textContent = d.rollcall ? 'Looking…' : 'Find boards';
