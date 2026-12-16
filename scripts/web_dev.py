@@ -960,17 +960,20 @@ _CAPI_BOARDS = [
     {"id": "ASTRO", "name": "AstroPixels Plus", "type": "ESP32", "firmware": "1.4.0+g897e185",
      "date": "2026-12-16", "status": "reporting", "link": "main", "node": None, "unsaved": False,
      "caps": [{"name": "SERVO", "version": 1, "count": 19}, {"name": "CMD", "version": 1, "count": 42},
-              {"name": "OTA", "version": 1, "count": None}]},
+              {"name": "OTA", "version": 1, "count": None}],
+     "prefixes": ["DM:", ":", "*", "@", "#AP", "~RT"]},
     {"id": "BODY", "name": "Body Controller", "type": "ESP32-C3", "firmware": "2.0.0+g3d811a2",
      "date": "2026-12-15", "status": "reporting", "link": "mesh", "node": 4, "unsaved": True,
-     "caps": [{"name": "SERVO", "version": 1, "count": 6}, {"name": "CMD", "version": 1, "count": 24}]},
+     "caps": [{"name": "SERVO", "version": 1, "count": 6}, {"name": "CMD", "version": 1, "count": 24}],
+     "prefixes": ["BD:"]},
 ]
 # V2 also asks on the CAN bus (#363), and finds a board there.
 if _BOARD["board_rev"].startswith("2"):
     _CAPI_BOARDS.append(
         {"id": "PERI", "name": "Periscope Lifter", "type": "ESP32-C3", "firmware": "0.3.0+g51c0a9e",
          "date": "2026-12-12", "status": "reporting", "link": "can", "node": 30, "unsaved": False,
-         "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "CANFW", "version": 1, "count": None}]})
+         "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "CANFW", "version": 1, "count": None}],
+         "prefixes": ["PS:"]})
 
 
 def _capi_json():
@@ -986,9 +989,16 @@ def _capi_json():
             continue  # Amidala asks on CAN only while CAN is on
         d = dict(b, registered=reg, capsRead=reg)
         if not reg:
-            d.update(type="", caps=[], unsaved=False)
+            d.update(type="", caps=[], prefixes=[], unsaved=False)
         boards.append(d)
-    return {"rollcall": running, "boards": boards}
+    by_prefix = {}
+    for b in boards:
+        if not (b["registered"] and b["capsRead"]):
+            continue
+        for px in b["prefixes"]:
+            by_prefix.setdefault(px, []).append(b["id"])
+    clashes = [{"prefix": px, "boards": ids} for px, ids in by_prefix.items() if len(ids) > 1]
+    return {"rollcall": running, "boards": boards, "clashes": clashes}
 
 
 # GET /api/network (network_json.h): V2 boards only. Two sample boards on

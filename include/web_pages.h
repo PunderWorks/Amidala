@@ -23393,6 +23393,9 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
 .capi-t .c-act{white-space:nowrap;text-align:right}
+.routes-t .rt-px{white-space:nowrap}
+.routes-t code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.76rem;padding:.1rem .32rem;border-radius:3px;background:var(--surface2);border:1px solid var(--border)}
+#can-overrides{margin-top:.3rem}
 /* Phones: each daughter board as a stack of labelled lines. */
 @media (max-width:600px){
   .capi-t,.capi-t tbody,.capi-t tr,.capi-t td{display:block}
@@ -23425,10 +23428,17 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
   </div>
+  <div id="capi-routes-sec">
+    <div class="pw-sec">Command routes</div>
+    <div class="react">Amidala sends each command to the registered board whose declared prefix matches it, using the longest match. Anything else goes over the WCB mesh or main serial port as before.</div>
+    <div id="capi-routes"></div>
+  </div>
   <div id="cmd-sec" hidden>
-    <div class="pw-sec">Commands over CAN</div>
-    <div class="react">Amidala sends a command to a board over CAN when it starts with that board’s prefix, such as BD: for the body controller. Anything else, or a command for a board that’s off the bus, goes over the WCB or serial as before.</div>
-    <div id="routes"></div>
+    <details id="can-overrides">
+      <summary>Manual overrides (CAN)</summary>
+      <div class="react">Manual overrides win over board-declared prefixes. Use them for boards on CAN that don’t speak the Capabilities API, or to steer a prefix to a specific CAN node. Anything that doesn’t match, or whose node is off the bus, falls through to board prefixes and then WCB or serial.</div>
+      <div id="routes"></div>
+    </details>
   </div>
   <div id="fw-sec" hidden>
     <div class="pw-sec">Board firmware</div>
@@ -24071,11 +24081,60 @@ var CapiBoards = (function () {
       + sorted(d.boards).map(rowHtml).join('') + '</table>';
   }
 
-  // Warnings above the table: a duplicate ID stops Amidala using it.
+  // Warnings above the table: a duplicate ID or a prefix clash stops Amidala using it.
+  function joinList(items) {
+    if (!items || !items.length) return '';
+    if (items.length === 1) return items[0];
+    return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+  }
+
   function warnings(d) {
-    return d.boards.filter(function (b) { return b.status === 'duplicate'; }).map(function (b) {
+    var list = (d.boards || []).filter(function (b) { return b.status === 'duplicate'; }).map(function (b) {
       return 'Two boards answer as ' + b.id + '. Amidala sends it nothing until one of them gets a different ID.';
     });
+    (d.clashes || []).forEach(function (c) {
+      list.push('Prefix "' + c.prefix + '" is declared by ' + joinList(c.boards)
+        + '. Amidala routes it to neither until one board stops declaring it.');
+    });
+    return list;
+  }
+
+  // Active command routes declared by registered boards, skipping clashed prefixes.
+  function routes(d) {
+    var clashed = Object.create(null);
+    (d.clashes || []).forEach(function (c) { clashed[c.prefix] = true; });
+    var list = [];
+    (d.boards || []).forEach(function (b) {
+      if (!b.registered || !b.capsRead) return;
+      var off = b.status !== 'reporting';
+      var lnk = link(b);
+      (b.prefixes || []).forEach(function (px) {
+        if (clashed[px]) return;
+        list.push({prefix: px, id: b.id, name: b.name || '', link: lnk, off: off});
+      });
+    });
+    list.sort(function (a, b) {
+      return a.prefix < b.prefix ? -1 : a.prefix > b.prefix ? 1 : 0;
+    });
+    return list;
+  }
+
+  function routesTableHtml(d) {
+    var list = routes(d);
+    if (!list.length) {
+      if ((d.clashes || []).length) return '<div class="empty">No active command routes.</div>';
+      return '<div class="empty">No command routes yet. Register a board that declares command prefixes to route its commands automatically.</div>';
+    }
+    var rows = list.map(function (r) {
+      var sub = r.name ? '<span class="full">' + esc(r.name) + '</span>' : '';
+      var lnk = esc(r.link) + (r.off ? '<span class="full">not reporting</span>' : '');
+      return '<tr' + (r.off ? ' class="off"' : '') + '>'
+        + '<td class="rt-px"><code>' + esc(r.prefix) + '</code></td>'
+        + '<td>' + esc(r.id) + sub + '</td>'
+        + '<td>' + lnk + '</td></tr>';
+    }).join('');
+    return '<table class="nodes routes-t"><thead><tr class="hd"><th>Prefix</th><th>Board</th><th>Link</th></tr></thead><tbody>'
+      + rows + '</tbody></table>';
   }
 
   // A line under the table once a roll call has found boards to register.
@@ -24089,7 +24148,8 @@ var CapiBoards = (function () {
   }
 
   return {status: status, link: link, caps: caps, sorted: sorted, rowHtml: rowHtml,
-          tableHtml: tableHtml, warnings: warnings, hint: hint};
+          tableHtml: tableHtml, warnings: warnings, hint: hint, routes: routes,
+          routesTableHtml: routesTableHtml};
 })();
 </script>
 <script>
@@ -24320,6 +24380,7 @@ function renderCapi(d) {
     return '<div class="alert warn">'+esc(w)+'</div>';
   }).join('');
   document.getElementById('capi').innerHTML = CapiBoards.tableHtml(d);
+  document.getElementById('capi-routes').innerHTML = CapiBoards.routesTableHtml(d);
   var find = document.getElementById('capi-find');
   find.disabled = d.rollcall;
   find.textContent = d.rollcall ? 'Looking…' : 'Find boards';

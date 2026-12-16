@@ -84,6 +84,8 @@ struct BoardExtra {
   bool readingCaps;
   uint8_t capCount;
   CapEntry caps[kMaxCaps];
+  uint8_t prefixCount;
+  char prefixes[cap::kMaxPrefixes][cap::kMaxPrefixLength + 1];
   char boardType[cap::kMaxBoardTypeLength + 1];
   bool dirty;      // unsaved settings on the board (HDR)
   uint32_t nextPingMs;
@@ -157,6 +159,7 @@ public:
     }
     x.wantCaps = true;
     x.nextPingMs = nowMs;
+    syncClashLogs();
     return true;
   }
 
@@ -167,7 +170,9 @@ public:
     if (i < 0 || !fExtra[i].registered) return false;
     fExtra[i].registered = false;
     fExtra[i].wantCaps = false;
+    fExtra[i].prefixCount = 0;
     fRegistryChanged = true;
+    syncClashLogs();
     return true;
   }
 
@@ -280,7 +285,37 @@ public:
         json += x.caps[c].hasCount ? String((unsigned)x.caps[c].count) : String("null");
         json += '}';
       }
+      json += "],\"prefixes\":[";
+      for (uint8_t p = 0; p < x.prefixCount; p++) {
+        if (p) json += ',';
+        json_text::appendString(json, x.prefixes[p]);
+      }
       json += "]}";
+    }
+    json += "],\"clashes\":[";
+    bool firstClash = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (!hasActivePrefixes(i)) continue;
+      for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
+        const char *px = fExtra[i].prefixes[p];
+        bool seen = false;
+        for (uint8_t j = 0; j < i && !seen; j++)
+          if (hasActivePrefixes(j) && boardHasPrefix(j, px)) seen = true;
+        if (seen || !prefixClashed(px)) continue;
+        if (!firstClash) json += ',';
+        firstClash = false;
+        json += "{\"prefix\":";
+        json_text::appendString(json, px);
+        json += ",\"boards\":[";
+        bool firstBoard = true;
+        for (uint8_t k = i; k < fClient.boardCount(); k++) {
+          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px)) continue;
+          if (!firstBoard) json += ',';
+          firstBoard = false;
+          json_text::appendString(json, fClient.board(k).id);
+        }
+        json += "]}";
+      }
     }
     json += "]}";
   }
@@ -301,6 +336,19 @@ public:
   cap::CapiClient &clientForCan() { return fClient; }
   const BoardExtra &extra(uint8_t i) const { return fExtra[i]; }
   int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
+  bool prefixClashed(const char *prefix) const {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (hasActivePrefixes(i) && boardHasPrefix(i, prefix)) {
+        if (++n >= 2) return true;
+      }
+    }
+    return false;
+  }
+  uint8_t canNodeFor(const char *id) const { return fTransport.canNodeFor(id); }
+  bool mainReady() const { return fTransport.mainReady(); }
+  bool meshReady() const { return fTransport.meshReady(); }
+  bool canReady() const { return fTransport.canReady(); }
 
   static const char *statusName(cap::BoardStatus s) {
     switch (s) {
@@ -376,6 +424,13 @@ private:
       e.version = reply.entry.version;
       e.hasCount = reply.entry.hasCount;
       e.count = reply.entry.count;
+    } else if (reply.kind == cap::ReplyKind::kPrefix && x.prefixCount < cap::kMaxPrefixes &&
+               cap::isValidPrefix(reply.text)) {
+      char px[cap::kMaxPrefixLength + 1];
+      copySpan(px, sizeof(px), reply.text);
+      if (!boardHasPrefix(board, px)) {
+        memcpy(x.prefixes[x.prefixCount++], px, sizeof(px));
+      }
     }
   }
 
@@ -384,6 +439,7 @@ private:
     if (!x.readingCaps) return;
     x.readingCaps = false;
     x.capsRead = outcome == cap::RequestOutcome::kComplete;
+    syncClashLogs();
     // A board whose firmware or config_rev the HDR changed is saved with
     // the new values.
     if (x.registered) fRegistryChanged = true;
@@ -403,6 +459,7 @@ private:
     r.capability = cap::Capability::kCaps;
     BoardExtra &x = fExtra[i];
     x.capCount = 0;
+    x.prefixCount = 0;
     x.readingCaps = true;
     if (fClient.send(i, r, nowMs)) {
       x.wantCaps = false;
@@ -453,7 +510,63 @@ private:
   }
 
   // Log lines wait here until the firmware prints them.
-  static constexpr uint8_t kLogSlots = 4;
+  static constexpr uint8_t kLogSlots = 12;
+  static constexpr uint8_t kMaxLoggedClashes = 16;
+
+  bool hasActivePrefixes(uint8_t i) const {
+    return fExtra[i].registered && fExtra[i].capsRead && !fExtra[i].readingCaps;
+  }
+  bool boardHasPrefix(uint8_t i, const char *prefix) const {
+    for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
+      if (strcmp(fExtra[i].prefixes[p], prefix) == 0) return true;
+    }
+    return false;
+  }
+  bool isClashLogged(const char *prefix) const {
+    for (uint8_t k = 0; k < fLoggedClashCount; k++) {
+      if (strcmp(fLoggedClashes[k], prefix) == 0) return true;
+    }
+    return false;
+  }
+  void syncClashLogs() {
+    uint8_t kept = 0;
+    for (uint8_t k = 0; k < fLoggedClashCount; k++) {
+      if (prefixClashed(fLoggedClashes[k])) {
+        if (kept != k) memcpy(fLoggedClashes[kept], fLoggedClashes[k], sizeof(fLoggedClashes[0]));
+        kept++;
+      }
+    }
+    fLoggedClashCount = kept;
+
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (!hasActivePrefixes(i)) continue;
+      for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
+        const char *px = fExtra[i].prefixes[p];
+        if (!prefixClashed(px) || isClashLogged(px)) continue;
+        char boards[64] = "";
+        size_t pos = 0;
+        for (uint8_t k = 0; k < fClient.boardCount(); k++) {
+          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px)) continue;
+          const char *id = fClient.board(k).id;
+          size_t n = strlen(id);
+          if (pos + n + (pos ? 2 : 0) < sizeof(boards)) {
+            if (pos) {
+              boards[pos++] = ',';
+              boards[pos++] = ' ';
+            }
+            memcpy(boards + pos, id, n);
+            pos += n;
+            boards[pos] = '\0';
+          }
+        }
+        log("prefix \"%s\" is declared by %s: routed to neither", px, boards);
+        if (fLoggedClashCount < kMaxLoggedClashes) {
+          memcpy(fLoggedClashes[fLoggedClashCount++], px, sizeof(fLoggedClashes[0]));
+        }
+      }
+    }
+  }
+
   void log(const char *fmt, const char *a, const char *b = "") {
     if (fLogCount == kLogSlots) return;  // the oldest ones are still unread
     snprintf(fLog[(fLogHead + fLogCount) % kLogSlots], sizeof(fLog[0]), fmt, a, b);
@@ -472,10 +585,12 @@ private:
   uint8_t fMeshNode = 0;
   bool fMeshNodeValid = false;
   bool fRegistryChanged = false;
-  char fLog[kLogSlots][96] = {};
+  char fLoggedClashes[kMaxLoggedClashes][cap::kMaxPrefixLength + 1] = {};
+  uint8_t fLoggedClashCount = 0;
+  char fLog[kLogSlots][128] = {};
   uint8_t fLogHead = 0;
   uint8_t fLogCount = 0;
-  char fLogOut[96] = "";
+  char fLogOut[128] = "";
 };
 
 }  // namespace capi_hub

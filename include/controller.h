@@ -124,6 +124,7 @@ private:
 #include "serial_output.h"
 #include "maestro_command.h"
 #include "amidala_command.h"
+#include "capi_routes.h"
 
 class AmidalaController : public SetupEvent, public AnimatedEvent {
 public:
@@ -816,8 +817,8 @@ public:
       }
     }
 #if AMIDALA_HAS_CAN
-    // Pieces with a CAN route go to their board over CAN (can_routes.h);
-    // the rest, if any, go on below as before.
+    // Pieces with a manual CAN route go to their board over CAN (can_routes.h);
+    // manual overrides win over board-declared prefixes.
     char rest[256];
     if (params.can && can_routes::anyRoute(params.canRoutes, can_routes::kMaxRoutes) && strlen(str) < sizeof(rest)) {
       if (can_routes::routeCommand(str, (char)params.serialdelim, params.canRoutes, can_routes::kMaxRoutes,
@@ -827,6 +828,42 @@ public:
       }
     }
 #endif
+    // Pieces matching a registered daughter board's declared prefix go out on
+    // the link that board answered on (capi_routes.h); unmatched pieces or
+    // failed sends fall through to the WCB mesh / main serial port below.
+    struct CapiCmdSender : capi_routes::Sender {
+      AmidalaController *ctrl;
+      explicit CapiCmdSender(AmidalaController *c) : ctrl(c) {}
+      bool sendMain(const char *piece) override {
+        if (ctrl->maestroOnMainPort()) return false;
+        SERIAL.print(piece);
+        ctrl->writeEol();
+        if (ctrl->fSerialTxLog) ctrl->fSerialTxLog(piece, false);
+        return true;
+      }
+      bool sendMesh(uint8_t node, const char *piece) override {
+        bool ok = ctrl->fWCB.sendTo(node, piece);
+        if (ok && ctrl->fSerialTxLog) ctrl->fSerialTxLog(piece, true);
+        return ok;
+      }
+#if AMIDALA_HAS_CAN
+      bool sendCan(uint8_t node, const char *piece) override {
+        if (!ctrl->params.can || strlen(piece) > can_routes::kMaxText) return false;
+        return sendCanCommand(ctrl, node, piece);
+      }
+#endif
+    };
+    char capiRest[256];
+    if (strlen(str) < sizeof(capiRest)) {
+      capi_hub::Hub &hub = capi();
+      if (hub.registeredCount() > 0) {
+        CapiCmdSender sender(this);
+        if (capi_routes::routeCommand(str, (char)params.serialdelim, hub, sender, capiRest, sizeof(capiRest))) {
+          if (!capiRest[0]) return;
+          str = capiRest;
+        }
+      }
+    }
     // With a Maestro on the main port, text never goes out on it: the mesh
     // (any WCB is reached that way then) or nowhere.
     bool mainIsMaestro = maestroOnMainPort();
