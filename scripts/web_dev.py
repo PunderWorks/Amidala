@@ -951,6 +951,38 @@ _MOCK_SOUNDS = [
 _MOCK_FOLDERS = ["happy", "mad", "sad"]
 
 
+# GET /api/capi (capi_hub.h): daughter boards that speak the Capabilities
+# API (#361). ASTRO is registered; a roll call (POST /api/capi/find) runs for
+# 1.5 s and then also finds BODY on the mesh.
+_capi = {"rollcall_until": 0.0, "found": False, "registered": {"ASTRO"}}
+
+_CAPI_BOARDS = [
+    {"id": "ASTRO", "name": "AstroPixels Plus", "type": "ESP32", "firmware": "1.4.0+g897e185",
+     "date": "2026-12-16", "status": "reporting", "link": "main", "node": None, "unsaved": False,
+     "caps": [{"name": "SERVO", "version": 1, "count": 19}, {"name": "CMD", "version": 1, "count": 42},
+              {"name": "OTA", "version": 1, "count": None}]},
+    {"id": "BODY", "name": "Body Controller", "type": "ESP32-C3", "firmware": "2.0.0+g3d811a2",
+     "date": "2026-12-15", "status": "reporting", "link": "mesh", "node": 4, "unsaved": True,
+     "caps": [{"name": "SERVO", "version": 1, "count": 6}, {"name": "CMD", "version": 1, "count": 24}]},
+]
+
+
+def _capi_json():
+    running = time.time() < _capi["rollcall_until"]
+    if not running and _capi["rollcall_until"]:
+        _capi["found"] = True
+    boards = []
+    for b in _CAPI_BOARDS:
+        reg = b["id"] in _capi["registered"]
+        if not reg and not _capi["found"]:
+            continue
+        d = dict(b, registered=reg, capsRead=reg)
+        if not reg:
+            d.update(type="", caps=[], unsaved=False)
+        boards.append(d)
+    return {"rollcall": running, "boards": boards}
+
+
 # GET /api/network (network_json.h): V2 boards only. Two sample boards on
 # the bus while CAN is on.
 # Firmware updates over CAN (can_update.h): a staged image and a simulated
@@ -1126,6 +1158,9 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/network":
             self._json(_network_json())
+            return
+        if path == "/api/capi":
+            self._json(_capi_json())
             return
 
         if path == "/api/config":
@@ -1419,6 +1454,29 @@ class _Handler(SimpleHTTPRequestHandler):
             _info["date"]    = "Jun 19 2026"
             _monitor["lines"].append({"t": "OTA: flash complete (simulated)", "c": "info"})
             _monitor["seq"] += 1
+            self._text("OK")
+            return
+        if path == "/api/capi/find":
+            if time.time() < _capi["rollcall_until"]:
+                self._text("already looking", 409)
+                return
+            _capi["rollcall_until"] = time.time() + 1.5
+            self._text("OK")
+            return
+        if path in ("/api/capi/register", "/api/capi/forget", "/api/capi/reread"):
+            bid = parse_qs(urlparse(self.path).query).get("id", [""])[0]
+            known = {b["id"] for b in _capi_json()["boards"]}
+            op = path.rsplit("/", 1)[1]
+            if op == "register":
+                if bid not in known:
+                    self._text("no board with that id", 404)
+                    return
+                _capi["registered"].add(bid)
+            elif bid not in _capi["registered"]:
+                self._text("that board isn't registered", 404)
+                return
+            elif op == "forget":
+                _capi["registered"].discard(bid)
             self._text("OK")
             return
         if path == "/api/network/clear":

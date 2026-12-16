@@ -315,9 +315,9 @@ footer a:hover{opacity:1;}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><line x1="21" y1="10.5" x2="21" y2="13.5"/><path d="M11.5 9 L9 12.5 H12 L10 15"/></svg>
       <div><div class="name">Power</div><div class="sub">Batteries · circuits</div></div>
     </a>
-    <a class="card" href="/network" id="net-card" style="display:none">
+    <a class="card" href="/network" id="net-card">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><rect x="4" y="4" width="5" height="4" rx="1"/><rect x="15" y="4" width="5" height="4" rx="1"/><rect x="9.5" y="16" width="5" height="4" rx="1"/><line x1="6.5" y1="8" x2="6.5" y2="12"/><line x1="17.5" y1="8" x2="17.5" y2="12"/><line x1="12" y1="12" x2="12" y2="16"/></svg>
-      <div><div class="name">Network</div><div class="sub">CAN bus · boards</div></div>
+      <div><div class="name">Network</div><div class="sub" id="net-sub">Daughter boards</div></div>
     </a>
     <a class="card" href="/diagnostics">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 H8 L10 7 L14 17 L16 12 H21"/></svg>
@@ -384,7 +384,7 @@ Promise.all([
     sp.textContent = t;
     meta.append(sp);
   });
-  if (d.can_available) document.getElementById('net-card').style.display = '';
+  if (d.can_available) document.getElementById('net-sub').textContent = 'Daughter boards · CAN bus';
   document.getElementById('bi-dr').textContent = d.drive || 'none';
   document.getElementById('bi-do').textContent = d.dome  || 'none';
   document.getElementById('bi-au').textContent = d.audio || '—';
@@ -23392,6 +23392,18 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
 .alert.ok{border:1px solid var(--accent)}
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
+.capi-t .c-act{white-space:nowrap;text-align:right}
+/* Phones: each daughter board as a stack of labelled lines. */
+@media (max-width:600px){
+  .capi-t,.capi-t tbody,.capi-t tr,.capi-t td{display:block}
+  .capi-t tr.hd{display:none}
+  .capi-t tr{padding:.5rem 0;border-bottom:1px solid var(--border)}
+  .capi-t td{border:none;padding:.15rem .2rem}
+  .capi-t td[data-l]::before{content:attr(data-l);display:inline-block;width:5.5rem;color:var(--muted);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase}
+  .capi-t td[data-l] .full{margin-left:5.5rem}
+  .capi-t .c-id{font-weight:600}
+  .capi-t .c-act{text-align:left;padding-top:.4rem}
+}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -23401,10 +23413,18 @@ details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transf
   <div class="page-title"><span class="dot"></span><span class="label">Network</span><span class="dot"></span></div>
 </div>
 <main>
+  <div class="pw-sec">Daughter boards</div>
+  <div class="react">Boards that speak the Capabilities API, such as the dome and body controllers, tell Amidala what they are and what they can do. Amidala asks on the main serial port and the WCB mesh.</div>
+  <div id="capi-warn"></div>
+  <div class="fw-row"><button id="capi-find" onclick="capiFind()">Find boards</button></div>
+  <div id="capi"></div>
+  <div class="react" id="capi-hint" hidden></div>
+  <div id="can-sec">
   <div id="status">LOADING&#8230;</div>
   <div id="settings"></div>
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
+  </div>
   <div id="cmd-sec" hidden>
     <div class="pw-sec">Commands over CAN</div>
     <div class="react">Amidala sends a command to a board over CAN when it starts with that board’s prefix, such as BD: for the body controller. Anything else, or a command for a board that’s off the bus, goes over the WCB or serial as before.</div>
@@ -23957,6 +23977,121 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
+// capi-boards.js -- the "Daughter boards" section of the Network page (#361):
+// boards that speak the Capabilities API (PunderWorks/CapabilitiesAPI), found
+// by a roll call on the main serial port and the WCB mesh, from GET /api/capi
+// (include/capi_hub.h writes it).
+//
+// Plain functions with no DOM, so scripts/test_capi_boards.mjs runs them
+// under Node. The page puts the HTML they return in place.
+var CapiBoards = (function () {
+  'use strict';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+
+  // A board's status: [css class, text].
+  function status(b) {
+    switch (b.status) {
+      case 'reporting': return ['st-ok', 'reporting'];
+      case 'not reporting': return ['st-bad', 'not reporting'];
+      case 'duplicate': return ['st-bad', 'two boards use this ID'];
+      default: return ['st-warn', 'not heard yet'];
+    }
+  }
+
+  // Which of Amidala's links the board answered on.
+  function link(b) {
+    if (b.link === 'mesh') return b.node != null ? 'WCB mesh, node ' + b.node : 'WCB mesh';
+    if (b.link === 'main') return 'main serial port';
+    return '—';
+  }
+
+  // Names for the capabilities the spec defines; anything else as it's named.
+  var CAP_NAMES = {SERVO: 'servos', CMD: 'commands', OTA: 'Wi-Fi update', CANFW: 'CAN update'};
+
+  function capText(c) {
+    var n = CAP_NAMES[c.name] || c.name;
+    return c.count != null ? c.count + ' ' + n : n;
+  }
+
+  // What the board can do, or why that isn't known.
+  function caps(b) {
+    if (!b.registered) return '';
+    if (!b.capsRead) return b.status === 'reporting' ? 'reading…' : '—';
+    if (!b.caps.length) return 'nothing yet';
+    return b.caps.map(capText).join(', ');
+  }
+
+  // Registered boards first, then the ones a roll call found; by ID.
+  function sorted(boards) {
+    return boards.slice().sort(function (a, b) {
+      if (a.registered !== b.registered) return a.registered ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+  }
+
+  function buttons(b) {
+    if (!b.registered)
+      return '<button onclick="capiPost(\'register\',\'' + esc(b.id) + '\')">Register</button>';
+    return '<button onclick="capiPost(\'reread\',\'' + esc(b.id) + '\')">Re-read</button> '
+      + '<button onclick="capiForget(\'' + esc(b.id) + '\')">Forget</button>';
+  }
+
+  function rowHtml(b) {
+    var st = status(b);
+    var name = b.name ? esc(b.name) : '';
+    var sub = [];
+    if (b.type) sub.push(esc(b.type));
+    if (b.unsaved) sub.push('unsaved changes on the board');
+    var fw = b.firmware ? esc(b.firmware) + (b.date ? '<span class="full">' + esc(b.date) + '</span>' : '') : '—';
+    var off = b.status === 'not reporting' || b.status === 'duplicate';
+    // data-l labels each cell when a phone stacks them (network.html's CSS).
+    return '<tr' + (off ? ' class="off"' : '') + '>'
+      + '<td class="c-id">' + esc(b.id) + '</td>'
+      + '<td data-l="Board">' + name + (sub.length ? '<span class="full">' + sub.join(' · ') + '</span>' : '')
+      + (b.registered ? '<span class="full">' + esc(caps(b)) + '</span>' : '') + '</td>'
+      + '<td data-l="Firmware">' + fw + '</td>'
+      + '<td data-l="Link">' + esc(link(b)) + '</td>'
+      + '<td data-l="Status"><span class="' + st[0] + '">' + esc(st[1]) + '</span></td>'
+      + '<td class="c-act">' + buttons(b) + '</td></tr>';
+  }
+
+  // The whole section's table, or what to say when it's empty.
+  function tableHtml(d) {
+    if (!d.boards.length) {
+      return '<div class="empty">' + (d.rollcall ? 'Looking…'
+        : 'No boards yet. Press Find boards to ask every board on the main serial port and the WCB mesh to answer.') + '</div>';
+    }
+    return '<table class="nodes capi-t"><tr class="hd"><th>ID</th><th>Board</th><th>Firmware</th><th>Link</th><th>Status</th><th></th></tr>'
+      + sorted(d.boards).map(rowHtml).join('') + '</table>';
+  }
+
+  // Warnings above the table: a duplicate ID stops Amidala using it.
+  function warnings(d) {
+    return d.boards.filter(function (b) { return b.status === 'duplicate'; }).map(function (b) {
+      return 'Two boards answer as ' + b.id + '. Amidala sends it nothing until one of them gets a different ID.';
+    });
+  }
+
+  // A line under the table once a roll call has found boards to register.
+  function hint(d) {
+    if (d.rollcall) return '';
+    var found = d.boards.filter(function (b) { return !b.registered; }).length;
+    if (!found) return '';
+    return 'Register the board' + (found === 1 ? '' : 's') + ' you want Amidala to keep track of. '
+      + 'It checks on registered boards every 30 seconds, and reads them again when their firmware or settings change. '
+      + 'The others are forgotten when Amidala restarts.';
+  }
+
+  return {status: status, link: link, caps: caps, sorted: sorted, rowHtml: rowHtml,
+          tableHtml: tableHtml, warnings: warnings, hint: hint};
+})();
+</script>
+<script>
 // The CAN bus: Amidala's own node (on/off, its ID), the bus's state, and
 // every other board it has heard, from GET /api/network.
 
@@ -24154,15 +24289,14 @@ function clearImage() { post('/api/network/clear', 'Image removed'); }
 
 function render(d) {
   var st = document.getElementById('status');
-  if (!d.available) {
-    st.textContent = 'This board has no CAN bus.';
-    document.getElementById('settings').innerHTML = '';
-    document.getElementById('nodes').innerHTML = '';
+  if (!d.available) {  // V1: no CAN bus, so only the daughter boards
+    document.getElementById('can-sec').hidden = true;
     document.getElementById('fw-sec').hidden = true;
     document.getElementById('cmd-sec').hidden = true;
     return;
   }
   st.textContent = '';
+  st.hidden = true;  // its padding would leave a gap under the daughter boards
   // Not while a setting is being edited.
   var el = document.getElementById('settings');
   var a = document.activeElement;
@@ -24177,9 +24311,37 @@ function render(d) {
   document.getElementById('fw-state').innerHTML = fwStateHtml(d);
 }
 
+// ---- Daughter boards (Capabilities API, capi-boards.js) ----
+
+function renderCapi(d) {
+  document.getElementById('capi-warn').innerHTML = CapiBoards.warnings(d).map(function(w) {
+    return '<div class="alert warn">'+esc(w)+'</div>';
+  }).join('');
+  document.getElementById('capi').innerHTML = CapiBoards.tableHtml(d);
+  var find = document.getElementById('capi-find');
+  find.disabled = d.rollcall;
+  find.textContent = d.rollcall ? 'Looking…' : 'Find boards';
+  var hint = document.getElementById('capi-hint');
+  hint.textContent = CapiBoards.hint(d);
+  hint.hidden = !hint.textContent;
+}
+
+function capiFind() { post('/api/capi/find'); }
+function capiPost(op, id) { post('/api/capi/'+op+'?id='+encodeURIComponent(id), op === 'register' ? 'Registered' : 'Reading it again'); }
+function capiForget(id) {
+  if (!confirm('Forget '+id+'? Amidala stops checking on it until you register it again.')) return;
+  post('/api/capi/forget?id='+encodeURIComponent(id), 'Forgotten');
+}
+
 function load() {
+  fetch('/api/capi').then(function(r){ return r.json(); }).then(renderCapi)
+    .catch(function(){ document.getElementById('capi').innerHTML = '<div class="empty">Couldn’t reach Amidala.</div>'; });
   fetch('/api/network').then(function(r){ return r.json(); }).then(render)
-    .catch(function(){ document.getElementById('status').textContent = 'Couldn’t reach Amidala.'; });
+    .catch(function(){
+      var st = document.getElementById('status');
+      st.textContent = 'Couldn’t reach Amidala.';
+      st.hidden = false;
+    });
 }
 
 load();

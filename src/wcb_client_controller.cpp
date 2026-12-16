@@ -80,6 +80,10 @@ bool WCBClientController::sendTo(uint8_t wcb, const char *cmd) {
     return fClient && cmd && fClient->send(wcb, cmd);
 }
 
+bool WCBClientController::broadcast(const char *line) {
+    return fClient && line && fClient->broadcast(line);
+}
+
 bool WCBClientController::routeOutbound(const char *cmd, bool wantMesh, uint8_t delim) {
     if (!wantMesh) return false;
     if (!fClient) return false; // not live -- fail-safe fallback to UART0

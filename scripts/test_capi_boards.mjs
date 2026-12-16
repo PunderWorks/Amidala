@@ -1,0 +1,76 @@
+// Tests for web/assets/capi-boards.js (#361): the Network page's daughter
+// boards, from GET /api/capi. Node 18+ only, no npm packages:
+//   node --test scripts/test_capi_boards.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ctx = vm.createContext({});
+const f = 'web/assets/capi-boards.js';
+vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, {filename: f});
+const C = ctx.CapiBoards;
+
+function board(over) {
+  return Object.assign({id: 'ASTRO', name: 'AstroPixels', type: 'ESP32', firmware: '1.4.0+g897e185',
+    date: '2026-12-16', status: 'reporting', link: 'main', node: null, registered: true,
+    unsaved: false, capsRead: true, caps: []}, over);
+}
+
+test('status text and colour', () => {
+  assert.deepEqual([...C.status(board())], ['st-ok', 'reporting']);
+  assert.deepEqual([...C.status(board({status: 'not reporting'}))], ['st-bad', 'not reporting']);
+  assert.deepEqual([...C.status(board({status: 'duplicate'}))], ['st-bad', 'two boards use this ID']);
+  assert.deepEqual([...C.status(board({status: 'unknown'}))], ['st-warn', 'not heard yet']);
+});
+
+test('the link it answered on', () => {
+  assert.equal(C.link(board()), 'main serial port');
+  assert.equal(C.link(board({link: 'mesh', node: 5})), 'WCB mesh, node 5');
+  assert.equal(C.link(board({link: 'mesh'})), 'WCB mesh');
+  assert.equal(C.link(board({link: ''})), '—');
+});
+
+test('capabilities by name, with counts', () => {
+  const b = board({caps: [{name: 'SERVO', version: 1, count: 19}, {name: 'OTA', version: 1, count: null},
+    {name: 'LIGHTS', version: 2, count: 3}]});
+  assert.equal(C.caps(b), '19 servos, Wi-Fi update, 3 LIGHTS');
+  assert.equal(C.caps(board({capsRead: false})), 'reading…');
+  assert.equal(C.caps(board({capsRead: false, status: 'not reporting'})), '—');
+  assert.equal(C.caps(board({registered: false})), '');
+  assert.equal(C.caps(board()), 'nothing yet');
+});
+
+test('registered boards first, then by ID', () => {
+  const s = C.sorted([board({id: 'ZED', registered: false}), board({id: 'BODY'}), board({id: 'ALPHA', registered: false}), board({id: 'ASTRO'})]);
+  assert.deepEqual(s.map((b) => b.id), ['ASTRO', 'BODY', 'ALPHA', 'ZED']);
+});
+
+test('rows: buttons by registration, and text is escaped', () => {
+  const reg = C.rowHtml(board());
+  assert.match(reg, /capiPost\('reread','ASTRO'\)/);
+  assert.match(reg, /capiForget\('ASTRO'\)/);
+  const found = C.rowHtml(board({registered: false}));
+  assert.match(found, /capiPost\('register','ASTRO'\)/);
+  assert.doesNotMatch(found, /Forget/);
+  assert.match(C.rowHtml(board({name: '<b>x</b>'})), /&lt;b&gt;x&lt;\/b&gt;/);
+  assert.match(C.rowHtml(board({status: 'not reporting'})), /<tr class="off">/);
+  assert.match(C.rowHtml(board({unsaved: true})), /unsaved changes on the board/);
+});
+
+test('empty list says what to do, or that it is looking', () => {
+  assert.match(C.tableHtml({rollcall: false, boards: []}), /Press Find boards/);
+  assert.match(C.tableHtml({rollcall: true, boards: []}), /Looking/);
+  assert.match(C.tableHtml({rollcall: false, boards: [board()]}), /<table class="nodes capi-t">/);
+});
+
+test('warnings for a duplicate ID, and the hint to register', () => {
+  const d = {rollcall: false, boards: [board({status: 'duplicate'}), board({id: 'BODY', registered: false})]};
+  assert.deepEqual([...C.warnings(d)], ['Two boards answer as ASTRO. Amidala sends it nothing until one of them gets a different ID.']);
+  assert.match(C.hint(d), /^Register the board you want/);
+  assert.equal(C.hint({rollcall: true, boards: d.boards}), '');
+  assert.equal(C.hint({rollcall: false, boards: [board()]}), '');
+});

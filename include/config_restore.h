@@ -62,10 +62,10 @@ struct Report {
 };
 
 // Lines config.txt holds that something other than the config parser reads
-// (the gadget settings, read by the web server), so the parser never accepts
-// them but they aren't problems.
+// (the gadget settings and the registered CAPI boards, read by the web
+// server), so the parser never accepts them but they aren't problems.
 inline bool readElsewhere(const char *line) {
-  return strncmp(line, "gadget=", 7) == 0;
+  return strncmp(line, "gadget=", 7) == 0 || strncmp(line, "capiboard=", 10) == 0;
 }
 
 // Calls accept(line) -- a NUL-terminated line, no line ending -- for every

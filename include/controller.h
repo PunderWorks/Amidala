@@ -60,6 +60,7 @@ public:
 #include "ppm_decoder.h"
 #include "i2c_utils.h"
 #include "wcb_client_controller.h"
+#include "capi_hub.h"
 
 // Forward-declare AmidalaController before the headers that use it as a pointer.
 class AmidalaController;
@@ -635,10 +636,20 @@ public:
   // readers of the port: the HCR driver doesn't read it (audio.cpp).
   void feedMainPort(uint8_t b) {
     fAudio.onHcrByte(b);  // the HCR's replies (its WAV list)
+    capi().feedMain((char)b, millis());  // daughter boards' CAPI replies
     if (fMainLines.feed(b) && amcmd::isMine(fMainLines.line()))
       runAmidalaCommand(fMainLines.line(), MAIN_SERIAL_TAG);
   }
   amcmd::LineReader fMainLines;
+
+  // The Capabilities API (capi_hub.h, #361): the daughter boards on the main
+  // port and the WCB mesh, for the Network page. Made on first use, with a
+  // random nonce seed. Defined in src/controller.cpp.
+  capi_hub::Hub &capi();
+  // Every loop: the hub's timers, its log lines, and saving the registry.
+  void tickCapi(uint32_t nowMs);
+  // Set by the web server: writes the registry to config.txt.
+  void (*fCapiSave)() = nullptr;
 
   /**
    * Execute a dome command from a button or gesture action.
