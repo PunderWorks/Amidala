@@ -16229,52 +16229,1071 @@ footer a:hover { opacity: 1; }
 .help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
-.ctrl-type-strip{text-align:center;padding:.5rem 1rem;border-bottom:1px solid var(--border);font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.ctrl-type-strip span{color:var(--accent)}
-.ctrl-type-sel{background:var(--surface);border:1px solid var(--border);color:var(--accent);padding:.2rem .4rem;font:inherit;letter-spacing:.12em;text-transform:uppercase;border-radius:4px;margin-left:.4rem}
-.ctrl-type-sel:focus{outline:none;border-color:var(--accent)}
-.ctrl-type-note{max-width:820px;margin:0 auto;font-size:.72rem;color:var(--muted);padding:.6rem 1rem;border-bottom:1px solid var(--border);line-height:1.6}
-.ctrl-section{max-width:820px;margin:0 auto}
-.row{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--border);gap:.5rem}
-.row-label{flex:0 0 130px;font-size:.78rem;color:var(--muted)}
-.row-sel{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
-.row-sel:focus{outline:none;border-color:var(--accent)}
-.badge{display:inline-block;font-size:.55rem;background:var(--accent);color:#fff;padding:.05rem .3rem;border-radius:2px;vertical-align:middle;margin-left:.3rem}
-.btn-card{max-width:820px;margin:0 auto;border-bottom:1px solid var(--border);padding:.5rem 0 .4rem}
-.btn-title{font-size:.78rem;color:var(--text);margin-bottom:.3rem}
-.lyr-row{display:flex;align-items:center;margin:.15rem 0}
-.lyr-label{flex:0 0 80px;font-size:.68rem;color:var(--muted)}
-.act-sel{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
-.act-sel:focus{outline:none;border-color:var(--accent)}
-.gest-note{max-width:820px;margin:0 auto;font-size:.72rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
-.gest-row{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.6rem}
-.gest-seq{flex:0 0 72px;font-size:.88rem;letter-spacing:.12em;color:var(--accent);font-family:ui-monospace,'SF Mono',Menlo,monospace}
-.gest-del{background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:.15rem .45rem;font-size:.7rem;flex-shrink:0;border-radius:3px;transition:border-color .15s,color .15s}
-.gest-del:hover{color:var(--danger);border-color:var(--danger)}
-.add-form{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;padding:.7rem 0;gap:.5rem;border-bottom:1px solid var(--border)}
-.add-form input{flex:0 0 80px;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;border-radius:4px}
-.add-form input:focus{outline:none;border-color:var(--accent)}
-.add-btn{background:none;border:1px solid var(--border);color:var(--text);cursor:pointer;padding:.3rem .9rem;font-size:.72rem;flex-shrink:0;border-radius:4px;transition:border-color .15s,color .15s}
-.add-btn:hover{border-color:var(--accent);color:var(--accent)}
-.empty-note{max-width:820px;margin:0 auto;padding:.8rem 0;font-size:.75rem;color:var(--muted)}
-.bind-row{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border);gap:.4rem}
-.bind-row select,.bind-row input[type=number],.bind-row input[type=text]{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
-.bind-row input[type=number]{width:4.2rem}
-.bind-row input[type=text]{width:7.5rem;font-family:var(--mono,monospace)}
-.card-note{font-size:.65rem;color:var(--muted);margin:.3rem 0;flex-basis:100%}
-.card-note.bind-warn{color:var(--danger)}
-.bind-row label{font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:.25rem}
-.snd-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.15rem 0 .25rem 80px}
-.snd-row .act-sel{flex:1 1 180px}
-.snd-row .snd-ch{flex:0 0 auto}
-.snd-why{font-size:.65rem;color:var(--danger);margin:.1rem 0 .3rem 80px;line-height:1.5}
-.snd-note{font-size:.65rem;color:var(--muted);margin:.1rem 0 .3rem 80px;line-height:1.5}
-.gest-snd{max-width:820px;margin:0 auto;border-bottom:1px solid var(--border);padding-bottom:.3rem}
-.gest-snd .snd-row,.gest-snd .snd-why,.gest-snd .snd-note{margin-left:calc(72px + .6rem)}
-#new-snd .snd-row,#new-snd .snd-why,#new-snd .snd-note{margin-left:0}
-.capture-status{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.7rem 0;gap:.6rem;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--text)}
-.capture-status .cap-seq{font-family:ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.12em;min-width:1.5rem}
-.capture-status .cap-hint{flex:1;color:var(--muted)}
+/* Controllers page layout & interactive visual styles (#356). */
+
+:root {
+  --ctl-mapped-ring: rgba(143, 45, 59, .52);
+  --ctl-glow: rgba(143, 45, 59, .38);
+  --pill-bg: rgba(143, 45, 59, .10);
+  --pill-border: rgba(143, 45, 59, .28);
+  --chip-bg: #eef2f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ctl-mapped-ring: rgba(207, 100, 112, .55);
+    --ctl-glow: rgba(207, 100, 112, .45);
+    --pill-bg: rgba(207, 100, 112, .14);
+    --pill-border: rgba(207, 100, 112, .34);
+    --chip-bg: #1e262e;
+  }
+}
+:root[data-theme="dark"] {
+  --ctl-mapped-ring: rgba(207, 100, 112, .55);
+  --ctl-glow: rgba(207, 100, 112, .45);
+  --pill-bg: rgba(207, 100, 112, .14);
+  --pill-border: rgba(207, 100, 112, .34);
+  --chip-bg: #1e262e;
+}
+
+.page-header, .top-controls, .settings-drawer, .tabs, .workspace-wrap, footer {
+  max-width: 1020px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ---- Top Bar & Collapsible Settings Drawer ---- */
+.top-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ctrl-pick-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ctrl-pick-label {
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ctrl-type-sel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  padding: .38rem .65rem;
+  font: 600 12px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ctrl-type-sel:focus { outline: none; border-color: var(--accent); }
+
+.settings-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: .42rem .75rem;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.settings-toggle:hover, .settings-toggle[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.settings-toggle .st-summary {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+.settings-toggle .st-chev {
+  font-size: 10px;
+  transition: transform .15s;
+}
+.settings-toggle[aria-expanded="true"] .st-chev { transform: rotate(180deg); }
+
+.settings-drawer {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+  padding: 14px 16px 16px;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+@media (max-width: 780px) {
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 500px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+.sg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sg-field label {
+  font: 600 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sg-field select, .sg-field input {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: .42rem .55rem;
+  border-radius: 5px;
+  font-size: .82rem;
+  width: 100%;
+  min-width: 0;
+}
+.sg-field select:focus, .sg-field input:focus { outline: none; border-color: var(--accent); }
+.sg-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sg-inline span {
+  font-size: .72rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.settings-foot {
+  margin-top: 10px;
+  font-size: .72rem;
+  color: var(--muted);
+}
+.settings-foot a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---- Tabs ---- */
+.tabs { margin-top: 2px; }
+.tabs .tab { max-width: 180px; }
+
+/* ---- Workspace ---- */
+.workspace-wrap { padding-top: 18px; }
+.ctrl-note-bar {
+  font-size: .75rem;
+  color: var(--muted);
+  line-height: 1.5;
+  padding: .55rem .8rem;
+  margin-bottom: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ctrl-note-bar a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+.split-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 820px) {
+  .split-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+/* ---- Left Visual Diagram Card ---- */
+.diag-card {
+  position: sticky;
+  top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (max-width: 820px) {
+  .diag-card { position: static; padding: 10px; }
+}
+
+.side-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px;
+}
+.side-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 11px/1.1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  transition: background .15s, color .15s;
+}
+.side-btn .sb-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+}
+.side-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.side-btn.active .sb-letter {
+  background: rgba(255,255,255,.22);
+  border-color: rgba(255,255,255,.35);
+  color: #fff;
+}
+
+.diag-stage {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px 14px 16px;
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+.diag-stage.is-snips { padding-top: 16px; gap: 14px; }
+@media (max-width: 820px) {
+  .diag-stage { min-height: 230px; padding: 14px 10px; }
+  .diag-stage.is-snips { padding-top: 14px; gap: 12px; }
+}
+
+.hand-watermark {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.hw-letter {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 20px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  box-shadow: 0 3px 10px var(--ctl-glow);
+}
+.hw-role {
+  margin-top: 4px;
+  font: 700 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.diag-role-single {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 4px 7px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* Option 4: Snips Underside Trigger Pill + Under-glow */
+.under-trig-wrap {
+  position: relative;
+  z-index: 3;
+  margin-bottom: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.under-trig-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 10px/1.1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  transition: border-color .15s, background .15s, color .15s, box-shadow .15s;
+}
+.under-trig-btn:hover { border-color: var(--accent); color: var(--accent); }
+.under-trig-btn .ut-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.under-trig-btn.mapped .ut-dot { background: var(--accent); }
+.under-trig-btn .ut-tag {
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.under-trig-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--ctl-glow), 0 4px 14px var(--ctl-glow);
+}
+.under-trig-btn.active .ut-dot { background: #fff; }
+.under-trig-btn.active .ut-tag { color: rgba(255,255,255,.88); }
+
+.svg-host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  z-index: 2;
+}
+.svg-host.snips-underglow::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 96px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, var(--accent) 0%, var(--ctl-glow) 46%, transparent 74%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
+  z-index: 0;
+}
+.svg-host.snips-underglow.glow-on::before { opacity: .95; }
+
+.svg-host svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  --snips-body: #343c44;
+  --snips-face: #434d57;
+  --snips-ring: #343c44;
+  --snips-well: #181d22;
+  --snips-screen: #0b0d10;
+  --snips-cap: #74808b;
+  --snips-line: #181d22;
+  --snips-num: #ffffff;
+  --snips-on: var(--accent);
+  --ctl-body: var(--snips-body);
+  --ctl-face: var(--snips-face);
+  --ctl-ring: var(--snips-ring);
+  --ctl-well: var(--snips-well);
+  --ctl-screen: var(--snips-screen);
+  --ctl-cap: var(--snips-cap);
+  --ctl-line: var(--snips-line);
+  --ctl-num: var(--snips-num);
+  --ctl-on: var(--snips-on);
+}
+:root[data-theme="light"] .svg-host svg {
+  --snips-body: #4b5560;
+  --snips-face: #5a6673;
+  --snips-ring: #4b5560;
+  --snips-well: #232a31;
+  --snips-cap: #8894a0;
+  --snips-line: #232a31;
+}
+.svg-host svg.snips-top   { max-width: 142px; }
+.svg-host svg.xbee-top    { max-width: 132px; }
+.svg-host svg.gamepad-top { max-width: 268px; }
+.svg-host svg.frsky-top   { max-width: 268px; }
+
+@media (max-width: 820px) {
+  .svg-host svg.snips-top   { max-width: 124px; }
+  .svg-host svg.xbee-top    { max-width: 116px; }
+  .svg-host svg.gamepad-top { max-width: 224px; }
+  .svg-host svg.frsky-top   { max-width: 232px; }
+}
+
+.svg-host svg .ctl {
+  cursor: pointer;
+  transition: filter .15s;
+}
+.svg-host svg .ctl:hover .cap { filter: brightness(1.18); }
+.svg-host svg .ctl.mapped .cap { stroke: var(--accent); stroke-width: .45; }
+.svg-host svg.frsky-top .ctl.mapped .cap,
+.svg-host svg.gamepad-top .ctl.mapped .cap { stroke-width: 1.05; }
+.svg-host svg .ctl.on { filter: drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 2px var(--accent)); }
+.svg-host svg .ctl.on .cap { fill: var(--ctl-on); stroke: #ffffff; }
+.svg-host svg .ctl.reserved { opacity: .68; }
+
+.ctl-callout {
+  position: absolute;
+  z-index: 6;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font: 600 10px/1.1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ctl-callout.hidden { display: none; }
+
+.diag-hint {
+  font-size: .71rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+}
+.diag-legend {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted);
+}
+.diag-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.leg-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: #74808b;
+}
+.leg-swatch.mapped { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.leg-swatch.active { background: var(--accent); border-color: #fff; }
+
+/* ---- Right Collapsed Button List & Expanded Editors ---- */
+.btn-list-hdr {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.btn-list-title {
+  font: 600 12px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.btn-list-sub { font-size: .72rem; color: var(--muted); }
+
+.btn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.btn-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: border-color .15s, box-shadow .15s;
+}
+.btn-row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.btn-row.open {
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px rgba(0,0,0,.14);
+}
+.btn-row.reserved-row { background: var(--surface2); }
+
+.btn-row-hdr {
+  width: 100%;
+  background: none;
+  border: none;
+  color: inherit;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.btn-row-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 132px;
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.btn-row-badge, .badge {
+  font: 700 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #fff;
+  text-transform: uppercase;
+  display: inline-block;
+  vertical-align: middle;
+}
+.btn-row-badge.muted-badge {
+  background: var(--chip-bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.btn-row-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.sum-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+  font-size: .72rem;
+  color: var(--text);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sum-chip b {
+  color: var(--muted);
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.sum-chip.is-analog { background: var(--pill-bg); border-color: var(--pill-border); }
+.sum-chip.warn { border-color: var(--danger); color: var(--danger); }
+.sum-empty { font-size: .74rem; color: var(--muted); font-style: italic; }
+.btn-chev { color: var(--muted); font-size: 11px; transition: transform .15s; flex-shrink: 0; }
+.btn-row.open .btn-chev { transform: rotate(180deg); color: var(--accent); }
+@media (max-width: 500px) {
+  .btn-row-hdr { flex-wrap: wrap; row-gap: 6px; padding: 9px 11px; }
+  .btn-row-name { min-width: 0; flex: 1 1 auto; order: 1; }
+  .btn-chev { order: 2; }
+  .btn-row-summary { justify-content: flex-start; flex: 1 0 100%; order: 3; }
+}
+
+/* ---- Expanded Editor Panel ---- */
+.btn-editor {
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ed-pos-note {
+  font: 500 10px/1.3 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ed-close {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font: 600 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+}
+.ed-close:hover { border-color: var(--accent); color: var(--accent); }
+
+.lyr-block { display: flex; flex-direction: column; gap: 3px; }
+.lyr-edit-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 460px) {
+  .lyr-edit-row { grid-template-columns: 78px minmax(0, 1fr) auto; gap: 6px; }
+}
+.lyr-edit-lbl { font-size: .75rem; color: var(--muted); font-weight: 500; }
+
+.act-pick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: .8rem;
+  text-align: left;
+  transition: border-color .15s, background .15s;
+}
+.act-pick-btn:hover { border-color: var(--accent); }
+.act-pick-btn.is-empty { color: var(--muted); }
+.act-pick-main { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+.act-pick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-cat-pill {
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--pill-bg);
+  color: var(--accent);
+  border: 1px solid var(--pill-border);
+  flex-shrink: 0;
+}
+.act-change-lbl {
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.act-clear-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: border-color .15s, color .15s;
+}
+.act-clear-btn:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+.act-clear-btn:disabled { opacity: .28; cursor: default; }
+
+.snd-why { font-size: .68rem; color: var(--danger); margin: 0 0 2px 100px; line-height: 1.45; }
+.snd-note { font-size: .68rem; color: var(--muted); margin: 0 0 2px 100px; line-height: 1.45; }
+@media (max-width: 460px) {
+  .snd-why, .snd-note { margin-left: 84px; }
+}
+
+.ed-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.flag-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 5px 9px;
+  font-size: .73rem;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.flag-btn:hover { border-color: var(--accent); color: var(--text); }
+.flag-btn.on {
+  background: var(--pill-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.trig-mode-seg {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 3px;
+  border-radius: 6px;
+  align-self: flex-start;
+}
+.trig-mode-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.trig-mode-btn.active { background: var(--accent); color: #fff; }
+.inline-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.inline-field { display: flex; align-items: center; gap: 6px; font-size: .75rem; color: var(--muted); }
+.inline-field select,
+.inline-field input[type=text],
+.inline-field input[type=number] {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: .78rem;
+  min-width: 0;
+}
+.inline-field input[type=number] { width: 4.4rem; }
+.inline-field input[type=text] { width: 8.5rem; font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+.ed-help-note { font-size: .72rem; color: var(--muted); line-height: 1.5; }
+.ed-help-note a, .ed-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.card-note { font-size: .7rem; color: var(--muted); margin: .25rem 0; flex-basis: 100%; line-height: 1.45; }
+.card-note.bind-warn { color: var(--danger); }
+
+/* ---- Motion & Gestures Panels ---- */
+.panel-stack { max-width: 820px; }
+.card-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.bind-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+.bind-row:last-child { border-bottom: none; }
+.bind-row select,
+.bind-row input[type=number],
+.bind-row input[type=text] {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: .78rem;
+  min-width: 0;
+}
+.bind-row input[type=number] { width: 4.2rem; }
+.bind-row input[type=text] { width: 8rem; font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+.bind-row label { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; color: var(--muted); }
+.bind-row-btn { flex-basis: 100%; margin-top: 4px; padding: 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; }
+
+.gest-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.gest-item:last-child { border-bottom: none; }
+.gest-code {
+  flex: 0 0 76px;
+  font: 700 13px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .12em;
+  color: var(--accent);
+}
+.gest-item .snd-why,
+.gest-item .snd-note {
+  flex: 1 0 100%;
+  margin: 0 0 0 calc(76px + 10px);
+}
+@media (max-width: 500px) {
+  .gest-item .snd-why,
+  .gest-item .snd-note { margin-left: 0; }
+}
+.gest-del {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  font-size: .74rem;
+  flex-shrink: 0;
+  border-radius: 4px;
+  transition: border-color .15s, color .15s;
+}
+.gest-del:hover { color: var(--danger); border-color: var(--danger); }
+
+.add-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 10px;
+  gap: 8px;
+}
+.add-form input {
+  flex: 0 0 92px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 9px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: .82rem;
+  border-radius: 6px;
+}
+.add-form input:focus { outline: none; border-color: var(--accent); }
+.add-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  padding: 7px 11px;
+  font-size: .75rem;
+  border-radius: 6px;
+  transition: border-color .15s, color .15s;
+}
+.add-btn:hover { border-color: var(--accent); color: var(--accent); }
+.empty-note { padding: .6rem 0; font-size: .76rem; color: var(--muted); }
+.capture-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  gap: 8px;
+  font-size: .78rem;
+  color: var(--text);
+}
+.capture-status .cap-seq { font-family: ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); letter-spacing: .12em; min-width: 1.5rem; }
+.capture-status .cap-hint { flex: 1; color: var(--muted); }
+
+/* ---- Searchable Tabbed Action Picker Modal ---- */
+.picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 13, 17, .68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.picker-backdrop.hidden { display: none; }
+@media (max-width: 560px) {
+  .picker-backdrop { align-items: flex-end; padding: 0; }
+}
+.picker-modal {
+  width: min(640px, 100%);
+  max-height: min(80vh, 660px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0,0,0,.45);
+}
+@media (max-width: 560px) {
+  .picker-modal {
+    max-height: 85vh;
+    border-radius: 14px 14px 0 0;
+    border-bottom: none;
+  }
+}
+.pk-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.pk-title { font: 600 13px/1.2 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .06em; color: var(--text); }
+.pk-title span { color: var(--accent); }
+.pk-close {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+.pk-close:hover { border-color: var(--accent); color: var(--accent); }
+
+.pk-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.pk-search {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 11px;
+  border-radius: 6px;
+  font-size: .88rem;
+}
+.pk-search:focus { outline: none; border-color: var(--accent); }
+.pk-none-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+.pk-none-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+.pk-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pk-tabs::-webkit-scrollbar { display: none; }
+.pk-tab {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pk-tab:hover { color: var(--text); border-color: var(--muted); }
+.pk-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pk-tab .cnt { opacity: .78; font-weight: 500; }
+
+.pk-hcr-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 16px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  font-size: .74rem;
+  color: var(--muted);
+}
+
+.pk-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pk-group-hdr {
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.pk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 520px) {
+  .pk-grid { grid-template-columns: 1fr; }
+}
+.pk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 8px 10px;
+  text-align: left;
+  transition: border-color .12s, background .12s;
+}
+.pk-item:hover { border-color: var(--accent); background: var(--pill-bg); }
+.pk-item.selected {
+  border-color: var(--accent);
+  background: var(--pill-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.pk-item-name {
+  font-size: .82rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pk-item-meta {
+  font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.pk-empty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: .82rem; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -16283,21 +17302,536 @@ footer a:hover { opacity: 1; }
   <a class="back" href="/">&#9664; BACK</a>
   <div class="page-title"><span class="dot"></span><span class="label">Controllers</span><span class="dot"></span></div>
 </div>
-<div class="ctrl-type-strip">Controller Type:
-  <select id="ctrl-type-sel" class="ctrl-type-sel" onchange="saveGlobal('controllertype', this.value)">
-    <option value="0">XBee Pocket Remote</option>
-    <option value="1">Snips Controllers</option>
-    <option value="2">Bluetooth Gamepad</option>
-    <option value="3">RC (PPM)</option>
-  </select>
+
+<div class="top-controls">
+  <div class="ctrl-pick-group">
+    <span class="ctrl-pick-label">Controller Type</span>
+    <select id="ctrl-type-sel" class="ctrl-type-sel" onchange="saveGlobal('controllertype', this.value)">
+      <option value="0">XBee Pocket Remote</option>
+      <option value="1">Snips Controllers</option>
+      <option value="2">Bluetooth Gamepad</option>
+      <option value="3">RC (PPM)</option>
+    </select>
+  </div>
+  <button id="settings-toggle" class="settings-toggle" aria-expanded="false" onclick="toggleSettingsDrawer()">
+    <span>Settings</span>
+    <span id="settings-summary" class="st-summary"></span>
+    <span class="st-chev">&#9662;</span>
+  </button>
 </div>
-<div id="ctrl-type-note" class="ctrl-type-note" style="display:none"></div>
+
+<div id="settings-drawer" class="settings-drawer" hidden></div>
+
 <div class="tabs">
   <button class="tab" data-tab="btn"    onclick="showHashTab('btn')">Buttons</button>
-  <button class="tab" data-tab="analog" onclick="showHashTab('analog')">Analog</button>
+  <button class="tab" data-tab="motion" onclick="showHashTab('motion')">Motion</button>
   <button class="tab" data-tab="gest"   onclick="showHashTab('gest')">Gestures</button>
 </div>
-<div id="main"><div id="status">LOADING&#8230;</div></div>
+
+<div id="main" class="workspace-wrap"><div id="status">LOADING&#8230;</div></div>
+
+<!-- Embedded by scripts/embed_web.py for firmware; fetched lazily under scripts/web_dev.py. -->
+<template id="ctl-svg-snips">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -36 40 89" class="snips-top" role="img" aria-label="Snips controller, top view">
+  <!-- Traced from shell/v2.x/export/step (SnipsShell_v2). Units are mm; model origin, Y flipped; front of the controller is up.
+       Each control is a g.ctl with data-ctl = name and data-btn = button index (0-11, include/buttons.h; power has none). Add class "on" to highlight one.
+       Colours: set the snips-* custom properties on the svg or any ancestor. -->
+  <style>
+    .snips-top .body{fill:var(--snips-body,#3a424a)}
+    .snips-top .face{fill:var(--snips-face,#48515a)}
+    .snips-top .ring{fill:var(--snips-ring,#3a424a)}
+    .snips-top .well{fill:var(--snips-well,#1d2227)}
+    .snips-top .screen{fill:var(--snips-screen,#0b0d10)}
+    .snips-top .cap{fill:var(--snips-cap,#78838d)}
+    .snips-top .line{fill:none}
+    .snips-top .body,.snips-top .face,.snips-top .ring,.snips-top .well,.snips-top .cap,.snips-top .line{stroke:var(--snips-line,#1d2227);stroke-width:.25;stroke-linejoin:round}
+    .snips-top .num{fill:var(--snips-num,#fff);fill-rule:evenodd}
+    .snips-top .hit{fill:transparent}
+    .snips-top .ctl.on .cap{fill:var(--snips-on,#cf6470)}
+  </style>
+  <!-- Controls that stick out from under the shell are drawn first; the shell covers the rest of them. -->
+  <g class="ctl" data-ctl="bumper" data-btn="6"><title>Bumper</title><rect class="hit" x="-11" y="-36" width="22" height="4.6"/><path class="cap" d="M-9 -31V-33.2A1.2 1.2 0 0 1 -7.8 -34.4H7.8A1.2 1.2 0 0 1 9 -33.2V-31Z"/></g>
+  <g class="ctl" data-ctl="left-up" data-btn="8"><title>Left Up</title><rect class="hit" x="-20" y="-19.15" width="4.2" height="9.3"/><path class="cap" d="M-16 -18.15H-18.2A.3 .3 0 0 0 -18.5 -17.85V-11.15A.3 .3 0 0 0 -18.2 -10.85H-16Z"/></g>
+  <g class="ctl" data-ctl="left-down" data-btn="9"><title>Left Down</title><rect class="hit" x="-20" y="-9.15" width="4.2" height="9.3"/><path class="cap" d="M-16 -8.15H-18.2A.3 .3 0 0 0 -18.5 -7.85V-1.15A.3 .3 0 0 0 -18.2 -0.85H-16Z"/></g>
+  <g class="ctl" data-ctl="right-up" data-btn="10"><title>Right Up</title><rect class="hit" x="15.8" y="-19.15" width="4.2" height="9.3"/><path class="cap" d="M16 -18.15H18.2A.3 .3 0 0 1 18.5 -17.85V-11.15A.3 .3 0 0 1 18.2 -10.85H16Z"/></g>
+  <g class="ctl" data-ctl="right-down" data-btn="11"><title>Right Down</title><rect class="hit" x="15.8" y="-9.15" width="4.2" height="9.3"/><path class="cap" d="M16 -8.15H18.2A.3 .3 0 0 1 18.5 -7.85V-1.15A.3 .3 0 0 1 18.2 -0.85H16Z"/></g>
+  <g class="ctl" data-ctl="power"><title>Power</title><rect class="hit" x="-15.5" y="47.5" width="7" height="5.5"/><path class="cap" d="M-14 46V50.62A7.5 7.5 0 0 0 -10 51.18V46Z"/></g>
+  <g class="shell">
+    <path class="body" d="M-14.3 -32.4H14.3A3.2 3.2 0 0 1 17.5 -29.2V43.75A6.5 6.5 0 0 1 11 50.25H-11A6.5 6.5 0 0 1 -17.5 43.75V-29.2A3.2 3.2 0 0 1 -14.3 -32.4Z"/>
+    <path class="face" d="M-13.48 -30.64H13.48A2.26 2.26 0 0 1 15.74 -28.38V43.75A4.74 4.74 0 0 1 11 48.49H-11A4.74 4.74 0 0 1 -15.74 43.75V-28.38A2.26 2.26 0 0 1 -13.48 -30.64Z"/>
+    <path class="ring" d="M-2.5 6.3A16 16 0 1 1 2.5 6.3V5.77A.95 .95 0 0 0 1.55 4.82H-1.55A.95 .95 0 0 0 -2.5 5.77Z"/>
+    <circle class="well" cx="0" cy="-9.5" r="9.6"/>
+  </g>
+  <g class="oled">
+    <path class="well" d="M-12.5 23.24H12.5V37.36H-12.5Z"/>
+    <path class="screen" d="M-11.47 24.27H11.47V36.33H-11.47Z"/>
+  </g>
+  <g class="ctl" data-ctl="stick" data-btn="7"><title>Stick Click</title><circle class="cap" cx="0" cy="-9.5" r="8.5"/><circle class="line" cx="0" cy="-9.5" r="6"/></g>
+  <g class="ctl" data-ctl="macro1" data-btn="0"><title>Macro 1</title><rect class="hit" x="-12.5" y="3.92" width="6.8" height="6.8"/><rect class="cap" x="-11.25" y="5.17" width="4.3" height="4.3" rx=".6"/><path class="num" d="M-8.81 5.91L-8.58 5.91L-8.58 8.72L-8.93 8.72L-8.93 6.53L-8.99 6.58L-9.05 6.63L-9.12 6.68L-9.19 6.72L-9.25 6.77L-9.32 6.81L-9.4 6.84L-9.47 6.88L-9.54 6.91L-9.62 6.94L-9.62 6.61L-9.51 6.56L-9.4 6.5L-9.3 6.43L-9.2 6.36L-9.11 6.28L-9.04 6.22L-8.97 6.15L-8.91 6.07L-8.85 5.99Z"/></g>
+  <g class="ctl" data-ctl="macro2" data-btn="1"><title>Macro 2</title><rect class="hit" x="-3.4" y="3.92" width="6.8" height="6.8"/><rect class="cap" x="-2.15" y="5.17" width="4.3" height="4.3" rx=".6"/><path class="num" d="M-0.3 8.2L-0.33 8.24L-0.36 8.27L-0.39 8.31L-0.42 8.35L-0.45 8.39L0.93 8.39L0.93 8.72L-0.92 8.72L-0.92 8.67L-0.92 8.62L-0.91 8.57L-0.9 8.53L-0.88 8.48L-0.85 8.4L-0.81 8.32L-0.76 8.25L-0.71 8.18L-0.66 8.11L-0.57 8.02L-0.49 7.93L-0.4 7.85L-0.3 7.76L-0.21 7.68L-0.08 7.57L0.05 7.46L0.18 7.35L0.3 7.22L0.41 7.09L0.46 7.02L0.5 6.94L0.54 6.86L0.56 6.77L0.57 6.68L0.56 6.6L0.55 6.53L0.52 6.46L0.47 6.39L0.42 6.33L0.36 6.28L0.29 6.24L0.21 6.21L0.13 6.2L0.04 6.19L-0.04 6.2L-0.13 6.21L-0.21 6.24L-0.29 6.29L-0.35 6.34L-0.41 6.41L-0.45 6.49L-0.48 6.58L-0.5 6.66L-0.51 6.75L-0.86 6.72L-0.84 6.58L-0.8 6.45L-0.75 6.33L-0.68 6.21L-0.59 6.12L-0.47 6.04L-0.35 5.98L-0.22 5.94L-0.09 5.92L0.05 5.91L0.19 5.92L0.33 5.94L0.46 5.98L0.58 6.05L0.69 6.13L0.77 6.22L0.84 6.33L0.89 6.44L0.91 6.56L0.92 6.69L0.92 6.75L0.91 6.82L0.9 6.89L0.88 6.95L0.85 7.02L0.82 7.09L0.78 7.16L0.73 7.23L0.68 7.3L0.63 7.36L0.53 7.46L0.42 7.56L0.32 7.66L0.21 7.76L0.1 7.85L0.02 7.92L-0.07 7.99L-0.15 8.06L-0.22 8.13Z"/></g>
+  <g class="ctl" data-ctl="macro3" data-btn="2"><title>Macro 3</title><rect class="hit" x="5.7" y="3.92" width="6.8" height="6.8"/><rect class="cap" x="6.95" y="5.17" width="4.3" height="4.3" rx=".6"/><path class="num" d="M9.07 8.77L8.94 8.76L8.81 8.74L8.68 8.69L8.57 8.63L8.46 8.55L8.37 8.46L8.3 8.35L8.24 8.23L8.2 8.11L8.18 7.98L8.53 7.94L8.55 8.03L8.58 8.12L8.62 8.2L8.66 8.29L8.73 8.36L8.79 8.4L8.85 8.44L8.93 8.47L9 8.48L9.08 8.49L9.17 8.48L9.25 8.46L9.34 8.42L9.42 8.38L9.48 8.32L9.54 8.25L9.59 8.17L9.63 8.08L9.65 7.99L9.65 7.9L9.65 7.81L9.63 7.73L9.6 7.65L9.55 7.58L9.5 7.51L9.43 7.45L9.36 7.41L9.28 7.38L9.19 7.36L9.1 7.36L9.05 7.36L9.01 7.36L8.96 7.37L8.91 7.38L8.86 7.39L8.9 7.09L8.91 7.09L8.92 7.09L8.93 7.1L8.94 7.1L8.95 7.1L9.04 7.09L9.12 7.08L9.2 7.06L9.28 7.02L9.35 6.98L9.41 6.93L9.47 6.87L9.5 6.79L9.52 6.71L9.53 6.63L9.52 6.56L9.51 6.49L9.48 6.43L9.44 6.37L9.4 6.32L9.34 6.27L9.28 6.23L9.21 6.21L9.14 6.2L9.07 6.19L8.99 6.2L8.92 6.21L8.85 6.24L8.79 6.27L8.73 6.32L8.68 6.38L8.63 6.45L8.6 6.53L8.58 6.61L8.56 6.7L8.22 6.63L8.25 6.51L8.29 6.4L8.34 6.29L8.42 6.19L8.5 6.1L8.6 6.03L8.71 5.97L8.82 5.94L8.94 5.92L9.06 5.91L9.15 5.91L9.23 5.92L9.32 5.94L9.4 5.97L9.48 6.01L9.55 6.05L9.62 6.09L9.68 6.15L9.73 6.21L9.78 6.28L9.81 6.34L9.84 6.41L9.86 6.49L9.88 6.56L9.88 6.64L9.88 6.71L9.86 6.77L9.84 6.84L9.82 6.91L9.78 6.97L9.74 7.03L9.68 7.08L9.62 7.13L9.56 7.17L9.49 7.2L9.58 7.23L9.67 7.27L9.75 7.31L9.82 7.37L9.88 7.44L9.93 7.52L9.97 7.61L10 7.7L10.01 7.8L10.02 7.89L10.01 8.03L9.97 8.17L9.92 8.3L9.84 8.41L9.75 8.52L9.63 8.61L9.51 8.68L9.37 8.73L9.22 8.76Z"/></g>
+  <g class="ctl" data-ctl="macro4" data-btn="3"><title>Macro 4</title><rect class="hit" x="-12.5" y="11.13" width="6.8" height="6.8"/><rect class="cap" x="-11.25" y="12.38" width="4.3" height="4.3" rx=".6"/><path class="num" d="M-8.85 13.68L-9.73 14.94L-8.85 14.94ZM-8.51 15.26L-8.51 15.93L-8.85 15.93L-8.85 15.26L-10.07 15.26L-10.07 14.94L-8.79 13.13L-8.51 13.13L-8.51 14.94L-8.13 14.94L-8.13 15.26Z"/></g>
+  <g class="ctl" data-ctl="macro5" data-btn="4"><title>Macro 5</title><rect class="hit" x="-3.4" y="11.13" width="6.8" height="6.8"/><rect class="cap" x="-2.15" y="12.38" width="4.3" height="4.3" rx=".6"/><path class="num" d="M-0.03 15.96L-0.16 15.95L-0.3 15.93L-0.42 15.89L-0.54 15.83L-0.65 15.74L-0.74 15.65L-0.82 15.55L-0.87 15.43L-0.91 15.31L-0.93 15.18L-0.57 15.15L-0.55 15.23L-0.52 15.32L-0.49 15.4L-0.44 15.48L-0.38 15.54L-0.32 15.59L-0.25 15.63L-0.18 15.66L-0.11 15.67L-0.03 15.68L0.07 15.67L0.16 15.65L0.24 15.61L0.32 15.55L0.39 15.49L0.46 15.4L0.51 15.31L0.54 15.21L0.56 15.1L0.56 14.99L0.56 14.89L0.54 14.79L0.51 14.7L0.46 14.61L0.4 14.53L0.33 14.47L0.24 14.42L0.15 14.38L0.06 14.36L-0.03 14.36L-0.1 14.36L-0.16 14.37L-0.22 14.38L-0.28 14.41L-0.33 14.43L-0.38 14.46L-0.43 14.5L-0.47 14.54L-0.51 14.58L-0.54 14.63L-0.87 14.59L-0.6 13.15L0.8 13.15L0.8 13.48L-0.32 13.48L-0.47 14.23L-0.38 14.17L-0.27 14.12L-0.17 14.08L-0.06 14.06L0.06 14.05L0.19 14.06L0.33 14.09L0.46 14.15L0.57 14.22L0.68 14.31L0.77 14.42L0.84 14.54L0.89 14.68L0.92 14.82L0.93 14.96L0.92 15.1L0.89 15.24L0.85 15.38L0.79 15.5L0.71 15.62L0.59 15.74L0.46 15.84L0.3 15.91L0.14 15.95Z"/></g>
+  <g class="ctl" data-ctl="macro6" data-btn="5"><title>Macro 6</title><rect class="hit" x="5.7" y="11.13" width="6.8" height="6.8"/><rect class="cap" x="6.95" y="12.38" width="4.3" height="4.3" rx=".6"/><path class="num" d="M9.13 14.42L9.04 14.42L8.95 14.44L8.87 14.48L8.8 14.53L8.73 14.59L8.67 14.66L8.63 14.74L8.59 14.83L8.58 14.93L8.57 15.02L8.57 15.09L8.58 15.16L8.6 15.23L8.62 15.3L8.65 15.36L8.68 15.42L8.71 15.48L8.76 15.53L8.8 15.57L8.86 15.61L8.91 15.64L8.97 15.66L9.02 15.68L9.08 15.69L9.14 15.7L9.23 15.69L9.31 15.67L9.39 15.63L9.46 15.58L9.52 15.52L9.58 15.44L9.62 15.34L9.65 15.25L9.67 15.14L9.67 15.04L9.67 14.94L9.65 14.85L9.62 14.75L9.58 14.66L9.52 14.59L9.45 14.53L9.38 14.48L9.3 14.44L9.22 14.42ZM9.18 13.12L9.3 13.12L9.41 13.14L9.52 13.18L9.63 13.23L9.72 13.3L9.8 13.39L9.87 13.48L9.92 13.59L9.95 13.7L9.97 13.82L9.63 13.84L9.62 13.78L9.6 13.72L9.57 13.66L9.54 13.6L9.5 13.55L9.45 13.5L9.38 13.45L9.31 13.42L9.24 13.41L9.16 13.4L9.1 13.4L9.04 13.42L8.98 13.43L8.92 13.46L8.87 13.49L8.8 13.55L8.75 13.61L8.69 13.68L8.65 13.76L8.61 13.84L8.57 13.96L8.55 14.09L8.53 14.22L8.52 14.35L8.52 14.49L8.57 14.42L8.62 14.36L8.68 14.3L8.75 14.25L8.82 14.21L8.89 14.17L8.97 14.15L9.04 14.13L9.12 14.12L9.2 14.11L9.33 14.12L9.46 14.15L9.58 14.21L9.69 14.28L9.78 14.37L9.87 14.48L9.94 14.6L9.99 14.74L10.02 14.88L10.02 15.02L10.02 15.12L10.01 15.22L9.98 15.32L9.95 15.42L9.91 15.51L9.86 15.59L9.81 15.67L9.75 15.74L9.68 15.8L9.6 15.86L9.52 15.9L9.43 15.94L9.34 15.96L9.24 15.97L9.15 15.98L8.99 15.97L8.84 15.93L8.69 15.86L8.56 15.77L8.45 15.66L8.33 15.48L8.25 15.27L8.21 15.06L8.18 14.84L8.18 14.62L8.18 14.37L8.21 14.13L8.26 13.88L8.35 13.65L8.48 13.44L8.59 13.32L8.72 13.23L8.86 13.17L9.02 13.13Z"/></g>
+</svg>
+</template>
+<template id="ctl-svg-xbee">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 -42 44 96" class="xbee-top" role="img" aria-label="Stealth / XBee pocket controller, top view">
+  <!-- Top-down vector trace of the Stealth / XBee pocket remote. Units ~mm; Y-down; front of controller is up.
+       Controls use g.ctl with data-ctl + data-btn matching Amidala XBee button numbering (1-5).
+       Add class "on" on a g.ctl to highlight it with var(--ctl-on, var(--snips-on, #cf6470)). -->
+  <style>
+    .xbee-top .body{fill:var(--ctl-body,var(--snips-body,#3a424a))}
+    .xbee-top .face{fill:var(--ctl-face,var(--snips-face,#48515a))}
+    .xbee-top .ring{fill:var(--ctl-ring,var(--snips-ring,#3a424a))}
+    .xbee-top .well{fill:var(--ctl-well,var(--snips-well,#1d2227))}
+    .xbee-top .screen{fill:var(--ctl-screen,var(--snips-screen,#0b0d10))}
+    .xbee-top .cap{fill:var(--ctl-cap,var(--snips-cap,#78838d))}
+    .xbee-top .line{fill:none}
+    .xbee-top .body,.xbee-top .face,.xbee-top .ring,.xbee-top .well,.xbee-top .cap,.xbee-top .line{stroke:var(--ctl-line,var(--snips-line,#1d2227));stroke-width:.25;stroke-linejoin:round;stroke-linecap:round}
+    .xbee-top .hit{fill:transparent}
+    .xbee-top .ctl{cursor:pointer}
+    .xbee-top .ctl.on .cap{fill:var(--ctl-on,var(--snips-on,#cf6470))}
+  </style>
+
+  <!-- Protruding top shoulder trigger pegs & side thumbwheels drawn behind the shell -->
+  <g class="ctl" data-ctl="trigger-left" data-btn="2">
+    <title>Trigger Left</title>
+    <rect class="hit" x="-11" y="-42" width="7.2" height="7.5"/>
+    <path class="cap" d="M-9.3 -35.5V-39.4A1.1 1.1 0 0 1 -8.2 -40.5H-6.8A1.1 1.1 0 0 1 -5.7 -39.4V-35.5Z"/>
+    <line class="line" x1="-9.1" y1="-39.1" x2="-5.9" y2="-39.1"/>
+  </g>
+  <g class="ctl" data-ctl="trigger-right" data-btn="1">
+    <title>Trigger Right</title>
+    <rect class="hit" x="3.8" y="-42" width="7.2" height="7.5"/>
+    <path class="cap" d="M5.7 -35.5V-39.4A1.1 1.1 0 0 1 6.8 -40.5H8.2A1.1 1.1 0 0 1 9.3 -39.4V-35.5Z"/>
+    <line class="line" x1="5.9" y1="-39.1" x2="9.1" y2="-39.1"/>
+  </g>
+  <!-- Side cutout recess pockets (behind wheels, revealed by shell cutouts) -->
+  <path class="well" d="M-13.5 0.5H-11.8V6.1H-13.5ZM11.8 0.5H13.5V6.1H11.8Z"/>
+  <g class="ctl" data-ctl="wheel-left">
+    <title>Left Side Wheel</title>
+    <rect class="hit" x="-16.5" y="-0.4" width="6" height="7.4"/>
+    <path class="cap" d="M-11.6 1.4H-13.9A1.0 1.0 0 0 0 -14.9 2.4V4.2A1.0 1.0 0 0 0 -13.9 5.2H-11.6Z"/>
+    <line class="line" x1="-14.7" y1="2.4" x2="-12.4" y2="2.4"/>
+    <line class="line" x1="-14.8" y1="3.3" x2="-12.4" y2="3.3"/>
+    <line class="line" x1="-14.7" y1="4.2" x2="-12.4" y2="4.2"/>
+  </g>
+  <g class="ctl" data-ctl="wheel-right">
+    <title>Right Side Wheel</title>
+    <rect class="hit" x="10.5" y="-0.4" width="6" height="7.4"/>
+    <path class="cap" d="M11.6 1.4H13.9A1.0 1.0 0 0 1 14.9 2.4V4.2A1.0 1.0 0 0 1 13.9 5.2H11.6Z"/>
+    <line class="line" x1="12.4" y1="2.4" x2="14.7" y2="2.4"/>
+    <line class="line" x1="12.4" y1="3.3" x2="14.8" y2="3.3"/>
+    <line class="line" x1="12.4" y1="4.2" x2="14.7" y2="4.2"/>
+  </g>
+
+  <!-- Uniform-width pocket shell, concentric circular stick collar bulge, recessed side wheel cutouts -->
+  <g class="shell">
+    <path class="body" d="M-10.2 -36.8H10.2C12.9 -36.8 14.2 -35.2 14.2 -32.2V-24.2A17.2 17.2 0 0 1 14.2 -4.8V0.3C13.1 0.8 12.2 1.4 12.2 2.2V4.4C12.2 5.2 13.1 5.8 14.2 6.3V46.6C14.2 48.2 13.0 49.4 11.0 49.8Q0 51.6 -11.0 49.8C-13.0 49.4 -14.2 48.2 -14.2 46.6V6.3C-13.1 5.8 -12.2 5.2 -12.2 4.4V2.2C-12.2 1.4 -13.1 0.8 -14.2 0.3V-4.8A17.2 17.2 0 0 1 -14.2 -24.2V-32.2C-14.2 -35.2 -12.9 -36.8 -10.2 -36.8Z"/>
+    <path class="face" d="M-9.4 -35.2H9.4C11.5 -35.2 12.6 -33.9 12.6 -31.5V-23.9A15.6 15.6 0 0 1 12.6 -5.1V0.0C11.5 0.6 10.8 1.3 10.8 2.2V4.4C10.8 5.3 11.5 6.0 12.6 6.6V45.9C12.6 47.0 11.7 47.9 10.3 48.2Q0 49.8 -10.3 48.2C-11.7 47.9 -12.6 47.0 -12.6 45.9V6.6C-11.5 6.0 -10.8 5.3 -10.8 4.4V2.2C-10.8 1.3 -11.5 0.6 -12.6 0.0V-5.1A15.6 15.6 0 0 1 -12.6 -23.9V-31.5C-12.6 -33.9 -11.5 -35.2 -9.4 -35.2Z"/>
+
+    <!-- Horizontal seam ridge below side wheels & circular stick collar -->
+    <line class="line" x1="-10.8" y1="6.4" x2="10.8" y2="6.4"/>
+    <circle class="ring" cx="0" cy="-14.5" r="14.4"/>
+    <circle class="well" cx="0" cy="-14.5" r="12.4"/>
+
+    <!-- Lower recessed grip panels & horizontal ribbed grooves -->
+    <rect class="well" x="-11.0" y="10.2" width="6.2" height="26.8" rx=".7" style="fill:var(--ctl-face,var(--snips-face,#48515a))"/>
+    <rect class="well" x="4.8" y="10.2" width="6.2" height="26.8" rx=".7" style="fill:var(--ctl-face,var(--snips-face,#48515a))"/>
+    <g class="line" opacity=".65">
+      <line x1="-10.3" y1="12.4" x2="-5.5" y2="12.4"/><line x1="-10.3" y1="14.4" x2="-5.5" y2="14.4"/>
+      <line x1="-10.3" y1="16.4" x2="-5.5" y2="16.4"/><line x1="-10.3" y1="18.4" x2="-5.5" y2="18.4"/>
+      <line x1="-10.3" y1="20.4" x2="-5.5" y2="20.4"/><line x1="-10.3" y1="22.4" x2="-5.5" y2="22.4"/>
+      <line x1="-10.3" y1="24.4" x2="-5.5" y2="24.4"/><line x1="-10.3" y1="26.4" x2="-5.5" y2="26.4"/>
+      <line x1="-10.3" y1="28.4" x2="-5.5" y2="28.4"/><line x1="-10.3" y1="30.4" x2="-5.5" y2="30.4"/>
+      <line x1="-10.3" y1="32.4" x2="-5.5" y2="32.4"/><line x1="-10.3" y1="34.4" x2="-5.5" y2="34.4"/>
+      <line x1="5.5" y1="12.4" x2="10.3" y2="12.4"/><line x1="5.5" y1="14.4" x2="10.3" y2="14.4"/>
+      <line x1="5.5" y1="16.4" x2="10.3" y2="16.4"/><line x1="5.5" y1="18.4" x2="10.3" y2="18.4"/>
+      <line x1="5.5" y1="20.4" x2="10.3" y2="20.4"/><line x1="5.5" y1="22.4" x2="10.3" y2="22.4"/>
+      <line x1="5.5" y1="24.4" x2="10.3" y2="24.4"/><line x1="5.5" y1="26.4" x2="10.3" y2="26.4"/>
+      <line x1="5.5" y1="28.4" x2="10.3" y2="28.4"/><line x1="5.5" y1="30.4" x2="10.3" y2="30.4"/>
+      <line x1="5.5" y1="32.4" x2="10.3" y2="32.4"/><line x1="5.5" y1="34.4" x2="10.3" y2="34.4"/>
+    </g>
+
+    <!-- Center panel detail and bottom 3 indicator boxes -->
+    <rect class="line" x="-3.1" y="25.8" width="6.2" height="11.2" rx=".7"/>
+    <rect class="line" x="-11.0" y="39.8" width="6.2" height="5.2" rx=".6"/>
+    <rect class="line" x="-3.1" y="39.8" width="6.2" height="5.2" rx=".6"/>
+    <rect class="line" x="4.8" y="39.8" width="6.2" height="5.2" rx=".6"/>
+    <circle class="screen" cx="-7.9" cy="42.4" r=".95"/>
+    <circle class="screen" cx="0" cy="42.4" r=".95"/>
+    <circle class="screen" cx="7.9" cy="42.4" r=".95"/>
+  </g>
+
+  <!-- Large circular thumbstick cap -->
+  <g class="ctl" data-ctl="stick" data-btn="5">
+    <title>Stick Press</title>
+    <circle class="hit" cx="0" cy="-14.5" r="12.5"/>
+    <circle class="cap" cx="0" cy="-14.5" r="10.6"/>
+    <circle class="line" cx="0" cy="-14.5" r="8.8"/>
+  </g>
+
+  <!-- Vertical pair of tactile face buttons -->
+  <g class="ctl" data-ctl="top" data-btn="3">
+    <title>Top</title>
+    <circle class="hit" cx="0" cy="9.8" r="4.6"/>
+    <circle class="well" cx="0" cy="9.8" r="3.1"/>
+    <circle class="cap" cx="0" cy="9.8" r="2.25"/>
+  </g>
+  <g class="ctl" data-ctl="bottom" data-btn="4">
+    <title>Bottom</title>
+    <circle class="hit" cx="0" cy="18.6" r="4.6"/>
+    <circle class="well" cx="0" cy="18.6" r="3.1"/>
+    <circle class="cap" cx="0" cy="18.6" r="2.25"/>
+  </g>
+</svg>
+</template>
+<template id="ctl-svg-gamepad">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-84 -58 168 118" class="gamepad-top" role="img" aria-label="Xbox-style Bluetooth gamepad, top view">
+  <!-- Top-down vector diagram of an Xbox-style Bluetooth gamepad. Y-down; front/shoulders up.
+       Controls use g.ctl with data-ctl + data-btn matching Amidala BTGamepad numbering (src/bt_gamepad.cpp).
+       Add class "on" on a g.ctl to highlight it with var(--ctl-on, var(--snips-on, #cf6470)). -->
+  <style>
+    .gamepad-top .body{fill:var(--ctl-body,var(--snips-body,#3a424a))}
+    .gamepad-top .face{fill:var(--ctl-face,var(--snips-face,#48515a))}
+    .gamepad-top .ring{fill:var(--ctl-ring,var(--snips-ring,#3a424a))}
+    .gamepad-top .well{fill:var(--ctl-well,var(--snips-well,#1d2227))}
+    .gamepad-top .screen{fill:var(--ctl-screen,var(--snips-screen,#0b0d10))}
+    .gamepad-top .cap{fill:var(--ctl-cap,var(--snips-cap,#78838d))}
+    .gamepad-top .line{fill:none}
+    .gamepad-top .body,.gamepad-top .face,.gamepad-top .ring,.gamepad-top .well,.gamepad-top .cap,.gamepad-top .line{stroke:var(--ctl-line,var(--snips-line,#1d2227));stroke-width:.65;stroke-linejoin:round;stroke-linecap:round}
+    .gamepad-top .num{fill:var(--ctl-num,var(--snips-num,#fff));font:700 6.5px/1 ui-sans-serif,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+    .gamepad-top .hit{fill:transparent}
+    .gamepad-top .ctl{cursor:pointer}
+    .gamepad-top .ctl.on .cap{fill:var(--ctl-on,var(--snips-on,#cf6470))}
+  </style>
+
+  <!-- Shoulder triggers & bumpers drawn behind the main shell -->
+  <g class="ctl" data-ctl="lt" data-btn="11">
+    <title>Left Trigger (L2)</title>
+    <rect class="hit" x="-52" y="-56" width="26" height="14"/>
+    <path class="cap" d="M-47 -41L-44.5 -51.5A3 3 0 0 1 -41.5 -54H-30A3 3 0 0 1 -27 -51.2L-26.5 -41Z"/>
+  </g>
+  <g class="ctl" data-ctl="rt" data-btn="13">
+    <title>Right Trigger (R2)</title>
+    <rect class="hit" x="26" y="-56" width="26" height="14"/>
+    <path class="cap" d="M26.5 -41L27 -51.2A3 3 0 0 1 30 -54H41.5A3 3 0 0 1 44.5 -51.5L47 -41Z"/>
+  </g>
+
+  <g class="ctl" data-ctl="lb" data-btn="10">
+    <title>Left Bumper (L1)</title>
+    <rect class="hit" x="-59" y="-47" width="40" height="14"/>
+    <path class="cap" d="M-56.5 -34C-54.5 -40.5 -47.5 -44.2 -39.5 -44.2H-24A3.5 3.5 0 0 1 -20.5 -40.7V-35Z"/>
+  </g>
+  <g class="ctl" data-ctl="rb" data-btn="12">
+    <title>Right Bumper (R1)</title>
+    <rect class="hit" x="19" y="-47" width="40" height="14"/>
+    <path class="cap" d="M20.5 -35V-40.7A3.5 3.5 0 0 1 24 -44.2H39.5C47.5 -44.2 54.5 -40.5 56.5 -34Z"/>
+  </g>
+
+  <!-- Main ergonomic gamepad shell -->
+  <g class="shell">
+    <path class="body" d="M-21 -38.8H21C30 -38.8 39 -40.2 46.5 -39.6C56.5 -38.8 63.5 -32.2 67.2 -20.5C72.2 -4.8 76.2 14.5 76.5 32.5C76.7 46.5 68.5 55.2 58.2 55.2C50.2 55.2 44.5 49.5 39.2 40.5C35.2 33.8 29.8 28.5 22.8 27.6C15.5 26.7 8.2 26.2 0 26.2C-8.2 26.2 -15.5 26.7 -22.8 27.6C-29.8 28.5 -35.2 33.8 -39.2 40.5C-44.5 49.5 -50.2 55.2 -58.2 55.2C-68.5 55.2 -76.7 46.5 -76.5 32.5C-76.2 14.5 -72.2 -4.8 -67.2 -20.5C-63.5 -32.2 -56.5 -38.8 -46.5 -39.6C-39 -40.2 -30 -38.8 -21 -38.8Z"/>
+    <path class="face" d="M-20.5 -35.8H20.5C29 -35.8 37.8 -37.0 45 -36.5C53.6 -35.8 59.8 -30.0 63.2 -19.2C67.8 -4.4 71.5 14.0 71.8 31.0C72.0 43.2 65.2 50.8 57.2 50.8C50.8 50.8 46.2 45.8 41.4 37.6C37.2 30.5 31.2 25.0 23.6 24.1C16 23.1 8.4 22.6 0 22.6C-8.4 22.6 -16 23.1 -23.6 24.1C-31.2 25.0 -37.2 30.5 -41.4 37.6C-46.2 45.8 -50.8 50.8 -57.2 50.8C-65.2 50.8 -72.0 43.2 -71.8 31.0C-71.5 14.0 -67.8 -4.4 -63.2 -19.2C-59.8 -30.0 -53.6 -35.8 -45 -36.5C-37.8 -37.0 -29 -35.8 -20.5 -35.8Z"/>
+
+    <!-- Subtle handle grip seams -->
+    <path class="line" opacity=".55" d="M-63.8 -2.5C-56.2 5.2 -50.5 18.8 -49.5 47.2"/>
+    <path class="line" opacity=".55" d="M63.8 -2.5C56.2 5.2 50.5 18.8 49.5 47.2"/>
+  </g>
+
+  <!-- Asymmetric Left Stick (L3) -->
+  <g class="ctl" data-ctl="l3" data-btn="5">
+    <title>Left Stick Click (L3)</title>
+    <circle class="hit" cx="-36" cy="-14" r="15.5"/>
+    <circle class="well" cx="-36" cy="-14" r="13.8"/>
+    <circle class="cap" cx="-36" cy="-14" r="11.2"/>
+    <circle class="line" cx="-36" cy="-14" r="8.0"/>
+  </g>
+
+  <!-- Lower-left faceted D-Pad -->
+  <g class="ctl" data-ctl="dpad">
+    <title>D-Pad</title>
+    <circle class="hit" cx="-20.5" cy="11.5" r="14"/>
+    <circle class="well" cx="-20.5" cy="11.5" r="12.2"/>
+    <path class="cap" d="M-24.2 1.2H-16.8V7.8H-10.2V15.2H-16.8V21.8H-24.2V15.2H-30.8V7.8H-24.2Z"/>
+    <circle class="line" cx="-20.5" cy="11.5" r="3.4"/>
+  </g>
+
+  <!-- Asymmetric Right Stick (R3 - Gestures) -->
+  <g class="ctl" data-ctl="r3">
+    <title>Right Stick Click (R3 — Gestures)</title>
+    <circle class="hit" cx="20.5" cy="11.5" r="15.5"/>
+    <circle class="well" cx="20.5" cy="11.5" r="13.8"/>
+    <circle class="cap" cx="20.5" cy="11.5" r="11.2"/>
+    <circle class="line" cx="20.5" cy="11.5" r="8.0"/>
+  </g>
+
+  <!-- Center Menu / View / Share / Guide controls -->
+  <g class="ctl" data-ctl="guide">
+    <title>Guide</title>
+    <circle class="hit" cx="0" cy="-24" r="8.5"/>
+    <circle class="well" cx="0" cy="-24" r="7.0"/>
+    <circle class="cap" cx="0" cy="-24" r="5.6"/>
+    <path class="line" d="M-2.6 -26.6L2.6 -21.4M2.6 -26.6L-2.6 -21.4"/>
+  </g>
+  <g class="ctl" data-ctl="view">
+    <title>View</title>
+    <circle class="hit" cx="-11.5" cy="-10.5" r="4.8"/>
+    <circle class="well" cx="-11.5" cy="-10.5" r="3.5"/>
+    <circle class="cap" cx="-11.5" cy="-10.5" r="2.7"/>
+  </g>
+  <g class="ctl" data-ctl="menu">
+    <title>Menu</title>
+    <circle class="hit" cx="11.5" cy="-10.5" r="4.8"/>
+    <circle class="well" cx="11.5" cy="-10.5" r="3.5"/>
+    <circle class="cap" cx="11.5" cy="-10.5" r="2.7"/>
+  </g>
+  <g class="ctl" data-ctl="share">
+    <title>Share</title>
+    <rect class="hit" x="-5" y="-5.5" width="10" height="7"/>
+    <rect class="well" x="-3.8" y="-3.8" width="7.6" height="3.6" rx="1.8"/>
+    <rect class="cap" x="-3.1" y="-3.2" width="6.2" height="2.4" rx="1.2"/>
+  </g>
+
+  <!-- Upper-right ABXY face button diamond -->
+  <g class="ctl" data-ctl="y" data-btn="4">
+    <title>Y / Triangle</title>
+    <circle class="hit" cx="36" cy="-26.5" r="7.5"/>
+    <circle class="well" cx="36" cy="-26.5" r="6.1"/>
+    <circle class="cap" cx="36" cy="-26.5" r="5.1"/>
+    <text class="num" x="36" y="-26.4">Y</text>
+  </g>
+  <g class="ctl" data-ctl="x" data-btn="3">
+    <title>X / Square</title>
+    <circle class="hit" cx="23.5" cy="-14" r="7.5"/>
+    <circle class="well" cx="23.5" cy="-14" r="6.1"/>
+    <circle class="cap" cx="23.5" cy="-14" r="5.1"/>
+    <text class="num" x="23.5" y="-13.9">X</text>
+  </g>
+  <g class="ctl" data-ctl="b" data-btn="2">
+    <title>B / Circle</title>
+    <circle class="hit" cx="48.5" cy="-14" r="7.5"/>
+    <circle class="well" cx="48.5" cy="-14" r="6.1"/>
+    <circle class="cap" cx="48.5" cy="-14" r="5.1"/>
+    <text class="num" x="48.5" y="-13.9">B</text>
+  </g>
+  <g class="ctl" data-ctl="a" data-btn="1">
+    <title>A / Cross</title>
+    <circle class="hit" cx="36" cy="-1.5" r="7.5"/>
+    <circle class="well" cx="36" cy="-1.5" r="6.1"/>
+    <circle class="cap" cx="36" cy="-1.5" r="5.1"/>
+    <text class="num" x="36" y="-1.4">A</text>
+  </g>
+</svg>
+</template>
+<template id="ctl-svg-frsky">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-102 -88 204 170" class="frsky-top" role="img" aria-label="FrSky RC transmitter, top view">
+  <!-- Top-down vector diagram of an FrSky Taranis / Q X7 style RC transmitter. Y-down; front/antenna up.
+       Controls use g.ctl with data-ctl for shoulder/face switches, rotary pots, gimbals, and nav buttons.
+       Add class "on" on a g.ctl to highlight it with var(--ctl-on, var(--snips-on, #cf6470)). -->
+  <style>
+    .frsky-top .body{fill:var(--ctl-body,var(--snips-body,#3a424a))}
+    .frsky-top .face{fill:var(--ctl-face,var(--snips-face,#48515a))}
+    .frsky-top .ring{fill:var(--ctl-ring,var(--snips-ring,#3a424a))}
+    .frsky-top .well{fill:var(--ctl-well,var(--snips-well,#1d2227))}
+    .frsky-top .screen{fill:var(--ctl-screen,var(--snips-screen,#0b0d10))}
+    .frsky-top .cap{fill:var(--ctl-cap,var(--snips-cap,#78838d))}
+    .frsky-top .line{fill:none}
+    .frsky-top .body,.frsky-top .face,.frsky-top .ring,.frsky-top .well,.frsky-top .cap,.frsky-top .line{stroke:var(--ctl-line,var(--snips-line,#1d2227));stroke-width:.75;stroke-linejoin:round;stroke-linecap:round}
+    .frsky-top .num{fill:var(--ctl-num,var(--snips-num,#fff));font:600 5.4px/1 ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+    .frsky-top .hit{fill:transparent}
+    .frsky-top .ctl{cursor:pointer}
+    .frsky-top .ctl.on .cap{fill:var(--ctl-on,var(--snips-on,#cf6470))}
+  </style>
+
+  <!-- Antenna, carry handle, and top shoulder toggle switches drawn behind shell -->
+  <g class="antenna">
+    <path class="line" stroke-width="2.6" d="M-26 -58V-67A5 5 0 0 1 -21 -72H21A5 5 0 0 1 26 -67V-58" opacity=".85"/>
+    <rect class="well" x="-6.5" y="-65" width="13" height="8" rx="1.5"/>
+    <path class="cap" d="M-4 -65L-2.8 -83A2.8 2.8 0 0 1 2.8 -83L4 -65Z"/>
+  </g>
+
+  <g class="ctl" data-ctl="se">
+    <title>Switch SE</title>
+    <rect class="hit" x="-73" y="-79" width="14" height="22"/>
+    <rect class="well" x="-69.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="-68" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+  <g class="ctl" data-ctl="sf">
+    <title>Switch SF</title>
+    <rect class="hit" x="-49" y="-79" width="14" height="22"/>
+    <rect class="well" x="-45.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="-44" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+  <g class="ctl" data-ctl="sg">
+    <title>Switch SG</title>
+    <rect class="hit" x="35" y="-79" width="14" height="22"/>
+    <rect class="well" x="38.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="40" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+  <g class="ctl" data-ctl="sh">
+    <title>Switch SH (Momentary)</title>
+    <rect class="hit" x="59" y="-79" width="14" height="22"/>
+    <rect class="well" x="62.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="64" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+
+  <!-- Main RC transmitter chassis -->
+  <g class="shell">
+    <path class="body" d="M-74 -59H74L88 -44V-21C85 -17 85 -12 88 -8V38C85 42 85 48 88 52V63A13 13 0 0 1 75 76H-75A13 13 0 0 1 -88 63V52C-85 48 -85 42 -88 38V-8C-85 -12 -85 -17 -88 -21V-44Z"/>
+    <path class="face" d="M-71 -54.5H71L83 -41.5V61A10 10 0 0 1 73 71H-73A10 10 0 0 1 -83 61V-41.5Z"/>
+
+    <!-- Sculpted side grip ribs -->
+    <g class="line" opacity=".55">
+      <line x1="-85.5" y1="-2" x2="-85.5" y2="32"/>
+      <line x1="-84" y1="2" x2="-84" y2="28"/>
+      <line x1="85.5" y1="-2" x2="85.5" y2="32"/>
+      <line x1="84" y1="2" x2="84" y2="28"/>
+    </g>
+
+    <!-- Gimbal square bezels -->
+    <rect class="ring" x="-72" y="-28" width="48" height="48" rx="6"/>
+    <circle class="well" cx="-48" cy="-4" r="20.5"/>
+    <circle class="line" cx="-48" cy="-4" r="14" opacity=".6"/>
+
+    <rect class="ring" x="24" y="-28" width="48" height="48" rx="6"/>
+    <circle class="well" cx="48" cy="-4" r="20.5"/>
+    <circle class="line" cx="48" cy="-4" r="14" opacity=".6"/>
+
+    <!-- Trim rocker bars beside and below each gimbal -->
+    <rect class="well" x="-21" y="-16" width="4.2" height="24" rx="2"/>
+    <rect class="cap" x="-20.2" y="-8" width="2.6" height="8" rx="1.2"/>
+    <rect class="well" x="-60" y="23.5" width="24" height="4.2" rx="2"/>
+    <rect class="cap" x="-52" y="24.3" width="8" height="2.6" rx="1.2"/>
+
+    <rect class="well" x="16.8" y="-16" width="4.2" height="24" rx="2"/>
+    <rect class="cap" x="17.6" y="-8" width="2.6" height="8" rx="1.2"/>
+    <rect class="well" x="36" y="23.5" width="24" height="4.2" rx="2"/>
+    <rect class="cap" x="44" y="24.3" width="8" height="2.6" rx="1.2"/>
+
+    <!-- Backlit LCD Screen & speaker grille -->
+    <rect class="well" x="-24.5" y="25" width="49" height="31" rx="2.5"/>
+    <rect class="screen" x="-22" y="27.5" width="44" height="26" rx="1.5"/>
+    <path class="line" d="M-14 34H14M-14 40H6M-14 46H10" stroke="#475569" opacity=".65"/>
+    <g class="line" opacity=".6">
+      <line x1="-14" y1="62.5" x2="14" y2="62.5"/>
+      <line x1="-11" y1="65.5" x2="11" y2="65.5"/>
+    </g>
+    <!-- Bottom neck-strap eyelet -->
+    <rect class="cap" x="-5" y="72.5" width="10" height="5.5" rx="2"/>
+  </g>
+
+  <!-- Upper face switches (SA, SB, SC, SD) -->
+  <g class="ctl" data-ctl="sa">
+    <title>Switch SA</title>
+    <circle class="hit" cx="-58" cy="-42" r="8"/>
+    <circle class="well" cx="-58" cy="-42" r="5"/>
+    <circle class="cap" cx="-58" cy="-42" r="2.8"/>
+    <text class="num" x="-58" y="-33">SA</text>
+  </g>
+  <g class="ctl" data-ctl="sb">
+    <title>Switch SB</title>
+    <circle class="hit" cx="-38" cy="-42" r="8"/>
+    <circle class="well" cx="-38" cy="-42" r="5"/>
+    <circle class="cap" cx="-38" cy="-42" r="2.8"/>
+    <text class="num" x="-38" y="-33">SB</text>
+  </g>
+  <g class="ctl" data-ctl="sc">
+    <title>Switch SC</title>
+    <circle class="hit" cx="38" cy="-42" r="8"/>
+    <circle class="well" cx="38" cy="-42" r="5"/>
+    <circle class="cap" cx="38" cy="-42" r="2.8"/>
+    <text class="num" x="38" y="-33">SC</text>
+  </g>
+  <g class="ctl" data-ctl="sd">
+    <title>Switch SD</title>
+    <circle class="hit" cx="58" cy="-42" r="8"/>
+    <circle class="well" cx="58" cy="-42" r="5"/>
+    <circle class="cap" cx="58" cy="-42" r="2.8"/>
+    <text class="num" x="58" y="-33">SD</text>
+  </g>
+
+  <!-- Twin rotary knobs (S1, S2) -->
+  <g class="ctl" data-ctl="s1">
+    <title>Knob S1</title>
+    <circle class="hit" cx="-16.5" cy="-40" r="10"/>
+    <circle class="well" cx="-16.5" cy="-40" r="8.2"/>
+    <circle class="cap" cx="-16.5" cy="-40" r="6.4"/>
+    <line class="line" x1="-16.5" y1="-40" x2="-16.5" y2="-46"/>
+  </g>
+  <g class="ctl" data-ctl="s2">
+    <title>Knob S2</title>
+    <circle class="hit" cx="16.5" cy="-40" r="10"/>
+    <circle class="well" cx="16.5" cy="-40" r="8.2"/>
+    <circle class="cap" cx="16.5" cy="-40" r="6.4"/>
+    <line class="line" x1="16.5" y1="-40" x2="16.5" y2="-46"/>
+  </g>
+
+  <!-- Left & Right Gimbals -->
+  <g class="ctl" data-ctl="left-stick">
+    <title>Left Gimbal (Ch 3 / Ch 4)</title>
+    <circle class="hit" cx="-48" cy="-4" r="16"/>
+    <circle class="cap" cx="-48" cy="-4" r="8.5"/>
+    <circle class="line" cx="-48" cy="-4" r="5.2"/>
+    <circle class="line" cx="-48" cy="-4" r="2.2"/>
+  </g>
+  <g class="ctl" data-ctl="right-stick">
+    <title>Right Gimbal (Ch 1 / Ch 2)</title>
+    <circle class="hit" cx="48" cy="-4" r="16"/>
+    <circle class="cap" cx="48" cy="-4" r="8.5"/>
+    <circle class="line" cx="48" cy="-4" r="5.2"/>
+    <circle class="line" cx="48" cy="-4" r="2.2"/>
+  </g>
+
+  <!-- Center power & lower navigation buttons -->
+  <g class="ctl" data-ctl="power">
+    <title>Power</title>
+    <circle class="hit" cx="0" cy="-2" r="8.5"/>
+    <circle class="well" cx="0" cy="-2" r="6.6"/>
+    <circle class="cap" cx="0" cy="-2" r="4.8"/>
+  </g>
+  <g class="ctl" data-ctl="menu">
+    <title>Menu</title>
+    <rect class="hit" x="-40" y="34" width="12" height="9"/>
+    <rect class="cap" x="-38" y="35.5" width="8" height="6" rx="1.5"/>
+  </g>
+  <g class="ctl" data-ctl="page">
+    <title>Page</title>
+    <rect class="hit" x="-40" y="45" width="12" height="9"/>
+    <rect class="cap" x="-38" y="46.5" width="8" height="6" rx="1.5"/>
+  </g>
+  <g class="ctl" data-ctl="exit">
+    <title>Exit</title>
+    <rect class="hit" x="28" y="34" width="12" height="9"/>
+    <rect class="cap" x="30" y="35.5" width="8" height="6" rx="1.5"/>
+  </g>
+  <g class="ctl" data-ctl="dial">
+    <title>Scroll / Enter Dial</title>
+    <circle class="hit" cx="34" cy="49.5" r="7.5"/>
+    <circle class="well" cx="34" cy="49.5" r="5.8"/>
+    <circle class="cap" cx="34" cy="49.5" r="4.2"/>
+  </g>
+</svg>
+</template>
+
+<!-- Searchable Tabbed Action Picker Modal -->
+<div id="picker-backdrop" class="picker-backdrop hidden" onclick="if(event.target===this)closePicker()">
+  <div class="picker-modal" role="dialog" aria-modal="true" aria-labelledby="pk-title">
+    <div class="pk-hdr">
+      <div id="pk-title" class="pk-title">Pick Action</div>
+      <button class="pk-close" onclick="closePicker()" aria-label="Close picker">&#10005;</button>
+    </div>
+    <div class="pk-search-wrap">
+      <input id="pk-search" class="pk-search" type="search" placeholder="Search commands, sequences, sounds, board commands…" oninput="renderPickerBody()">
+      <button class="pk-none-btn" onclick="selectActionValue('0')">Clear (None)</button>
+    </div>
+    <div id="pk-hcr-bar" class="pk-hcr-bar" hidden></div>
+    <div id="pk-tabs" class="pk-tabs"></div>
+    <div id="pk-body" class="pk-body"></div>
+  </div>
+</div>
+
 <script>
 /* Amidala web UI — edit-in-place widget + shared config page helpers.
    Embed script inlines this into every config sub-page.
@@ -17274,150 +18808,714 @@ var SequenceAction = (function () {
 })();
 </script>
 <script>
+// controllers-model.js -- pure state, catalog, and summary helpers for the
+// redesigned Controllers page (#356).
+//
+// Zero DOM dependencies so scripts/test_controllers_model.mjs runs every rule
+// directly under Node. Shares action codecs with SoundAction, CapiAction, and
+// SequenceAction.
+var ControllersModel = (function () {
+  'use strict';
+
+  var CONTROLLER_TYPE_XBEE      = 0;
+  var CONTROLLER_TYPE_SNIPS     = 1;
+  var CONTROLLER_TYPE_BLUETOOTH = 2;
+  var CONTROLLER_TYPE_RC        = 3;
+
+  var SNIPS_RIGHT_BUTTONS = [1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24];
+  var SNIPS_LEFT_BUTTONS  = [9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20];
+  var BT_BUTTONS          = [10, 11, 12, 13, 1, 2, 3, 4, 5];
+
+  var BT_BTN_NAMES = {
+    1: 'A / Cross', 2: 'B / Circle', 3: 'X / Square', 4: 'Y / Triangle',
+    5: 'Left Stick Click (L3)',
+    10: 'Left Bumper', 11: 'Left Trigger', 12: 'Right Bumper', 13: 'Right Trigger'
+  };
+
+  var BT_TRIGGER_KEYS     = {11: 'btl2pct', 13: 'btr2pct'};
+  var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};
+  var LAYER_NAMES         = {p: 'press', l: 'long', a: 'alt', d: 'double'};
+  var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
+
+  var BIND_SOURCES = ['Trigger', 'Tilt (pitch)', 'Tilt (roll)', 'Rotation X', 'Rotation Y', 'Rotation Z (turn)'];
+  var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick'];
+  var BIND_TARGET_DOMEPOS = 3;
+  var BIND_TARGET_SERVO   = 4;
+  var BIND_TARGET_BUTTON  = 5;
+  var BIND_TARGET_PERCENT = 6;
+  var BIND_TARGET_FLICK   = 7;
+  var BIND_SOURCE_RATE_Z  = 5;
+  var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
+
+  var SNIPS_ITEMS = {
+    right: [
+      { id: 'trigger', kind: 'snips-trigger', side: 0, ctl: 'trigger-under', name: 'Trigger (under)', pos: 'Underside analog finger trigger' },
+      { id: 1,  ctl: 'macro1',     name: 'Macro 1',     pos: 'Face top-left' },
+      { id: 2,  ctl: 'macro2',     name: 'Macro 2',     pos: 'Face top-center' },
+      { id: 3,  ctl: 'macro3',     name: 'Macro 3',     pos: 'Face top-right' },
+      { id: 4,  ctl: 'macro4',     name: 'Macro 4',     pos: 'Face bottom-left' },
+      { id: 5,  ctl: 'macro5',     name: 'Macro 5',     pos: 'Face bottom-center' },
+      { id: 6,  ctl: 'macro6',     name: 'Macro 6',     pos: 'Face bottom-right' },
+      { id: 7,  ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
+      { id: 8,  ctl: 'stick',      name: 'Stick Click', pos: 'Press center thumbstick' },
+      { id: 21, ctl: 'left-up',    name: 'Left Up',     pos: 'Upper-left edge rocker' },
+      { id: 22, ctl: 'left-down',  name: 'Left Down',   pos: 'Lower-left edge rocker' },
+      { id: 23, ctl: 'right-up',   name: 'Right Up',    pos: 'Upper-right edge rocker' },
+      { id: 24, ctl: 'right-down', name: 'Right Down',  pos: 'Lower-right edge rocker' }
+    ],
+    left: [
+      { id: 'trigger', kind: 'snips-trigger', side: 1, ctl: 'trigger-under', name: 'Trigger (under)', pos: 'Underside analog finger trigger' },
+      { id: 9,  ctl: 'macro1',     name: 'Macro 1',     pos: 'Face top-left' },
+      { id: 10, ctl: 'macro2',     name: 'Macro 2',     pos: 'Face top-center' },
+      { id: 11, ctl: 'macro3',     name: 'Macro 3',     pos: 'Face top-right' },
+      { id: 12, ctl: 'macro4',     name: 'Macro 4',     pos: 'Face bottom-left' },
+      { id: 13, ctl: 'macro5',     name: 'Macro 5',     pos: 'Face bottom-center' },
+      { id: 14, ctl: 'macro6',     name: 'Macro 6',     pos: 'Face bottom-right' },
+      { id: 15, ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
+      { id: 17, ctl: 'left-up',    name: 'Left Up',     pos: 'Upper-left edge rocker' },
+      { id: 18, ctl: 'left-down',  name: 'Left Down',   pos: 'Lower-left edge rocker' },
+      { id: 19, ctl: 'right-up',   name: 'Right Up',    pos: 'Upper-right edge rocker' },
+      { id: 20, ctl: 'right-down', name: 'Right Down',  pos: 'Lower-right edge rocker' },
+      { id: 'reserved-snips-l3', kind: 'reserved', ctl: 'stick', name: 'Stick Click', pos: 'Reserved for Gesture Drawing' }
+    ]
+  };
+
+  var XBEE_ITEMS = {
+    right: [
+      { id: 1, ctl: 'trigger-right', name: 'Trigger Right', pos: 'Top-right shoulder trigger' },
+      { id: 2, ctl: 'trigger-left',  name: 'Trigger Left',  pos: 'Top-left shoulder trigger' },
+      { id: 3, ctl: 'top',           name: 'Top',           pos: 'Upper face button' },
+      { id: 4, ctl: 'bottom',        name: 'Bottom',        pos: 'Lower face button' },
+      { id: 5, ctl: 'stick',         name: 'Stick Press',   pos: 'Press center thumbstick' }
+    ],
+    left: [
+      { id: 6, ctl: 'trigger-right', name: 'Trigger Right', pos: 'Top-right shoulder trigger' },
+      { id: 7, ctl: 'trigger-left',  name: 'Trigger Left',  pos: 'Top-left shoulder trigger' },
+      { id: 8, ctl: 'top',           name: 'Top',           pos: 'Upper face button' },
+      { id: 9, ctl: 'bottom',        name: 'Bottom',        pos: 'Lower face button' },
+      { id: 'reserved-xbee-l3', kind: 'reserved', ctl: 'stick', name: 'Stick Press', pos: 'Reserved for Gesture Drawing' }
+    ]
+  };
+
+  var GAMEPAD_ITEMS = [
+    { id: 10, ctl: 'lb', name: 'Left Bumper',           pos: 'Left top shoulder bumper (LB / L1)' },
+    { id: 11, ctl: 'lt', name: 'Left Trigger',          pos: 'Left analog shoulder trigger (LT / L2)', kind: 'bt-trigger' },
+    { id: 12, ctl: 'rb', name: 'Right Bumper',          pos: 'Right top shoulder bumper (RB / R1)' },
+    { id: 13, ctl: 'rt', name: 'Right Trigger',         pos: 'Right analog shoulder trigger (RT / R2)', kind: 'bt-trigger' },
+    { id: 1,  ctl: 'a',  name: 'A / Cross',             pos: 'Bottom face button' },
+    { id: 2,  ctl: 'b',  name: 'B / Circle',            pos: 'Right face button' },
+    { id: 3,  ctl: 'x',  name: 'X / Square',            pos: 'Left face button' },
+    { id: 4,  ctl: 'y',  name: 'Y / Triangle',          pos: 'Top face button' },
+    { id: 5,  ctl: 'l3', name: 'Left Stick Click (L3)', pos: 'Press left thumbstick' },
+    { id: 'reserved-r3', kind: 'reserved', ctl: 'r3', name: 'Right Stick Click (R3)', pos: 'Reserved for Gesture Drawing' }
+  ];
+
+  var RC_ITEMS = [
+    { id: 'rc-rstick', kind: 'rc-info', ctl: 'right-stick', name: 'Right Gimbal (Ch 1–2)', pos: 'Drive Steering & Throttle',
+      note: 'Mapped automatically to Foot Drive when Controller Type is RC (PPM).' },
+    { id: 'rc-lstick', kind: 'rc-info', ctl: 'left-stick',  name: 'Left Gimbal (Ch 3–4)',  pos: 'Dome Rotation & Pitch',
+      note: 'Mapped automatically to Dome Control when Controller Type is RC (PPM).' },
+    { id: 'rc-s1',     kind: 'rc-info', ctl: 's1',          name: 'Left Pot S1 (Ch 5)',     pos: 'Foot Drive Throttle Trim',
+      note: 'Decoded on PPM channel 5. Calibrate channels on the RC Radio page.' },
+    { id: 'rc-s2',     kind: 'rc-info', ctl: 's2',          name: 'Right Pot S2 (Ch 6)',    pos: 'Dome Speed Scale',
+      note: 'Decoded on PPM channel 6. Calibrate channels on the RC Radio page.' },
+    { id: 'rc-sw',     kind: 'rc-soon', ctl: 'sa',          name: 'Switches SA–SH (Button Mapping)', pos: 'Pending future firmware support',
+      note: 'Configurable RC switch button mapping is not active in firmware yet.' }
+  ];
+
+  function resolveDeps(deps) {
+    deps = deps || {};
+    return {
+      SoundAction:    deps.SoundAction    || (typeof SoundAction    !== 'undefined' ? SoundAction    : null),
+      CapiAction:     deps.CapiAction     || (typeof CapiAction     !== 'undefined' ? CapiAction     : null),
+      SequenceAction: deps.SequenceAction || (typeof SequenceAction !== 'undefined' ? SequenceAction : null)
+    };
+  }
+
+  function driveMode(cfg, n) {
+    var val = (cfg && cfg['drivemode' + n]) || DRIVE_MODE_DEFAULTS[n - 1] || '';
+    var parts = String(val).split(',');
+    return { name: parts[0] || '', max: +parts[1], up: +parts[2], down: +parts[3] };
+  }
+
+  function btTriggerAnalog(cfg, n, btPctPicked) {
+    var key = BT_TRIGGER_KEYS[n];
+    return !!(key && ((cfg && cfg[key]) || (btPctPicked && btPctPicked[n])));
+  }
+
+  function activeAltButton(cfg, btPctPicked) {
+    if (!cfg) return 0;
+    var t = Number(cfg.controllertype);
+    var isSnips = t === CONTROLLER_TYPE_SNIPS;
+    var isBT    = t === CONTROLLER_TYPE_BLUETOOTH;
+    if (t === CONTROLLER_TYPE_RC) return 0;
+    var all = isSnips ? SNIPS_RIGHT_BUTTONS.concat(SNIPS_LEFT_BUTTONS)
+            : isBT    ? BT_BUTTONS.filter(function (i) { return !btTriggerAnalog(cfg, i, btPctPicked); })
+            : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    var a = Number(cfg.altbtn || 0);
+    return a > 0 && all.indexOf(a) >= 0 ? a : 0;
+  }
+
+  function allPhysicalButtons(cfg, btPctPicked) {
+    var t = Number((cfg && cfg.controllertype) || 0);
+    if (t === CONTROLLER_TYPE_SNIPS) return SNIPS_RIGHT_BUTTONS.concat(SNIPS_LEFT_BUTTONS);
+    if (t === CONTROLLER_TYPE_BLUETOOTH) {
+      return BT_BUTTONS.filter(function (i) { return !btTriggerAnalog(cfg, i, btPctPicked); });
+    }
+    if (t === CONTROLLER_TYPE_RC) return [];
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  }
+
+  function findSnipsTriggerSlot(bindings, sideIdx) {
+    var list = bindings || [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (b && b.u && Number(b.s) === sideIdx && Number(b.src) === 0) return i;
+    }
+    return -1;
+  }
+
+  function validPercentPrefix(p) {
+    return /^[!#-+\--\[\]-~]{1,15}$/.test(String(p || ''));
+  }
+
+  function bindDefaultRange(src) {
+    if (src === 0) return [0, 100];
+    if (src === 1 || src === 2) return [-45, 45];
+    return [-180, 180];
+  }
+
+  function bindCsv(b) {
+    var csv = [b.s, b.src, b.t, b.a, b.min, b.max, b.inv].join(',');
+    if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;
+    return b.p ? csv + ',' + b.p : csv;
+  }
+
+  function itemsForController(cfg, side) {
+    var t = Number((cfg && cfg.controllertype) || 0);
+    var s = side === 'left' ? 'left' : 'right';
+    if (t === CONTROLLER_TYPE_SNIPS) return SNIPS_ITEMS[s];
+    if (t === CONTROLLER_TYPE_XBEE)  return XBEE_ITEMS[s];
+    if (t === CONTROLLER_TYPE_BLUETOOTH) return GAMEPAD_ITEMS;
+    return RC_ITEMS;
+  }
+
+  function btnNameByNum(cfg, n) {
+    var t = Number((cfg && cfg.controllertype) || 0);
+    var num = Number(n);
+    if (t === CONTROLLER_TYPE_SNIPS) {
+      if (num >= 25 && num <= 30) return 'Analog ' + (num - 24);
+      var snipsPool = SNIPS_ITEMS.right.concat(SNIPS_ITEMS.left);
+      for (var i = 0; i < snipsPool.length; i++) {
+        if (snipsPool[i].id === num) {
+          var sSide = (SNIPS_RIGHT_BUTTONS.indexOf(num) >= 0) ? 'Right · ' : 'Left · ';
+          return sSide + snipsPool[i].name;
+        }
+      }
+    } else if (t === CONTROLLER_TYPE_BLUETOOTH) {
+      if (BT_BTN_NAMES[num]) return BT_BTN_NAMES[num];
+    } else if (t === CONTROLLER_TYPE_XBEE) {
+      var xPool = XBEE_ITEMS.right.concat(XBEE_ITEMS.left);
+      for (var j = 0; j < xPool.length; j++) {
+        if (xPool[j].id === num) {
+          return (num <= 5 ? 'Right · ' : 'Left · ') + xPool[j].name;
+        }
+      }
+    }
+    return 'Button ' + num;
+  }
+
+  function actToVal(act, deps) {
+    var d = resolveDeps(deps);
+    if (!act || act.t === 0) return '0';
+    if (act.t === 5)  return '5,' + (act.x || 0);
+    if (act.t === 7)  return '7,' + (act.x || 0) + ',' + (act.y || 0);
+    if (act.t === 8)  return '8';
+    if (act.t === 9)  return '9,' + (act.x || 0);
+    if (act.t === 10) return '10,' + (act.x || 0) + ',' + (act.y || 0);
+    if (act.t === 11) return '11,' + (act.x || 0);
+    if (act.t === 12) return '12';
+    if (act.t === 13) return '13';
+    if (act.t === 14) return '14';
+    if (act.t === 15) return '15';
+    if (act.t === 16) return '16,' + (act.x || 0);
+    if (d.SoundAction && act.t === d.SoundAction.TYPE) {
+      var src = d.SoundAction.source(act);
+      if (src === d.SoundAction.NATIVE) return d.SoundAction.nativeValue(act.r || '');
+      return d.SoundAction.hcrValue(src, act.y || 0);
+    }
+    if (d.CapiAction && d.CapiAction.isCapi(act) && act.b && act.c) {
+      return d.CapiAction.value(act.b, act.c);
+    }
+    if (d.SequenceAction && d.SequenceAction.isSequence(act) && act.n) {
+      return d.SequenceAction.value(act.n);
+    }
+    return '0';
+  }
+
+  function groupedUserCommands(cfg) {
+    var sstr    = (cfg && cfg.sstr) || [];
+    var cats    = (cfg && cfg.sstr_cats) || [];
+    var userCnt = (cfg && cfg.sstr_user_cnt !== undefined) ? cfg.sstr_user_cnt : sstr.length;
+    var catOf = {};
+    cats.forEach(function (c) {
+      (c.idx || []).forEach(function (idx) { catOf[idx] = c.name; });
+    });
+    var groups = {};
+    var order  = [];
+    for (var i = 0; i < userCnt; i++) {
+      var s = sstr[i];
+      if (!s) continue;
+      var idx = i + 1;
+      var cat = catOf[idx] || '';
+      if (!groups[cat]) { groups[cat] = []; order.push(cat); }
+      groups[cat].push({ idx: idx, id: s.id, name: s.n, cat: cat });
+    }
+    var seen = {};
+    order = order.filter(function (c) { return seen[c] ? false : (seen[c] = true); });
+    return { order: order, groups: groups };
+  }
+
+  function findSstrById(cfg, id) {
+    var sstr = (cfg && cfg.sstr) || [];
+    var userCnt = (cfg && cfg.sstr_user_cnt !== undefined) ? cfg.sstr_user_cnt : sstr.length;
+    for (var i = 0; i < userCnt; i++) {
+      if (sstr[i] && Number(sstr[i].id) === Number(id)) return { entry: sstr[i], idx: i + 1 };
+    }
+    for (var j = userCnt; j < sstr.length; j++) {
+      if (sstr[j] && Number(sstr[j].id) === Number(id)) return { entry: sstr[j], idx: j + 1 };
+    }
+    return null;
+  }
+
+  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps) {
+    var d = resolveDeps(deps);
+    if (!act || !act.t) return { val: '0', label: '— None —', cat: '', note: '', why: '' };
+    var val = actToVal(act, d);
+    var hw  = (cfg && cfg.audiohw) || 'none';
+
+    if (act.t === 5) {
+      var hit = findSstrById(cfg, act.x);
+      return {
+        val: val,
+        label: hit ? hit.entry.n : ('Command #' + (act.x || 0)),
+        cat: 'Commands',
+        note: '',
+        why: hit ? '' : 'Command #' + (act.x || 0) + ' is not in the Commands list.'
+      };
+    }
+    if (act.t === 7) {
+      var emos = ['Happy', 'Sad', 'Mad', 'Scared', 'Overload'];
+      var lvls = ['Moderate', 'Strong'];
+      var lbl = (emos[act.x | 0] || 'Emote') + ' (' + (lvls[act.y | 0] || '') + ')';
+      return {
+        val: val, label: lbl, cat: 'Sounds', note: 'HCR Emote',
+        why: hw !== 'hcr' ? 'Audio hardware isn’t set to HCR, so this emote won’t play.' : ''
+      };
+    }
+    if (act.t === 8) {
+      return hw === 'hcr'
+        ? { val: '8', label: 'Musing Toggle', cat: 'Sounds', note: 'HCR audio', why: '' }
+        : { val: '8', label: 'Random Sounds On/Off', cat: 'Sounds', note: 'Muse toggle', why: '' };
+    }
+    if (act.t === 9) {
+      var dLbl = (act.x === 8) ? 'Abs-Stick Toggle' : 'Random Mode Toggle';
+      return { val: val, label: dLbl, cat: 'Droid', note: 'Dome', why: '' };
+    }
+    if (act.t === 10) {
+      var vMap = { '10,1,0': 'Volume Up', '10,0,0': 'Volume Down', '10,1,1': 'Alt Volume Up', '10,0,1': 'Alt Volume Down' };
+      return { val: val, label: vMap[val] || 'Volume Step', cat: 'Droid', note: 'Value Adjust', why: '' };
+    }
+    if (act.t === 11) {
+      return { val: val, label: act.x ? 'Drive Throttle Up' : 'Drive Throttle Down', cat: 'Droid', note: 'Value Adjust', why: '' };
+    }
+    if (act.t === 12) return { val: '12', label: 'E-stop / Resume',    cat: 'Droid', note: 'Safety', why: '' };
+    if (act.t === 13) return { val: '13', label: 'All Motors On/Off',  cat: 'Droid', note: 'Safety', why: '' };
+    if (act.t === 14) return { val: '14', label: 'Foot Motors On/Off', cat: 'Droid', note: 'Safety', why: '' };
+    if (act.t === 15) return { val: '15', label: 'Dome Motor On/Off',  cat: 'Droid', note: 'Safety', why: '' };
+    if (act.t === 16) {
+      var mode = act.x ? ('Drive Mode: ' + driveMode(cfg, act.x).name) : 'Next Drive Mode';
+      return { val: val, label: mode, cat: 'Droid', note: 'Drive Modes', why: '' };
+    }
+    if (d.SoundAction && d.SoundAction.isSound(act)) {
+      var src = d.SoundAction.source(act);
+      var sLabel;
+      if (src === d.SoundAction.NATIVE) {
+        var ref = act.r || '?';
+        var kind = sndLib ? d.SoundAction.find(sndLib, ref) : '';
+        sLabel = kind === 'folder' ? (ref + ' (random)') : ref;
+      } else {
+        var n = act.y | 0;
+        var wObj = null;
+        var wList = (sndWavs && sndWavs.wavs) || [];
+        for (var wi = 0; wi < wList.length; wi++) {
+          if (wList[wi] && wList[wi].n === n) { wObj = wList[wi]; break; }
+        }
+        var chTag = src === d.SoundAction.HCR_B ? 'Ch B' : 'Ch A';
+        var numTag = '#' + ('000' + n).slice(-4);
+        sLabel = (wObj ? (numTag + ' ' + d.SoundAction.wavName(wObj)) : ('WAV ' + numTag)) + ' (' + chTag + ')';
+      }
+      return {
+        val: val,
+        label: sLabel,
+        cat: 'Sounds',
+        note: '',
+        why: d.SoundAction.why(act, hw, sndLib, sndWavs)
+      };
+    }
+    if (d.CapiAction && d.CapiAction.isCapi(act)) {
+      var bid = d.CapiAction.boardOf(act);
+      var cmd = d.CapiAction.cmdOf(act);
+      var board = d.CapiAction.findBoard(capiBoards, bid);
+      var cObj = d.CapiAction.findCommand(board, cmd);
+      var desc = cObj && cObj.desc ? String(cObj.desc).trim() : '';
+      return {
+        val: val,
+        label: (bid ? bid + ' · ' : '') + (desc ? (cmd + ' — ' + desc) : cmd),
+        cat: 'Board Cmds',
+        note: d.CapiAction.note(capiBoards, bid, cmd),
+        why: d.CapiAction.why(capiBoards, bid, cmd)
+      };
+    }
+    if (d.SequenceAction && d.SequenceAction.isSequence(act)) {
+      var name = d.SequenceAction.nameOf(act);
+      return {
+        val: val,
+        label: name || 'Sequence',
+        cat: 'Sequences',
+        note: d.SequenceAction.note(seqList, name),
+        why: d.SequenceAction.why(seqList, name, seqLoaded)
+      };
+    }
+    return { val: '0', label: '— None —', cat: '', note: '', why: '' };
+  }
+
+  function formatMs(ms) {
+    if (ms == null || ms <= 0) return '';
+    if (ms < 1000) return ms + ' ms';
+    return (ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(1)) + ' s';
+  }
+
+  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps) {
+    var d = resolveDeps(deps);
+    var items = [];
+    var hw = (cfg && cfg.audiohw) || 'none';
+
+    // 1. Sequences
+    if (d.SequenceAction) {
+      (seqList || []).forEach(function (s) {
+        if (!s || !s.name) return;
+        items.push({
+          val: d.SequenceAction.value(s.name),
+          label: s.name,
+          cat: 'Sequences',
+          group: 'Sequences',
+          meta: d.SequenceAction.note(seqList, s.name) || 'Sequence'
+        });
+      });
+    }
+
+    // 2. Commands grouped by sstr_cats
+    var cmdGroups = groupedUserCommands(cfg);
+    cmdGroups.order.forEach(function (cat) {
+      var grpLabel = cat || 'Commands';
+      (cmdGroups.groups[cat] || []).forEach(function (it) {
+        items.push({
+          val: '5,' + it.id,
+          label: it.name,
+          cat: 'Commands',
+          group: grpLabel,
+          meta: '#' + it.id
+        });
+      });
+    });
+
+    // 3. Sounds (Native SD / HCR WAVs + Emotes)
+    if (d.SoundAction && hw === 'native') {
+      var folders = (sndLib && sndLib.folders) || [];
+      var sounds  = (sndLib && sndLib.sounds)  || [];
+      folders.forEach(function (f) {
+        items.push({
+          val: d.SoundAction.nativeValue(f),
+          label: f + ' (random)',
+          cat: 'Sounds',
+          group: 'A random sound from a folder',
+          meta: 'Random'
+        });
+      });
+      var byF = {}, fOrder = [];
+      sounds.forEach(function (s) {
+        var f = s.folder || '';
+        if (!byF[f]) { byF[f] = []; fOrder.push(f); }
+        byF[f].push(s);
+      });
+      fOrder.sort(function (a, b) {
+        return a === '' ? -1 : b === '' ? 1 : a.toLowerCase() < b.toLowerCase() ? -1 : 1;
+      });
+      fOrder.forEach(function (f) {
+        var gName = f ? (f + '/') : 'Sounds';
+        byF[f].forEach(function (s) {
+          var ref = f ? (f + '/' + s.name) : s.name;
+          items.push({
+            val: d.SoundAction.nativeValue(ref),
+            label: s.name,
+            cat: 'Sounds',
+            group: gName,
+            meta: formatMs(s.duration_ms) || (s.format ? String(s.format).toUpperCase() : '')
+          });
+        });
+      });
+      items.push({ val: '8', label: 'Random Sounds On/Off', cat: 'Sounds', group: 'Player Mode', meta: 'Muse' });
+    } else if (d.SoundAction && hw === 'hcr') {
+      var src = hcrChannel === 'B' ? d.SoundAction.HCR_B : d.SoundAction.HCR_A;
+      var chLbl = hcrChannel === 'B' ? 'Ch B' : 'Ch A';
+      var wavs = (sndWavs && sndWavs.wavs) || [];
+      wavs.forEach(function (w) {
+        items.push({
+          val: d.SoundAction.hcrValue(src, w.n),
+          label: ('000' + w.n).slice(-4) + '  ' + d.SoundAction.wavName(w),
+          cat: 'Sounds',
+          group: 'HCR WAVs (' + chLbl + ')',
+          meta: chLbl
+        });
+      });
+      items.push({ val: '8', label: 'Musing Toggle', cat: 'Sounds', group: 'HCR Audio', meta: 'Muse' });
+      var emos = ['Happy', 'Sad', 'Mad', 'Scared', 'Overload'];
+      var lvls = ['Moderate', 'Strong'];
+      lvls.forEach(function (lvl, li) {
+        emos.forEach(function (emo, ei) {
+          items.push({
+            val: '7,' + ei + ',' + li,
+            label: emo + ' (' + lvl + ')',
+            cat: 'Sounds',
+            group: 'HCR Emotes',
+            meta: 'Emote'
+          });
+        });
+      });
+    }
+
+    // 4. Board Commands (CAPI)
+    if (d.CapiAction) {
+      (capiBoards || []).forEach(function (b) {
+        if (!b || !b.id || !(b.commands || []).length) return;
+        var gTitle = (b.name && b.name !== b.id) ? (b.id + ' — ' + b.name) : b.id;
+        b.commands.forEach(function (c) {
+          var desc = String(c.desc || '').trim();
+          var dur = (c.duration_ms != null && c.duration_ms > 0) ? d.CapiAction.formatDuration(c.duration_ms) : '';
+          items.push({
+            val: d.CapiAction.value(b.id, c.cmd),
+            label: desc ? (c.cmd + ' — ' + desc) : c.cmd,
+            cat: 'Board Cmds',
+            group: gTitle,
+            meta: dur || c.cmd
+          });
+        });
+      });
+    }
+
+    // 5. Droid Built-ins (Safety, Value Adjust, Drive Modes, Dome)
+    items.push({ val: '12', label: 'E-stop / Resume',    cat: 'Droid', group: 'Safety', meta: 'E-Stop' });
+    items.push({ val: '13', label: 'All Motors On/Off',  cat: 'Droid', group: 'Safety', meta: 'Motors' });
+    items.push({ val: '14', label: 'Foot Motors On/Off', cat: 'Droid', group: 'Safety', meta: 'Drive' });
+    items.push({ val: '15', label: 'Dome Motor On/Off',  cat: 'Droid', group: 'Safety', meta: 'Dome' });
+
+    var vStep = (cfg && cfg.snipsvolumestep !== undefined) ? cfg.snipsvolumestep : 5;
+    var tStep = (cfg && cfg.snipsthrottlestep !== undefined) ? cfg.snipsthrottlestep : 10;
+    items.push({ val: '10,1,0', label: 'Volume Up',           cat: 'Droid', group: 'Value Adjust', meta: '+' + vStep + '%' });
+    items.push({ val: '10,0,0', label: 'Volume Down',         cat: 'Droid', group: 'Value Adjust', meta: '-' + vStep + '%' });
+    items.push({ val: '10,1,1', label: 'Alt Volume Up',       cat: 'Droid', group: 'Value Adjust', meta: 'Alt' });
+    items.push({ val: '10,0,1', label: 'Alt Volume Down',     cat: 'Droid', group: 'Value Adjust', meta: 'Alt' });
+    items.push({ val: '11,1',   label: 'Drive Throttle Up',   cat: 'Droid', group: 'Value Adjust', meta: '+' + tStep + '%' });
+    items.push({ val: '11,0',   label: 'Drive Throttle Down', cat: 'Droid', group: 'Value Adjust', meta: '-' + tStep + '%' });
+
+    items.push({ val: '16,0', label: 'Next Drive Mode', cat: 'Droid', group: 'Drive Modes', meta: 'Cycle' });
+    for (var dm = 1; dm <= 3; dm++) {
+      var mode = driveMode(cfg, dm);
+      items.push({ val: '16,' + dm, label: 'Drive Mode: ' + mode.name, cat: 'Droid', group: 'Drive Modes', meta: mode.max + '%' });
+    }
+
+    items.push({ val: '9,0', label: 'Random Mode Toggle', cat: 'Droid', group: 'Dome', meta: 'Dome' });
+    items.push({ val: '9,8', label: 'Abs-Stick Toggle',   cat: 'Droid', group: 'Dome', meta: 'Dome' });
+
+    return items;
+  }
+
+  function filterActionCatalog(items, query, category) {
+    var q = String(query || '').trim().toLowerCase();
+    var matched = (items || []).filter(function (it) {
+      if (!q) return true;
+      return it.label.toLowerCase().indexOf(q) >= 0 ||
+             it.group.toLowerCase().indexOf(q) >= 0 ||
+             (it.meta && it.meta.toLowerCase().indexOf(q) >= 0) ||
+             it.cat.toLowerCase().indexOf(q) >= 0;
+    });
+    var cats = ['All', 'Commands', 'Sequences', 'Sounds', 'Board Cmds', 'Droid'];
+    var counts = {};
+    cats.forEach(function (c) {
+      counts[c] = c === 'All' ? matched.length : matched.filter(function (it) { return it.cat === c; }).length;
+    });
+    var visible = (!category || category === 'All')
+      ? matched
+      : matched.filter(function (it) { return it.cat === category; });
+    return { items: visible, counts: counts, cats: cats };
+  }
+
+  function btnAct(cfg, n, lyr) {
+    var btn = cfg && cfg.buttons ? cfg.buttons[n - 1] : null;
+    return btn ? btn[lyr] : null;
+  }
+
+  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps) {
+    var d = resolveDeps(deps);
+    var chips = [];
+    if (!item || !cfg) return { mapped: false, chips: chips };
+
+    if (item.kind === 'snips-trigger') {
+      var slot = findSnipsTriggerSlot(cfg.snips_bindings, item.side);
+      if (slot < 0) return { mapped: false, chips: [] };
+      var b = cfg.snips_bindings[slot];
+      var t = Number(b.t);
+      var tag = t === 4 ? ('Servo ' + b.a)
+              : t === 6 ? (b.p || 'Send %')
+              : (BIND_TARGETS[t] || 'Analog');
+      if (t > 0) chips.push({ tag: 'Analog', label: tag, analog: true });
+      if (t === BIND_TARGET_BUTTON) {
+        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+        if (vp.val !== '0') chips.push({ tag: 'Press', label: vp.label, warn: !!vp.why });
+      }
+      return { mapped: t > 0, chips: chips };
+    }
+
+    if (item.kind === 'bt-trigger' && btTriggerAnalog(cfg, item.id, btPctPicked)) {
+      var pKey = BT_TRIGGER_KEYS[item.id];
+      var prefix = (cfg[pKey] || '').trim();
+      chips.push({ tag: 'Send %', label: prefix || 'Command needed', analog: true, warn: !!cfg.btpctclash || !prefix });
+      return { mapped: true, chips: chips };
+    }
+
+    if (item.kind === 'reserved') {
+      return { mapped: false, chips: [] };
+    }
+    if (item.kind === 'rc-info') {
+      return { mapped: true, chips: [{ tag: 'PPM', label: item.pos, analog: true }] };
+    }
+    if (item.kind === 'rc-soon') {
+      return { mapped: false, chips: [] };
+    }
+
+    var n = item.id;
+    var alt = activeAltButton(cfg, btPctPicked);
+    var mute = Number(cfg.mutebutton || 0);
+    if (alt === n)  chips.push({ tag: 'Press', label: 'Holds Alt Layer', analog: true });
+    if (mute === n) chips.push({ tag: 'Press', label: 'Toggles Mute', analog: true });
+
+    var layers = [['p', 'Press'], ['l', 'Long'], ['d', '2×'], ['a', 'Alt']];
+    layers.forEach(function (ly) {
+      if (ly[0] === 'p' && (alt === n || mute === n)) return;
+      if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
+      if (ly[0] === 'a' && !alt) return;
+      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+      if (desc.val !== '0') {
+        chips.push({ tag: ly[1], label: desc.label, warn: !!desc.why });
+      }
+    });
+
+    return { mapped: chips.length > 0, chips: chips };
+  }
+
+  return {
+    CONTROLLER_TYPE_XBEE: CONTROLLER_TYPE_XBEE,
+    CONTROLLER_TYPE_SNIPS: CONTROLLER_TYPE_SNIPS,
+    CONTROLLER_TYPE_BLUETOOTH: CONTROLLER_TYPE_BLUETOOTH,
+    CONTROLLER_TYPE_RC: CONTROLLER_TYPE_RC,
+    SNIPS_RIGHT_BUTTONS: SNIPS_RIGHT_BUTTONS,
+    SNIPS_LEFT_BUTTONS: SNIPS_LEFT_BUTTONS,
+    BT_BUTTONS: BT_BUTTONS,
+    BT_BTN_NAMES: BT_BTN_NAMES,
+    BT_TRIGGER_KEYS: BT_TRIGGER_KEYS,
+    BT_TRIGGER_ALT_KEYS: BT_TRIGGER_ALT_KEYS,
+    LAYER_NAMES: LAYER_NAMES,
+    DRIVE_MODE_DEFAULTS: DRIVE_MODE_DEFAULTS,
+    BIND_SOURCES: BIND_SOURCES,
+    BIND_TARGETS: BIND_TARGETS,
+    BIND_TARGET_DOMEPOS: BIND_TARGET_DOMEPOS,
+    BIND_TARGET_SERVO: BIND_TARGET_SERVO,
+    BIND_TARGET_BUTTON: BIND_TARGET_BUTTON,
+    BIND_TARGET_PERCENT: BIND_TARGET_PERCENT,
+    BIND_TARGET_FLICK: BIND_TARGET_FLICK,
+    BIND_SOURCE_RATE_Z: BIND_SOURCE_RATE_Z,
+    BIND_UNITS: BIND_UNITS,
+    SNIPS_ITEMS: SNIPS_ITEMS,
+    XBEE_ITEMS: XBEE_ITEMS,
+    GAMEPAD_ITEMS: GAMEPAD_ITEMS,
+    RC_ITEMS: RC_ITEMS,
+    driveMode: driveMode,
+    btTriggerAnalog: btTriggerAnalog,
+    activeAltButton: activeAltButton,
+    allPhysicalButtons: allPhysicalButtons,
+    findSnipsTriggerSlot: findSnipsTriggerSlot,
+    validPercentPrefix: validPercentPrefix,
+    bindDefaultRange: bindDefaultRange,
+    bindCsv: bindCsv,
+    itemsForController: itemsForController,
+    btnNameByNum: btnNameByNum,
+    actToVal: actToVal,
+    groupedUserCommands: groupedUserCommands,
+    describeAction: describeAction,
+    buildActionCatalog: buildActionCatalog,
+    filterActionCatalog: filterActionCatalog,
+    btnAct: btnAct,
+    itemSummary: itemSummary
+  };
+})();
+</script>
+<script>
+var M = ControllersModel;
 var _cfg = null;
-// "Play a Sound" (sound-action.js), "Board Commands" (capi-action.js), and
-// "Run a Sequence" (sequence-action.js): the loaded lists plus selects
-// switched to a sub-picker whose item isn't chosen yet.
-var _sndLib = null, _sndWavs = null, _sndPending = {}, _newSound = '';
-var _capiBoards = [], _capiPending = {}, _newCapi = '';
-var _seqList = [], _seqLoaded = false, _seqPending = {}, _newSeq = '';
+var _sndLib = null, _sndWavs = null;
+var _capiBoards = [];
+var _seqList = [], _seqLoaded = false;
 var _tab = 'btn';
-
-var CONTROLLER_TYPE_SNIPS     = 1;
-var CONTROLLER_TYPE_BLUETOOTH = 2;
-
-var BTN_NAMES = [
-  '', // index 0 unused (buttons are 1-based)
-  'Trigger Right', 'Trigger Left', 'Top', 'Bottom', 'Stick Press',
-  'Trigger Right', 'Trigger Left', 'Top', 'Bottom'
-];
-
-// 12 buttons per Snips controller (see include/snips_buttons.h): Macro1-6,
-// Bumper, Stick Click, then the 4 stateful "step a value" buttons (Left
-// Up/Down, Right Up/Down -- fully reassignable, not fixed to volume/
-// throttle by hardware position). Numbering matches
-// SnipsRemote::buttonNumberFor() (include/snips_remote.h) -- NOT a simple
-// contiguous per-side split: fire-and-forget buttons are 1-8 (Right) /
-// 9-16 (Left), but the stateful buttons are pushed past 16 for BOTH sides
-// (Left's at 17-20, Right's at 21-24) so a compiled-in default for one of
-// them (see params.h's init()) can never land on 1-9, which
-// CONTROLLER_TYPE_XBEE/_BLUETOOTH give a real, live meaning.
-var SNIPS_BTN_NAMES = [
-  '', // index 0 unused (buttons are 1-based)
-  'Macro 1', 'Macro 2', 'Macro 3', 'Macro 4', 'Macro 5', 'Macro 6', 'Bumper', 'Stick Click',   // 1-8 Right
-  'Macro 1', 'Macro 2', 'Macro 3', 'Macro 4', 'Macro 5', 'Macro 6', 'Bumper', 'Stick Click',   // 9-16 Left
-  'Left Up', 'Left Down', 'Right Up', 'Right Down',   // 17-20 Left's stateful
-  'Left Up', 'Left Down', 'Right Up', 'Right Down',   // 21-24 Right's stateful
-  'Analog 1', 'Analog 2', 'Analog 3', 'Analog 4', 'Analog 5', 'Analog 6'   // 25-30 virtual (analog bindings)
-];
-
-// Which button numbers belong to which physical Snips controller -- see
-// the numbering comment above. Rendered/iterated explicitly (not as a
-// numeric range) since Right's set isn't contiguous. The left controller's
-// Stick Click (16) isn't listed: it starts/ends gesture drawing, like the
-// dome remote's own stick click (SnipsRemote::isGestureButton()).
-var SNIPS_RIGHT_BUTTONS = [1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24];
-var SNIPS_LEFT_BUTTONS  = [9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20];
-
-// Single Bluetooth gamepad -- one physical controller, so no Right/Left
-// split. Numbering matches BTGamepad::_dispatchButtons() (src/bt_gamepad.cpp):
-// face buttons + stick click stay at 1-5 (same slots XBee's drive remote
-// uses), bumpers/triggers are pushed to 10-13 to avoid the 6-9 block
-// reserved for a future dome-stick feature. Face buttons are dual-labeled
-// (Xbox / PlayStation) since either kind of gamepad can pair over BLE HID.
-// R3 (right stick click) isn't listed here at all -- it drives gesture
-// drawing directly and isn't a configurable button, exactly like the dome
-// remote's own reserved stick click (see CTRL_TYPE_NOTES below).
-var BT_BTN_NAMES = {
-  1: 'A / Cross', 2: 'B / Circle', 3: 'X / Square', 4: 'Y / Triangle',
-  5: 'Left Stick Click (L3)',
-  10: 'Left Bumper', 11: 'Left Trigger', 12: 'Right Bumper', 13: 'Right Trigger'
-};
-var BT_BUTTONS = [10, 11, 12, 13, 1, 2, 3, 4, 5];
-// A BT trigger can stream percent commands instead of being a button
-// (params.btpct, bt_gamepad.cpp): button number -> its config key.
-var BT_TRIGGER_KEYS = {11: 'btl2pct', 13: 'btr2pct'};
-// ...and the command while the Alt button is held ("" = the same).
-var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};
-// Triggers switched to "Send percent" whose command isn't typed yet.
+var _side = 'right';
+var _selectedId = null;
+var _settingsOpen = false;
 var _btPctPicked = {};
+var _newGestSeq = '', _newGestAct = {t: 0};
+var _pickerTarget = null; // { mode: 'btn'|'gest'|'new-gest', btnNum, lyr, gestIdx, title }
+var _pickerCat = 'All';
+var _hcrChannel = 'A';
+var _svgCache = { snips: '', xbee: '', gamepad: '', frsky: '' };
 
-function btTriggerAnalog(n) {
-  var key = BT_TRIGGER_KEYS[n];
-  return !!(key && (_cfg[key] || _btPctPicked[n]));
+function escAttr(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function setBtTriggerUse(n, use) {
-  if (use === 'pct') {
-    _btPctPicked[n] = true;
-    render();  // the open tab, not always Buttons
-    return;
-  }
-  delete _btPctPicked[n];
-  apiPost(BT_TRIGGER_KEYS[n], '');
-}
-
-function saveBtTriggerPrefix(n, el, alt) {
-  var v = el.value.trim();
-  if (v && !validPercentPrefix(v)) {
-    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
-    return;
-  }
-  if (alt) { apiPost(BT_TRIGGER_ALT_KEYS[n], v); return; }
-  if (!v) delete _btPctPicked[n];
-  apiPost(BT_TRIGGER_KEYS[n], v);
-}
-
-// L2/R2 on the Analog tab: a button (its press actions on the Buttons tab),
-// or a percent command.
-function renderBtTriggerCard(n) {
-  var analog = btTriggerAnalog(n);
-  var h = '<div class="btn-card">';
-  h += '<div class="btn-title">' + BT_BTN_NAMES[n] + '</div>';
-  h += '<div class="lyr-row"><div class="lyr-label">Use as</div>' +
-       '<select name="btn-' + n + '-use" class="act-sel" onchange="setBtTriggerUse(' + n + ',this.value)">' +
-       opt('button', 'Button (pressed past half way)', analog ? 'pct' : 'button') +
-       opt('pct', 'Send percent (how far it’s pulled)', analog ? 'pct' : 'button') + '</select></div>';
-  if (!analog) {
-    h += '<div class="card-note">Its Press and Long Press actions are on the Buttons tab.</div>';
-    return h + '</div>';
-  }
-  h += '<div class="lyr-row"><div class="lyr-label">Command</div>';
-  h += '<input type="text" name="btn-' + n + '-prefix" class="act-sel" maxlength="15" placeholder="DM:PIEPCT" value="' +
-       escAttr(_cfg[BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,false)"></div>';
-  if (activeAltButton()) {  // hidden without one; a saved value is kept
-    h += '<div class="lyr-row"><div class="lyr-label">Alt Command</div>';
-    h += '<input type="text" name="btn-' + n + '-altprefix" class="act-sel" maxlength="15" placeholder="same as Command" value="' +
-         escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
-  }
-  if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
-  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves.' + helpTip(
-       'For example <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
-       'Letting go, or the gamepad dropping out, sends 0.' +
-       (activeAltButton() ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
-                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : ''), 'How trigger commands work') + '</div>';
-  return h + '</div>';
-}
-
-var CTRL_TYPE_NOTES = {
-  '1': 'The right controller’s stick drives and the left controller’s stick turns the dome. The left controller’s stick click starts/ends gesture drawing (see the Gestures tab) and isn’t configurable here. Triggers, tilt and rotation are set on the Analog tab.',
-  '2': 'Right stick click starts/ends gesture drawing exactly like the dome remote’s own stick click (see the Gestures tab) and isn’t configurable here. D-pad, Start/Select/PS, and a few reserved slots aren’t configurable yet. The triggers can be buttons or analog controls (Analog tab).'
-};
-
-function renderControlTypeNote() {
-  var note = document.getElementById('ctrl-type-note');
-  var text = CTRL_TYPE_NOTES[String(_cfg.controllertype)];
-  note.style.display = text ? '' : 'none';
-  note.textContent = text || '';
+function loadControllerSvgs() {
+  var keys = ['snips', 'xbee', 'gamepad', 'frsky'];
+  return Promise.all(keys.map(function(k) {
+    var tpl = document.getElementById('ctl-svg-' + k);
+    if (!tpl) return Promise.resolve();
+    var inline = tpl.innerHTML.trim();
+    if (inline) { _svgCache[k] = inline; return Promise.resolve(); }
+    var src = tpl.getAttribute('data-svg');
+    if (!src) return Promise.resolve();
+    return fetch(src).then(function(r) { return r.ok ? r.text() : ''; }).then(function(svg) {
+      if (svg) _svgCache[k] = svg.trim();
+    }).catch(function() {});
+  }));
 }
 
 function load() {
+  if (location.hash === '#analog' && history.replaceState) {
+    history.replaceState(null, '', '#motion');
+  }
+  loadControllerSvgs().then(function() { if (_cfg) render(); });
   fetch('/api/config')
     .then(function(r) { return r.json(); })
     .then(function(d) {
       _cfg = d;
-      document.getElementById('ctrl-type-sel').value = String(d.controllertype || 0);
-      renderControlTypeNote();
       render();
       loadSoundLists().then(render);
       loadCapiCommands().then(render);
@@ -17428,38 +19526,6 @@ function load() {
 
 initHashTabs('btn', function(t) { _tab = t; if (_cfg) render(); });
 
-function render() {
-  if (!_cfg) return;
-  document.getElementById('ctrl-type-sel').value = String(_cfg.controllertype || 0);
-  renderControlTypeNote();
-  var analog = hasAnalogTab();
-  document.querySelector('.tab[data-tab="analog"]').style.display = analog ? '' : 'none';
-  if (_tab === 'btn') renderButtons();
-  else if (_tab === 'analog') renderAnalog(analog);
-  else renderGestures();
-}
-
-// Only Snips controllers (analog inputs) and the BT gamepad (L2/R2) have
-// anything analog to set up.
-function hasAnalogTab() {
-  var t = Number(_cfg.controllertype);
-  return t === CONTROLLER_TYPE_SNIPS || t === CONTROLLER_TYPE_BLUETOOTH;
-}
-
-function renderAnalog(analog) {
-  var h = '<div class="ctrl-section">';
-  if (!analog) {
-    h += '<div class="empty-note">This controller type has no analog inputs.</div>';
-  } else if (Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS) {
-    h += renderAnalogInputs();
-  } else {
-    h += '<div class="sec-hdr">Triggers</div>' + altButtonNote();
-    [11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });
-  }
-  document.getElementById('main').innerHTML = h + '</div>';
-}
-
-// What the sound pickers list: the sound library or the HCR's WAVs.
 function loadSoundLists() {
   var hw = _cfg.audiohw;
   var url = hw === 'native' ? '/api/sounds' : hw === 'hcr' ? '/api/hcr/wavs' : null;
@@ -17483,221 +19549,6 @@ function loadSequences() {
     .catch(function() {});
 }
 
-function seqRow(key, act) {
-  var curName = SequenceAction.nameOf(act);
-  var h = '<div class="snd-row"><select class="act-sel" aria-label="Sequence" onchange="pickSeq(\'' + key + '\',this.value)">' +
-          SequenceAction.sequenceOptions(_seqList, curName) + '</select></div>';
-  var why = SequenceAction.why(_seqList, curName, _seqLoaded);
-  var note = SequenceAction.note(_seqList, curName);
-  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
-  else if (note) h += '<div class="snd-note">' + escAttr(note) + '</div>';
-  return h;
-}
-
-function pickSeq(key, name) {
-  if (name) saveSeq(key, SequenceAction.value(name));
-}
-
-// The board command picker under an action select on 'capi:<BOARD>'.
-function capiRow(key, boardId, act) {
-  var curCmd = (CapiAction.isCapi(act) && CapiAction.boardOf(act) === boardId) ? CapiAction.cmdOf(act) : '';
-  var h = '<div class="snd-row"><select class="act-sel" aria-label="Board command" onchange="pickCapi(\'' + key + '\',\'' + escAttr(boardId) + '\',this.value)">' +
-          CapiAction.commandOptions(_capiBoards, boardId, curCmd) + '</select></div>';
-  var why = CapiAction.why(_capiBoards, boardId, curCmd);
-  var note = CapiAction.note(_capiBoards, boardId, curCmd);
-  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
-  else if (note) h += '<div class="snd-note">' + escAttr(note) + '</div>';
-  return h;
-}
-
-function pickCapi(key, boardId, cmd) {
-  if (cmd) saveCapi(key, CapiAction.value(boardId, cmd));
-}
-
-// The sound picker under an action select on 'snd', and why it won't play
-// when it won't. `act` is the saved action (or null).
-function soundRow(key, act) {
-  var hw = _cfg.audiohw, cur = SoundAction.current(act, hw), h = '';
-  if (hw === 'native') {
-    h += '<div class="snd-row"><select class="act-sel" aria-label="Sound" onchange="pickSound(\'' + key + '\',this.value)">' +
-         SoundAction.nativeOptions(_sndLib, cur.ref) + '</select></div>';
-  } else if (hw === 'hcr') {
-    h += '<div class="snd-row"><select class="act-sel" aria-label="WAV" id="wav-' + key + '" onchange="pickWav(\'' + key + '\')">' +
-         SoundAction.hcrOptions(_sndWavs, cur.wav) + '</select>' +
-         '<select class="act-sel snd-ch" aria-label="Channel" id="ch-' + key + '" onchange="pickWav(\'' + key + '\')">' +
-         SoundAction.channelOptions(cur.src) + '</select></div>';
-  }
-  var why = SoundAction.why(act, hw, _sndLib, _sndWavs);
-  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
-  else if (hw === 'hcr' && _sndWavs && !(_sndWavs.wavs || []).length)
-    h += '<div class="snd-note">No WAVs listed yet: the <a href="/sounds">Sounds</a> page reads the HCR’s files.</div>';
-  else if (hw === 'native' && _sndLib && !(_sndLib.sounds || []).length)
-    h += '<div class="snd-note">No sounds on the SD card yet: add some on the <a href="/sounds">Sounds</a> page.</div>';
-  return h;
-}
-
-function pickSound(key, ref) {
-  if (ref) saveSound(key, SoundAction.nativeValue(ref));
-}
-
-function pickWav(key) {
-  var wav = document.getElementById('wav-' + key).value;
-  var ch  = document.getElementById('ch-' + key).value;
-  if (wav !== '') saveSound(key, SoundAction.hcrValue(ch === 'B' ? SoundAction.HCR_B : SoundAction.HCR_A, wav));
-}
-
-var LAYER_NAMES = {p: 'press', l: 'long', a: 'alt', d: 'double'};
-function postLayerOrGesture(key, value) {
-  var k = key.split(':');
-  if (k[0] === 'b') apiPost('btn_' + k[1] + '_' + LAYER_NAMES[k[2]], value);
-  else apiPost('gesture_' + k[1], _cfg.gestures[+k[1]].seq + ',' + value);
-}
-
-function saveSound(key, value) {
-  if (key === 'new') { _newSound = value; return; }
-  delete _sndPending[key];
-  postLayerOrGesture(key, value);
-}
-
-function saveCapi(key, value) {
-  if (key === 'new') { _newCapi = value; return; }
-  delete _capiPending[key];
-  postLayerOrGesture(key, value);
-}
-
-function saveSeq(key, value) {
-  if (key === 'new') { _newSeq = value; return; }
-  delete _seqPending[key];
-  postLayerOrGesture(key, value);
-}
-
-function opt(v, label, sel) {
-  return '<option value="' + v + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + label + '</option>';
-}
-
-function actionOptions(sel) {
-  var h = opt('0', '— None —', sel);
-  h += '<optgroup label="Sequences">' + opt(SequenceAction.SELECT_VAL, SequenceAction.optionLabel(), sel) + '</optgroup>';
-  h += CapiAction.boardOptions(_capiBoards, sel);
-  var sstr    = _cfg.sstr || [];
-  var cats    = _cfg.sstr_cats || [];
-  var userCnt = (_cfg.sstr_user_cnt !== undefined) ? _cfg.sstr_user_cnt : sstr.length;
-
-  // Map 1-based index → category name
-  var catOf = {};
-  cats.forEach(function(c) {
-    (c.idx || []).forEach(function(idx) { catOf[idx] = c.name; });
-  });
-
-  // Group user-defined commands by category, preserving insertion order
-  var groups = {};   // catName → [{idx, name}]
-  var order  = [];
-  for (var i = 0; i < userCnt; i++) {
-    var s = sstr[i]; if (!s) continue;
-    var idx = i + 1;
-    var cat = catOf[idx] || '';
-    if (!groups[cat]) { groups[cat] = []; order.push(cat); }
-    groups[cat].push({idx: idx, id: s.id, name: s.n});
-  }
-  // De-dup while preserving first-seen order
-  var seen = {};
-  order = order.filter(function(c) { return seen[c] ? false : (seen[c] = true); });
-
-  order.forEach(function(cat) {
-    var items = groups[cat];
-    if (!items || !items.length) return;
-    var label = cat || 'Commands';
-    h += '<optgroup label="' + label.replace(/"/g, '&quot;') + '">';
-    items.forEach(function(item) { h += opt('5,' + item.id, item.name, sel); });
-    h += '</optgroup>';
-  });
-
-  var sndLabel = SoundAction.optionLabel(_cfg.audiohw);
-  if (sndLabel || sel === 'snd') {
-    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel);
-    // Muse on Amidala's own player (the HCR's is in its own group below).
-    if (_cfg.audiohw === 'native') h += opt('8', 'Random Sounds On/Off', sel);
-    h += '</optgroup>';
-  }
-  h += '<optgroup label="Value Adjust">';
-  h += opt('10,1,0', 'Volume Up',        sel);
-  h += opt('10,0,0', 'Volume Down',      sel);
-  h += opt('10,1,1', 'Alt Volume Up',    sel);
-  h += opt('10,0,1', 'Alt Volume Down',  sel);
-  h += opt('11,1',   'Drive Throttle Up',   sel);
-  h += opt('11,0',   'Drive Throttle Down', sel);
-  h += '</optgroup>';
-  h += '<optgroup label="Drive Modes">';
-  h += opt('16,0', 'Next Drive Mode', sel);
-  for (var dm = 1; dm <= 3; dm++) {
-    h += opt('16,' + dm, 'Drive Mode: ' + driveMode(dm).name, sel);
-  }
-  h += '</optgroup>';
-  h += '<optgroup label="Dome">';
-  h += opt('9,0', 'Random Mode Toggle', sel);
-  h += opt('9,8', 'Abs-Stick Toggle',   sel);
-  h += '</optgroup>';
-  if (_cfg.audiohw === 'hcr') {
-    h += '<optgroup label="HCR Audio">';
-    h += opt('8', 'Musing Toggle', sel);
-    var emos = ['Happy','Sad','Mad','Scared','Overload'];
-    var lvls = ['Moderate','Strong'];
-    lvls.forEach(function(lvl, li) {
-      emos.forEach(function(emo, ei) {
-        h += opt('7,' + ei + ',' + li, emo + ' (' + lvl + ')', sel);
-      });
-    });
-    h += '</optgroup>';
-  }
-  h += '<optgroup label="Safety">';
-  h += opt('12', 'E-stop / Resume', sel);
-  h += opt('13', 'All Motors On/Off',  sel);
-  h += opt('14', 'Foot Motors On/Off', sel);
-  h += opt('15', 'Dome Motor On/Off',  sel);
-  h += '</optgroup>';
-  h += '<optgroup label="Special">';
-  h += opt('altbtn',     'Set as Alt Modifier', sel);
-  h += opt('mutebutton', 'Set as Mute Button',  sel);
-  h += '</optgroup>';
-  return h;
-}
-
-function actToVal(act) {
-  if (!act || act.t === 0) return '0';
-  if (act.t === 5) return '5,' + (act.x || 0);
-  if (act.t === 7) return '7,' + (act.x || 0) + ',' + (act.y || 0);
-  if (act.t === 8) return '8';
-  if (act.t === 9) return '9,' + (act.x || 0);
-  if (act.t === 10) return '10,' + (act.x || 0) + ',' + (act.y || 0);
-  if (act.t === 11) return '11,' + (act.x || 0);
-  if (act.t === 12) return '12';
-  if (act.t === 13) return '13';
-  if (act.t === 14) return '14';
-  if (act.t === 15) return '15';
-  if (act.t === 16) return '16,' + (act.x || 0);
-  if (act.t === SoundAction.TYPE) return 'snd';
-  if (CapiAction.isCapi(act) && act.b) return CapiAction.selectVal(act);
-  if (SequenceAction.isSequence(act)) return SequenceAction.SELECT_VAL;
-  return '0';
-}
-
-function getBtnValue(n, lyr) {
-  if (lyr === 'p') {
-    if (_cfg.altbtn     === n) return 'altbtn';
-    if (_cfg.mutebutton === n) return 'mutebutton';
-  }
-  var key = 'b:' + n + ':' + lyr;
-  if (_sndPending[key]) return 'snd';
-  if (_capiPending[key]) return _capiPending[key];
-  if (_seqPending[key]) return SequenceAction.SELECT_VAL;
-  return actToVal(btnAct(n, lyr));
-}
-
-function btnAct(n, lyr) {
-  var btn = (_cfg.buttons || [])[n - 1];
-  return btn ? btn[lyr] : null;
-}
-
 function apiPost(key, value, cb) {
   fetch('/api/config', {
     method: 'POST',
@@ -17712,8 +19563,6 @@ function apiPost(key, value, cb) {
         if (cb) cb();
       });
     } else {
-      // A refused setting (e.g. 409, it clashes with another) says why; put
-      // the control back to what's saved.
       r.text().then(function(t) {
         showToast(r.status === 409 && t ? t : 'Save failed', true);
         render();
@@ -17722,241 +19571,395 @@ function apiPost(key, value, cb) {
   }).catch(function() { showToast('Network error', true); });
 }
 
-function saveGlobal(key, value) { apiPost(key, value); }
-
-// Drive modes (include/drive_modes.h): drivemode1-3 = "name,max,speedup,slowdown".
-// Set up on the Foot Drive page (drive.html); named here for the Drive Mode
-// button actions.
-var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
-function driveMode(n) {
-  var parts = String(_cfg['drivemode' + n] || DRIVE_MODE_DEFAULTS[n - 1]).split(',');
-  return {name: parts[0], max: +parts[1], up: +parts[2], down: +parts[3]};
+function saveGlobal(key, value) {
+  if (key === 'controllertype') _selectedId = null;
+  apiPost(key, value);
 }
 
-function saveBtn(n, lyr, sel) {
-  var val = sel.value;
-  var key = 'b:' + n + ':' + lyr;
-  // Play a Sound, Board Command, or Run a Sequence: saved once an item is chosen in the picker below.
-  if (val === 'snd') {
-    delete _capiPending[key];
-    delete _seqPending[key];
-    _sndPending[key] = true;
-    render();
-    return;
-  }
-  if (CapiAction.isSelectVal(val)) {
-    delete _sndPending[key];
-    delete _seqPending[key];
-    _capiPending[key] = val;
-    render();
-    return;
-  }
-  if (val === SequenceAction.SELECT_VAL) {
-    delete _sndPending[key];
-    delete _capiPending[key];
-    _seqPending[key] = true;
-    render();
-    return;
-  }
-  delete _sndPending[key];
-  delete _capiPending[key];
-  delete _seqPending[key];
-  var layerName = lyr === 'p' ? 'press' : lyr === 'l' ? 'long' : lyr === 'a' ? 'alt' : 'double';
-  if (val === 'altbtn' || val === 'mutebutton') apiPost(val, String(n));
-  else apiPost('btn_' + n + '_' + layerName, val);
+function opt(v, label, sel) {
+  return '<option value="' + escAttr(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + escAttr(label) + '</option>';
 }
 
-// The Alt button for the current controller type, or 0 if none is set.
-// Guards against a stale altbtn left over from switching controllertype --
-// B[]/LB[]/AB[]/DB[] are shared storage (see params.h), so a button number
-// valid under one scheme may be out of range under the other -- and a BT
-// trigger that now sends percent commands isn't a button any more.
-function activeAltButton() {
-  var isSnips = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
-  var isBT    = Number(_cfg.controllertype) === CONTROLLER_TYPE_BLUETOOTH;
-  var all = isSnips ? SNIPS_RIGHT_BUTTONS.concat(SNIPS_LEFT_BUTTONS)
-          : isBT    ? BT_BUTTONS.filter(function(i) { return !btTriggerAnalog(i); })
-          : [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  var a = _cfg.altbtn || 0;
-  return a > 0 && all.indexOf(a) >= 0 ? a : 0;
-}
+function render() {
+  if (!_cfg) return;
+  var t = Number(_cfg.controllertype || 0);
+  document.getElementById('ctrl-type-sel').value = String(t);
 
-// The Analog tab's line about the Alt button: which one, or where to set it.
-function altButtonNote() {
-  var a = activeAltButton();
-  var text;
-  if (!a) {
-    text = 'No Alt Button is set. Set one on the Buttons tab to use alt commands and dome flicks.';
-  } else {
-    var isSnips = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
-    var name = isSnips ? (SNIPS_RIGHT_BUTTONS.indexOf(a) >= 0 ? 'Right' : 'Left') + ' — ' + SNIPS_BTN_NAMES[a] : BT_BTN_NAMES[a];
-    text = 'Alt Button = ' + name + ' (set on the Buttons tab): alt commands are sent and dome flicks work while it’s held.';
-  }
-  return '<div class="gest-note" style="font-size:.65rem;margin:0">' + text + '</div>';
-}
-
-function renderButtons() {
-  var isSnips   = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
-  var isBT      = Number(_cfg.controllertype) === CONTROLLER_TYPE_BLUETOOTH;
-  var names     = isSnips ? SNIPS_BTN_NAMES : isBT ? BT_BTN_NAMES : BTN_NAMES;
-  var rightBtns = isSnips ? SNIPS_RIGHT_BUTTONS : isBT ? BT_BUTTONS : [1, 2, 3, 4, 5];
-  var leftBtns  = isSnips ? SNIPS_LEFT_BUTTONS  : isBT ? []         : [6, 7, 8, 9];
-  // A BT trigger streaming percent commands isn't a button any more.
-  var allBtns   = rightBtns.concat(leftBtns).filter(function(i) { return !(isBT && btTriggerAnalog(i)); });
-  var rightHdr  = isSnips ? 'Right Snips Controller' : 'Right Controller';
-  var leftHdr   = isSnips ? 'Left Snips Controller'  : 'Left Controller';
-
-  var altbtn    = _cfg.altbtn     || 0;
-  var mutebutton= _cfg.mutebutton || 0;
-  var ads       = _cfg.altdomestick || 0;
-  var showAlt   = activeAltButton() !== 0;
-  var h = '<div class="ctrl-section">';
-
-  h += '<div class="sec-hdr">Controller Settings</div>';
-
-  h += '<div class="row"><div class="row-label">Alt Button</div>';
-  h += '<select name="altbtn" class="row-sel" onchange="saveGlobal(\'altbtn\',this.value)">';
-  h += opt('0', 'None', altbtn === 0 ? '0' : String(altbtn));
-  allBtns.forEach(function(i) {
-    var label = isBT ? names[i] : (rightBtns.indexOf(i) >= 0 ? 'Right' : 'Left') + ' — ' + names[i];
-    h += opt(String(i), label, String(altbtn));
+  var isSnips = t === M.CONTROLLER_TYPE_SNIPS;
+  document.querySelector('.tab[data-tab="motion"]').style.display = isSnips ? '' : 'none';
+  if (_tab === 'motion' && !isSnips) _tab = 'btn';
+  document.querySelectorAll('.tab').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.tab === _tab);
   });
-  h += '</select></div>';
 
-  h += '<div class="row"><div class="row-label">Mute Button</div>';
-  h += '<select name="mutebutton" class="row-sel" onchange="saveGlobal(\'mutebutton\',this.value)">';
-  h += opt('0', 'None', mutebutton === 0 ? '0' : String(mutebutton));
-  allBtns.forEach(function(i) {
-    var label = isBT ? names[i] : (rightBtns.indexOf(i) >= 0 ? 'Right' : 'Left') + ' — ' + names[i];
-    h += opt(String(i), label, String(mutebutton));
-  });
-  h += '</select></div>';
+  renderSettingsDrawer();
 
-  h += '<div class="row"><div class="row-label">Alt Dome Stick</div>';
-  h += '<select name="altdomestick" class="row-sel" onchange="saveGlobal(\'altdomestick\',this.value)">';
-  h += opt('0', 'Off',                           String(ads));
-  h += opt('1', 'On — joystick → dome heading', String(ads));
-  h += '</select></div>';
+  var main = document.getElementById('main');
+  if (_tab === 'btn') main.innerHTML = renderButtonsWorkspace();
+  else if (_tab === 'motion') main.innerHTML = renderMotionPanel();
+  else main.innerHTML = renderGestures();
 
-  var dbt = _cfg.dbtimeout !== undefined ? _cfg.dbtimeout : 300;
-  h += '<div class="row"><div class="row-label">Double Press Timeout</div>';
-  h += '<select name="dbtimeout" class="row-sel" onchange="saveGlobal(\'dbtimeout\',this.value)">';
-  h += opt('0',   'Disabled',  String(dbt));
-  h += opt('200', '200 ms',    String(dbt));
-  h += opt('300', '300 ms',    String(dbt));
-  h += opt('400', '400 ms',    String(dbt));
-  h += opt('500', '500 ms',    String(dbt));
-  h += '</select></div>';
+  if (_tab === 'btn') {
+    wireDiagramEvents();
+    requestAnimationFrame(updateDiagramVisuals);
+  }
+}
 
-  // Step sizes for the Volume Up/Down / Drive Throttle Up/Down actions
-  // (issue #204 phase 2) -- these ButtonAction types are usable on any
-  // button, on any controller type, not just Snips, so shown unconditionally.
+// ---- Collapsible Settings Drawer ----
+function toggleSettingsDrawer() {
+  _settingsOpen = !_settingsOpen;
+  renderSettingsDrawer();
+}
+
+function renderSettingsDrawer() {
+  var t    = Number(_cfg.controllertype || 0);
+  var alt  = M.activeAltButton(_cfg, _btPctPicked);
+  var mute = Number(_cfg.mutebutton || 0);
+  var ads  = Number(_cfg.altdomestick || 0);
+  var dbt  = _cfg.dbtimeout !== undefined ? Number(_cfg.dbtimeout) : 300;
+
+  var summary = t === M.CONTROLLER_TYPE_RC
+    ? 'RC calibration on RC Radio'
+    : 'Alt: ' + (alt ? M.btnNameByNum(_cfg, alt) : 'None') + ' · 2×: ' + (dbt ? dbt + 'ms' : 'Off');
+  document.getElementById('settings-summary').textContent = summary;
+
+  var drawer = document.getElementById('settings-drawer');
+  var tog    = document.getElementById('settings-toggle');
+  tog.setAttribute('aria-expanded', _settingsOpen ? 'true' : 'false');
+  drawer.hidden = !_settingsOpen;
+  if (!_settingsOpen) { drawer.innerHTML = ''; return; }
+
+  var btns = M.allPhysicalButtons(_cfg, _btPctPicked);
   var volStep = _cfg.snipsvolumestep   !== undefined ? _cfg.snipsvolumestep   : 5;
   var thrStep = _cfg.snipsthrottlestep !== undefined ? _cfg.snipsthrottlestep : 10;
-  h += '<div class="row"><div class="row-label">Volume Step</div>';
-  h += '<input type="number" class="row-sel" min="1" max="100" value="' + volStep + '" ';
-  h += 'onchange="saveGlobal(\'snipsvolumestep\',this.value)"> <span style="font-size:.7rem;color:var(--muted)">% per press</span></div>';
-  h += '<div class="row"><div class="row-label">Throttle Step</div>';
-  h += '<input type="number" class="row-sel" min="1" max="100" value="' + thrStep + '" ';
-  h += 'onchange="saveGlobal(\'snipsthrottlestep\',this.value)"> <span style="font-size:.7rem;color:var(--muted)">% per press</span></div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Drive speed and drive modes are on the <a href="/config/drive">Foot Drive</a> page.</div>';
 
-  h += '<div class="sec-hdr">Button Assignments</div>';
-  if (showAlt) h += '<div class="gest-note" style="font-size:.65rem;margin:0">Alt Press column active (Alt Button = ' + names[altbtn] + ').</div>';
+  var h = '<div class="settings-grid">';
+  if (t !== M.CONTROLLER_TYPE_RC) {
+    h += '<div class="sg-field"><label>Alt Button</label>' +
+         '<select name="altbtn" onchange="saveGlobal(\'altbtn\',this.value)">' + opt('0', 'None', alt);
+    btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), alt); });
+    h += '</select></div>';
 
-  if (isBT) {
-    // Single physical gamepad -- no Right/Left split, no sub-headers.
-    // A trigger streaming percent commands has no press actions.
-    rightBtns.forEach(function(i) {
-      if (btTriggerAnalog(i)) {
-        h += '<div class="btn-card"><div class="btn-title">' + names[i] + '</div>' +
-             '<div class="card-note">Sends percent commands (<code>' + escAttr(_cfg[BT_TRIGGER_KEYS[i]] || '') + '</code>): see the Analog tab.</div></div>';
-      } else {
-        h += renderBtnCard(i, showAlt, altbtn, mutebutton, names);
-      }
-    });
-  } else {
-    h += '<div class="sub-hdr">' + rightHdr + '</div>';
-    rightBtns.forEach(function(i) { h += renderBtnCard(i, showAlt, altbtn, mutebutton, names); });
-    h += '<div class="sub-hdr">' + leftHdr + '</div>';
-    leftBtns.forEach(function(i) { h += renderBtnCard(i, showAlt, altbtn, mutebutton, names); });
+    h += '<div class="sg-field"><label>Mute Button</label>' +
+         '<select name="mutebutton" onchange="saveGlobal(\'mutebutton\',this.value)">' + opt('0', 'None', mute);
+    btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), mute); });
+    h += '</select></div>';
   }
 
-  if (!isSnips && !isBT) h += '<div class="gest-note" style="font-size:.65rem;margin:0">Left Stick Press (button 10) initiates gesture sequences and is not configurable here.</div>';
-  if (isSnips) h += '<div class="gest-note" style="font-size:.65rem;margin:0">The left Snips controller’s stick click starts and ends gestures; draw them with the left stick.</div>';
-  if (isSnips) h += renderAnalogButtonCards(showAlt, altbtn, mutebutton, names);
+  h += '<div class="sg-field"><label>Double Press Timeout</label>' +
+       '<select name="dbtimeout" onchange="saveGlobal(\'dbtimeout\',this.value)">' +
+       opt('0', 'Disabled', dbt) + opt('200', '200 ms', dbt) + opt('300', '300 ms', dbt) +
+       opt('400', '400 ms', dbt) + opt('500', '500 ms', dbt) + '</select></div>';
 
+  h += '<div class="sg-field"><label>Alt Dome Stick</label>' +
+       '<select name="altdomestick" onchange="saveGlobal(\'altdomestick\',this.value)">' +
+       opt('0', 'Off', ads) + opt('1', 'On — joystick → dome heading', ads) + '</select></div>';
+
+  h += '<div class="sg-field"><label>Volume Step</label><div class="sg-inline">' +
+       '<input type="number" min="1" max="100" value="' + volStep + '" onchange="saveGlobal(\'snipsvolumestep\',this.value)">' +
+       '<span>% / press</span></div></div>';
+
+  h += '<div class="sg-field"><label>Throttle Step</label><div class="sg-inline">' +
+       '<input type="number" min="1" max="100" value="' + thrStep + '" onchange="saveGlobal(\'snipsthrottlestep\',this.value)">' +
+       '<span>% / press</span></div></div>';
   h += '</div>';
-  document.getElementById('main').innerHTML = h;
+
+  h += '<div class="settings-foot">Drive speed and drive modes are on the <a href="/config/drive">Foot Drive</a> page.' +
+       (t === M.CONTROLLER_TYPE_RC ? ' Calibration and channel count are on <a href="/config/rc-radio">RC Radio</a>.' : '') +
+       '</div>';
+  drawer.innerHTML = h;
 }
 
-// ---- Snips analog inputs (include/snips_bindings.h) -------------------------
-// Each slot maps one controller's trigger, tilt or rotation rate to a droid
-// output. Saved one slot at a time as key sbind_<i>, value
-// "side,source,target,arg,min,max,invert[,prefix[,altPrefix]]" (empty
-// removes it); altPrefix is the command while the Alt button is held. A
-// slot used as a button presses virtual button 25 + i, configured like any
-// other. "Send percent" sends prefix + 0-100 as the input moves (e.g.
-// DM:PIEPCT42 holds the dome's pie panels 42% open; analog_percent.h).
-var BIND_SOURCES = ['Trigger', 'Tilt (pitch)', 'Tilt (roll)', 'Rotation X', 'Rotation Y', 'Rotation Z (turn)'];
-var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick'];
-var BIND_TARGET_BUTTON = 5, BIND_TARGET_SERVO = 4, BIND_TARGET_DOMEPOS = 3, BIND_TARGET_PERCENT = 6;
-// Dome flick (include/dome_flick.h): a rotation source; min/max are the
-// start and full-speed rates. Top speed and friction are droid-wide
-// settings (flicktop, flickfriction), shown on the flick's row.
-var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;
-var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
-
-function bindDefaultRange(src) {
-  if (src === 0) return [0, 100];
-  if (src === 1 || src === 2) return [-45, 45];
-  return [-180, 180];
+// ---- Buttons Workspace ----
+function setSide(s) {
+  _side = s;
+  _selectedId = null;
+  render();
 }
 
+function renderButtonsWorkspace() {
+  var t = Number(_cfg.controllertype || 0);
+  var items = M.itemsForController(_cfg, _side);
+  var paired = (t === M.CONTROLLER_TYPE_SNIPS || t === M.CONTROLLER_TYPE_XBEE);
+  var svgKey = t === M.CONTROLLER_TYPE_SNIPS ? 'snips'
+             : t === M.CONTROLLER_TYPE_XBEE ? 'xbee'
+             : t === M.CONTROLLER_TYPE_BLUETOOTH ? 'gamepad' : 'frsky';
+  var svgMarkup = _svgCache[svgKey] || '';
+
+  var h = '';
+  if (t === M.CONTROLLER_TYPE_SNIPS) {
+    h += '<div class="ctrl-note-bar">Right stick drives; left stick turns the dome. Click any control on the controller or list to assign actions — changes save immediately.</div>';
+  } else if (t === M.CONTROLLER_TYPE_BLUETOOTH) {
+    h += '<div class="ctrl-note-bar">Single paired Bluetooth gamepad (Xbox / PlayStation layout). R3 starts/ends gesture drawing. LT &amp; RT can act as buttons or Send Percent triggers.</div>';
+  } else if (t === M.CONTROLLER_TYPE_RC) {
+    h += '<div class="ctrl-note-bar">RC (PPM) decodes 6 analog channels automatically. See <a href="/config/rc-radio">RC Radio</a> for calibration and channel settings.</div>';
+  }
+
+  h += '<div class="split-layout">';
+
+  // Left: Visual Diagram Card
+  h += '<div class="diag-card">';
+  if (paired) {
+    h += '<div class="side-seg" role="tablist" aria-label="Controller hand">' +
+         '<button class="side-btn' + (_side === 'left' ? ' active' : '') + '" onclick="setSide(\'left\')"><span class="sb-letter">L</span> Left · Dome</button>' +
+         '<button class="side-btn' + (_side === 'right' ? ' active' : '') + '" onclick="setSide(\'right\')"><span class="sb-letter">R</span> Right · Drive</button>' +
+         '</div>';
+  }
+
+  h += '<div id="diag-stage" class="diag-stage' + (t === M.CONTROLLER_TYPE_SNIPS ? ' is-snips' : '') + '">';
+  if (paired) {
+    h += '<div class="hand-watermark" aria-hidden="true">' +
+         '<div class="hw-letter">' + (_side === 'left' ? 'L' : 'R') + '</div>' +
+         '<div class="hw-role">' + (_side === 'left' ? 'Dome' : 'Drive') + '</div></div>';
+  } else {
+    h += '<div class="diag-role-single">' + (t === M.CONTROLLER_TYPE_BLUETOOTH ? 'Gamepad' : 'FrSky PPM') + '</div>';
+  }
+
+  if (t === M.CONTROLLER_TYPE_SNIPS) {
+    var slot = M.findSnipsTriggerSlot(_cfg.snips_bindings, _side === 'left' ? 1 : 0);
+    var trigTag = '';
+    if (slot >= 0) {
+      var bt = _cfg.snips_bindings[slot];
+      trigTag = Number(bt.t) === M.BIND_TARGET_SERVO ? ('Servo ' + bt.a)
+              : Number(bt.t) === M.BIND_TARGET_PERCENT ? (bt.p || 'Send %')
+              : (M.BIND_TARGETS[Number(bt.t)] || '');
+    }
+    h += '<div class="under-trig-wrap">' +
+         '<button id="under-trig-btn" class="under-trig-btn' + (slot >= 0 ? ' mapped' : '') + (_selectedId === 'trigger' ? ' active' : '') + '" ' +
+         'onclick="selectControl(\'trigger\', true)"><span class="ut-dot"></span>Trigger (under)' +
+         (trigTag ? '<span class="ut-tag">· ' + escAttr(trigTag) + '</span>' : '') +
+         '</button></div>';
+  }
+
+  h += '<div id="svg-host" class="svg-host' + (t === M.CONTROLLER_TYPE_SNIPS ? ' snips-underglow' : '') +
+       ((t === M.CONTROLLER_TYPE_SNIPS && _selectedId === 'trigger') ? ' glow-on' : '') + '">' + svgMarkup + '</div>';
+  h += '<div id="ctl-callout" class="ctl-callout hidden"></div>';
+  h += '</div>'; // diag-stage
+
+  h += '<div class="diag-legend"><span><i class="leg-swatch mapped"></i>Mapped</span><span><i class="leg-swatch active"></i>Editing</span></div>';
+  h += '<div class="diag-hint">Click any button on the diagram or list.<br>Click off or press Esc to collapse.</div>';
+  h += '</div>'; // diag-card
+
+  // Right: Collapsed Button List
+  h += '<div>';
+  var hdrName = t === M.CONTROLLER_TYPE_SNIPS ? (_side === 'left' ? 'Left Snips (Dome)' : 'Right Snips (Drive)')
+              : t === M.CONTROLLER_TYPE_XBEE  ? (_side === 'left' ? 'Left XBee (Dome)'  : 'Right XBee (Drive)')
+              : t === M.CONTROLLER_TYPE_BLUETOOTH ? 'Gamepad Controls' : 'RC (PPM) Channels';
+  h += '<div class="btn-list-hdr"><div class="btn-list-title">' + escAttr(hdrName) + '</div>' +
+       '<div class="btn-list-sub">' + (_selectedId !== null ? 'Editing selected' : 'All collapsed · click one to edit') + '</div></div>';
+  h += '<div class="btn-list">';
+  items.forEach(function(it) { h += renderButtonRow(it); });
+  h += '</div></div>';
+
+  h += '</div>'; // split-layout
+  return h;
+}
+
+function renderButtonRow(item) {
+  var isOpen = (_selectedId === item.id);
+  var alt  = M.activeAltButton(_cfg, _btPctPicked) === item.id;
+  var mute = Number(_cfg.mutebutton || 0) === item.id;
+  var isReserved = item.kind === 'reserved' || item.kind === 'rc-soon';
+  var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+
+  var h = '<div class="btn-row' + (isOpen ? ' open' : '') + (isReserved ? ' reserved-row' : '') + '" id="row-' + escAttr(item.id) + '">';
+  h += '<button class="btn-row-hdr" onclick="toggleControlRow(\'' + escAttr(item.id) + '\')">';
+  h += '<div class="btn-row-name"><span>' + escAttr(item.name) + '</span>';
+  if (alt)  h += '<span class="btn-row-badge">ALT</span>';
+  if (mute) h += '<span class="btn-row-badge">MUTE</span>';
+  if (item.kind === 'reserved') h += '<span class="btn-row-badge muted-badge">GESTURES</span>';
+  h += '</div><div class="btn-row-summary">';
+  if (sum.chips.length) {
+    sum.chips.forEach(function(c) {
+      h += '<span class="sum-chip' + (c.analog ? ' is-analog' : '') + (c.warn ? ' warn' : '') + '">' +
+           '<b>' + escAttr(c.tag) + '</b> ' + escAttr(c.label) + '</span>';
+    });
+  } else if (item.kind === 'reserved') {
+    h += '<span class="sum-empty">Draws gestures (Gestures tab)</span>';
+  } else if (item.kind === 'rc-soon') {
+    h += '<span class="sum-empty">Pending RC switch support</span>';
+  } else {
+    h += '<span class="sum-empty">Unassigned</span>';
+  }
+  h += '</div><span class="btn-chev">&#9662;</span></button>';
+
+  if (isOpen) {
+    h += '<div class="btn-editor">';
+    h += '<div class="ed-top"><span class="ed-pos-note">' + escAttr(item.pos) + '</span>' +
+         '<button class="ed-close" onclick="selectControl(null)">Done &#10005;</button></div>';
+
+    if (item.kind === 'reserved') {
+      h += '<div class="ed-help-note">This stick click starts/ends gesture drawing. <button class="ed-link-btn" onclick="showHashTab(\'gest\')">Edit Gestures &rarr;</button></div>';
+    } else if (item.kind === 'rc-info' || item.kind === 'rc-soon') {
+      h += '<div class="ed-help-note">' + escAttr(item.note) + '</div>';
+    } else if (item.kind === 'snips-trigger') {
+      h += renderSnipsTriggerEditor(item.side);
+    } else if (item.kind === 'bt-trigger') {
+      h += renderBtTriggerEditor(item.id, item.name);
+    } else {
+      h += renderLayerEditors(item.id, item.name);
+      h += renderBtnFlags(item.id);
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function renderLayerEditors(btnNum, btnLabel) {
+  var layers = [['p', 'Press'], ['l', 'Long Press']];
+  if (_cfg.dbtimeout !== undefined && _cfg.dbtimeout > 0) layers.push(['d', 'Double Press']);
+  if (M.activeAltButton(_cfg, _btPctPicked)) layers.push(['a', 'Alt Press']);
+
+  var alt  = M.activeAltButton(_cfg, _btPctPicked);
+  var mute = Number(_cfg.mutebutton || 0);
+  var h = '';
+
+  layers.forEach(function(ly) {
+    var lyr = ly[0];
+    var isAltLock  = (lyr === 'p' && alt === btnNum);
+    var isMuteLock = (lyr === 'p' && mute === btnNum);
+    h += '<div class="lyr-block"><div class="lyr-edit-row"><div class="lyr-edit-lbl">' + ly[1] + '</div>';
+    if (isAltLock) {
+      h += '<div class="act-pick-btn is-empty" style="cursor:default"><span class="act-pick-main"><span class="act-cat-pill">ALT</span><span>Holding activates Alt Press layer</span></span></div><div></div></div></div>';
+      return;
+    }
+    if (isMuteLock) {
+      h += '<div class="act-pick-btn is-empty" style="cursor:default"><span class="act-pick-main"><span class="act-cat-pill">MUTE</span><span>Toggles droid sound mute</span></span></div><div></div></div></div>';
+      return;
+    }
+    var desc = M.describeAction(M.btnAct(_cfg, btnNum, lyr), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+    var hasAct = desc.val !== '0';
+    h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
+         'onclick="openPickerForBtn(' + btnNum + ',\'' + lyr + '\',\'' + escAttr(btnLabel + ' → ' + ly[1]) + '\')">' +
+         '<span class="act-pick-main">' +
+         (desc.cat ? '<span class="act-cat-pill">' + escAttr(desc.cat) + '</span>' : '') +
+         '<span class="act-pick-text">' + escAttr(desc.label) + '</span></span>' +
+         '<span class="act-change-lbl">' + (hasAct ? 'Change' : 'Pick') + '</span></button>';
+    h += '<button class="act-clear-btn"' + (hasAct ? '' : ' disabled') + ' title="Clear" onclick="clearBtnLayer(' + btnNum + ',\'' + lyr + '\')">&#10005;</button>';
+    h += '</div>';
+    if (desc.why) h += '<div class="snd-why">' + escAttr(desc.why) + '</div>';
+    else if (desc.note) h += '<div class="snd-note">' + escAttr(desc.note) + '</div>';
+    h += '</div>';
+  });
+  return h;
+}
+
+function renderBtnFlags(btnNum) {
+  var isAlt  = M.activeAltButton(_cfg, _btPctPicked) === btnNum;
+  var isMute = Number(_cfg.mutebutton || 0) === btnNum;
+  return '<div class="ed-flags">' +
+         '<button class="flag-btn' + (isAlt ? ' on' : '') + '" onclick="saveGlobal(\'altbtn\',\'' + (isAlt ? 0 : btnNum) + '\')">' +
+         (isAlt ? '&#10003; Alt Modifier Button' : 'Set as Alt Modifier') + '</button>' +
+         '<button class="flag-btn' + (isMute ? ' on' : '') + '" onclick="saveGlobal(\'mutebutton\',\'' + (isMute ? 0 : btnNum) + '\')">' +
+         (isMute ? '&#10003; Mute Button' : 'Set as Mute Button') + '</button>' +
+         '</div>';
+}
+
+// ---- Bluetooth L2/R2 Inline Trigger Editor ----
+function setBtTriggerUse(n, use) {
+  if (use === 'pct') {
+    _btPctPicked[n] = true;
+    render();
+    return;
+  }
+  delete _btPctPicked[n];
+  apiPost(M.BT_TRIGGER_KEYS[n], '');
+}
+
+function saveBtTriggerPrefix(n, el, alt) {
+  var v = el.value.trim();
+  if (v && !M.validPercentPrefix(v)) {
+    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
+    return;
+  }
+  if (alt) { apiPost(M.BT_TRIGGER_ALT_KEYS[n], v); return; }
+  if (!v) delete _btPctPicked[n];
+  apiPost(M.BT_TRIGGER_KEYS[n], v);
+}
+
+function renderBtTriggerEditor(n, name) {
+  var analog = M.btTriggerAnalog(_cfg, n, _btPctPicked);
+  var h = '<div class="trig-mode-seg">' +
+          '<button class="trig-mode-btn' + (!analog ? ' active' : '') + '" onclick="setBtTriggerUse(' + n + ',\'button\')">Use as Button</button>' +
+          '<button class="trig-mode-btn' + (analog ? ' active' : '') + '" onclick="setBtTriggerUse(' + n + ',\'pct\')">Send Percent</button>' +
+          '</div>';
+  if (!analog) {
+    return h + renderLayerEditors(n, name) + renderBtnFlags(n);
+  }
+  h += '<div class="inline-grid">';
+  h += '<div class="inline-field">Command <input type="text" name="btn-' + n + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' +
+       escAttr(_cfg[M.BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,false)"></div>';
+  if (M.activeAltButton(_cfg, _btPctPicked)) {
+    h += '<div class="inline-field">Alt Command <input type="text" name="btn-' + n + '-altprefix" maxlength="15" placeholder="same as Command" value="' +
+         escAttr(_cfg[M.BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
+  }
+  h += '</div>';
+  if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
+  h += '<div class="ed-help-note">Sends the command followed by 0–100 as the trigger moves.' + helpTip(
+       'For example <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
+       'Letting go, or the gamepad dropping out, sends 0.' +
+       (M.activeAltButton(_cfg, _btPctPicked) ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
+                                                'pressing or letting go of Alt mid-pull closes the one it leaves.' : ''),
+       'How trigger commands work') + '</div>';
+  return h;
+}
+
+// ---- Snips Trigger Inline Editor + Motion Tab ----
 function bindings() { return _cfg.snips_bindings || []; }
-
-function bindCsv(b) {
-  var csv = [b.s, b.src, b.t, b.a, b.min, b.max, b.inv].join(',');
-  if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;
-  return b.p ? csv + ',' + b.p : csv;
-}
-
-// AnalogPercent::validPrefix(): 1-15 printable characters, no space,
-// comma, quote or backslash.
-function escAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function validPercentPrefix(p) { return /^[!#-+\--\[\]-~]{1,15}$/.test(p); }
-
-function saveBinding(i, b) { apiPost('sbind_' + i, b ? bindCsv(b) : ''); }
+function saveBinding(i, b) { apiPost('sbind_' + i, b ? M.bindCsv(b) : ''); }
 
 function editBinding(i, field, el) {
   var b = Object.assign({}, bindings()[i]);
   var v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value);
   if (field === 'p' || field === 'ap') {
     v = el.value.trim();
-    if (v && !validPercentPrefix(v)) {
+    if (v && !M.validPercentPrefix(v)) {
       showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
       return;
     }
   }
   b[field] = v;
-  if (field === 't' && v === BIND_TARGET_FLICK) {
-    if (b.src < 3) b.src = BIND_SOURCE_RATE_Z;  // a flick is a rotation
+  if (field === 't' && v === M.BIND_TARGET_FLICK) {
+    if (b.src < 3) b.src = M.BIND_SOURCE_RATE_Z;
     b.min = 120; b.max = 400; b.a = 0;
-  } else if (field === 'src' && Number(b.t) === BIND_TARGET_FLICK) {
-    // keep the flick's rates
-  } else if (field === 'src') {
-    var r = bindDefaultRange(v); b.min = r[0]; b.max = r[1];
+  } else if (field === 'src' && Number(b.t) !== M.BIND_TARGET_FLICK) {
+    var r = M.bindDefaultRange(v); b.min = r[0]; b.max = r[1];
   }
-  if (field === 't' && v === BIND_TARGET_SERVO && !b.a) b.a = 1;
-  if (field === 't' && v === BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
+  if (field === 't' && v === M.BIND_TARGET_SERVO && !b.a) b.a = 1;
+  if (field === 't' && v === M.BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
   saveBinding(i, b);
 }
 
-// Flick top speed / friction (params.flicktop, flickfriction): percent,
-// clamped like the firmware's cfg_flicktop/cfg_flickfriction.
+function saveSnipsTrigger(sideIdx, field, el) {
+  var slot = M.findSnipsTriggerSlot(bindings(), sideIdx);
+  var v = el.type === 'checkbox' ? (el.checked ? 1 : 0)
+        : (field === 'p' || field === 'ap') ? el.value.trim()
+        : Number(el.value);
+  if ((field === 'p' || field === 'ap') && v && !M.validPercentPrefix(v)) {
+    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
+    return;
+  }
+  if (field === 't' && v === 0) {
+    if (slot >= 0) saveBinding(slot, null);
+    return;
+  }
+  if (slot < 0) {
+    var list = bindings();
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].u) { slot = i; break; }
+    }
+    if (slot < 0) { showToast('All analog input slots are in use', true); render(); return; }
+    var fresh = { s: sideIdx, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0, p: '', ap: '' };
+    fresh[field] = v;
+    if (field === 't' && v === M.BIND_TARGET_SERVO) fresh.a = 1;
+    if (field === 't' && v === M.BIND_TARGET_DOMEPOS) fresh.a = 90;
+    saveBinding(slot, fresh);
+    return;
+  }
+  editBinding(slot, field, el);
+}
+
 function saveFlickSetting(key, el, min) {
   var v = Math.round(Number(el.value));
   if (!isFinite(v)) return;
@@ -17966,216 +19969,457 @@ function saveFlickSetting(key, el, min) {
   saveGlobal(key, String(v));
 }
 
-function addBinding() {
+function renderSnipsTriggerEditor(sideIdx) {
+  var list = bindings();
+  var slot = M.findSnipsTriggerSlot(list, sideIdx);
+  var b = slot >= 0 ? list[slot] : { s: sideIdx, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0, p: '', ap: '' };
+  var t = Number(b.t);
+  var alt = M.activeAltButton(_cfg, _btPctPicked) !== 0;
+
+  var h = '<div class="inline-grid">';
+  h += '<div class="inline-field">Action <select onchange="saveSnipsTrigger(' + sideIdx + ',\'t\',this)">';
+  M.BIND_TARGETS.forEach(function(lbl, k) {
+    if (k === M.BIND_TARGET_FLICK) return;
+    h += opt(String(k), k === M.BIND_TARGET_BUTTON ? 'Button' : lbl, String(t));
+  });
+  h += '</select></div>';
+
+  if (t === M.BIND_TARGET_SERVO) {
+    h += '<div class="inline-field">Channel <input type="number" min="1" max="8" value="' + (b.a || 1) + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'a\',this)"></div>';
+  }
+  if (t === M.BIND_TARGET_DOMEPOS) {
+    h += '<div class="inline-field">± <input type="number" min="1" max="180" value="' + (b.a || 90) + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'a\',this)">°</div>';
+  }
+  if (t === M.BIND_TARGET_PERCENT) {
+    h += '<div class="inline-field">Command <input type="text" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'p\',this)"></div>';
+    if (alt) {
+      h += '<div class="inline-field">Alt Command <input type="text" maxlength="15" placeholder="same as command" value="' + escAttr(b.ap || '') + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'ap\',this)"></div>';
+    }
+  }
+  if (t > 0) {
+    h += '<div class="inline-field">Pull <input type="number" min="0" max="100" value="' + b.min + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'min\',this)"> – ' +
+         '<input type="number" min="0" max="100" value="' + b.max + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'max\',this)">%</div>';
+    h += '<label class="inline-field"><input type="checkbox"' + (Number(b.inv) ? ' checked' : '') + ' onchange="saveSnipsTrigger(' + sideIdx + ',\'inv\',this)">Invert</label>';
+  }
+  h += '</div>';
+
+  var servoOwner = t === M.BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
+  if (servoOwner) h += '<div class="card-note bind-warn">&#9888; Servo ' + b.a + ' is the ' + escAttr(servoOwner.toLowerCase()) + '\'s output, so this input won\'t move it. Pick another channel.</div>';
+  if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
+  if (Number(b.sh) && !b.x) h += '<div class="card-note">This trigger also shares another binding: both happen together.</div>';
+
+  if (t === M.BIND_TARGET_BUTTON && slot >= 0) {
+    h += '<div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border)">' +
+         renderLayerEditors(25 + slot, (sideIdx === 0 ? 'Right' : 'Left') + ' Trigger') + '</div>';
+  }
+  h += '<div class="ed-help-note">Tilt and rotation IMU bindings live on the <button class="ed-link-btn" onclick="showHashTab(\'motion\')">Motion tab &rarr;</button></div>';
+  return h;
+}
+
+function addMotionBinding() {
   var list = bindings();
   for (var i = 0; i < list.length; i++) {
     if (!list[i].u) {
-      // No target yet: one picked by default could clash with another row.
-      saveBinding(i, {s: 0, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0});
+      saveBinding(i, {s: 1, src: 5, t: 0, a: 0, min: -180, max: 180, inv: 0});
       return;
     }
   }
   showToast('All analog input slots are in use', true);
 }
 
-function renderAnalogInputs() {
+function altButtonNote() {
+  var a = M.activeAltButton(_cfg, _btPctPicked);
+  if (!a) return 'No Alt Button is set. Set one on the Buttons tab to use alt commands and dome flicks.';
+  return 'Alt Button = ' + M.btnNameByNum(_cfg, a) + ': alt commands are sent and dome flicks work while it’s held.';
+}
+
+function renderMotionPanel() {
   var list = bindings();
-  var h = '<div class="sec-hdr">Analog Inputs' + helpTip(
-       '<b>Range</b> sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support.<br><br>' +
-       '<b>Dome position</b> needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns.<br><br>' +
-       '<b>Send percent</b> sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
-       'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
-       'Its alt command, if set, is sent instead while the Alt button is held.<br><br>' +
-       '<b>Dome flick:</b> hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
-       'slowing under steady friction until it stops, so a harder flick spins faster and longer. ' +
-       'Top speed is a share of the fastest the dome stick can turn the dome (full stick with full boost); ' +
-       'friction is how much of that top speed it loses each second (33% coasts a top-speed flick about 3 seconds). ' +
-       'Press Alt again to stop it, or move the dome stick to take over.', 'How analog inputs work') + '</div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid.</div>';
-  h += altButtonNote();
-  var alt = activeAltButton() !== 0;
+  var alt = M.activeAltButton(_cfg, _btPctPicked) !== 0;
+  var h = '<div class="panel-stack">';
+  h += '<div class="ctrl-note-bar">Underside triggers are edited directly on each controller (<b>Buttons</b> tab &rarr; <b>Trigger (under)</b>). Use this tab for Snips IMU tilt &amp; rotation inputs.' +
+       helpTip(
+         '<b>Range</b> sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support.<br><br>' +
+         '<b>Dome position</b> needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns.<br><br>' +
+         '<b>Send percent</b> sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code>.<br><br>' +
+         '<b>Dome flick:</b> hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, slowing under steady friction until it stops.',
+         'How analog inputs work') +
+       '<br>' + escAttr(altButtonNote()) + '</div>';
+
+  h += '<div class="card-block">';
   var any = false;
   list.forEach(function(b, i) {
-    if (!b.u) return;
+    if (!b.u || Number(b.src) === 0) return;
     any = true;
     var src = Number(b.src), t = Number(b.t);
     h += '<div class="bind-row">';
     h += '<select name="bind-' + i + '-side" onchange="editBinding(' + i + ',\'s\',this)">' +
-         opt('0', 'Right', String(b.s)) + opt('1', 'Left', String(b.s)) + '</select>';
+         opt('0', 'Right (Drive)', String(b.s)) + opt('1', 'Left (Dome)', String(b.s)) + '</select>';
     h += '<select name="bind-' + i + '-src" onchange="editBinding(' + i + ',\'src\',this)">';
-    BIND_SOURCES.forEach(function(l, k) { h += opt(String(k), l, String(src)); });
+    M.BIND_SOURCES.forEach(function(l, k) { if (k > 0) h += opt(String(k), l, String(src)); });
     h += '</select>';
     h += '<select name="bind-' + i + '-tgt" onchange="editBinding(' + i + ',\'t\',this)">';
-    BIND_TARGETS.forEach(function(l, k) {
-      h += opt(String(k), k === BIND_TARGET_BUTTON ? 'Button (Analog ' + (i + 1) + ')' : l, String(t));
+    M.BIND_TARGETS.forEach(function(l, k) {
+      h += opt(String(k), k === M.BIND_TARGET_BUTTON ? 'Button (Analog ' + (i + 1) + ')' : l, String(t));
     });
     h += '</select>';
-    if (t === BIND_TARGET_SERVO) {
+
+    if (t === M.BIND_TARGET_SERVO) {
       h += '<label>channel <input type="number" name="bind-' + i + '-arg" min="1" max="8" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)"></label>';
     }
-    var servoOwner = t === BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
-    if (t === BIND_TARGET_PERCENT) {
+    var servoOwner = t === M.BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
+    if (t === M.BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
-      // Hidden without an Alt button; a saved one is kept for when it's set.
-      if (alt) h += '<label>Alt command <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same as command" title="Sent instead while the Alt button is held" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
+      if (alt) h += '<label>Alt command <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same as command" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
     }
-    if (t === BIND_TARGET_DOMEPOS && src <= 2) {
+    if (t === M.BIND_TARGET_DOMEPOS && src <= 2) {
       h += '<label>± <input type="number" name="bind-' + i + '-arg" min="1" max="180" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)">°</label>';
     }
-    if (t === BIND_TARGET_FLICK) {
+    if (t === M.BIND_TARGET_FLICK) {
       h += '<span class="badge" title="Works while the Alt button is held">ALT</span>';
       h += '<label>starts at <input type="number" name="bind-' + i + '-min" min="1" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)">°/s</label>';
       h += '<label>full speed at <input type="number" name="bind-' + i + '-max" min="1" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">°/s</label>';
       h += '<label>top speed <input type="number" name="flicktop" min="10" max="100" value="' + (_cfg.flicktop || 80) + '" onchange="saveFlickSetting(\'flicktop\',this,10)">%</label>';
       h += '<label>friction <input type="number" name="flickfriction" min="5" max="100" value="' + (_cfg.flickfriction || 33) + '" onchange="saveFlickSetting(\'flickfriction\',this,5)">%/s</label>';
-    } else if (!(t === BIND_TARGET_DOMEPOS && src >= 3)) {
+    } else if (!(t === M.BIND_TARGET_DOMEPOS && src >= 3)) {
       h += '<label>from <input type="number" name="bind-' + i + '-min" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)"></label>';
-      h += '<label>to <input type="number" name="bind-' + i + '-max" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">' + BIND_UNITS[src] + '</label>';
+      h += '<label>to <input type="number" name="bind-' + i + '-max" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">' + M.BIND_UNITS[src] + '</label>';
     }
     h += '<label><input type="checkbox" name="bind-' + i + '-inv"' + (Number(b.inv) ? ' checked' : '') + ' onchange="editBinding(' + i + ',\'inv\',this)">Invert</label>';
     h += '<button class="gest-del" onclick="saveBinding(' + i + ', null)" title="Remove">&#10005;</button>';
-    if (t === BIND_TARGET_BUTTON) h += '<div class="card-note">Its Press, Long Press and Alt actions are on the Buttons tab, as Analog ' + (i + 1) + '.</div>';
-    if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
-    if (t === BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
-    // Saved before the checks existed, or both sides changed since.
+
+    if (t === M.BIND_TARGET_BUTTON) {
+      h += '<div class="bind-row-btn">' + renderLayerEditors(25 + i, 'Analog ' + (i + 1)) + '</div>';
+    }
+    if (t === M.BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
+    if (t === M.BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button in Settings: a flick only counts while it’s held.</div>';
     if (servoOwner) h += '<div class="card-note bind-warn">&#9888; Servo ' + b.a + ' is the ' + escAttr(servoOwner.toLowerCase()) + '\'s output, so this input won\'t move it. Pick another channel.</div>';
     if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
     if (Number(b.sh) && !b.x) h += '<div class="card-note">This input also drives another row: both happen together.</div>';
     h += '</div>';
   });
-  if (!any) h += '<div class="empty-note">No analog inputs bound.</div>';
-  h += '<div class="add-form"><button class="add-btn" onclick="addBinding()">+ Add Analog Input</button></div>';
+  if (!any) h += '<div class="empty-note">No tilt or rotation inputs bound yet.</div>';
+  h += '<div class="add-form"><button class="add-btn" onclick="addMotionBinding()">+ Add Motion Input</button></div>';
+  h += '</div></div>';
   return h;
 }
 
-// On the Buttons tab: the press actions of analog inputs used as buttons.
-function renderAnalogButtonCards(showAlt, altbtn, mutebutton, names) {
-  var list = bindings();
-  var h = '';
-  var buttonSlots = [];
-  list.forEach(function(b, i) { if (b.u && Number(b.t) === BIND_TARGET_BUTTON) buttonSlots.push(25 + i); });
-  if (buttonSlots.length) {
-    h += '<div class="sub-hdr">Analog Inputs Used as Buttons</div>';
-    h += '<div class="gest-note" style="font-size:.65rem;margin:0">Set up on the Analog tab.</div>';
-    buttonSlots.forEach(function(n) { h += renderBtnCard(n, showAlt, altbtn, mutebutton, names); });
+// ---- SVG Interactions & Floating Callout ----
+function wireDiagramEvents() {
+  var host = document.getElementById('svg-host');
+  if (!host) return;
+  host.querySelectorAll('.ctl').forEach(function(g) {
+    g.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var ctlName = g.getAttribute('data-ctl');
+      var items = M.itemsForController(_cfg, _side);
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].ctl === ctlName) {
+          selectControl(items[i].id, true);
+          return;
+        }
+      }
+      if (Number(_cfg.controllertype || 0) === M.CONTROLLER_TYPE_RC) {
+        selectControl('rc-sw', true);
+      }
+    });
+  });
+}
+
+function updateDiagramVisuals() {
+  var stage = document.getElementById('diag-stage');
+  var host = document.getElementById('svg-host');
+  var callout = document.getElementById('ctl-callout');
+  if (!stage || !host || !callout) return;
+
+  var items = M.itemsForController(_cfg, _side);
+  var selectedItem = null;
+  items.forEach(function(it) { if (it.id === _selectedId) selectedItem = it; });
+
+  host.querySelectorAll('.ctl').forEach(function(g) {
+    g.classList.remove('on', 'mapped', 'reserved');
+    var ctl = g.getAttribute('data-ctl');
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.ctl === ctl) {
+        if (it.kind === 'reserved') g.classList.add('reserved');
+        var sum = M.itemSummary(it, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+        if (sum.mapped) g.classList.add('mapped');
+        if (it.id === _selectedId) g.classList.add('on');
+        break;
+      }
+    }
+  });
+
+  if (!selectedItem || selectedItem.ctl === 'trigger-under') {
+    callout.classList.add('hidden');
+    return;
   }
-  return h;
-}
 
-function renderBtnCard(n, showAlt, altbtn, mutebutton, names) {
-  var isAlt  = (altbtn    === n);
-  var isMute = (mutebutton === n);
-  var showDbl = (_cfg.dbtimeout !== undefined && _cfg.dbtimeout > 0);
-  var title  = names[n];
-  if (isAlt)  title += '<span class="badge">ALT</span>';
-  if (isMute) title += '<span class="badge">MUTE</span>';
-  var h = '<div class="btn-card">';
-  h += '<div class="btn-title">' + title + '</div>';
-  h += layerRow(n, 'p', 'Press');
-  h += layerRow(n, 'l', 'Long Press');
-  if (showDbl) h += layerRow(n, 'd', 'Double Press');
-  if (showAlt) h += layerRow(n, 'a', 'Alt Press');
-  h += '</div>';
-  return h;
-}
+  var stageRect = stage.getBoundingClientRect();
+  var gEl = host.querySelector('.ctl[data-ctl="' + selectedItem.ctl + '"]');
+  if (!gEl) { callout.classList.add('hidden'); return; }
+  var shape = gEl.querySelector('.cap') || gEl;
+  var targetRect = shape.getBoundingClientRect();
+  if (!targetRect || !targetRect.width) { callout.classList.add('hidden'); return; }
 
-// One layer's action select, and the sound or board command picker when needed.
-function layerRow(n, lyr, label) {
-  var val = getBtnValue(n, lyr);
-  var key = 'b:' + n + ':' + lyr;
-  var h = '<div class="lyr-row"><div class="lyr-label">' + label + '</div>';
-  h += '<select name="btn-' + n + '-' + LAYER_NAMES[lyr] + '" class="act-sel" onchange="saveBtn(' + n + ',\'' + lyr + '\',this)">' + actionOptions(val) + '</select></div>';
-  if (val === 'snd') h += soundRow(key, _sndPending[key] ? null : btnAct(n, lyr));
-  else if (CapiAction.isSelectVal(val)) {
-    h += capiRow(key, CapiAction.boardFromSelectVal(val), _capiPending[key] ? null : btnAct(n, lyr));
-  } else if (val === SequenceAction.SELECT_VAL) {
-    h += seqRow(key, _seqPending[key] ? null : btnAct(n, lyr));
+  var labelText = selectedItem.name;
+  var hostRect = host.getBoundingClientRect();
+  var cx = targetRect.left + targetRect.width / 2;
+  var cy = targetRect.top + targetRect.height / 2;
+  var hostCx = hostRect.left + hostRect.width / 2;
+  var hostCy = hostRect.top + hostRect.height / 2;
+
+  var ctl = selectedItem.ctl;
+  var isTopEdge = (ctl === 'bumper' || ctl === 'lt' || ctl === 'rt' || ctl === 'lb' || ctl === 'rb' ||
+                   ctl === 'trigger-left' || ctl === 'trigger-right');
+  var isSideLeft  = !isTopEdge && (cx < hostCx - 16);
+  var isSideRight = !isTopEdge && (cx > hostCx + 16);
+
+  if (isTopEdge) callout.textContent = '▼ ' + labelText;
+  else if (isSideLeft) callout.textContent = labelText + ' ▶';
+  else if (isSideRight) callout.textContent = '◀ ' + labelText;
+  else callout.textContent = (cy > hostCy ? '▲ ' : '▼ ') + labelText;
+
+  callout.classList.remove('hidden');
+  var cRect = callout.getBoundingClientRect();
+  var left, top;
+
+  if (isSideLeft) {
+    var roomLeft = targetRect.left - stageRect.left;
+    left = roomLeft >= cRect.width + 6
+      ? (targetRect.left - stageRect.left) - cRect.width - 6
+      : (roomLeft >= cRect.width * 0.7 ? 6 : (targetRect.right - stageRect.left) + 6);
+    top = cy - stageRect.top - cRect.height / 2;
+  } else if (isSideRight) {
+    var roomRight = stageRect.right - targetRect.right;
+    left = roomRight >= cRect.width + 6
+      ? (targetRect.right - stageRect.left) + 6
+      : (roomRight >= cRect.width * 0.7 ? stageRect.width - cRect.width - 6 : (targetRect.left - stageRect.left) - cRect.width - 6);
+    top = cy - stageRect.top - cRect.height / 2;
+  } else {
+    left = (cx - stageRect.left) - cRect.width / 2;
+    var roomAbove = targetRect.top - stageRect.top;
+    if (ctl === 'bumper' && Number(_cfg.controllertype || 0) === M.CONTROLLER_TYPE_SNIPS) {
+      var trigEl = document.getElementById('under-trig-btn');
+      var trigBottom = trigEl ? (trigEl.getBoundingClientRect().bottom - stageRect.top) : 0;
+      if ((targetRect.top - stageRect.top) - trigBottom >= cRect.height + 6) {
+        top = (targetRect.top - stageRect.top) - cRect.height - 4;
+      } else {
+        left = (targetRect.right - stageRect.left) + 6;
+        top = cy - stageRect.top - cRect.height / 2;
+        callout.textContent = '◀ ' + labelText;
+        cRect = callout.getBoundingClientRect();
+      }
+    } else {
+      top = roomAbove >= cRect.height + 10
+        ? (targetRect.top - stageRect.top) - cRect.height - 7
+        : (targetRect.bottom - stageRect.top) + 7;
+    }
   }
-  return h;
+
+  left = Math.max(8, Math.min(stageRect.width - cRect.width - 8, left));
+  top  = Math.max(6, Math.min(stageRect.height - cRect.height - 6, top));
+  callout.style.left = Math.round(left) + 'px';
+  callout.style.top  = Math.round(top)  + 'px';
 }
 
-function gestToVal(g) { return actToVal(g); }
+function selectControl(id, scrollIntoView) {
+  _selectedId = id;
+  render();
+  if (scrollIntoView && id !== null) {
+    requestAnimationFrame(function() {
+      var row = document.getElementById('row-' + id);
+      if (row) {
+        var r = row.getBoundingClientRect();
+        if (r.top < 12 || r.bottom > window.innerHeight - 12) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    });
+  }
+}
 
-function saveGest(i, seq, sel) {
-  var val = sel.value;
-  var key = 'g:' + i;
-  if (val === 'snd') { delete _capiPending[key]; delete _seqPending[key]; _sndPending[key] = true; render(); return; }
-  if (CapiAction.isSelectVal(val)) { delete _sndPending[key]; delete _seqPending[key]; _capiPending[key] = val; render(); return; }
-  if (val === SequenceAction.SELECT_VAL) { delete _sndPending[key]; delete _capiPending[key]; _seqPending[key] = true; render(); return; }
-  if (_sndPending[key] || _capiPending[key] || _seqPending[key]) {
-    delete _sndPending[key];
-    delete _capiPending[key];
-    delete _seqPending[key];
+function toggleControlRow(rawId) {
+  var id = /^-?\d+$/.test(rawId) ? Number(rawId) : rawId;
+  selectControl(_selectedId === id ? null : id, false);
+}
+
+// Click outside active row or empty stage area collapses the expanded editor.
+document.addEventListener('click', function(ev) {
+  if (_tab !== 'btn' || _selectedId === null || _pickerTarget) return;
+  if (ev.target.closest('.btn-row, .under-trig-btn, .picker-modal, .settings-drawer, .settings-toggle, .help')) return;
+  if (ev.target.closest('.diag-card') && ev.target.closest('.side-seg, .ctl')) return;
+  selectControl(null, false);
+});
+
+// ---- Searchable Tabbed Action Picker Modal ----
+function openPickerForBtn(btnNum, lyr, titleText) {
+  _pickerTarget = { mode: 'btn', btnNum: btnNum, lyr: lyr };
+  _pickerCat = 'All';
+  var curAct = M.btnAct(_cfg, btnNum, lyr);
+  if (SoundAction.isSound(curAct) && SoundAction.source(curAct) === SoundAction.HCR_B) _hcrChannel = 'B';
+  else if (SoundAction.isSound(curAct) && SoundAction.source(curAct) === SoundAction.HCR_A) _hcrChannel = 'A';
+  openPickerModal(titleText);
+}
+
+function openPickerForGest(idx, seq) {
+  _pickerTarget = { mode: 'gest', gestIdx: idx, seq: seq };
+  _pickerCat = 'All';
+  openPickerModal('Gesture ' + seq);
+}
+
+function openPickerForNewGest() {
+  var seqEl = document.getElementById('new-seq');
+  if (seqEl) _newGestSeq = seqEl.value;
+  _pickerTarget = { mode: 'new-gest' };
+  _pickerCat = 'All';
+  openPickerModal('New Gesture Action');
+}
+
+function openPickerModal(titleText) {
+  document.getElementById('pk-title').innerHTML = '<span>' + escAttr(titleText) + '</span>';
+  var s = document.getElementById('pk-search');
+  s.value = '';
+  document.getElementById('picker-backdrop').classList.remove('hidden');
+  renderPickerBody();
+  setTimeout(function() { s.focus(); }, 20);
+}
+
+function closePicker() {
+  _pickerTarget = null;
+  document.getElementById('picker-backdrop').classList.add('hidden');
+}
+
+function currentPickerVal() {
+  if (!_pickerTarget) return '0';
+  if (_pickerTarget.mode === 'btn') return M.actToVal(M.btnAct(_cfg, _pickerTarget.btnNum, _pickerTarget.lyr));
+  if (_pickerTarget.mode === 'gest') return M.actToVal((_cfg.gestures || [])[_pickerTarget.gestIdx]);
+  return M.actToVal(_newGestAct);
+}
+
+function setHcrChannel(ch) {
+  _hcrChannel = ch === 'B' ? 'B' : 'A';
+  renderPickerBody();
+}
+
+function setPickerCat(c) {
+  _pickerCat = c;
+  renderPickerBody();
+}
+
+function renderPickerBody() {
+  var catalog = M.buildActionCatalog(_cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _hcrChannel);
+  var q = document.getElementById('pk-search').value || '';
+  var filtered = M.filterActionCatalog(catalog, q, _pickerCat);
+
+  var hcrBar = document.getElementById('pk-hcr-bar');
+  var showHcr = _cfg.audiohw === 'hcr' && (_pickerCat === 'All' || _pickerCat === 'Sounds');
+  hcrBar.hidden = !showHcr;
+  if (showHcr) {
+    hcrBar.innerHTML = '<span>HCR WAV playback channel</span>' +
+      '<div class="trig-mode-seg">' +
+      '<button class="trig-mode-btn' + (_hcrChannel === 'A' ? ' active' : '') + '" onclick="setHcrChannel(\'A\')">Channel A</button>' +
+      '<button class="trig-mode-btn' + (_hcrChannel === 'B' ? ' active' : '') + '" onclick="setHcrChannel(\'B\')">Channel B</button>' +
+      '</div>';
+  }
+
+  var tabsHtml = '';
+  filtered.cats.forEach(function(c) {
+    tabsHtml += '<button class="pk-tab' + (_pickerCat === c ? ' active' : '') + '" onclick="setPickerCat(\'' + c + '\')">' +
+                escAttr(c) + '<span class="cnt">' + filtered.counts[c] + '</span></button>';
+  });
+  document.getElementById('pk-tabs').innerHTML = tabsHtml;
+
+  var body = document.getElementById('pk-body');
+  if (!filtered.items.length) {
+    body.innerHTML = '<div class="pk-empty">No matching actions' + (q ? ' for “' + escAttr(q.trim()) + '”' : '') + '.</div>';
+    return;
+  }
+
+  var groups = {}, order = [];
+  filtered.items.forEach(function(it) {
+    if (!groups[it.group]) { groups[it.group] = []; order.push(it.group); }
+    groups[it.group].push(it);
+  });
+
+  var curVal = currentPickerVal();
+  var html = '';
+  order.forEach(function(gname) {
+    html += '<div><div class="pk-group-hdr">' + escAttr(gname) + '</div><div class="pk-grid">';
+    groups[gname].forEach(function(it) {
+      var sel = it.val === curVal ? ' selected' : '';
+      html += '<button class="pk-item' + sel + '" data-val="' + escAttr(it.val) + '" onclick="selectActionValue(this.dataset.val)">' +
+              '<span class="pk-item-name">' + escAttr(it.label) + '</span>' +
+              '<span class="pk-item-meta">' + escAttr(it.meta || '') + '</span></button>';
+    });
+    html += '</div></div>';
+  });
+  body.innerHTML = html;
+}
+
+function parseValToTempAct(val) {
+  if (!val || val === '0') return {t: 0};
+  if (val.indexOf('17,') === 0) {
+    var sp = val.split(',');
+    return sp[1] === '0' ? {t: 17, x: 0, r: val.slice(5)} : {t: 17, x: Number(sp[1]), y: Number(sp[2])};
+  }
+  if (val.indexOf('18,') === 0) {
+    var first = val.indexOf(','), second = val.indexOf(',', first + 1), third = val.indexOf(',', second + 1);
+    return {t: 18, x: 0, b: val.slice(second + 1, third), c: val.slice(third + 1)};
+  }
+  if (val.indexOf('19,') === 0) {
+    return {t: 19, x: 0, n: val.slice(val.indexOf(',', 3) + 1)};
+  }
+  var nums = val.split(',').map(Number);
+  var act = {t: nums[0] || 0};
+  if (nums.length > 1) act.x = nums[1];
+  if (nums.length > 2) act.y = nums[2];
+  return act;
+}
+
+function selectActionValue(val) {
+  if (!_pickerTarget) return;
+  var target = _pickerTarget;
+  closePicker();
+  if (target.mode === 'btn') {
+    apiPost('btn_' + target.btnNum + '_' + M.LAYER_NAMES[target.lyr], val);
+  } else if (target.mode === 'gest') {
+    apiPost('gesture_' + target.gestIdx, target.seq + ',' + val);
+  } else {
+    var seqEl = document.getElementById('new-seq');
+    if (seqEl) _newGestSeq = seqEl.value;
+    _newGestAct = parseValToTempAct(val);
     render();
   }
-  var body = seq + (val !== '0' ? ',' + val : ',0');
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=gesture_' + i + '&value=' + encodeURIComponent(body)
-  }).then(function(r) { showToast(r.ok ? 'Saved' : 'Failed', !r.ok); })
-    .catch(function() { showToast('Network error', true); });
 }
 
-function delGest(i) { _sndPending = {}; _capiPending = {}; _seqPending = {}; apiPost('gesture_del_' + i, ''); }
-
-// The add form's action: its sub-picker shows while selected.
-function newActChanged(sel) {
-  _newSound = '';
-  _newCapi = '';
-  _newSeq = '';
-  var v = sel.value;
-  var box = document.getElementById('new-snd');
-  if (v === 'snd') {
-    box.innerHTML = soundRow('new', null);
-    box.style.display = '';
-  } else if (CapiAction.isSelectVal(v)) {
-    box.innerHTML = capiRow('new', CapiAction.boardFromSelectVal(v), null);
-    box.style.display = '';
-  } else if (v === SequenceAction.SELECT_VAL) {
-    box.innerHTML = seqRow('new', null);
-    box.style.display = '';
-  } else {
-    box.innerHTML = '';
-    box.style.display = 'none';
-  }
+function clearBtnLayer(btnNum, lyr) {
+  apiPost('btn_' + btnNum + '_' + M.LAYER_NAMES[lyr], '0');
 }
 
-function addGest() {
-  var seqEl = document.getElementById('new-seq');
-  var actEl = document.getElementById('new-act');
-  var seq   = seqEl.value.trim().toUpperCase();
-  var val   = actEl.value;
-  if (val === 'snd') {
-    if (!_newSound) { showToast('Choose a sound first', true); return; }
-    val = _newSound;
-  } else if (CapiAction.isSelectVal(val)) {
-    if (!_newCapi) { showToast('Choose a command first', true); return; }
-    val = _newCapi;
-  } else if (val === SequenceAction.SELECT_VAL) {
-    if (!_newSeq) { showToast('Choose a sequence first', true); return; }
-    val = _newSeq;
-  }
-  // Digits 1-9 are joystick grid positions; A-D are triangle/circle/cross/
-  // square taps mixed into the stroke (see Gesture::matches() in core.h) —
-  // a captured gesture can legitimately end in a button tap.
-  if (!seq || !/^[1-9A-D]+$/.test(seq)) { showToast('Enter a valid sequence (digits 1–9, A–D)', true); return; }
-  var body  = seq + (val !== '0' ? ',' + val : ',0');
-  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; _newCapi = ''; _newSeq = ''; });
-}
-
-// ---- Gesture capture (issue #138) -------------------------------------------
-// Reuses the dome stick's existing gesture-collection state machine via
-// /api/gesture/capture/{start,status,stop}: start begins collection (which
-// already suppresses normal button/gesture dispatch on the droid for the
-// duration), status is polled while the user draws so the in-progress
-// sequence can be shown live, and stop lets the "Done"/"Cancel" buttons end
-// collection without requiring the physical L3 press (L3 still works too).
-
+// ---- Gestures Tab & Capture ----
 var _capturePoll = null;
 var _capturePollCount = 0;
 var CAPTURE_POLL_MS = 500;
-var CAPTURE_MAX_POLLS = 16; // ~8s — belt-and-suspenders on the backend's own 2s idle timeout
+var CAPTURE_MAX_POLLS = 16;
+
+function delGest(i) { apiPost('gesture_del_' + i, ''); }
+
+function addGest() {
+  var seqEl = document.getElementById('new-seq');
+  var seq = (seqEl ? seqEl.value : _newGestSeq).trim().toUpperCase();
+  if (!seq || !/^[1-9A-D]+$/.test(seq)) {
+    showToast('Enter a valid sequence (digits 1–9, A–D)', true);
+    return;
+  }
+  var val = M.actToVal(_newGestAct);
+  apiPost('gesture_add', seq + ',' + (val || '0'), function() {
+    _newGestSeq = '';
+    _newGestAct = {t: 0};
+    render();
+  });
+}
 
 function startCapture() {
   fetch('/api/gesture/capture/start', {method: 'POST'})
@@ -18209,30 +20453,23 @@ function pollCapture() {
     .then(function(d) {
       var seqEl = document.getElementById('capture-seq');
       if (seqEl) seqEl.textContent = d.seq || '';
-      if (d.done) {
-        finishCapture(d.seq);
-      } else if (_capturePollCount > CAPTURE_MAX_POLLS) {
-        finishCapture('');
-        showToast('Capture timed out', true);
-      }
-    })
-    .catch(function() {});
+      if (d.done) finishCapture(d.seq);
+      else if (_capturePollCount > CAPTURE_MAX_POLLS) { finishCapture(''); showToast('Capture timed out', true); }
+    }).catch(function() {});
 }
 
 function stopCapture(keep) {
   fetch('/api/gesture/capture/stop', {method: 'POST'})
-    .then(function() {
-      // If discarding, reset now rather than waiting on the next poll tick
-      // to notice done:true — there's no result to show either way.
-      if (!keep) exitCaptureMode();
-    })
+    .then(function() { if (!keep) exitCaptureMode(); })
     .catch(function() { exitCaptureMode(); });
 }
 
 function finishCapture(seq) {
   exitCaptureMode();
   if (seq) {
-    document.getElementById('new-seq').value = seq;
+    _newGestSeq = seq;
+    var el = document.getElementById('new-seq');
+    if (el) el.value = seq;
   } else {
     showToast('No gesture captured — try again', true);
   }
@@ -18240,10 +20477,10 @@ function finishCapture(seq) {
 
 function exitCaptureMode() {
   if (_capturePoll) { clearInterval(_capturePoll); _capturePoll = null; }
-  var seqInput = document.getElementById('new-seq');
+  var seqInput   = document.getElementById('new-seq');
   var captureBtn = document.getElementById('capture-btn');
-  var addBtn = document.getElementById('add-btn-main');
-  var status = document.getElementById('capture-status');
+  var addBtn     = document.getElementById('add-btn-main');
+  var status     = document.getElementById('capture-status');
   if (seqInput)   seqInput.disabled = false;
   if (captureBtn) captureBtn.style.display = '';
   if (addBtn)     addBtn.style.display = '';
@@ -18253,50 +20490,67 @@ function exitCaptureMode() {
 function renderGestures() {
   var gestures = _cfg.gestures || [];
   var gt = _cfg.gesturetimeout !== undefined ? _cfg.gesturetimeout : 1000;
-  var h = '';
-  h += '<div class="row"><div class="row-label">Gesture Idle Timeout</div>';
-  h += '<select name="gesturetimeout" class="row-sel" onchange="saveGlobal(\'gesturetimeout\',this.value)">';
-  h += opt('500',  '500 ms',  String(gt));
-  h += opt('750',  '750 ms',  String(gt));
-  h += opt('1000', '1000 ms', String(gt));
-  h += opt('1500', '1500 ms', String(gt));
-  h += opt('2000', '2000 ms', String(gt));
-  h += '</select></div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0 auto 8px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div>';
-  h += '<div class="gest-note">A gesture is the grid positions the stick passes through.' + helpTip(
-       '<b>Joystick grid positions</b><br>' +
-       '<code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
-       '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
-       '<code>7 8 9</code> &nbsp;down-left, down-center, down-right', 'Joystick grid positions') + '</div>';
-  if (gestures.length === 0) {
+  var h = '<div class="panel-stack">';
+
+  h += '<div class="card-block"><div class="inline-grid" style="justify-content:space-between">' +
+       '<div class="inline-field">Gesture Idle Timeout <select name="gesturetimeout" onchange="saveGlobal(\'gesturetimeout\',this.value)">' +
+       opt('500', '500 ms', gt) + opt('750', '750 ms', gt) + opt('1000', '1000 ms', gt) +
+       opt('1500', '1500 ms', gt) + opt('2000', '2000 ms', gt) + '</select></div>' +
+       '<span class="ed-help-note">A gesture is the grid positions the stick passes through.' +
+       helpTip('<b>Joystick grid positions</b><br><code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
+               '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
+               '<code>7 8 9</code> &nbsp;down-left, down-center, down-right', 'Joystick grid positions') + '</span>' +
+       '</div><div class="ed-help-note" style="margin-top:6px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div></div>';
+
+  h += '<div class="card-block">';
+  if (!gestures.length) {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      var key  = 'g:' + i;
-      var gval = _sndPending[key] ? 'snd' : _capiPending[key] ? _capiPending[key] : _seqPending[key] ? SequenceAction.SELECT_VAL : gestToVal(g);
-      var snd  = gval === 'snd';
-      var capi = CapiAction.isSelectVal(gval);
-      var seqAct = gval === SequenceAction.SELECT_VAL;
-      h += '<div class="gest-row"' + ((snd || capi || seqAct) ? ' style="border-bottom:none"' : '') + '>';
-      h += '<div class="gest-seq">' + g.seq + '</div>';
-      h += '<select name="gest-' + i + '-action" class="act-sel" style="flex:1" onchange="saveGest(' + i + ',\'' + g.seq + '\',this)">' + actionOptions(gval) + '</select>';
+      var desc = M.describeAction(g, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+      var hasAct = desc.val !== '0';
+      h += '<div class="gest-item">';
+      h += '<div class="gest-code">' + escAttr(g.seq) + '</div>';
+      h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" style="flex:1;min-width:180px" ' +
+           'onclick="openPickerForGest(' + i + ',\'' + escAttr(g.seq) + '\')">' +
+           '<span class="act-pick-main">' +
+           (desc.cat ? '<span class="act-cat-pill">' + escAttr(desc.cat) + '</span>' : '') +
+           '<span class="act-pick-text">' + escAttr(desc.label) + '</span></span>' +
+           '<span class="act-change-lbl">' + (hasAct ? 'Change' : 'Pick') + '</span></button>';
       h += '<button class="gest-del" onclick="delGest(' + i + ')" title="Delete gesture">&#10005;</button>';
+      if (desc.why) h += '<div class="snd-why">' + escAttr(desc.why) + '</div>';
+      else if (desc.note) h += '<div class="snd-note">' + escAttr(desc.note) + '</div>';
       h += '</div>';
-      if (snd) h += '<div class="gest-snd">' + soundRow(key, _sndPending[key] ? null : g) + '</div>';
-      else if (capi) h += '<div class="gest-snd">' + capiRow(key, CapiAction.boardFromSelectVal(gval), _capiPending[key] ? null : g) + '</div>';
-      else if (seqAct) h += '<div class="gest-snd">' + seqRow(key, _seqPending[key] ? null : g) + '</div>';
     });
   }
-  h += '<div class="add-form">';
-  h += '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8">';
-  h += '<button class="add-btn" id="capture-btn" onclick="startCapture()">Capture Gesture</button>';
-  h += '<select id="new-act" class="act-sel" style="flex:1 1 180px" onchange="newActChanged(this)">' + actionOptions('0') + '</select>';
-  h += '<button class="add-btn" id="add-btn-main" onclick="addGest()">Add</button>';
-  h += '<div id="new-snd" style="display:none;flex-basis:100%"></div>';
-  h += '</div>';
+
+  var newDesc = M.describeAction(_newGestAct, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+  var newHasAct = newDesc.val !== '0';
+  h += '<div class="add-form">' +
+       '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8" value="' + escAttr(_newGestSeq) + '" oninput="_newGestSeq=this.value">' +
+       '<button class="add-btn" id="capture-btn" onclick="startCapture()">Capture Gesture</button>' +
+       '<button class="act-pick-btn' + (newHasAct ? '' : ' is-empty') + '" style="flex:1 1 200px" onclick="openPickerForNewGest()">' +
+       '<span class="act-pick-main">' + (newDesc.cat ? '<span class="act-cat-pill">' + escAttr(newDesc.cat) + '</span>' : '') +
+       '<span class="act-pick-text">' + escAttr(newDesc.label) + '</span></span>' +
+       '<span class="act-change-lbl">' + (newHasAct ? 'Change' : 'Pick') + '</span></button>' +
+       '<button class="add-btn" id="add-btn-main" onclick="addGest()">Add</button>' +
+       '</div>';
   h += '<div class="capture-status" id="capture-status" style="display:none"></div>';
-  document.getElementById('main').innerHTML = h;
+  h += '</div></div>';
+  return h;
 }
+
+// ---- Keyboard & Resize ----
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    if (_pickerTarget) closePicker();
+    else if (_selectedId !== null) selectControl(null, false);
+    else if (_settingsOpen) { _settingsOpen = false; renderSettingsDrawer(); }
+  }
+});
+window.addEventListener('resize', function() {
+  if (_tab === 'btn') updateDiagramVisuals();
+});
 
 load();
 </script>

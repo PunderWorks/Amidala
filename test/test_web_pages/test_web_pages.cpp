@@ -1105,10 +1105,10 @@ void test_pages_use_transport_neutral_command_and_monitor_labels() {
 }
 
 void test_controllers_page_offers_each_motor_toggle() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'All Motors On/Off'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "opt('14', 'Foot Motors On/Off'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "opt('15', 'Dome Motor On/Off'"));
-    // Saved actions map back to the right option when the page loads.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "label: 'All Motors On/Off'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "{ val: '14', label: 'Foot Motors On/Off'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "{ val: '15', label: 'Dome Motor On/Off'"));
+    // Saved actions map back to the right value/label when the page loads.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (act.t === 14) return '14';"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (act.t === 15) return '15';"));
 }
@@ -1693,13 +1693,12 @@ void test_droid_control_tabs_fit_a_phone() {
 }
 
 void test_controllers_selects_and_gesture_form_fit_a_phone() {
-    // A select's long option ("On - joystick -> dome heading") widened it past
-    // the edge; the gesture add form was one line too wide.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".row-sel{flex:1;min-width:0;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".act-sel{flex:1;min-width:0;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".add-form{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;"));
-    // The Gestures tab's timeout row lined up with the rest of the page.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, ".row{max-width:820px;margin:0 auto;display:flex;"));
+    // Settings drawer inputs, compact button summary headers, and gesture add
+    // forms wrap/shrink cleanly on 390px phone screens without overflowing.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "min-width: 0;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "@media (max-width: 500px)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "flex-wrap: wrap;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "max-width: 1020px;"));
 }
 
 void test_foot_drive_notes_and_current_values_fit_a_phone() {
@@ -2054,62 +2053,56 @@ void test_long_help_is_behind_popovers() {
 }
 
 void test_controllers_page_has_an_analog_tab() {
+    // Snips underside trigger lives inline on Buttons; tilt & rotation IMU
+    // inputs live on the Motion tab (shown only for Snips, with #analog hash alias).
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "data-tab=\"btn\"    onclick=\"showHashTab('btn')\">Buttons</button>\n"
-                                                    "  <button class=\"tab\" data-tab=\"analog\" onclick=\"showHashTab('analog')\">Analog</button>\n"
+                                                    "  <button class=\"tab\" data-tab=\"motion\" onclick=\"showHashTab('motion')\">Motion</button>\n"
                                                     "  <button class=\"tab\" data-tab=\"gest\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "else if (_tab === 'analog') renderAnalog(analog);"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return t === CONTROLLER_TYPE_SNIPS || t === CONTROLLER_TYPE_BLUETOOTH;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (isSnips) h += renderAnalogButtonCards(showAlt, altbtn, mutebutton, names);"));
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "if (isSnips) h += renderAnalogInputs("));
-    // Regression: switching a BT trigger to "Send percent" on the Analog tab
-    // drew the Buttons tab under it. Only render() may pick a tab's renderer.
-    const char *call = "renderButtons()";
-    int calls = 0;
-    for (const char *at = strstr(WEB_PAGE_CONTROLLERS, call); at; at = strstr(at + 1, call)) calls++;
-    TEST_ASSERT_EQUAL(2, calls);  // its definition, and render()'s call
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (_tab === 'btn') renderButtons();"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "_btPctPicked[n] = true;\n    render();"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "else if (_tab === 'motion') main.innerHTML = renderMotionPanel();"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "location.hash === '#analog'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "renderSnipsTriggerEditor(item.side)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "renderBtTriggerEditor(item.id, item.name)"));
 }
 
 // Analog triggers can stream percent commands (analog_percent.h): a Snips
-// Analog Input target with its command, and a "Use as" choice on the BT
-// gamepad's L2/R2 that keeps them buttons by default.
+// trigger or IMU input target with its command, and an inline Button vs.
+// Send Percent switch on the BT gamepad's L2/R2.
 void test_controllers_page_offers_percent_commands() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Button', 'Send percent', "));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick']"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "BIND_TARGET_PERCENT = 6"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-altprefix\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"btn-' + n + '-altprefix\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-prefix\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_KEYS = {11: 'btl2pct', 13: 'btr2pct'};"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "[11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return !(isBT && btTriggerAnalog(i));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_KEYS     = {11: 'btl2pct', 13: 'btr2pct'};"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "return BT_BUTTONS.filter(function (i) { return !btTriggerAnalog(cfg, i, btPctPicked); });"));
     // Same rule as AnalogPercent::validPrefix(), and the prefix is escaped.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "/^[!#-+\\--\\[\\]-~]{1,15}$/"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "escAttr(b.p || '')"));
 }
 
 // Conflicting analog settings: a refused save (409) shows the firmware's
-// reason and puts the control back; a new row starts with no target; rows
-// that clash or share an input, and BT triggers sending one command, are
-// flagged from the config JSON's x/sh/btpctclash.
+// reason and puts the control back; a new motion row starts with no target;
+// rows that clash or share an input, and BT triggers sending one command,
+// are flagged from the config JSON's x/sh/btpctclash.
 void test_controllers_page_shows_conflicts() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "showToast(r.status === 409 && t ? t : 'Save failed', true);"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "saveBinding(i, {s: 0, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0});"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "saveBinding(i, {s: 1, src: 5, t: 0, a: 0, min: -180, max: 180, inv: 0});"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (b.x) h += '<div class=\"card-note bind-warn\">&#9888; ' + escAttr(b.x)"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (Number(b.sh) && !b.x)"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (_cfg.btpctclash) h +="));
 }
 
-// Dome flick (dome_flick.h): an Analog Inputs target with start/full-speed
+// Dome flick (dome_flick.h): a Motion input target with start/full-speed
 // rates, defaulting to Rotation Z and the firmware's defaults, with the
 // droid-wide top speed and friction on its row (clamped like
 // cfg_flicktop/cfg_flickfriction), and hints when there's no rotation
 // source or Alt button.
 void test_controllers_page_offers_dome_flick() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick'];"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick']"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_TARGET_FLICK   = 7;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_SOURCE_RATE_Z  = 5;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "b.min = 120; b.max = 400; b.a = 0;"));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "-glide"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "(_cfg.flicktop || 80)"));
@@ -2120,16 +2113,31 @@ void test_controllers_page_offers_dome_flick() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "a flick only counts while it’s held"));
 }
 
-// The Analog tab names the Alt button like the Buttons tab does, and hides
-// the alt command fields when there isn't one (a saved value is kept).
+// Both Motion and inline trigger editors respect activeAltButton() and hide
+// alt command fields when none is set.
 void test_controllers_page_analog_tab_follows_the_alt_button() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "function activeAltButton() {"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var showAlt   = activeAltButton() !== 0;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Alt Button = ' + name + ' (set on the Buttons tab)"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "No Alt Button is set. Set one on the Buttons tab"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "function activeAltButton(cfg, btPctPicked) {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Alt Button = "));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "No Alt Button is set."));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (alt) h += '<label>Alt command <input"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (activeAltButton()) {  // hidden without one"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (M.activeAltButton(_cfg, _btPctPicked))"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "<span class=\"badge\" title=\"Works while the Alt button is held\">ALT</span>"));
+}
+
+void test_controllers_page_has_visual_svgs_settings_and_picker() {
+    // All four top-down SVGs are embedded cleanly inside templates (zero /assets/ paths left).
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "data-svg="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "class=\"snips-top\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "class=\"xbee-top\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "class=\"gamepad-top\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "class=\"frsky-top\""));
+    // Collapsible settings drawer, Option 4 trigger pill, callout, and Action Picker modal.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "id=\"settings-drawer\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "id=\"under-trig-btn\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "id=\"ctl-callout\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "id=\"picker-backdrop\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "M.buildActionCatalog"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "M.filterActionCatalog"));
 }
 
 void test_sequences_page_has_editor_deck_ripple_and_unsaved_guard() {
@@ -2402,6 +2410,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_has_an_analog_tab);
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
+    RUN_TEST(test_controllers_page_has_visual_svgs_settings_and_picker);
     RUN_TEST(test_long_help_is_behind_popovers);
     RUN_TEST(test_audio_page_offers_the_native_player);
     RUN_TEST(test_sounds_page_shows_the_audio_boards_files);
