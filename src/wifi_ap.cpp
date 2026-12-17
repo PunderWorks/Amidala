@@ -1,5 +1,6 @@
 #include "wifi_ap.h"
 #include "web_pages.h"
+#include "button_capi.h"
 
 // Must come before any other include that might transitively pull in
 // monitor_buf.h itself (e.g. controller.h -> debug_monitor_tee.h) --
@@ -685,6 +686,12 @@ static String buttonActionStr(const ButtonAction& b) {
         else s = "0";  // an empty slot: nothing to play
         break;
     }
+    case ButtonAction::kCapiCmd: {
+        char text[button_capi::kFormatLen];
+        if (button_capi::format(sCtrl->params, b, text, sizeof(text))) s += "," + String(text);
+        else s = "0";  // an empty slot: nothing to send
+        break;
+    }
     case ButtonAction::kSerialStr:
         s += "," + String(b.serialid);
         break;
@@ -794,7 +801,18 @@ static void parseButtonAction(ButtonAction& b, const String& value) {
 // through button_sound::parse(). Refused, `b` keeps what it had and `why`
 // says why.
 static bool setButtonAction(ButtonAction& b, const String& value, const char*& why) {
-    if (value.toInt() != ButtonAction::kPlaySound) {
+    int type = value.toInt();
+    if (type == ButtonAction::kCapiCmd) {
+        ButtonAction old = b;
+        int c1 = value.indexOf(',');
+        button_capi::Parse r = c1 > 0 ? button_capi::parse(sCtrl->params, b, value.c_str() + c1 + 1)
+                                      : button_capi::Parse::kBad;
+        if (r == button_capi::Parse::kOk) return true;
+        b = old;
+        why = button_capi::refusal(r);
+        return false;
+    }
+    if (type != ButtonAction::kPlaySound) {
         parseButtonAction(b, value);
         return true;
     }

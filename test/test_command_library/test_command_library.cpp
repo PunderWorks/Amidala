@@ -311,7 +311,7 @@ static bool commandOk(const std::string &where, const std::string &cmd, const st
     // SerialString::str is char[100].
     if (cmd.size() > 99) return problem(where, "longer than 99 characters: " + cmd);
     if (!printableAscii(cmd)) return problem(where, "not printable ASCII (no CR/LF): " + cmd);
-    if (device == "self") {
+    if (device == "dome" || device == "sounds") {
         amcmd::Command c;
         if (!amcmd::isMine(cmd.c_str()) || amcmd::parse(cmd.c_str(), &c).result != amcmd::Result::kOk)
             return problem(where, "Amidala's own command parser refuses " + cmd);
@@ -441,7 +441,7 @@ void test_every_command_fills_in_to_a_valid_command() {
     TEST_ASSERT_TRUE_MESSAGE(ok, sProblem.c_str());
     // The devices P3.1 asked for, and Amidala's own (P3.7), so a bad edit
     // can't quietly drop one.
-    TEST_ASSERT_EQUAL(6, count.devices);
+    TEST_ASSERT_EQUAL(7, count.devices);
     TEST_ASSERT_TRUE(count.commands >= 50);
     TEST_ASSERT_TRUE(count.filled > count.commands * 3);
 }

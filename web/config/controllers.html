@@ -80,12 +80,15 @@
 <div id="main"><div id="status">LOADING&#8230;</div></div>
 <script src="/assets/edit.js"></script>
 <script src="/assets/sound-action.js"></script>
+<script src="/assets/capi-action.js"></script>
 <script>
 var _cfg = null;
-// "Play a Sound" (sound-action.js): the sound library (native audio) or the
-// HCR's WAV list, read once; and the selects switched to it whose sound isn't
-// chosen yet ('b:N:LAYER', 'g:INDEX' or 'new'), so nothing is saved until then.
+// "Play a Sound" (sound-action.js) and "Board Commands" (capi-action.js):
+// the sound library / HCR WAV list / CAPI board commands, plus selects
+// switched to a sub-picker whose item isn't chosen yet ('b:N:LAYER',
+// 'g:INDEX' or 'new'), so nothing is saved until then.
 var _sndLib = null, _sndWavs = null, _sndPending = {}, _newSound = '';
+var _capiBoards = [], _capiPending = {}, _newCapi = '';
 var _tab = 'btn';
 
 var CONTROLLER_TYPE_SNIPS     = 1;
@@ -225,6 +228,7 @@ function load() {
       renderControlTypeNote();
       render();
       loadSoundLists().then(render);
+      loadCapiCommands().then(render);
     })
     .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
 }
@@ -272,6 +276,29 @@ function loadSoundLists() {
   }).catch(function() {});
 }
 
+function loadCapiCommands() {
+  return fetch('/api/capi/commands', {cache: 'no-store'})
+    .then(function(r) { return r.ok ? r.json() : {boards: []}; })
+    .then(function(d) { _capiBoards = (d && d.boards) || []; })
+    .catch(function() {});
+}
+
+// The board command picker under an action select on 'capi:<BOARD>'.
+function capiRow(key, boardId, act) {
+  var curCmd = (CapiAction.isCapi(act) && CapiAction.boardOf(act) === boardId) ? CapiAction.cmdOf(act) : '';
+  var h = '<div class="snd-row"><select class="act-sel" aria-label="Board command" onchange="pickCapi(\'' + key + '\',\'' + escAttr(boardId) + '\',this.value)">' +
+          CapiAction.commandOptions(_capiBoards, boardId, curCmd) + '</select></div>';
+  var why = CapiAction.why(_capiBoards, boardId, curCmd);
+  var note = CapiAction.note(_capiBoards, boardId, curCmd);
+  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
+  else if (note) h += '<div class="snd-note">' + escAttr(note) + '</div>';
+  return h;
+}
+
+function pickCapi(key, boardId, cmd) {
+  if (cmd) saveCapi(key, CapiAction.value(boardId, cmd));
+}
+
 // The sound picker under an action select on 'snd', and why it won't play
 // when it won't. `act` is the saved action (or null).
 function soundRow(key, act) {
@@ -305,12 +332,22 @@ function pickWav(key) {
 }
 
 var LAYER_NAMES = {p: 'press', l: 'long', a: 'alt', d: 'double'};
-function saveSound(key, value) {
-  if (key === 'new') { _newSound = value; return; }
-  delete _sndPending[key];
+function postLayerOrGesture(key, value) {
   var k = key.split(':');
   if (k[0] === 'b') apiPost('btn_' + k[1] + '_' + LAYER_NAMES[k[2]], value);
   else apiPost('gesture_' + k[1], _cfg.gestures[+k[1]].seq + ',' + value);
+}
+
+function saveSound(key, value) {
+  if (key === 'new') { _newSound = value; return; }
+  delete _sndPending[key];
+  postLayerOrGesture(key, value);
+}
+
+function saveCapi(key, value) {
+  if (key === 'new') { _newCapi = value; return; }
+  delete _capiPending[key];
+  postLayerOrGesture(key, value);
 }
 
 function opt(v, label, sel) {
@@ -319,6 +356,7 @@ function opt(v, label, sel) {
 
 function actionOptions(sel) {
   var h = opt('0', '— None —', sel);
+  h += CapiAction.boardOptions(_capiBoards, sel);
   var sstr    = _cfg.sstr || [];
   var cats    = _cfg.sstr_cats || [];
   var userCnt = (_cfg.sstr_user_cnt !== undefined) ? _cfg.sstr_user_cnt : sstr.length;
@@ -416,6 +454,7 @@ function actToVal(act) {
   if (act.t === 15) return '15';
   if (act.t === 16) return '16,' + (act.x || 0);
   if (act.t === SoundAction.TYPE) return 'snd';
+  if (CapiAction.isCapi(act) && act.b) return CapiAction.selectVal(act);
   return '0';
 }
 
@@ -424,7 +463,9 @@ function getBtnValue(n, lyr) {
     if (_cfg.altbtn     === n) return 'altbtn';
     if (_cfg.mutebutton === n) return 'mutebutton';
   }
-  if (_sndPending['b:' + n + ':' + lyr]) return 'snd';
+  var key = 'b:' + n + ':' + lyr;
+  if (_sndPending[key]) return 'snd';
+  if (_capiPending[key]) return _capiPending[key];
   return actToVal(btnAct(n, lyr));
 }
 
@@ -470,9 +511,22 @@ function driveMode(n) {
 
 function saveBtn(n, lyr, sel) {
   var val = sel.value;
-  // Play a Sound: saved once a sound is chosen in the picker below.
-  if (val === 'snd') { _sndPending['b:' + n + ':' + lyr] = true; render(); return; }
-  delete _sndPending['b:' + n + ':' + lyr];
+  var key = 'b:' + n + ':' + lyr;
+  // Play a Sound or Board Command: saved once an item is chosen in the picker below.
+  if (val === 'snd') {
+    delete _capiPending[key];
+    _sndPending[key] = true;
+    render();
+    return;
+  }
+  if (CapiAction.isSelectVal(val)) {
+    delete _sndPending[key];
+    _capiPending[key] = val;
+    render();
+    return;
+  }
+  delete _sndPending[key];
+  delete _capiPending[key];
   var layerName = lyr === 'p' ? 'press' : lyr === 'l' ? 'long' : lyr === 'a' ? 'alt' : 'double';
   if (val === 'altbtn' || val === 'mutebutton') apiPost(val, String(n));
   else apiPost('btn_' + n + '_' + layerName, val);
@@ -791,21 +845,31 @@ function renderBtnCard(n, showAlt, altbtn, mutebutton, names) {
   return h;
 }
 
-// One layer's action select, and the sound picker when it plays a sound.
+// One layer's action select, and the sound or board command picker when needed.
 function layerRow(n, lyr, label) {
   var val = getBtnValue(n, lyr);
+  var key = 'b:' + n + ':' + lyr;
   var h = '<div class="lyr-row"><div class="lyr-label">' + label + '</div>';
   h += '<select name="btn-' + n + '-' + LAYER_NAMES[lyr] + '" class="act-sel" onchange="saveBtn(' + n + ',\'' + lyr + '\',this)">' + actionOptions(val) + '</select></div>';
-  if (val === 'snd') h += soundRow('b:' + n + ':' + lyr, _sndPending['b:' + n + ':' + lyr] ? null : btnAct(n, lyr));
+  if (val === 'snd') h += soundRow(key, _sndPending[key] ? null : btnAct(n, lyr));
+  else if (CapiAction.isSelectVal(val)) {
+    h += capiRow(key, CapiAction.boardFromSelectVal(val), _capiPending[key] ? null : btnAct(n, lyr));
+  }
   return h;
 }
 
-function gestToVal(g) { return actToVal({t: g.t, x: g.x, y: g.y}); }
+function gestToVal(g) { return actToVal(g); }
 
 function saveGest(i, seq, sel) {
   var val = sel.value;
-  if (val === 'snd') { _sndPending['g:' + i] = true; render(); return; }
-  if (_sndPending['g:' + i]) { delete _sndPending['g:' + i]; render(); }
+  var key = 'g:' + i;
+  if (val === 'snd') { delete _capiPending[key]; _sndPending[key] = true; render(); return; }
+  if (CapiAction.isSelectVal(val)) { delete _sndPending[key]; _capiPending[key] = val; render(); return; }
+  if (_sndPending[key] || _capiPending[key]) {
+    delete _sndPending[key];
+    delete _capiPending[key];
+    render();
+  }
   var body = seq + (val !== '0' ? ',' + val : ',0');
   fetch('/api/config', {
     method: 'POST',
@@ -815,14 +879,24 @@ function saveGest(i, seq, sel) {
     .catch(function() { showToast('Network error', true); });
 }
 
-function delGest(i) { _sndPending = {}; apiPost('gesture_del_' + i, ''); }
+function delGest(i) { _sndPending = {}; _capiPending = {}; apiPost('gesture_del_' + i, ''); }
 
-// The add form's action: its sound picker shows while it's on 'snd'.
+// The add form's action: its sound or board-command picker shows while selected.
 function newActChanged(sel) {
   _newSound = '';
+  _newCapi = '';
+  var v = sel.value;
   var box = document.getElementById('new-snd');
-  box.innerHTML = sel.value === 'snd' ? soundRow('new', null) : '';
-  box.style.display = sel.value === 'snd' ? '' : 'none';
+  if (v === 'snd') {
+    box.innerHTML = soundRow('new', null);
+    box.style.display = '';
+  } else if (CapiAction.isSelectVal(v)) {
+    box.innerHTML = capiRow('new', CapiAction.boardFromSelectVal(v), null);
+    box.style.display = '';
+  } else {
+    box.innerHTML = '';
+    box.style.display = 'none';
+  }
 }
 
 function addGest() {
@@ -833,13 +907,16 @@ function addGest() {
   if (val === 'snd') {
     if (!_newSound) { showToast('Choose a sound first', true); return; }
     val = _newSound;
+  } else if (CapiAction.isSelectVal(val)) {
+    if (!_newCapi) { showToast('Choose a command first', true); return; }
+    val = _newCapi;
   }
   // Digits 1-9 are joystick grid positions; A-D are triangle/circle/cross/
   // square taps mixed into the stroke (see Gesture::matches() in core.h) —
   // a captured gesture can legitimately end in a button tap.
   if (!seq || !/^[1-9A-D]+$/.test(seq)) { showToast('Enter a valid sequence (digits 1–9, A–D)', true); return; }
   var body  = seq + (val !== '0' ? ',' + val : ',0');
-  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; });
+  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; _newCapi = ''; });
 }
 
 // ---- Gesture capture (issue #138) -------------------------------------------
@@ -950,14 +1027,17 @@ function renderGestures() {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      var gval = _sndPending['g:' + i] ? 'snd' : gestToVal(g);
+      var key  = 'g:' + i;
+      var gval = _sndPending[key] ? 'snd' : _capiPending[key] ? _capiPending[key] : gestToVal(g);
       var snd  = gval === 'snd';
-      h += '<div class="gest-row"' + (snd ? ' style="border-bottom:none"' : '') + '>';
+      var capi = CapiAction.isSelectVal(gval);
+      h += '<div class="gest-row"' + ((snd || capi) ? ' style="border-bottom:none"' : '') + '>';
       h += '<div class="gest-seq">' + g.seq + '</div>';
       h += '<select name="gest-' + i + '-action" class="act-sel" style="flex:1" onchange="saveGest(' + i + ',\'' + g.seq + '\',this)">' + actionOptions(gval) + '</select>';
       h += '<button class="gest-del" onclick="delGest(' + i + ')" title="Delete gesture">&#10005;</button>';
       h += '</div>';
-      if (snd) h += '<div class="gest-snd">' + soundRow('g:' + i, _sndPending['g:' + i] ? null : g) + '</div>';
+      if (snd) h += '<div class="gest-snd">' + soundRow(key, _sndPending[key] ? null : g) + '</div>';
+      else if (capi) h += '<div class="gest-snd">' + capiRow(key, CapiAction.boardFromSelectVal(gval), _capiPending[key] ? null : g) + '</div>';
     });
   }
   h += '<div class="add-form">';

@@ -245,7 +245,7 @@ var CommandPicker = (function () {
   // Not Amidala's own (they run on Amidala), the WCB's, or CAPI boards
   // (which Amidala routes automatically by declared prefix).
   function routable(dev) {
-    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'self';
+    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'dome' && dev.id !== 'sounds';
   }
 
   // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
@@ -308,8 +308,9 @@ var CommandPicker = (function () {
   // The devices this droid's own settings point at (cfg: /api/config).
   function configured(cfg) {
     var ids = [];
-    // Amidala's own commands are dome commands, for a RoboClaw dome.
-    if (cfg.domehw === 'roboclaw') ids.push('self');
+    // Dome commands need a RoboClaw dome; sound commands work when audio hardware is set.
+    if (cfg.domehw === 'roboclaw') ids.push('dome');
+    if (cfg.audiohw && cfg.audiohw !== 'none') ids.push('sounds');
     if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
     // The main serial port goes to a WCB unless the Maestro has it.
     if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');

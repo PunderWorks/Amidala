@@ -1,5 +1,6 @@
 #include "controller.h"
 #include "button_names.h"
+#include "button_capi.h"
 
 static int findSerialStringById(AmidalaParameters &params, uint16_t id) {
   if (id == 0) return -1;
@@ -54,6 +55,17 @@ void AmidalaConsole::process(ButtonAction &button) {
       fController->noteCommandSent(params.Str[idx].name);
       if (!params.isSstrUtility(idx + 1))
         fController->fSequences.start(params.Str[idx].name, millis());
+    }
+    break;
+  }
+  case button.kCapiCmd: {
+    const CapiCmdRef *r = button_capi::ref(params, button);
+    if (r) {
+      DEBUG_PRINT("CAPI CMD: ");
+      DEBUG_PRINTLN(r->cmd);
+      fController->sendSerialString(r->cmd);
+      fController->noteCommandSent(r->cmd);
+      fController->fSequences.start(r->cmd, millis());
     }
     break;
   }

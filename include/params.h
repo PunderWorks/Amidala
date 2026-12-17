@@ -289,6 +289,9 @@ struct AmidalaParameters {
   // The sounds kPlaySound actions play from the sound library, by slot
   // (button_sound.h). A slot no action points at is free.
   char soundRefs[kSoundRefSlots][kSoundRefLen];
+  // The CAPI board commands kCapiCmd actions send, by slot (button_capi.h).
+  // A slot no action points at is free.
+  CapiCmdRef capiCmdRefs[kCapiCmdSlots];
   DigitalOut D[kAssignablePinCount];  // matches the assignable pool size -- no hardware ceiling on DOUT
                      // count below that, unlike Servo's LEDC-channel limit
   SerialString Str[MAX_SERIAL_STRINGS];

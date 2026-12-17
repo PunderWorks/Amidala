@@ -421,6 +421,8 @@ void test_serial_strings_page_has_library_picker() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "_cfg.serialdelim"));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "var COMMAND_LIBRARY ="));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "var COMMAND_LIBRARY ="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var CapiAction ="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "/api/capi/commands"));
 }
 
 void test_serial_strings_page_has_filter_bar() {
@@ -1864,6 +1866,28 @@ void test_buttonActionJson_kPlaySound_hcr_has_no_name() {
     TEST_ASSERT_FALSE(contains(j.c_str(), "\"r\""));
 }
 
+void test_buttonActionJson_kCapiCmd_names_board_and_cmd() {
+    AmidalaParameters p = makeParams();
+    TEST_ASSERT_TRUE(button_capi::Parse::kOk == button_capi::parse(p, p.B[0], "0,ASTRO,DM:LEIA"));
+    String j = buttonActionJson(p.B[0], &p);
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"t\":18"));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"b\":\"ASTRO\""));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"c\":\"DM:LEIA\""));
+
+    TEST_ASSERT_TRUE(button_capi::Parse::kOk == button_capi::parse(p, p.G[0].action, "0,BODY,BD:WAVE"));
+    p.G[0].gesture.setGesture("258");
+    p.gcount = 1;
+    String full = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(full.c_str(), "{\"p\":{\"t\":18,\"x\":0,\"b\":\"ASTRO\",\"c\":\"DM:LEIA\"}"));
+    TEST_ASSERT_TRUE(contains(full.c_str(), "\"seq\":\"258\",\"t\":18,\"x\":1,\"b\":\"BODY\",\"c\":\"BD:WAVE\"}"));
+
+    ButtonAction empty = makeAction(ButtonAction::kCapiCmd);
+    empty.capi.slot = 3;
+    String emptyJson = buttonActionJson(empty, &p);
+    TEST_ASSERT_FALSE(contains(emptyJson.c_str(), "\"b\""));
+    TEST_ASSERT_FALSE(contains(emptyJson.c_str(), "\"c\""));
+}
+
 void test_buttonActionJson_kSerialStr_index_one() {
     ButtonAction b = makeAction(ButtonAction::kSerialStr);
     b.serialid = 1;
@@ -2292,6 +2316,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_buttonActionJson_kSerialStr_emits_index);
     RUN_TEST(test_buttonActionJson_kPlaySound_native_names_the_sound);
     RUN_TEST(test_buttonActionJson_kPlaySound_hcr_has_no_name);
+    RUN_TEST(test_buttonActionJson_kCapiCmd_names_board_and_cmd);
     RUN_TEST(test_buttonActionJson_kSerialStr_index_one);
     RUN_TEST(test_buttonActionJson_kHCREmote_emits_emotion_and_level);
     RUN_TEST(test_buttonActionJson_kHCREmote_happy_moderate);
