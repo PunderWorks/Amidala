@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-84 -58 168 118" class="gamepad-top" role="img" aria-label="Xbox-style Bluetooth gamepad, top view">
+  <!-- Top-down vector diagram of an Xbox-style Bluetooth gamepad. Y-down; front/shoulders up.
+       Controls use g.ctl with data-ctl + data-btn matching Amidala BTGamepad numbering (src/bt_gamepad.cpp).
+       Add class "on" on a g.ctl to highlight it with var(--ctl-on, var(--snips-on, #cf6470)). -->
+  <style>
+    .gamepad-top .body{fill:var(--ctl-body,var(--snips-body,#3a424a))}
+    .gamepad-top .face{fill:var(--ctl-face,var(--snips-face,#48515a))}
+    .gamepad-top .ring{fill:var(--ctl-ring,var(--snips-ring,#3a424a))}
+    .gamepad-top .well{fill:var(--ctl-well,var(--snips-well,#1d2227))}
+    .gamepad-top .screen{fill:var(--ctl-screen,var(--snips-screen,#0b0d10))}
+    .gamepad-top .cap{fill:var(--ctl-cap,var(--snips-cap,#78838d))}
+    .gamepad-top .line{fill:none}
+    .gamepad-top .body,.gamepad-top .face,.gamepad-top .ring,.gamepad-top .well,.gamepad-top .cap,.gamepad-top .line{stroke:var(--ctl-line,var(--snips-line,#1d2227));stroke-width:.65;stroke-linejoin:round;stroke-linecap:round}
+    .gamepad-top .num{fill:var(--ctl-num,var(--snips-num,#fff));font:700 6.5px/1 ui-sans-serif,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+    .gamepad-top .hit{fill:transparent}
+    .gamepad-top .ctl{cursor:pointer}
+    .gamepad-top .ctl.on .cap{fill:var(--ctl-on,var(--snips-on,#cf6470))}
+  </style>
+
+  <!-- Shoulder triggers & bumpers drawn behind the main shell -->
+  <g class="ctl" data-ctl="lt" data-btn="11">
+    <title>Left Trigger (L2)</title>
+    <rect class="hit" x="-52" y="-56" width="26" height="14"/>
+    <path class="cap" d="M-47 -41L-44.5 -51.5A3 3 0 0 1 -41.5 -54H-30A3 3 0 0 1 -27 -51.2L-26.5 -41Z"/>
+  </g>
+  <g class="ctl" data-ctl="rt" data-btn="13">
+    <title>Right Trigger (R2)</title>
+    <rect class="hit" x="26" y="-56" width="26" height="14"/>
+    <path class="cap" d="M26.5 -41L27 -51.2A3 3 0 0 1 30 -54H41.5A3 3 0 0 1 44.5 -51.5L47 -41Z"/>
+  </g>
+
+  <g class="ctl" data-ctl="lb" data-btn="10">
+    <title>Left Bumper (L1)</title>
+    <rect class="hit" x="-59" y="-47" width="40" height="14"/>
+    <path class="cap" d="M-56.5 -34C-54.5 -40.5 -47.5 -44.2 -39.5 -44.2H-24A3.5 3.5 0 0 1 -20.5 -40.7V-35Z"/>
+  </g>
+  <g class="ctl" data-ctl="rb" data-btn="12">
+    <title>Right Bumper (R1)</title>
+    <rect class="hit" x="19" y="-47" width="40" height="14"/>
+    <path class="cap" d="M20.5 -35V-40.7A3.5 3.5 0 0 1 24 -44.2H39.5C47.5 -44.2 54.5 -40.5 56.5 -34Z"/>
+  </g>
+
+  <!-- Main ergonomic gamepad shell -->
+  <g class="shell">
+    <path class="body" d="M-21 -38.8H21C30 -38.8 39 -40.2 46.5 -39.6C56.5 -38.8 63.5 -32.2 67.2 -20.5C72.2 -4.8 76.2 14.5 76.5 32.5C76.7 46.5 68.5 55.2 58.2 55.2C50.2 55.2 44.5 49.5 39.2 40.5C35.2 33.8 29.8 28.5 22.8 27.6C15.5 26.7 8.2 26.2 0 26.2C-8.2 26.2 -15.5 26.7 -22.8 27.6C-29.8 28.5 -35.2 33.8 -39.2 40.5C-44.5 49.5 -50.2 55.2 -58.2 55.2C-68.5 55.2 -76.7 46.5 -76.5 32.5C-76.2 14.5 -72.2 -4.8 -67.2 -20.5C-63.5 -32.2 -56.5 -38.8 -46.5 -39.6C-39 -40.2 -30 -38.8 -21 -38.8Z"/>
+    <path class="face" d="M-20.5 -35.8H20.5C29 -35.8 37.8 -37.0 45 -36.5C53.6 -35.8 59.8 -30.0 63.2 -19.2C67.8 -4.4 71.5 14.0 71.8 31.0C72.0 43.2 65.2 50.8 57.2 50.8C50.8 50.8 46.2 45.8 41.4 37.6C37.2 30.5 31.2 25.0 23.6 24.1C16 23.1 8.4 22.6 0 22.6C-8.4 22.6 -16 23.1 -23.6 24.1C-31.2 25.0 -37.2 30.5 -41.4 37.6C-46.2 45.8 -50.8 50.8 -57.2 50.8C-65.2 50.8 -72.0 43.2 -71.8 31.0C-71.5 14.0 -67.8 -4.4 -63.2 -19.2C-59.8 -30.0 -53.6 -35.8 -45 -36.5C-37.8 -37.0 -29 -35.8 -20.5 -35.8Z"/>
+
+    <!-- Subtle handle grip seams -->
+    <path class="line" opacity=".55" d="M-63.8 -2.5C-56.2 5.2 -50.5 18.8 -49.5 47.2"/>
+    <path class="line" opacity=".55" d="M63.8 -2.5C56.2 5.2 50.5 18.8 49.5 47.2"/>
+  </g>
+
+  <!-- Asymmetric Left Stick (L3) -->
+  <g class="ctl" data-ctl="l3" data-btn="5">
+    <title>Left Stick Click (L3)</title>
+    <circle class="hit" cx="-36" cy="-14" r="15.5"/>
+    <circle class="well" cx="-36" cy="-14" r="13.8"/>
+    <circle class="cap" cx="-36" cy="-14" r="11.2"/>
+    <circle class="line" cx="-36" cy="-14" r="8.0"/>
+  </g>
+
+  <!-- Lower-left faceted D-Pad -->
+  <g class="ctl" data-ctl="dpad">
+    <title>D-Pad</title>
+    <circle class="hit" cx="-20.5" cy="11.5" r="14"/>
+    <circle class="well" cx="-20.5" cy="11.5" r="12.2"/>
+    <path class="cap" d="M-24.2 1.2H-16.8V7.8H-10.2V15.2H-16.8V21.8H-24.2V15.2H-30.8V7.8H-24.2Z"/>
+    <circle class="line" cx="-20.5" cy="11.5" r="3.4"/>
+  </g>
+
+  <!-- Asymmetric Right Stick (R3 - Gestures) -->
+  <g class="ctl" data-ctl="r3">
+    <title>Right Stick Click (R3 — Gestures)</title>
+    <circle class="hit" cx="20.5" cy="11.5" r="15.5"/>
+    <circle class="well" cx="20.5" cy="11.5" r="13.8"/>
+    <circle class="cap" cx="20.5" cy="11.5" r="11.2"/>
+    <circle class="line" cx="20.5" cy="11.5" r="8.0"/>
+  </g>
+
+  <!-- Center Menu / View / Share / Guide controls -->
+  <g class="ctl" data-ctl="guide">
+    <title>Guide</title>
+    <circle class="hit" cx="0" cy="-24" r="8.5"/>
+    <circle class="well" cx="0" cy="-24" r="7.0"/>
+    <circle class="cap" cx="0" cy="-24" r="5.6"/>
+    <path class="line" d="M-2.6 -26.6L2.6 -21.4M2.6 -26.6L-2.6 -21.4"/>
+  </g>
+  <g class="ctl" data-ctl="view">
+    <title>View</title>
+    <circle class="hit" cx="-11.5" cy="-10.5" r="4.8"/>
+    <circle class="well" cx="-11.5" cy="-10.5" r="3.5"/>
+    <circle class="cap" cx="-11.5" cy="-10.5" r="2.7"/>
+  </g>
+  <g class="ctl" data-ctl="menu">
+    <title>Menu</title>
+    <circle class="hit" cx="11.5" cy="-10.5" r="4.8"/>
+    <circle class="well" cx="11.5" cy="-10.5" r="3.5"/>
+    <circle class="cap" cx="11.5" cy="-10.5" r="2.7"/>
+  </g>
+  <g class="ctl" data-ctl="share">
+    <title>Share</title>
+    <rect class="hit" x="-5" y="-5.5" width="10" height="7"/>
+    <rect class="well" x="-3.8" y="-3.8" width="7.6" height="3.6" rx="1.8"/>
+    <rect class="cap" x="-3.1" y="-3.2" width="6.2" height="2.4" rx="1.2"/>
+  </g>
+
+  <!-- Upper-right ABXY face button diamond -->
+  <g class="ctl" data-ctl="y" data-btn="4">
+    <title>Y / Triangle</title>
+    <circle class="hit" cx="36" cy="-26.5" r="7.5"/>
+    <circle class="well" cx="36" cy="-26.5" r="6.1"/>
+    <circle class="cap" cx="36" cy="-26.5" r="5.1"/>
+    <text class="num" x="36" y="-26.4">Y</text>
+  </g>
+  <g class="ctl" data-ctl="x" data-btn="3">
+    <title>X / Square</title>
+    <circle class="hit" cx="23.5" cy="-14" r="7.5"/>
+    <circle class="well" cx="23.5" cy="-14" r="6.1"/>
+    <circle class="cap" cx="23.5" cy="-14" r="5.1"/>
+    <text class="num" x="23.5" y="-13.9">X</text>
+  </g>
+  <g class="ctl" data-ctl="b" data-btn="2">
+    <title>B / Circle</title>
+    <circle class="hit" cx="48.5" cy="-14" r="7.5"/>
+    <circle class="well" cx="48.5" cy="-14" r="6.1"/>
+    <circle class="cap" cx="48.5" cy="-14" r="5.1"/>
+    <text class="num" x="48.5" y="-13.9">B</text>
+  </g>
+  <g class="ctl" data-ctl="a" data-btn="1">
+    <title>A / Cross</title>
+    <circle class="hit" cx="36" cy="-1.5" r="7.5"/>
+    <circle class="well" cx="36" cy="-1.5" r="6.1"/>
+    <circle class="cap" cx="36" cy="-1.5" r="5.1"/>
+    <text class="num" x="36" y="-1.4">A</text>
+  </g>
+</svg>

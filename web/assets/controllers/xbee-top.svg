@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 -42 44 96" class="xbee-top" role="img" aria-label="Stealth / XBee pocket controller, top view">
+  <!-- Top-down vector trace of the Stealth / XBee pocket remote. Units ~mm; Y-down; front of controller is up.
+       Controls use g.ctl with data-ctl + data-btn matching Amidala XBee button numbering (1-5).
+       Add class "on" on a g.ctl to highlight it with var(--ctl-on, var(--snips-on, #cf6470)). -->
+  <style>
+    .xbee-top .body{fill:var(--ctl-body,var(--snips-body,#3a424a))}
+    .xbee-top .face{fill:var(--ctl-face,var(--snips-face,#48515a))}
+    .xbee-top .ring{fill:var(--ctl-ring,var(--snips-ring,#3a424a))}
+    .xbee-top .well{fill:var(--ctl-well,var(--snips-well,#1d2227))}
+    .xbee-top .screen{fill:var(--ctl-screen,var(--snips-screen,#0b0d10))}
+    .xbee-top .cap{fill:var(--ctl-cap,var(--snips-cap,#78838d))}
+    .xbee-top .line{fill:none}
+    .xbee-top .body,.xbee-top .face,.xbee-top .ring,.xbee-top .well,.xbee-top .cap,.xbee-top .line{stroke:var(--ctl-line,var(--snips-line,#1d2227));stroke-width:.25;stroke-linejoin:round;stroke-linecap:round}
+    .xbee-top .hit{fill:transparent}
+    .xbee-top .ctl{cursor:pointer}
+    .xbee-top .ctl.on .cap{fill:var(--ctl-on,var(--snips-on,#cf6470))}
+  </style>
+
+  <!-- Protruding top shoulder trigger pegs & side thumbwheels drawn behind the shell -->
+  <g class="ctl" data-ctl="trigger-left" data-btn="2">
+    <title>Trigger Left</title>
+    <rect class="hit" x="-11" y="-42" width="7.2" height="7.5"/>
+    <path class="cap" d="M-9.3 -35.5V-39.4A1.1 1.1 0 0 1 -8.2 -40.5H-6.8A1.1 1.1 0 0 1 -5.7 -39.4V-35.5Z"/>
+    <line class="line" x1="-9.1" y1="-39.1" x2="-5.9" y2="-39.1"/>
+  </g>
+  <g class="ctl" data-ctl="trigger-right" data-btn="1">
+    <title>Trigger Right</title>
+    <rect class="hit" x="3.8" y="-42" width="7.2" height="7.5"/>
+    <path class="cap" d="M5.7 -35.5V-39.4A1.1 1.1 0 0 1 6.8 -40.5H8.2A1.1 1.1 0 0 1 9.3 -39.4V-35.5Z"/>
+    <line class="line" x1="5.9" y1="-39.1" x2="9.1" y2="-39.1"/>
+  </g>
+  <!-- Side cutout recess pockets (behind wheels, revealed by shell cutouts) -->
+  <path class="well" d="M-13.5 0.5H-11.8V6.1H-13.5ZM11.8 0.5H13.5V6.1H11.8Z"/>
+  <g class="ctl" data-ctl="wheel-left">
+    <title>Left Side Wheel</title>
+    <rect class="hit" x="-16.5" y="-0.4" width="6" height="7.4"/>
+    <path class="cap" d="M-11.6 1.4H-13.9A1.0 1.0 0 0 0 -14.9 2.4V4.2A1.0 1.0 0 0 0 -13.9 5.2H-11.6Z"/>
+    <line class="line" x1="-14.7" y1="2.4" x2="-12.4" y2="2.4"/>
+    <line class="line" x1="-14.8" y1="3.3" x2="-12.4" y2="3.3"/>
+    <line class="line" x1="-14.7" y1="4.2" x2="-12.4" y2="4.2"/>
+  </g>
+  <g class="ctl" data-ctl="wheel-right">
+    <title>Right Side Wheel</title>
+    <rect class="hit" x="10.5" y="-0.4" width="6" height="7.4"/>
+    <path class="cap" d="M11.6 1.4H13.9A1.0 1.0 0 0 1 14.9 2.4V4.2A1.0 1.0 0 0 1 13.9 5.2H11.6Z"/>
+    <line class="line" x1="12.4" y1="2.4" x2="14.7" y2="2.4"/>
+    <line class="line" x1="12.4" y1="3.3" x2="14.8" y2="3.3"/>
+    <line class="line" x1="12.4" y1="4.2" x2="14.7" y2="4.2"/>
+  </g>
+
+  <!-- Uniform-width pocket shell, concentric circular stick collar bulge, recessed side wheel cutouts -->
+  <g class="shell">
+    <path class="body" d="M-10.2 -36.8H10.2C12.9 -36.8 14.2 -35.2 14.2 -32.2V-24.2A17.2 17.2 0 0 1 14.2 -4.8V0.3C13.1 0.8 12.2 1.4 12.2 2.2V4.4C12.2 5.2 13.1 5.8 14.2 6.3V46.6C14.2 48.2 13.0 49.4 11.0 49.8Q0 51.6 -11.0 49.8C-13.0 49.4 -14.2 48.2 -14.2 46.6V6.3C-13.1 5.8 -12.2 5.2 -12.2 4.4V2.2C-12.2 1.4 -13.1 0.8 -14.2 0.3V-4.8A17.2 17.2 0 0 1 -14.2 -24.2V-32.2C-14.2 -35.2 -12.9 -36.8 -10.2 -36.8Z"/>
+    <path class="face" d="M-9.4 -35.2H9.4C11.5 -35.2 12.6 -33.9 12.6 -31.5V-23.9A15.6 15.6 0 0 1 12.6 -5.1V0.0C11.5 0.6 10.8 1.3 10.8 2.2V4.4C10.8 5.3 11.5 6.0 12.6 6.6V45.9C12.6 47.0 11.7 47.9 10.3 48.2Q0 49.8 -10.3 48.2C-11.7 47.9 -12.6 47.0 -12.6 45.9V6.6C-11.5 6.0 -10.8 5.3 -10.8 4.4V2.2C-10.8 1.3 -11.5 0.6 -12.6 0.0V-5.1A15.6 15.6 0 0 1 -12.6 -23.9V-31.5C-12.6 -33.9 -11.5 -35.2 -9.4 -35.2Z"/>
+
+    <!-- Horizontal seam ridge below side wheels & circular stick collar -->
+    <line class="line" x1="-10.8" y1="6.4" x2="10.8" y2="6.4"/>
+    <circle class="ring" cx="0" cy="-14.5" r="14.4"/>
+    <circle class="well" cx="0" cy="-14.5" r="12.4"/>
+
+    <!-- Lower recessed grip panels & horizontal ribbed grooves -->
+    <rect class="well" x="-11.0" y="10.2" width="6.2" height="26.8" rx=".7" style="fill:var(--ctl-face,var(--snips-face,#48515a))"/>
+    <rect class="well" x="4.8" y="10.2" width="6.2" height="26.8" rx=".7" style="fill:var(--ctl-face,var(--snips-face,#48515a))"/>
+    <g class="line" opacity=".65">
+      <line x1="-10.3" y1="12.4" x2="-5.5" y2="12.4"/><line x1="-10.3" y1="14.4" x2="-5.5" y2="14.4"/>
+      <line x1="-10.3" y1="16.4" x2="-5.5" y2="16.4"/><line x1="-10.3" y1="18.4" x2="-5.5" y2="18.4"/>
+      <line x1="-10.3" y1="20.4" x2="-5.5" y2="20.4"/><line x1="-10.3" y1="22.4" x2="-5.5" y2="22.4"/>
+      <line x1="-10.3" y1="24.4" x2="-5.5" y2="24.4"/><line x1="-10.3" y1="26.4" x2="-5.5" y2="26.4"/>
+      <line x1="-10.3" y1="28.4" x2="-5.5" y2="28.4"/><line x1="-10.3" y1="30.4" x2="-5.5" y2="30.4"/>
+      <line x1="-10.3" y1="32.4" x2="-5.5" y2="32.4"/><line x1="-10.3" y1="34.4" x2="-5.5" y2="34.4"/>
+      <line x1="5.5" y1="12.4" x2="10.3" y2="12.4"/><line x1="5.5" y1="14.4" x2="10.3" y2="14.4"/>
+      <line x1="5.5" y1="16.4" x2="10.3" y2="16.4"/><line x1="5.5" y1="18.4" x2="10.3" y2="18.4"/>
+      <line x1="5.5" y1="20.4" x2="10.3" y2="20.4"/><line x1="5.5" y1="22.4" x2="10.3" y2="22.4"/>
+      <line x1="5.5" y1="24.4" x2="10.3" y2="24.4"/><line x1="5.5" y1="26.4" x2="10.3" y2="26.4"/>
+      <line x1="5.5" y1="28.4" x2="10.3" y2="28.4"/><line x1="5.5" y1="30.4" x2="10.3" y2="30.4"/>
+      <line x1="5.5" y1="32.4" x2="10.3" y2="32.4"/><line x1="5.5" y1="34.4" x2="10.3" y2="34.4"/>
+    </g>
+
+    <!-- Center panel detail and bottom 3 indicator boxes -->
+    <rect class="line" x="-3.1" y="25.8" width="6.2" height="11.2" rx=".7"/>
+    <rect class="line" x="-11.0" y="39.8" width="6.2" height="5.2" rx=".6"/>
+    <rect class="line" x="-3.1" y="39.8" width="6.2" height="5.2" rx=".6"/>
+    <rect class="line" x="4.8" y="39.8" width="6.2" height="5.2" rx=".6"/>
+    <circle class="screen" cx="-7.9" cy="42.4" r=".95"/>
+    <circle class="screen" cx="0" cy="42.4" r=".95"/>
+    <circle class="screen" cx="7.9" cy="42.4" r=".95"/>
+  </g>
+
+  <!-- Large circular thumbstick cap -->
+  <g class="ctl" data-ctl="stick" data-btn="5">
+    <title>Stick Press</title>
+    <circle class="hit" cx="0" cy="-14.5" r="12.5"/>
+    <circle class="cap" cx="0" cy="-14.5" r="10.6"/>
+    <circle class="line" cx="0" cy="-14.5" r="8.8"/>
+  </g>
+
+  <!-- Vertical pair of tactile face buttons -->
+  <g class="ctl" data-ctl="top" data-btn="3">
+    <title>Top</title>
+    <circle class="hit" cx="0" cy="9.8" r="4.6"/>
+    <circle class="well" cx="0" cy="9.8" r="3.1"/>
+    <circle class="cap" cx="0" cy="9.8" r="2.25"/>
+  </g>
+  <g class="ctl" data-ctl="bottom" data-btn="4">
+    <title>Bottom</title>
+    <circle class="hit" cx="0" cy="18.6" r="4.6"/>
+    <circle class="well" cx="0" cy="18.6" r="3.1"/>
+    <circle class="cap" cx="0" cy="18.6" r="2.25"/>
+  </g>
+</svg>

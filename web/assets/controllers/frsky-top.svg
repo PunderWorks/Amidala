@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-102 -88 204 170" class="frsky-top" role="img" aria-label="FrSky RC transmitter, top view">
+  <!-- Top-down vector diagram of an FrSky Taranis / Q X7 style RC transmitter. Y-down; front/antenna up.
+       Controls use g.ctl with data-ctl for shoulder/face switches, rotary pots, gimbals, and nav buttons.
+       Add class "on" on a g.ctl to highlight it with var(--ctl-on, var(--snips-on, #cf6470)). -->
+  <style>
+    .frsky-top .body{fill:var(--ctl-body,var(--snips-body,#3a424a))}
+    .frsky-top .face{fill:var(--ctl-face,var(--snips-face,#48515a))}
+    .frsky-top .ring{fill:var(--ctl-ring,var(--snips-ring,#3a424a))}
+    .frsky-top .well{fill:var(--ctl-well,var(--snips-well,#1d2227))}
+    .frsky-top .screen{fill:var(--ctl-screen,var(--snips-screen,#0b0d10))}
+    .frsky-top .cap{fill:var(--ctl-cap,var(--snips-cap,#78838d))}
+    .frsky-top .line{fill:none}
+    .frsky-top .body,.frsky-top .face,.frsky-top .ring,.frsky-top .well,.frsky-top .cap,.frsky-top .line{stroke:var(--ctl-line,var(--snips-line,#1d2227));stroke-width:.75;stroke-linejoin:round;stroke-linecap:round}
+    .frsky-top .num{fill:var(--ctl-num,var(--snips-num,#fff));font:600 5.4px/1 ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+    .frsky-top .hit{fill:transparent}
+    .frsky-top .ctl{cursor:pointer}
+    .frsky-top .ctl.on .cap{fill:var(--ctl-on,var(--snips-on,#cf6470))}
+  </style>
+
+  <!-- Antenna, carry handle, and top shoulder toggle switches drawn behind shell -->
+  <g class="antenna">
+    <path class="line" stroke-width="2.6" d="M-26 -58V-67A5 5 0 0 1 -21 -72H21A5 5 0 0 1 26 -67V-58" opacity=".85"/>
+    <rect class="well" x="-6.5" y="-65" width="13" height="8" rx="1.5"/>
+    <path class="cap" d="M-4 -65L-2.8 -83A2.8 2.8 0 0 1 2.8 -83L4 -65Z"/>
+  </g>
+
+  <g class="ctl" data-ctl="se">
+    <title>Switch SE</title>
+    <rect class="hit" x="-73" y="-79" width="14" height="22"/>
+    <rect class="well" x="-69.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="-68" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+  <g class="ctl" data-ctl="sf">
+    <title>Switch SF</title>
+    <rect class="hit" x="-49" y="-79" width="14" height="22"/>
+    <rect class="well" x="-45.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="-44" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+  <g class="ctl" data-ctl="sg">
+    <title>Switch SG</title>
+    <rect class="hit" x="35" y="-79" width="14" height="22"/>
+    <rect class="well" x="38.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="40" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+  <g class="ctl" data-ctl="sh">
+    <title>Switch SH (Momentary)</title>
+    <rect class="hit" x="59" y="-79" width="14" height="22"/>
+    <rect class="well" x="62.5" y="-66" width="7" height="8" rx="1.2"/>
+    <rect class="cap" x="64" y="-76.5" width="4" height="12" rx="2"/>
+  </g>
+
+  <!-- Main RC transmitter chassis -->
+  <g class="shell">
+    <path class="body" d="M-74 -59H74L88 -44V-21C85 -17 85 -12 88 -8V38C85 42 85 48 88 52V63A13 13 0 0 1 75 76H-75A13 13 0 0 1 -88 63V52C-85 48 -85 42 -88 38V-8C-85 -12 -85 -17 -88 -21V-44Z"/>
+    <path class="face" d="M-71 -54.5H71L83 -41.5V61A10 10 0 0 1 73 71H-73A10 10 0 0 1 -83 61V-41.5Z"/>
+
+    <!-- Sculpted side grip ribs -->
+    <g class="line" opacity=".55">
+      <line x1="-85.5" y1="-2" x2="-85.5" y2="32"/>
+      <line x1="-84" y1="2" x2="-84" y2="28"/>
+      <line x1="85.5" y1="-2" x2="85.5" y2="32"/>
+      <line x1="84" y1="2" x2="84" y2="28"/>
+    </g>
+
+    <!-- Gimbal square bezels -->
+    <rect class="ring" x="-72" y="-28" width="48" height="48" rx="6"/>
+    <circle class="well" cx="-48" cy="-4" r="20.5"/>
+    <circle class="line" cx="-48" cy="-4" r="14" opacity=".6"/>
+
+    <rect class="ring" x="24" y="-28" width="48" height="48" rx="6"/>
+    <circle class="well" cx="48" cy="-4" r="20.5"/>
+    <circle class="line" cx="48" cy="-4" r="14" opacity=".6"/>
+
+    <!-- Trim rocker bars beside and below each gimbal -->
+    <rect class="well" x="-21" y="-16" width="4.2" height="24" rx="2"/>
+    <rect class="cap" x="-20.2" y="-8" width="2.6" height="8" rx="1.2"/>
+    <rect class="well" x="-60" y="23.5" width="24" height="4.2" rx="2"/>
+    <rect class="cap" x="-52" y="24.3" width="8" height="2.6" rx="1.2"/>
+
+    <rect class="well" x="16.8" y="-16" width="4.2" height="24" rx="2"/>
+    <rect class="cap" x="17.6" y="-8" width="2.6" height="8" rx="1.2"/>
+    <rect class="well" x="36" y="23.5" width="24" height="4.2" rx="2"/>
+    <rect class="cap" x="44" y="24.3" width="8" height="2.6" rx="1.2"/>
+
+    <!-- Backlit LCD Screen & speaker grille -->
+    <rect class="well" x="-24.5" y="25" width="49" height="31" rx="2.5"/>
+    <rect class="screen" x="-22" y="27.5" width="44" height="26" rx="1.5"/>
+    <path class="line" d="M-14 34H14M-14 40H6M-14 46H10" stroke="#475569" opacity=".65"/>
+    <g class="line" opacity=".6">
+      <line x1="-14" y1="62.5" x2="14" y2="62.5"/>
+      <line x1="-11" y1="65.5" x2="11" y2="65.5"/>
+    </g>
+    <!-- Bottom neck-strap eyelet -->
+    <rect class="cap" x="-5" y="72.5" width="10" height="5.5" rx="2"/>
+  </g>
+
+  <!-- Upper face switches (SA, SB, SC, SD) -->
+  <g class="ctl" data-ctl="sa">
+    <title>Switch SA</title>
+    <circle class="hit" cx="-58" cy="-42" r="8"/>
+    <circle class="well" cx="-58" cy="-42" r="5"/>
+    <circle class="cap" cx="-58" cy="-42" r="2.8"/>
+    <text class="num" x="-58" y="-33">SA</text>
+  </g>
+  <g class="ctl" data-ctl="sb">
+    <title>Switch SB</title>
+    <circle class="hit" cx="-38" cy="-42" r="8"/>
+    <circle class="well" cx="-38" cy="-42" r="5"/>
+    <circle class="cap" cx="-38" cy="-42" r="2.8"/>
+    <text class="num" x="-38" y="-33">SB</text>
+  </g>
+  <g class="ctl" data-ctl="sc">
+    <title>Switch SC</title>
+    <circle class="hit" cx="38" cy="-42" r="8"/>
+    <circle class="well" cx="38" cy="-42" r="5"/>
+    <circle class="cap" cx="38" cy="-42" r="2.8"/>
+    <text class="num" x="38" y="-33">SC</text>
+  </g>
+  <g class="ctl" data-ctl="sd">
+    <title>Switch SD</title>
+    <circle class="hit" cx="58" cy="-42" r="8"/>
+    <circle class="well" cx="58" cy="-42" r="5"/>
+    <circle class="cap" cx="58" cy="-42" r="2.8"/>
+    <text class="num" x="58" y="-33">SD</text>
+  </g>
+
+  <!-- Twin rotary knobs (S1, S2) -->
+  <g class="ctl" data-ctl="s1">
+    <title>Knob S1</title>
+    <circle class="hit" cx="-16.5" cy="-40" r="10"/>
+    <circle class="well" cx="-16.5" cy="-40" r="8.2"/>
+    <circle class="cap" cx="-16.5" cy="-40" r="6.4"/>
+    <line class="line" x1="-16.5" y1="-40" x2="-16.5" y2="-46"/>
+  </g>
+  <g class="ctl" data-ctl="s2">
+    <title>Knob S2</title>
+    <circle class="hit" cx="16.5" cy="-40" r="10"/>
+    <circle class="well" cx="16.5" cy="-40" r="8.2"/>
+    <circle class="cap" cx="16.5" cy="-40" r="6.4"/>
+    <line class="line" x1="16.5" y1="-40" x2="16.5" y2="-46"/>
+  </g>
+
+  <!-- Left & Right Gimbals -->
+  <g class="ctl" data-ctl="left-stick">
+    <title>Left Gimbal (Ch 3 / Ch 4)</title>
+    <circle class="hit" cx="-48" cy="-4" r="16"/>
+    <circle class="cap" cx="-48" cy="-4" r="8.5"/>
+    <circle class="line" cx="-48" cy="-4" r="5.2"/>
+    <circle class="line" cx="-48" cy="-4" r="2.2"/>
+  </g>
+  <g class="ctl" data-ctl="right-stick">
+    <title>Right Gimbal (Ch 1 / Ch 2)</title>
+    <circle class="hit" cx="48" cy="-4" r="16"/>
+    <circle class="cap" cx="48" cy="-4" r="8.5"/>
+    <circle class="line" cx="48" cy="-4" r="5.2"/>
+    <circle class="line" cx="48" cy="-4" r="2.2"/>
+  </g>
+
+  <!-- Center power & lower navigation buttons -->
+  <g class="ctl" data-ctl="power">
+    <title>Power</title>
+    <circle class="hit" cx="0" cy="-2" r="8.5"/>
+    <circle class="well" cx="0" cy="-2" r="6.6"/>
+    <circle class="cap" cx="0" cy="-2" r="4.8"/>
+  </g>
+  <g class="ctl" data-ctl="menu">
+    <title>Menu</title>
+    <rect class="hit" x="-40" y="34" width="12" height="9"/>
+    <rect class="cap" x="-38" y="35.5" width="8" height="6" rx="1.5"/>
+  </g>
+  <g class="ctl" data-ctl="page">
+    <title>Page</title>
+    <rect class="hit" x="-40" y="45" width="12" height="9"/>
+    <rect class="cap" x="-38" y="46.5" width="8" height="6" rx="1.5"/>
+  </g>
+  <g class="ctl" data-ctl="exit">
+    <title>Exit</title>
+    <rect class="hit" x="28" y="34" width="12" height="9"/>
+    <rect class="cap" x="30" y="35.5" width="8" height="6" rx="1.5"/>
+  </g>
+  <g class="ctl" data-ctl="dial">
+    <title>Scroll / Enter Dial</title>
+    <circle class="hit" cx="34" cy="49.5" r="7.5"/>
+    <circle class="well" cx="34" cy="49.5" r="5.8"/>
+    <circle class="cap" cx="34" cy="49.5" r="4.2"/>
+  </g>
+</svg>
