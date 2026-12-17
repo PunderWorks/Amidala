@@ -11834,38 +11834,164 @@ footer a:hover { opacity: 1; }
 .help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
-.tbl-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.8rem}
-th{font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);padding:.5rem;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap}
-th:first-child{text-align:right;width:2rem}
-td{padding:.45rem .5rem;text-align:center;border-bottom:1px solid var(--border);color:var(--text)}
-td:first-child{color:var(--muted);font-size:.7rem;text-align:right}
-td input[type=number]{width:4.2rem;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .3rem;text-align:center;font-family:inherit;font-size:.8rem;box-sizing:border-box;border-radius:3px}
-td input[type=number]:focus{outline:none;border-color:var(--accent)}
-td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor:pointer;vertical-align:middle}
-.act{white-space:nowrap}
-.be,.bs,.bc{background:none;border:none;color:var(--muted);font-size:1rem;padding:.2rem .4rem;opacity:.7;cursor:pointer}
-.be:hover,.bs:hover,.bc:hover{opacity:1;color:var(--accent)}
-.rev-yes{color:var(--accent)}
-.rev-no{color:var(--muted)}
-.owner{display:block;font-size:.65rem;color:var(--muted);letter-spacing:.04em;white-space:nowrap}
-/* A phone can't fit eight columns: show each channel as a card, its number as
-   the heading, the edit buttons beside it, and the values in a grid of
-   labelled cells. */
-@media (max-width:560px){
-  .tbl-wrap{overflow:visible}
-  thead{display:none}
-  table,tbody{display:block}
-  tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;padding:.8rem 0;border-bottom:1px solid var(--border);position:relative}
-  td{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;text-align:left;font-size:.85rem}
-  td::before{content:attr(data-l);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-  td:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:6px;text-align:left;font-size:.9rem;color:var(--text)}
-  td:first-child::before{font-size:.9rem;letter-spacing:.04em;text-transform:none;color:var(--text)}
-  td.act{position:absolute;top:.55rem;right:0;flex-direction:row;gap:4px}
-  td.act::before{content:none}
-  td input[type=number]{width:100%}
-  td input[type=checkbox]{width:1.3rem;height:1.3rem}
-  .be,.bs,.bc{font-size:1.15rem;padding:.3rem .55rem}
+/* Shared by the Power page and its per-circuit detail page. */
+main{max-width:980px;margin:0 auto}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px;margin-top:14px}
+.pw-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px 16px}
+.pw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
+.pw-title{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
+.pw-link{font-size:.68rem;letter-spacing:.06em;color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pw-link.off{color:var(--danger)}
+.pw-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:.8rem 0 .4rem}
+.pw-stat{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:.5rem .55rem}
+.pw-stat .l{font-size:.55rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.pw-stat .v{font-size:1.05rem;font-weight:600;margin-top:.15rem;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pw-stat .s{font-size:.6rem;color:var(--muted);margin-top:.1rem}
+.pw-detail{font-size:.7rem;color:var(--muted);line-height:1.6;margin:.2rem 0 .4rem}
+.pw-detail b{color:var(--text);font-weight:600}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin:.35rem 0}
+.badge{font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:.2rem .45rem;border-radius:3px;border:1px solid var(--border);color:var(--muted)}
+.badge.warn{border-color:#b7791f;color:#b7791f;background:rgba(183,121,31,.08)}
+.badge.danger{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+.badge.ok{border-color:#2f7d4f;color:#2f7d4f;background:rgba(47,125,79,.08)}
+.alert{border-radius:4px;padding:.55rem .75rem;font-size:.74rem;line-height:1.5;margin:.5rem 0}
+.alert.warn{border:1px solid #b7791f;background:rgba(183,121,31,.10)}
+.alert.danger{border:1px solid var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:600}
+.pw-sec{font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem;border-bottom:1px solid var(--border)}
+.pw-row{display:flex;align-items:center;gap:8px;padding:.45rem 0;border-bottom:1px solid var(--border);font-size:.76rem}
+.pw-row label{flex:0 0 7.5rem;color:var(--muted);font-size:.7rem}
+.pw-row select,.pw-row input[type=number]{flex:1;min-width:0;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem}
+.pw-btns{display:flex;gap:8px;flex-wrap:wrap;padding:.6rem 0 .2rem}
+.btn{background:none;border:1px solid var(--border);color:var(--text);padding:.38rem .9rem;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
+.btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover:not(:disabled){opacity:.88;color:#fff}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn.danger.confirm{background:var(--danger);color:#fff}
+.op{font-size:.66rem;color:var(--muted);min-height:1em;padding-top:.2rem}
+.op.failed{color:var(--danger)}
+.op.done{color:#2f7d4f}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;padding:.45rem 0;font-size:.74rem}
+.chk label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.react{font-size:.68rem;color:var(--muted);line-height:1.5;padding:.1rem 0 .3rem}
+.react.warn{color:#b7791f}
+.ev{font-size:.7rem;display:flex;gap:10px;padding:.28rem 0;border-bottom:1px solid var(--border)}
+.ev .t{flex:0 0 4.2rem;color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.ev .n{flex:1}
+.ev.danger .n{color:var(--danger);font-weight:600}
+.ev.warn .n{color:#b7791f}
+.empty{font-size:.72rem;color:var(--muted);padding:.5rem 0}
+.hint{font-size:.64rem;color:var(--muted);line-height:1.5;padding:.35rem 0 0}
+.links{font-size:.68rem;color:var(--muted);line-height:1.6;padding:1rem 0 .2rem}
+.links a{color:var(--accent)}
+details summary{cursor:pointer;font-size:.58rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);padding:.9rem 0 .35rem}
+.prm{display:grid;grid-template-columns:1fr 6rem auto;gap:6px 8px;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.prm .nm{font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.prm .rng{grid-column:1/-1;font-size:.62rem;color:var(--muted);margin-top:-.2rem}
+.prm input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;border-radius:4px;font-size:.72rem}
+.stopcard{border:1px solid var(--danger);background:var(--danger-soft);border-radius:6px;padding:.8rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.stopcard .txt{font-size:.78rem;line-height:1.5;color:var(--danger)}
+.stopcard .txt b{display:block;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem}
+.offline .pw-stats,.offline .badges{opacity:.45}
+.pw-title a{color:inherit;text-decoration:none}
+.pw-title a:hover{color:var(--accent)}
+.pw-more{display:inline-block;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);text-decoration:none;margin-top:.5rem}
+.chart{display:block;width:100%;height:auto;margin:.4rem 0}
+.chart.compact{margin:.5rem 0 .2rem;border-bottom:1px solid var(--border)}
+.ch-grid{stroke:var(--border);stroke-width:1}
+.ch-zero{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.ch-ax{fill:var(--muted);font-size:10px;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.ch-band{fill:var(--accent);opacity:.18}
+.ch-avg{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round}
+.ch-volt{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3}
+.ch-peak{fill:var(--danger);stroke:var(--surface);stroke-width:1.2;cursor:help}
+.ch-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.62rem;color:var(--muted)}
+.ch-legend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:5px}
+.ch-legend i.band{height:8px;border:0;background:var(--accent);opacity:.25}
+.ch-legend i.volt{border-top:2px dashed var(--muted)}
+.ch-legend i.peak{width:8px;height:8px;border:0;border-radius:50%;background:var(--danger)}
+.ranges{display:flex;gap:6px}
+.ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}
+.ranges .btn.on{border-color:var(--accent);color:var(--accent)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pk{display:grid;grid-template-columns:2rem 4.2rem 3.6rem 5rem 1fr;gap:8px;align-items:baseline;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.pk .r{color:var(--muted)}
+.pk .a{font-weight:600;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pk .w,.pk .t{color:var(--muted);font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.pk .what{line-height:1.4}
+.peakline{font-size:.7rem;color:var(--muted);margin-top:.1rem}
+.peakline b{color:var(--text)}
+.lg-row{display:flex;align-items:center;gap:10px;padding:.5rem 0;border-bottom:1px solid var(--border);font-size:.76rem}
+.lg-row label{flex:0 0 9rem;color:var(--muted);font-size:.7rem}
+.lg-row select,.lg-row input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem}
+.lg-bar{flex:1;height:6px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.lg-bar div{height:100%;background:var(--accent)}
+.lg-file{display:flex;align-items:center;gap:10px;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.72rem}
+.lg-file .n{flex:1;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.lg-file .s{color:var(--muted)}
+.lg-file a{color:var(--accent)}
+@media (max-width:520px){.pk{grid-template-columns:1.6rem 3.6rem 3rem 1fr}.pk .what{grid-column:1/-1}.pk .t{display:none}}
+</style>
+<style>
+main{max-width:920px;margin:0 auto}
+.sv-boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px;margin:.6rem 0}
+.sv-board{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.6rem .75rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.sv-board.dirty{border-color:#b7791f}
+.sv-board.off{opacity:.65}
+.sv-b-info{flex:1 1 180px;min-width:0}
+.sv-b-title{font-size:.8rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sv-b-sub{font-size:.68rem;color:var(--muted);margin-top:.15rem}
+.sv-b-acts{display:flex;gap:5px;flex-wrap:wrap}
+.sv-muted{color:var(--muted)}
+.sv-note{font-size:.74rem;color:var(--muted);padding:.5rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;margin:.6rem 0}
+.sv-note a{color:var(--accent);text-decoration:underline}
+.sv-bar{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.65rem .75rem;margin:.6rem 0;display:flex;flex-direction:column;gap:.55rem}
+.sv-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sv-chip{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.28rem .65rem;border-radius:999px;font-size:.72rem;letter-spacing:.03em}
+.sv-chip span{opacity:.7;font-size:.66rem}
+.sv-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sv-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sv-filters input[type=search]{flex:1;min-width:180px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.35rem .55rem;border-radius:4px;font-size:.78rem}
+.sv-filters label{display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--muted);cursor:pointer;white-space:nowrap}
+.sv-area{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.35rem .8rem .6rem;margin:.7rem 0}
+.sv-area-hd{display:flex;align-items:center;justify-content:space-between;padding:.45rem 0;cursor:pointer;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text);font-weight:600}
+.sv-area-cnt{font-size:.68rem;font-weight:normal;letter-spacing:.04em;text-transform:none;color:var(--muted)}
+.sv-sub{margin-top:.55rem}
+.sv-sub-hd{display:flex;justify-content:space-between;font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:.35rem 0 .25rem;border-bottom:1px solid var(--border)}
+.sv-row{padding:.55rem 0;border-bottom:1px solid var(--border)}
+.sv-row:last-child{border-bottom:none}
+.sv-row.locked .sv-name{color:var(--muted)}
+.sv-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sv-id{min-width:0;flex:1}
+.sv-title-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sv-name{font-size:.84rem;font-weight:500}
+.sv-meta{font-size:.68rem;color:var(--muted);margin-top:.12rem}
+.sv-ch{font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.sv-ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.sv-slider{display:flex;align-items:center;gap:6px}
+.sv-slider input[type=range]{width:96px;accent-color:var(--accent);cursor:pointer}
+.sv-pct{width:2.3rem;text-align:right;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.7rem;color:var(--muted)}
+.sv-locked{font-size:.7rem;color:var(--muted);font-style:italic;padding-right:.3rem}
+.sv-mv,.sv-ed-btn{padding:.26rem .55rem;font-size:.66rem}
+.sv-ed-btn.on{border-color:var(--accent);color:var(--accent)}
+.sv-edit{margin-top:.6rem;padding-top:.6rem;border-top:1px dashed var(--border)}
+.sv-edit-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sv-edit-grid label{display:flex;flex-direction:column;gap:3px;font-size:.66rem;color:var(--muted)}
+.sv-edit-grid label.sv-wide{grid-column:span 2}
+.sv-edit-grid label.ro{opacity:.55}
+.sv-edit-grid input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem;min-width:0}
+.sv-edit-grid label.sv-chk{flex-direction:row;align-items:center;gap:6px;padding-top:1.1rem;color:var(--text);cursor:pointer}
+.sv-edit-acts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:.6rem}
+.sv-edit-right{display:flex;gap:6px}
+#pulse-sec{margin-top:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.2rem .8rem .5rem}
+@media (max-width:600px){
+  .sv-main{flex-direction:column;align-items:stretch;gap:8px}
+  .sv-ctrl{justify-content:space-between}
+  .sv-slider{flex:1;min-width:120px}
+  .sv-slider input[type=range]{flex:1;width:auto}
+  .sv-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-edit-grid label.sv-wide{grid-column:span 2}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -11876,8 +12002,20 @@ td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor
   <div class="page-title"><span class="dot"></span><span class="label">Servos</span><span class="dot"></span></div>
 </div>
 <main>
-  <div id="tbl-area"><div id="status">LOADING&#8230;</div></div>
-  <div id="pulse-area"></div>
+  <div id="stop-banner" class="alert danger" hidden></div>
+  <div id="boards-strip"></div>
+  <div class="sv-bar">
+    <div id="area-tabs" class="sv-chips"></div>
+    <div class="sv-filters">
+      <input id="sv-search" type="search" oninput="setSearch(this.value)" placeholder="Filter by label, board, or channel&#8230;">
+      <label><input id="sv-hide-locked" type="checkbox" onchange="setHideLocked(this.checked)"> Hide managed / motor-owned</label>
+    </div>
+  </div>
+  <div id="groups-host"><div id="status">LOADING&#8230;</div></div>
+  <details id="pulse-sec">
+    <summary>Global Pulse Limits (Amidala)</summary>
+    <div id="pulse-area"></div>
+  </details>
 </main>
 <script>
 /* Amidala web UI — edit-in-place widget + shared config page helpers.
@@ -12419,98 +12557,585 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
-var _d = [];
-var _ed = -1;
+// servos.js -- logic and HTML rendering for the redesigned Servos page (#359):
+// normalizes N CAPI daughter boards and Amidala's own PWM channels, groups
+// them dynamically by Area/Subgroup, sorts alphabetically within subgroups
+// using natural alphanumeric order, and formats cards/edit drawers.
+//
+// Plain functions with no DOM, so scripts/test_servos.mjs runs them under
+// Node. web/config/servos.html wires the DOM events and fetches.
+var ServosUI = (function () {
+  'use strict';
 
-function load() {
-  fetch('/api/config').then(function(r){return r.json();}).then(function(d){
-    _d = d.servos || [];
-    render();
-    var pa = document.getElementById('pulse-area');
-    var minpulse = d.minpulse !== undefined ? String(d.minpulse) : '1000';
-    var maxpulse = d.maxpulse !== undefined ? String(d.maxpulse) : '2000';
-    pa.innerHTML =
-      '<div class="section-label" style="margin-top:.8rem">Global Pulse Limits</div>' +
-      buildRow({key:'minpulse', label:'Min Pulse Width', type:'number', min:500, max:1500, note:'µs', restart:true}, minpulse) +
-      buildRow({key:'maxpulse', label:'Max Pulse Width', type:'number', min:1500, max:2500, note:'µs', restart:true}, maxpulse);
-  }).catch(function(){
-    document.getElementById('tbl-area').innerHTML='<div id="status">Failed to load</div>';
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+
+  function natCmp(a, b) {
+    var sa = String(a == null ? '' : a).toLowerCase();
+    var sb = String(b == null ? '' : b).toLowerCase();
+    var re = /(\d+|\D+)/g;
+    var pa = sa.match(re) || [];
+    var pb = sb.match(re) || [];
+    var n = Math.min(pa.length, pb.length);
+    for (var i = 0; i < n; i++) {
+      if (pa[i] === pb[i]) continue;
+      var da = /^\d+$/.test(pa[i]);
+      var db = /^\d+$/.test(pb[i]);
+      if (da && db) {
+        var na = parseInt(pa[i], 10);
+        var nb = parseInt(pb[i], 10);
+        if (na !== nb) return na - nb;
+        return pa[i].length - pb[i].length;
+      }
+      return pa[i] < pb[i] ? -1 : 1;
+    }
+    return pa.length - pb.length;
+  }
+
+  function areaCmp(a, b) {
+    if (a === b) return 0;
+    if (a === 'Amidala') return 1;
+    if (b === 'Amidala') return -1;
+    return natCmp(a, b);
+  }
+
+  function splitGroup(group) {
+    var g = String(group || '').trim();
+    if (!g) return {area: 'Other', subgroup: 'General'};
+    var slash = g.indexOf('/');
+    if (slash < 0) return {area: g, subgroup: 'General'};
+    var area = g.slice(0, slash).trim() || 'Other';
+    var sub = g.slice(slash + 1).trim() || 'General';
+    return {area: area, subgroup: sub};
+  }
+
+  function linkLabel(b) {
+    if (b.link === 'mesh') return b.node != null ? 'WCB mesh, node ' + b.node : 'WCB mesh';
+    if (b.link === 'main') return 'main serial port';
+    if (b.link === 'can') return b.node != null ? 'CAN node ' + b.node : 'CAN bus';
+    return '—';
+  }
+
+  function normalize(data) {
+    var list = [];
+    (data.boards || []).forEach(function (b) {
+      var reporting = b.status === 'reporting';
+      (b.servos || []).forEach(function (s) {
+        list.push({
+          id: 'capi:' + b.id + ':' + s.index,
+          source: 'capi',
+          board: b.id,
+          boardName: b.name || b.id,
+          boardReporting: reporting,
+          index: s.index,
+          channel: s.channel || String(s.index),
+          group: s.group || 'Other/General',
+          label: s.label || s.channel || ('Servo ' + s.index),
+          closed: s.closed,
+          open: s.open,
+          speed: s.speed,
+          accel: s.accel,
+          panel: !!s.panel,
+          managed: !!s.managed,
+          state: s.state || 'unknown',
+          readonly: s.readonly || [],
+          owner: ''
+        });
+      });
+    });
+    (data.amidala || []).forEach(function (a) {
+      list.push({
+        id: 'amidala:' + a.index,
+        source: 'amidala',
+        board: 'Amidala',
+        boardName: 'Amidala',
+        boardReporting: true,
+        index: a.index,
+        channel: a.channel || ('Servo ' + (a.index + 1)),
+        group: 'Amidala/Outputs',
+        label: a.channel || ('Servo ' + (a.index + 1)),
+        owner: a.owner || '',
+        min: a.min,
+        max: a.max,
+        n: a.n,
+        d: a.d,
+        t: a.t,
+        sp: a.sp,
+        r: !!a.r,
+        managed: false,
+        panel: false,
+        readonly: []
+      });
+    });
+    return list;
+  }
+
+  function isLocked(s) {
+    return !!s.managed || !!s.owner;
+  }
+
+  function areas(items) {
+    var counts = Object.create(null);
+    items.forEach(function (s) {
+      var a = splitGroup(s.group).area;
+      counts[a] = (counts[a] || 0) + 1;
+    });
+    var keys = Object.keys(counts).sort(areaCmp);
+    var out = [{name: 'All', count: items.length}];
+    keys.forEach(function (k) { out.push({name: k, count: counts[k]}); });
+    return out;
+  }
+
+  function filterItems(items, opts) {
+    var area = (opts && opts.area) || 'All';
+    var q = String((opts && opts.search) || '').trim().toLowerCase();
+    var hideLocked = !!(opts && opts.hideLocked);
+    return items.filter(function (s) {
+      if (area !== 'All' && splitGroup(s.group).area !== area) return false;
+      if (hideLocked && isLocked(s)) return false;
+      if (q) {
+        var hay = (s.label + ' ' + s.board + ' ' + s.boardName + ' ' + s.channel + ' ' + s.group).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  function groupItems(items) {
+    var byArea = Object.create(null);
+    items.forEach(function (s) {
+      var sp = splitGroup(s.group);
+      if (!byArea[sp.area]) byArea[sp.area] = Object.create(null);
+      if (!byArea[sp.area][sp.subgroup]) byArea[sp.area][sp.subgroup] = [];
+      byArea[sp.area][sp.subgroup].push(s);
+    });
+    return Object.keys(byArea).sort(areaCmp).map(function (area) {
+      var subsObj = byArea[area];
+      var count = 0;
+      var subgroups = Object.keys(subsObj).sort(natCmp).map(function (subName) {
+        var sorted = subsObj[subName].slice().sort(function (a, b) {
+          var c = natCmp(a.label || a.channel, b.label || b.channel);
+          return c !== 0 ? c : natCmp(a.channel, b.channel);
+        });
+        count += sorted.length;
+        return {name: subName, items: sorted};
+      });
+      return {area: area, count: count, subgroups: subgroups};
+    });
+  }
+
+  function boardStripHtml(data) {
+    var boards = data.boards || [];
+    if (!boards.length) {
+      return '<div class="sv-note">No registered daughter boards with servos yet. '
+        + 'Register boards on the <a href="/network">Network</a> page to manage their servos here.</div>';
+    }
+    return '<div class="sv-boards">' + boards.map(function (b) {
+      var reporting = b.status === 'reporting';
+      var count = (b.servos || []).length;
+      var statusText = !reporting ? (b.status || 'not reporting')
+        : b.loading ? 'loading servos…'
+        : !b.loaded ? 'waiting for servo list…'
+        : count + (count === 1 ? ' servo' : ' servos');
+      var dirty = !!b.unsaved;
+      var acts = '';
+      if (dirty) {
+        acts += '<button class="btn primary" onclick="saveBoard(\'' + esc(b.id) + '\')">Save</button> '
+          + '<button class="btn" onclick="resetBoard(\'' + esc(b.id) + '\')">Reset</button> ';
+      }
+      if (reporting) {
+        acts += '<button class="btn" onclick="homeBoard(\'' + esc(b.id) + '\')"'
+          + (data.stopped ? ' disabled' : '') + '>Home</button> '
+          + '<button class="btn" onclick="refreshBoard(\'' + esc(b.id) + '\')">Refresh</button>';
+      }
+      return '<div class="sv-board' + (dirty ? ' dirty' : '') + (reporting ? '' : ' off') + '">'
+        + '<div class="sv-b-info"><div class="sv-b-title"><b>' + esc(b.id) + '</b> '
+        + '<span class="sv-muted">' + esc(b.name || '') + '</span>'
+        + (dirty ? ' <span class="badge warn">unsaved</span>' : '')
+        + '</div><div class="sv-b-sub">' + esc(statusText) + ' · ' + esc(linkLabel(b)) + '</div></div>'
+        + (acts ? '<div class="sv-b-acts">' + acts + '</div>' : '')
+        + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function areaTabsHtml(areaList, activeArea) {
+    return areaList.map(function (a) {
+      var on = a.name === activeArea;
+      return '<button type="button" class="sv-chip' + (on ? ' on' : '') + '" onclick="setArea(\'' + esc(a.name) + '\')">'
+        + esc(a.name) + ' <span>(' + a.count + ')</span></button>';
+    }).join('');
+  }
+
+  function isReadonly(s, fieldName) {
+    return (s.readonly || []).indexOf(fieldName) >= 0;
+  }
+
+  function editDrawerHtml(s) {
+    var safeId = esc(s.id);
+    if (s.source === 'capi') {
+      var roLabel = isReadonly(s, 'LABEL');
+      var roGroup = isReadonly(s, 'GROUP');
+      var roClosed = isReadonly(s, 'CLOSED');
+      var roOpen = isReadonly(s, 'OPEN');
+      var roSpeed = isReadonly(s, 'SPEED');
+      var roAccel = isReadonly(s, 'ACCEL');
+      var dis = !s.boardReporting;
+      return '<form class="sv-edit" onsubmit="applyCapiEdit(event,\'' + safeId + '\')">'
+        + '<div class="sv-edit-grid">'
+        + '<label class="sv-wide' + (roLabel ? ' ro' : '') + '"><span>Label' + (roLabel ? ' (read-only)' : '') + '</span>'
+        + '<input name="label" maxlength="24" value="' + esc(s.label) + '"' + (roLabel || dis ? ' disabled' : '') + '></label>'
+        + '<label class="sv-wide' + (roGroup ? ' ro' : '') + '"><span>Group' + (roGroup ? ' (read-only)' : '') + '</span>'
+        + '<input name="group" maxlength="28" value="' + esc(s.group) + '"' + (roGroup || dis ? ' disabled' : '') + '></label>'
+        + '<label class="' + (roClosed ? 'ro' : '') + '"><span>Closed (µs)' + (roClosed ? ' (read-only)' : '') + '</span>'
+        + '<input name="closed" type="number" min="0" max="65535" value="' + esc(s.closed) + '"' + (roClosed || dis ? ' disabled' : '') + '></label>'
+        + '<label class="' + (roOpen ? 'ro' : '') + '"><span>Open (µs)' + (roOpen ? ' (read-only)' : '') + '</span>'
+        + '<input name="open" type="number" min="0" max="65535" value="' + esc(s.open) + '"' + (roOpen || dis ? ' disabled' : '') + '></label>'
+        + '<label class="' + (roSpeed ? 'ro' : '') + '"><span>Speed (ms)' + (roSpeed ? ' (read-only)' : '') + '</span>'
+        + '<input name="speed" type="number" min="0" max="65535" value="' + esc(s.speed) + '"' + (roSpeed || dis ? ' disabled' : '') + '></label>'
+        + '<label class="' + (roAccel ? 'ro' : '') + '"><span>Accel' + (roAccel ? ' (read-only)' : ' (0–255)') + '</span>'
+        + '<input name="accel" type="number" min="0" max="255" placeholder="default" value="' + (s.accel == null ? '' : esc(s.accel)) + '"' + (roAccel || dis ? ' disabled' : '') + '></label>'
+        + '</div>'
+        + '<div class="sv-edit-acts">'
+        + '<button type="button" class="btn" onclick="resetSingleServo(\'' + esc(s.board) + '\',' + s.index + ')"' + (dis ? ' disabled' : '') + '>Reset servo</button>'
+        + '<div class="sv-edit-right">'
+        + '<button type="button" class="btn" onclick="toggleEdit(\'' + safeId + '\')">Cancel</button>'
+        + '<button type="submit" class="btn primary"' + (dis ? ' disabled' : '') + '>Apply</button>'
+        + '</div></div></form>';
+    }
+
+    return '<form class="sv-edit" onsubmit="applyAmidalaEdit(event,' + s.index + ')">'
+      + '<div class="sv-edit-grid sv-amidala-grid">'
+      + '<label><span>Min (°)</span><input name="min" type="number" min="0" max="180" value="' + esc(s.min) + '"></label>'
+      + '<label><span>Max (°)</span><input name="max" type="number" min="0" max="180" value="' + esc(s.max) + '"></label>'
+      + '<label><span>Neutral (°)</span><input name="n" type="number" min="0" max="180" value="' + esc(s.n) + '"></label>'
+      + '<label><span>Deadzone</span><input name="d" type="number" min="0" max="180" value="' + esc(s.d) + '"></label>'
+      + '<label><span>Trim</span><input name="t" type="number" min="-180" max="180" value="' + esc(s.t) + '"></label>'
+      + '<label><span>Speed</span><input name="sp" type="number" min="1" max="100" value="' + esc(s.sp) + '"></label>'
+      + '<label class="sv-chk"><input name="r" type="checkbox"' + (s.r ? ' checked' : '') + '><span>Reversed</span></label>'
+      + '</div>'
+      + '<div class="sv-edit-acts"><span></span><div class="sv-edit-right">'
+      + '<button type="button" class="btn" onclick="toggleEdit(\'' + safeId + '\')">Cancel</button>'
+      + '<button type="submit" class="btn primary">Save</button>'
+      + '</div></div></form>';
+  }
+
+  function servoRowHtml(s, opts) {
+    var locked = isLocked(s);
+    var stopped = !!(opts && opts.stopped);
+    var disMove = locked || stopped || !s.boardReporting;
+    var pctMap = (opts && opts.pctById) || {};
+    var pct = pctMap[s.id] != null ? pctMap[s.id] : 0;
+    var editing = opts && opts.editingId === s.id;
+    var safeId = esc(s.id);
+
+    var badges = [];
+    if (s.panel) badges.push('<span class="badge">Panel</span>');
+    if (s.managed) badges.push('<span class="badge warn">Managed</span>');
+    if (s.owner) badges.push('<span class="badge warn">' + esc(s.owner) + '</span>');
+    if (s.source === 'capi' && !s.boardReporting) badges.push('<span class="badge danger">Offline</span>');
+
+    var rangeText = s.source === 'amidala'
+      ? s.min + '° – ' + s.max + '° · spd ' + s.sp + (s.r ? ' · rev' : '')
+      : s.closed + ' – ' + s.open + ' µs · ' + s.speed + ' ms';
+
+    var moveHtml;
+    if (locked) {
+      moveHtml = '<span class="sv-locked">' + (s.owner ? 'Reserved by ' + esc(s.owner.toLowerCase()) : 'Managed by board') + '</span>';
+    } else {
+      moveHtml = '<button type="button" class="btn sv-mv" onclick="moveServo(\'' + safeId + '\',0,false)"' + (disMove ? ' disabled' : '') + '>Close</button>'
+        + '<div class="sv-slider"><input id="rng-' + safeId + '" type="range" min="0" max="100" value="' + esc(pct) + '"'
+        + (disMove ? ' disabled' : '')
+        + ' oninput="sliderPreview(\'' + safeId + '\',this.value)" onchange="sliderCommit(\'' + safeId + '\',this.value)">'
+        + '<span id="pct-' + safeId + '" class="sv-pct">' + esc(pct) + '%</span></div>'
+        + '<button type="button" class="btn sv-mv" onclick="moveServo(\'' + safeId + '\',100,false)"' + (disMove ? ' disabled' : '') + '>Open</button>';
+    }
+
+    return '<div class="sv-row' + (locked ? ' locked' : '') + '">'
+      + '<div class="sv-main">'
+      + '<div class="sv-id"><div class="sv-title-line"><span class="sv-name">' + esc(s.label) + '</span>' + badges.join('') + '</div>'
+      + '<div class="sv-meta"><span class="sv-ch">' + esc(s.board) + ' · ' + esc(s.channel) + '</span>'
+      + ' · <span class="sv-range">' + esc(rangeText) + '</span></div></div>'
+      + '<div class="sv-ctrl">' + moveHtml
+      + '<button type="button" class="btn sv-ed-btn' + (editing ? ' on' : '') + '" onclick="toggleEdit(\'' + safeId + '\')">'
+      + (editing ? 'Close' : 'Edit') + '</button></div>'
+      + '</div>'
+      + (editing ? editDrawerHtml(s) : '')
+      + '</div>';
+  }
+
+  function groupsHtml(groups, opts) {
+    if (!groups.length) {
+      return '<div class="empty">No servos match that filter.</div>';
+    }
+    var collapsed = (opts && opts.collapsedAreas) || {};
+    return groups.map(function (g) {
+      var openAttr = collapsed[g.area] ? '' : ' open';
+      var subsHtml = g.subgroups.map(function (sub) {
+        return '<div class="sv-sub"><div class="sv-sub-hd"><span>' + esc(sub.name) + '</span><span>' + sub.items.length + '</span></div>'
+          + sub.items.map(function (s) { return servoRowHtml(s, opts); }).join('')
+          + '</div>';
+      }).join('');
+      return '<details class="sv-area" data-area="' + esc(g.area) + '"' + openAttr
+        + ' ontoggle="onAreaToggle(this)">'
+        + '<summary class="sv-area-hd"><span class="sv-area-name">' + esc(g.area) + '</span>'
+        + '<span class="sv-area-cnt">' + g.count + (g.count === 1 ? ' servo' : ' servos') + '</span></summary>'
+        + '<div class="sv-area-body">' + subsHtml + '</div></details>';
+    }).join('');
+  }
+
+  return {
+    esc: esc,
+    natCmp: natCmp,
+    splitGroup: splitGroup,
+    linkLabel: linkLabel,
+    normalize: normalize,
+    areas: areas,
+    filterItems: filterItems,
+    groupItems: groupItems,
+    boardStripHtml: boardStripHtml,
+    areaTabsHtml: areaTabsHtml,
+    groupsHtml: groupsHtml
+  };
+})();
+</script>
+<script>
+var _data = null;
+var _items = [];
+var _area = 'All';
+var _search = '';
+var _hideLocked = false;
+var _editingId = null;
+var _collapsed = {};
+var _pctById = {};
+var _lastSliderSent = {};
+var _dragging = false;
+var _pulseBuilt = false;
+
+function renderAll(forceGroups) {
+  if (!_data) return;
+  var sb = document.getElementById('stop-banner');
+  if (_data.stopped) {
+    sb.textContent = (_data.stop_reason || 'Motors stopped') + ' — move controls are disabled.';
+    sb.hidden = false;
+  } else {
+    sb.hidden = true;
+  }
+  document.getElementById('boards-strip').innerHTML = ServosUI.boardStripHtml(_data);
+
+  _items = ServosUI.normalize(_data);
+  var areaList = ServosUI.areas(_items);
+  if (!areaList.some(function (a) { return a.name === _area; })) _area = 'All';
+  document.getElementById('area-tabs').innerHTML = ServosUI.areaTabsHtml(areaList, _area);
+
+  if (forceGroups || (!_editingId && !_dragging)) {
+    var filtered = ServosUI.filterItems(_items, {area: _area, search: _search, hideLocked: _hideLocked});
+    var groups = ServosUI.groupItems(filtered);
+    document.getElementById('groups-host').innerHTML = ServosUI.groupsHtml(groups, {
+      stopped: !!_data.stopped,
+      editingId: _editingId,
+      collapsedAreas: _collapsed,
+      pctById: _pctById
+    });
+  }
+
+  if (!_pulseBuilt) {
+    _pulseBuilt = true;
+    var minpulse = _data.minpulse !== undefined ? String(_data.minpulse) : '1000';
+    var maxpulse = _data.maxpulse !== undefined ? String(_data.maxpulse) : '2000';
+    document.getElementById('pulse-area').innerHTML =
+      buildRow({key:'minpulse', label:'Min Pulse Width', type:'number', min:500, max:1500, note:'\u00b5s', restart:true}, minpulse) +
+      buildRow({key:'maxpulse', label:'Max Pulse Width', type:'number', min:1500, max:2500, note:'\u00b5s', restart:true}, maxpulse);
+  }
+}
+
+function load(forceGroups) {
+  return fetch('/api/servos', {cache: 'no-store'}).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (d) {
+    _data = d;
+    renderAll(forceGroups);
+    return d;
+  }).catch(function () {
+    if (!_data) document.getElementById('groups-host').innerHTML = '<div class="empty">Failed to load servos.</div>';
   });
 }
 
-function render() {
-  var h = '<div class="section-label">Servo Channels</div><div class="tbl-wrap"><table><thead><tr>' +
-    '<th>#</th><th>Min</th><th>Max</th><th>Neutral</th><th>Deadzone</th><th>Trim</th><th>Speed</th><th>Reversed</th><th></th>' +
-    '</tr></thead><tbody>';
-  // data-l names each cell, for the phone layout, where the header row is
-  // hidden and each channel is a small card of labelled values.
-  function td(label, body, cls) {
-    return '<td data-l="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + body + '</td>';
-  }
-  // The drive or dome's channels in this build: still calibrated here, but
-  // nothing else (analog inputs, sequences) moves them.
-  function owner(s) {
-    return s.o ? '<span class="owner" title="The ' + s.o.toLowerCase() + ' uses this output">' + s.o + '</span>' : '';
-  }
-  function num(id, v, min, max) {
-    return '<input type="number" id="' + id + '" value="' + v + '" min="' + min + '" max="' + max + '">';
-  }
-  for (var i = 0; i < _d.length; i++) {
-    var s = _d[i];
-    if (i === _ed) {
-      h += '<tr>' + td('Servo', (i+1) + owner(s)) +
-        td('Min', num('emin', s.min, 0, 180)) + td('Max', num('emax', s.max, 0, 180)) +
-        td('Neutral', num('en', s.n, 0, 180)) + td('Deadzone', num('ed', s.d, 0, 180)) +
-        td('Trim', num('et', s.t, -180, 180)) + td('Speed', num('esp', s.sp, 1, 100)) +
-        td('Reversed', '<input type="checkbox" id="er"' + (s.r ? ' checked' : '') + '>') +
-        td('', '<button class="bs" onclick="saveRow(' + i + ')" title="Save">&#10003;</button>' +
-               '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>', 'act') +
-        '</tr>';
-    } else {
-      h += '<tr>' + td('Servo', (i+1) + owner(s)) +
-        td('Min', s.min) + td('Max', s.max) + td('Neutral', s.n) + td('Deadzone', s.d) +
-        td('Trim', s.t) + td('Speed', s.sp) +
-        td('Reversed', s.r ? 'Yes' : 'No', s.r ? 'rev-yes' : 'rev-no') +
-        td('', '<button class="be" onclick="editRow(' + i + ')" title="Edit">&#9998;</button>', 'act') +
-        '</tr>';
-    }
-  }
-  h += '</tbody></table></div>';
-  document.getElementById('tbl-area').innerHTML = h;
-  if (_ed >= 0) {
-    var el = document.getElementById('emin');
-    if (el) el.focus();
-  }
+function setArea(a) { _area = a; _editingId = null; renderAll(true); }
+function setSearch(v) { _search = v; renderAll(true); }
+function setHideLocked(c) { _hideLocked = c; renderAll(true); }
+function toggleEdit(id) { _editingId = (_editingId === id) ? null : id; renderAll(true); }
+function onAreaToggle(el) {
+  if (el.open) delete _collapsed[el.dataset.area];
+  else _collapsed[el.dataset.area] = true;
 }
 
-function editRow(i)  { _ed = i; render(); }
-function cancelEdit(){ _ed = -1; render(); }
+function findItem(id) {
+  for (var i = 0; i < _items.length; i++) if (_items[i].id === id) return _items[i];
+  return null;
+}
 
-function saveRow(i) {
-  var min = parseInt(document.getElementById('emin').value,10);
-  var max = parseInt(document.getElementById('emax').value,10);
-  var n   = parseInt(document.getElementById('en').value,10);
-  var d   = parseInt(document.getElementById('ed').value,10);
-  var t   = parseInt(document.getElementById('et').value,10);
-  var sp  = parseInt(document.getElementById('esp').value,10);
-  var r   = document.getElementById('er').checked ? 1 : 0;
-  if (isNaN(min)||isNaN(max)||isNaN(n)||isNaN(d)||isNaN(t)||isNaN(sp)) {
-    showToast('All fields must be numbers', true); return;
-  }
-  fetch('/api/config', {
+function postForm(url, params) {
+  var body = Object.keys(params).map(function (k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+  }).join('&');
+  return fetch(url, {
     method: 'POST',
     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=s&value='+(i+1)+','+min+','+max+','+n+','+d+','+t+','+sp+','+r
-  }).then(function(resp){
-    if (!resp.ok) throw new Error(resp.status);
-    _d[i] = {min:min, max:max, n:n, d:d, t:t, sp:sp, r:r};
-    _ed = -1;
-    render();
-    showToast('Saved');
-  }).catch(function(){ showToast('Save failed', true); });
+    body: body
+  });
 }
 
-load();
+function waitBoardOp(boardId, seq, tries) {
+  return load(false).then(function (d) {
+    if (!d || !d.boards) return;
+    var b = d.boards.filter(function (x) { return x.id === boardId; })[0];
+    if (!b || !b.lastOp) return;
+    if (b.lastOp.seq >= seq) {
+      if (!b.lastOp.ok && b.lastOp.error) showToast(boardId + ': ' + b.lastOp.error, true);
+      renderAll(true);
+      return;
+    }
+    if (tries > 0) {
+      return new Promise(function (res) { setTimeout(res, 150); }).then(function () {
+        return waitBoardOp(boardId, seq, tries - 1);
+      });
+    }
+  });
+}
+
+function moveServo(id, pct, isLive) {
+  var s = findItem(id);
+  if (!s) return;
+  pct = parseInt(pct, 10);
+  _pctById[id] = pct;
+  var lbl = document.getElementById('pct-' + id);
+  if (lbl) lbl.textContent = pct + '%';
+  var rng = document.getElementById('rng-' + id);
+  if (rng && parseInt(rng.value, 10) !== pct) rng.value = pct;
+
+  var p = s.source === 'amidala'
+    ? {source: 'amidala', index: s.index, pct: pct}
+    : {source: 'capi', board: s.board, index: s.index, pct: pct};
+  postForm('/api/servos/move', p).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { showToast(t || 'Move failed', true); });
+    return r.json().then(function (j) {
+      if (!isLive && j && j.seq) waitBoardOp(s.board, j.seq, 6);
+    });
+  }).catch(function () { showToast('Couldn\u2019t reach Amidala', true); });
+}
+
+function sliderPreview(id, val) {
+  _dragging = true;
+  var lbl = document.getElementById('pct-' + id);
+  if (lbl) lbl.textContent = val + '%';
+  var now = Date.now();
+  if (!_lastSliderSent[id] || now - _lastSliderSent[id] >= 120) {
+    _lastSliderSent[id] = now;
+    moveServo(id, val, true);
+  }
+}
+
+function sliderCommit(id, val) {
+  _dragging = false;
+  _lastSliderSent[id] = Date.now();
+  moveServo(id, val, false);
+}
+
+function applyCapiEdit(ev, id) {
+  ev.preventDefault();
+  var s = findItem(id);
+  if (!s) return;
+  var form = ev.target;
+  var pairs = [
+    ['LABEL', form.label.value.trim()],
+    ['GROUP', form.group.value.trim()],
+    ['CLOSED', form.closed.value],
+    ['OPEN', form.open.value],
+    ['SPEED', form.speed.value],
+    ['ACCEL', form.accel.value]
+  ];
+  var orig = {
+    LABEL: s.label,
+    GROUP: s.group,
+    CLOSED: String(s.closed),
+    OPEN: String(s.open),
+    SPEED: String(s.speed),
+    ACCEL: s.accel == null ? '' : String(s.accel)
+  };
+  var changed = pairs.filter(function (kv) {
+    var inp = form[kv[0].toLowerCase()];
+    return inp && !inp.disabled && kv[1] !== orig[kv[0]];
+  });
+  if (!changed.length) { _editingId = null; renderAll(true); return; }
+
+  var lastSeq = 0;
+  var chain = Promise.resolve();
+  changed.forEach(function (kv) {
+    chain = chain.then(function () {
+      return postForm('/api/servos/set', {board: s.board, index: s.index, field: kv[0], value: kv[1]})
+        .then(function (r) {
+          if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Set failed'); });
+          return r.json().then(function (j) { if (j && j.seq) lastSeq = j.seq; });
+        });
+    });
+  });
+
+  chain.then(function () {
+    _editingId = null;
+    showToast('Updated ' + s.label);
+    if (lastSeq) return waitBoardOp(s.board, lastSeq, 10);
+    return load(true);
+  }).catch(function (err) {
+    showToast(err.message || 'Set failed', true);
+    load(true);
+  });
+}
+
+function applyAmidalaEdit(ev, index) {
+  ev.preventDefault();
+  var f = ev.target;
+  var vals = [f.min.value, f.max.value, f.n.value, f.d.value, f.t.value, f.sp.value].map(function (v) {
+    return parseInt(v, 10);
+  });
+  if (vals.some(isNaN)) { showToast('All fields must be numbers', true); return; }
+  var rev = f.r.checked ? 1 : 0;
+  postForm('/api/config', {key: 's', value: (index + 1) + ',' + vals.join(',') + ',' + rev})
+    .then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Save failed'); });
+      _editingId = null;
+      showToast('Saved');
+      load(true);
+    }).catch(function (err) { showToast(err.message || 'Save failed', true); });
+}
+
+function boardOp(url, params, okMsg) {
+  postForm(url, params).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
+    showToast(okMsg);
+    return r.json().then(function (j) {
+      if (j && j.seq && params.board) return waitBoardOp(params.board, j.seq, 10);
+      load(true);
+    });
+  }).catch(function () { showToast('Couldn\u2019t reach Amidala', true); });
+}
+
+function saveBoard(id) { boardOp('/api/servos/save', {board: id}, 'Saved to ' + id); }
+function homeBoard(id) { boardOp('/api/servos/home', {board: id}, 'Homing ' + id); }
+function refreshBoard(id) { boardOp('/api/servos/refresh', {board: id}, 'Refreshing ' + id); }
+function resetBoard(id) {
+  if (!confirm('Reset every servo on ' + id + ' to its firmware defaults?')) return;
+  boardOp('/api/servos/reset', {board: id, index: '*'}, 'Resetting ' + id);
+}
+function resetSingleServo(boardId, idx) {
+  boardOp('/api/servos/reset', {board: boardId, index: idx}, 'Resetting servo');
+}
+
+load(true);
+setInterval(function () { load(false); }, 2500);
 </script>
 </body>
 </html>

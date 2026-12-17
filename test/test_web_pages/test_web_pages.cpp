@@ -370,14 +370,16 @@ void test_monitor_page_appends_instead_of_rebuilding_on_poll() {
 }
 
 void test_servos_page_uses_config_endpoint() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "/api/servos"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "/api/config"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "href=\"/\""));
 }
 
 void test_servos_page_has_edit_ui() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "editRow"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "saveRow"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "key=s&value="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "var ServosUI"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "applyCapiEdit"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "applyAmidalaEdit"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "key: 's'"));
 }
 
 void test_serial_strings_page_uses_config_endpoint() {
@@ -816,7 +818,7 @@ void test_full_config_json_servos_name_their_owner() {
     int count = 0;
     for (const char* q = json.c_str(); (q = strstr(q, "\"o\":\"")) != nullptr; q++) count++;
     TEST_ASSERT_EQUAL(owned, count);
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "function owner(s)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "Reserved by "));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "servoOwner"));
 }
 
@@ -1436,13 +1438,12 @@ void test_settings_rows_stack_while_editing_on_a_phone() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, ".row.long-val .row-label { flex: 1 0 100%; }"));
 }
 
-// Eight columns don't fit a phone, and the edit buttons were off screen: each
-// channel becomes a card of labelled cells there.
+// Phone layout stacks each servo row vertically so sliders and controls fit 390px.
 void test_servos_page_shows_channels_as_cards_on_a_phone() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td{display:flex;flex-direction:column;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td::before{content:attr(data-l);"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td('Deadzone', num('ed', s.d, 0, 180))"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "td('Reversed', s.r ? 'Yes' : 'No'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, ".sv-main{flex-direction:column;align-items:stretch;gap:8px}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, ".sv-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "minpulse"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "maxpulse"));
 }
 
 void test_command_editor_keeps_checkbox_labels_whole() {

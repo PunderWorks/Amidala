@@ -58,7 +58,7 @@ inline bool match(const capi_hub::Hub &hub, const char *piece, Target &out) {
   for (uint8_t i = 0; i < hub.client().boardCount(); i++) {
     const capabilities::KnownBoard &b = hub.client().board(i);
     const capi_hub::BoardExtra &x = hub.extra(i);
-    if (!x.registered || !x.capsRead || x.readingCaps || !b.portKnown ||
+    if (!x.registered || !x.capsRead || x.readingCaps() || !b.portKnown ||
         b.status != capabilities::BoardStatus::kReporting) {
       continue;
     }
