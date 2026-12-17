@@ -3245,6 +3245,7 @@ static void handleConfigGadgets()       { sServer.send_P(200, "text/html", WEB_P
 static void handleSafety()             { sServer.send_P(200, "text/html", WEB_PAGE_SAFETY);           }
 static void handlePower()              { sServer.send_P(200, "text/html", WEB_PAGE_POWER);            }
 static void handleSounds()             { sServer.send_P(200, "text/html", WEB_PAGE_SOUNDS);           }
+static void handleSequences()          { sServer.send_P(200, "text/html", WEB_PAGE_SEQUENCES);        }
 static void handleNetwork()            { sServer.send_P(200, "text/html", WEB_PAGE_NETWORK);          }
 static void handlePowerCircuit()       { sServer.send_P(200, "text/html", WEB_PAGE_POWER_CIRCUIT);    }
 static void handleComingSoon()          { sServer.send_P(200, "text/html", WEB_PAGE_COMING_SOON);     }
@@ -3661,6 +3662,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/safety",               HTTP_GET,  handleSafety);
     sServer.on("/power",                HTTP_GET,  handlePower);
     sServer.on("/sounds",               HTTP_GET,  handleSounds);
+    sServer.on("/sequences",            HTTP_GET,  handleSequences);
     sServer.on("/network",              HTTP_GET,  handleNetwork);
     sServer.on("/power/circuit",        HTTP_GET,  handlePowerCircuit);
     sServer.on("/monitor",              HTTP_GET,  handleMonitor);

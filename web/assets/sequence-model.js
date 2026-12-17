@@ -1,0 +1,871 @@
+// sequence-model.js -- Pure timeline model, serialization, validation,
+// ripple shift, audio overlap guard, playhead snapping, and asset-bin builders
+// matching include/sequence_store.h. Zero DOM dependencies so
+// scripts/test_sequence_model.mjs runs cleanly under Node.
+var SequenceModel = (function () {
+  'use strict';
+
+  var MAX_SEQUENCES = 24;
+  var MAX_TRACKS = 8; // track 0 = audio, tracks 1..7 = anim
+  var MAX_EVENTS = 64;
+  var MAX_SEQ_NAME = 35;
+  var MAX_TRACK_NAME = 28;
+  var MAX_LABEL = 36;
+  var MAX_ARG = 80;
+  var MAX_BOARD = 16;
+  var DEFAULT_UNKNOWN_DUR_MS = 3000;
+  var DEFAULT_MIN_CLIP_MS = 100;
+
+  var EASING_OPTIONS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'bounce'];
+  var DOME_OPS = ['goto', 'turn', 'front', 'stop', 'pause', 'resume'];
+  var HCR_EMOTIONS = ['Happy', 'Sad', 'Mad', 'Scared', 'Overload'];
+  var HCR_LEVELS = ['Moderate', 'Strong'];
+
+  var _nextUid = 1;
+
+  function uid() {
+    return 'ev_' + (_nextUid++);
+  }
+
+  function sanitizeText(s, maxLen) {
+    var raw = String(s === undefined || s === null ? '' : s);
+    var out = '';
+    for (var i = 0; i < raw.length; i++) {
+      var code = raw.charCodeAt(i);
+      if (code < 0x20 || code === 0x7f || raw.charAt(i) === '|') continue;
+      out += raw.charAt(i);
+      if (maxLen && out.length >= maxLen) break;
+    }
+    return out;
+  }
+
+  function validName(name) {
+    if (typeof name !== 'string') return false;
+    var trimmed = name.trim();
+    if (!trimmed || trimmed.length > MAX_SEQ_NAME) return false;
+    return sanitizeText(trimmed, MAX_SEQ_NAME) === trimmed;
+  }
+
+  function validTrackName(name) {
+    if (typeof name !== 'string') return false;
+    var trimmed = name.trim();
+    if (!trimmed || trimmed.length > MAX_TRACK_NAME) return false;
+    return sanitizeText(trimmed, MAX_TRACK_NAME) === trimmed;
+  }
+
+  function isForbiddenCommand(cmd) {
+    if (typeof cmd !== 'string') return true;
+    var t = cmd.trim();
+    if (!t) return true;
+    var upper = t.toUpperCase();
+    return upper.indexOf('AM,SEQ') === 0 || upper.indexOf('AM,DRIVE') === 0;
+  }
+
+  function isAudioType(type) {
+    return type === 'audio_native' || type === 'audio_hcr' || type === 'audio_emote';
+  }
+
+  function isAudioEvent(ev) {
+    return !!ev && isAudioType(ev.type);
+  }
+
+  function clampInt(v, minV, maxV, fallback) {
+    var n = Math.round(Number(v));
+    if (!isFinite(n)) return fallback;
+    if (n < minV) return minV;
+    if (n > maxV) return maxV;
+    return n;
+  }
+
+  function createEmptySequence(name) {
+    var cleanName = sanitizeText((name || 'Untitled Sequence').trim(), MAX_SEQ_NAME) || 'Untitled Sequence';
+    return {
+      name: cleanName,
+      tracks: [
+        { index: 0, kind: 'audio', name: 'Audio' },
+        { index: 1, kind: 'anim', name: 'Animation 1' }
+      ],
+      events: []
+    };
+  }
+
+  function cloneSequence(seq) {
+    return JSON.parse(JSON.stringify(seq));
+  }
+
+  function effectiveDurationMs(ev) {
+    if (!ev) return 0;
+    var d = clampInt(ev.duration_ms, 0, 86400000, 0);
+    if (ev.type === 'audio_emote' && d === 0) return DEFAULT_UNKNOWN_DUR_MS;
+    return d;
+  }
+
+  function visualDurationMs(ev) {
+    if (!ev) return 800;
+    var d = effectiveDurationMs(ev);
+    if (d > 0) return d;
+    if (isAudioEvent(ev)) return DEFAULT_UNKNOWN_DUR_MS;
+    return 800;
+  }
+
+  function defaultLabel(ev) {
+    if (!ev) return 'Clip';
+    if (ev.type === 'audio_native') {
+      var ref = String(ev.ref || '');
+      var idx = ref.lastIndexOf('/');
+      return sanitizeText(idx >= 0 ? ref.slice(idx + 1) : ref, MAX_LABEL) || 'Sound';
+    }
+    if (ev.type === 'audio_hcr') {
+      return 'HCR ' + (ev.ch === 'B' ? 'B' : 'A') + ' #' + clampInt(ev.wav, 0, 9999, 0);
+    }
+    if (ev.type === 'audio_emote') {
+      var emo = HCR_EMOTIONS[clampInt(ev.emotion, 0, 4, 0)] || 'Happy';
+      var lvl = HCR_LEVELS[clampInt(ev.level, 0, 1, 0)] || 'Moderate';
+      return 'HCR ' + emo + ' ' + lvl;
+    }
+    if (ev.type === 'servo') {
+      return sanitizeText((ev.board ? ev.board + ' ' : '') + 'Servo ' + clampInt(ev.id, 0, 65535, 0), MAX_LABEL);
+    }
+    if (ev.type === 'dome') {
+      var op = String(ev.op || 'goto');
+      if (op === 'goto') return 'Dome ' + clampInt(ev.arg, 0, 359, 0) + '\u00b0';
+      if (op === 'turn') {
+        var d = clampInt(ev.arg, -359, 359, 45) || 45;
+        return 'Dome ' + (d > 0 ? '+' + d : d) + '\u00b0';
+      }
+      if (op === 'front') return 'Dome Front';
+      if (op === 'stop') return 'Dome Stop';
+      if (op === 'pause') return 'Dome Pause ' + clampInt(ev.arg, 1, 300, 5) + 's';
+      return 'Dome Resume';
+    }
+    if (ev.type === 'capi') {
+      return sanitizeText((ev.board ? ev.board + ': ' : '') + (ev.cmd || ''), MAX_LABEL) || 'Board Cmd';
+    }
+    return sanitizeText(ev.cmd || 'Serial Cmd', MAX_LABEL) || 'Serial Cmd';
+  }
+
+  function normalizeEvent(raw, trackCount) {
+    var ev = raw ? Object.assign({}, raw) : {};
+    ev._id = ev._id || uid();
+    var audio = isAudioType(ev.type);
+    var maxTrack = Math.max(1, (trackCount || 2) - 1);
+    ev.track = audio ? 0 : clampInt(ev.track, 1, maxTrack, 1);
+    ev.start_ms = clampInt(ev.start_ms, 0, 86400000, 0);
+    ev.duration_ms = clampInt(ev.duration_ms, 0, 86400000, 0);
+    if (ev.type === 'audio_emote' && ev.duration_ms === 0) {
+      ev.duration_ms = DEFAULT_UNKNOWN_DUR_MS;
+    }
+    ev.label = sanitizeText(ev.label, MAX_LABEL) || defaultLabel(ev);
+
+    if (ev.type === 'audio_native') {
+      ev.ref = sanitizeText(ev.ref, MAX_ARG);
+    } else if (ev.type === 'audio_hcr') {
+      ev.ch = (ev.ch === 'B') ? 'B' : 'A';
+      ev.wav = clampInt(ev.wav, 0, 9999, 1);
+    } else if (ev.type === 'audio_emote') {
+      ev.emotion = clampInt(ev.emotion, 0, 4, 0);
+      ev.level = clampInt(ev.level, 0, 1, 0);
+    } else if (ev.type === 'servo') {
+      var sk = ev.servo_kind;
+      ev.servo_kind = (sk === 'capi' || sk === 'manual') ? sk : 'amidala';
+      ev.board = sanitizeText(ev.board, MAX_BOARD);
+      ev.id = clampInt(ev.id, ev.servo_kind === 'manual' ? 1 : 0, ev.servo_kind === 'manual' ? 65535 : 254, ev.servo_kind === 'manual' ? 1 : 0);
+      ev.start_pct = clampInt(ev.start_pct, -1, 100, -1);
+      ev.end_pct = clampInt(ev.end_pct, 0, 100, 100);
+      ev.easing = EASING_OPTIONS.indexOf(ev.easing) >= 0 ? ev.easing : 'linear';
+      if (ev.duration_ms === 0) ev.duration_ms = 600;
+    } else if (ev.type === 'dome') {
+      ev.op = DOME_OPS.indexOf(ev.op) >= 0 ? ev.op : 'goto';
+      if (ev.op === 'goto') ev.arg = clampInt(ev.arg, 0, 359, 0);
+      else if (ev.op === 'turn') {
+        ev.arg = clampInt(ev.arg, -359, 359, 45);
+        if (ev.arg === 0) ev.arg = 45;
+      } else if (ev.op === 'pause') {
+        ev.arg = clampInt(ev.arg, 1, 300, 5);
+      } else {
+        ev.arg = 0;
+      }
+    } else if (ev.type === 'capi') {
+      ev.board = sanitizeText(ev.board, MAX_BOARD);
+      ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
+    } else {
+      ev.type = 'serial';
+      ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
+    }
+    return ev;
+  }
+
+  function normalizeSequence(seq) {
+    var src = seq || {};
+    var out = {
+      name: sanitizeText(String(src.name || 'Untitled').trim(), MAX_SEQ_NAME) || 'Untitled',
+      tracks: [],
+      events: []
+    };
+
+    var rawTracks = Array.isArray(src.tracks) ? src.tracks : [];
+    var highestTrack = 1;
+    rawTracks.forEach(function (t) {
+      if (t && typeof t.index === 'number' && t.index > highestTrack && t.index < MAX_TRACKS) {
+        highestTrack = t.index;
+      }
+    });
+    (src.events || []).forEach(function (ev) {
+      if (ev && typeof ev.track === 'number' && ev.track > highestTrack && ev.track < MAX_TRACKS) {
+        highestTrack = ev.track;
+      }
+    });
+
+    for (var ti = 0; ti <= highestTrack; ti++) {
+      var found = null;
+      for (var ri = 0; ri < rawTracks.length; ri++) {
+        if (rawTracks[ri] && rawTracks[ri].index === ti) { found = rawTracks[ri]; break; }
+      }
+      var fallbackName = ti === 0 ? 'Audio' : ('Animation ' + ti);
+      var tName = ti === 0 ? 'Audio' : (sanitizeText(found && found.name, MAX_TRACK_NAME).trim() || fallbackName);
+      out.tracks.push({
+        index: ti,
+        kind: ti === 0 ? 'audio' : 'anim',
+        name: tName
+      });
+    }
+
+    var rawEvents = Array.isArray(src.events) ? src.events.slice(0, MAX_EVENTS) : [];
+    rawEvents.forEach(function (ev) {
+      out.events.push(normalizeEvent(ev, out.tracks.length));
+    });
+    out.events.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    return out;
+  }
+
+  function sortEvents(seq) {
+    if (!seq || !Array.isArray(seq.events)) return seq;
+    seq.events.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    return seq;
+  }
+
+  function totalDurationMs(seq) {
+    if (!seq || !Array.isArray(seq.events)) return 0;
+    var maxEnd = 0;
+    for (var i = 0; i < seq.events.length; i++) {
+      var ev = seq.events[i];
+      var end = (ev.start_ms || 0) + effectiveDurationMs(ev);
+      if (end > maxEnd) maxEnd = end;
+    }
+    return maxEnd;
+  }
+
+  function addAnimationTrack(seq, name) {
+    if (!seq || !Array.isArray(seq.tracks)) return { ok: false, reason: 'No sequence' };
+    if (seq.tracks.length >= MAX_TRACKS) {
+      return { ok: false, reason: 'Maximum ' + (MAX_TRACKS - 1) + ' animation tracks reached' };
+    }
+    var idx = seq.tracks.length;
+    var label = sanitizeText((name || ('Animation ' + idx)).trim(), MAX_TRACK_NAME) || ('Animation ' + idx);
+    seq.tracks.push({ index: idx, kind: 'anim', name: label });
+    return { ok: true, index: idx };
+  }
+
+  function renameTrack(seq, idx, name) {
+    if (!seq || idx <= 0 || idx >= seq.tracks.length) return { ok: false, reason: 'Invalid track' };
+    var clean = sanitizeText(String(name || '').trim(), MAX_TRACK_NAME);
+    if (!clean) return { ok: false, reason: 'Track name cannot be empty' };
+    seq.tracks[idx].name = clean;
+    return { ok: true };
+  }
+
+  function removeAnimationTrack(seq, idx) {
+    if (!seq || !Array.isArray(seq.tracks)) return { ok: false, reason: 'No sequence' };
+    if (idx <= 0 || idx >= seq.tracks.length) return { ok: false, reason: 'Cannot delete audio track' };
+    if (seq.tracks.length <= 2) return { ok: false, reason: 'Keep at least one animation track' };
+
+    seq.tracks.splice(idx, 1);
+    for (var i = 0; i < seq.tracks.length; i++) {
+      seq.tracks[i].index = i;
+    }
+    var kept = [];
+    for (var j = 0; j < seq.events.length; j++) {
+      var ev = seq.events[j];
+      if (ev.track === idx) continue;
+      if (ev.track > idx) ev.track -= 1;
+      kept.push(ev);
+    }
+    seq.events = kept;
+    return { ok: true };
+  }
+
+  function audioSpanMs(ev) {
+    if (!ev) return DEFAULT_UNKNOWN_DUR_MS;
+    var d = clampInt(ev.duration_ms, 0, 86400000, 0);
+    return d > 0 ? d : DEFAULT_UNKNOWN_DUR_MS;
+  }
+
+  function audioIntervals(events, excludeId) {
+    var list = [];
+    (events || []).forEach(function (ev) {
+      if (!ev || !isAudioEvent(ev)) return;
+      if (excludeId && ev._id === excludeId) return;
+      var st = clampInt(ev.start_ms, 0, 86400000, 0);
+      var dur = audioSpanMs(ev);
+      list.push({ start: st, end: st + dur, id: ev._id });
+    });
+    list.sort(function (a, b) { return a.start - b.start; });
+    return list;
+  }
+
+  function hasAudioOverlap(events, startMs, durationMs, excludeId) {
+    var st = Math.max(0, Math.round(startMs || 0));
+    var dur = Math.max(1, Math.round(durationMs || DEFAULT_UNKNOWN_DUR_MS));
+    var en = st + dur;
+    var list = audioIntervals(events, excludeId);
+    for (var i = 0; i < list.length; i++) {
+      if (st < list[i].end && en > list[i].start) return true;
+    }
+    return false;
+  }
+
+  // Prevents overlaps on Track 0: returns the closest non-overlapping start >= 0
+  // to desiredStartMs (checking 0, right edges, and left edges).
+  function resolveAudioStart(events, desiredStartMs, durationMs, excludeId) {
+    var desired = Math.max(0, Math.round(desiredStartMs || 0));
+    var dur = Math.max(1, Math.round(durationMs || DEFAULT_UNKNOWN_DUR_MS));
+    var list = audioIntervals(events, excludeId);
+
+    function fits(s) {
+      if (s < 0 || s > 86400000) return false;
+      var e = s + dur;
+      for (var i = 0; i < list.length; i++) {
+        if (s < list[i].end && e > list[i].start) return false;
+      }
+      return true;
+    }
+
+    if (fits(desired)) return { ok: true, startMs: desired, shifted: false };
+
+    var candidates = [0];
+    for (var i = 0; i < list.length; i++) {
+      candidates.push(list[i].end);
+      if (list[i].start - dur >= 0) candidates.push(list[i].start - dur);
+    }
+
+    var best = null;
+    var bestDist = Infinity;
+    for (var c = 0; c < candidates.length; c++) {
+      var cand = candidates[c];
+      if (!fits(cand)) continue;
+      var dist = Math.abs(cand - desired);
+      if (dist < bestDist || (dist === bestDist && cand > best)) {
+        best = cand;
+        bestDist = dist;
+      }
+    }
+    if (best === null) return { ok: false, startMs: desired, shifted: false };
+    return { ok: true, startMs: best, shifted: best !== desired };
+  }
+
+  function snapTime(ms, playheadMs, gridMs, snapThresholdMs) {
+    var val = Math.max(0, Math.round(ms || 0));
+    var thr = typeof snapThresholdMs === 'number' ? snapThresholdMs : 120;
+    if (typeof playheadMs === 'number' && Math.abs(val - playheadMs) <= thr) {
+      return { ms: Math.max(0, Math.round(playheadMs)), snappedToPlayhead: true };
+    }
+    if (gridMs && gridMs > 0) {
+      var q = Math.round(val / gridMs) * gridMs;
+      return { ms: Math.max(0, q), snappedToPlayhead: false };
+    }
+    return { ms: val, snappedToPlayhead: false };
+  }
+
+  // Shifts every event with start_ms >= fromMs by deltaMs.
+  // Negative deltas clamp so no shifted event crosses 0 and no shifted audio
+  // clip overlaps any unshifted audio clip before fromMs.
+  function rippleShift(events, fromMs, deltaMs) {
+    var list = (events || []).map(function (ev) { return Object.assign({}, ev); });
+    var pivot = Math.max(0, Math.round(fromMs || 0));
+    var delta = Math.round(deltaMs || 0);
+    if (!delta) {
+      return { events: list, appliedDeltaMs: 0, clamped: false, movedCount: 0 };
+    }
+
+    var moving = [];
+    var fixedAudioEnd = 0;
+    var minMovingStart = Infinity;
+    var minMovingAudioStart = Infinity;
+
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      if (ev.start_ms >= pivot) {
+        moving.push(ev);
+        if (ev.start_ms < minMovingStart) minMovingStart = ev.start_ms;
+        if (isAudioEvent(ev) && ev.start_ms < minMovingAudioStart) {
+          minMovingAudioStart = ev.start_ms;
+        }
+      } else if (isAudioEvent(ev)) {
+        var end = ev.start_ms + audioSpanMs(ev);
+        if (end > fixedAudioEnd) fixedAudioEnd = end;
+      }
+    }
+
+    if (!moving.length) {
+      return { events: list, appliedDeltaMs: 0, clamped: false, movedCount: 0 };
+    }
+
+    var applied = delta;
+    if (delta < 0) {
+      var floor = -minMovingStart;
+      if (minMovingAudioStart < Infinity) {
+        var audioFloor = fixedAudioEnd - minMovingAudioStart;
+        if (audioFloor > floor) floor = audioFloor;
+      }
+      if (applied < floor) applied = Math.min(0, floor);
+    }
+
+    for (var j = 0; j < moving.length; j++) {
+      moving[j].start_ms = Math.max(0, moving[j].start_ms + applied);
+    }
+    list.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    return {
+      events: list,
+      appliedDeltaMs: applied,
+      clamped: applied !== delta,
+      movedCount: moving.length
+    };
+  }
+
+  function serializeSequence(seq) {
+    var s = normalizeSequence(seq);
+    var lines = ['seq=' + s.name];
+    s.tracks.forEach(function (t) {
+      lines.push('track=' + t.index + '|' + (t.kind === 'audio' ? 'audio' : 'anim') + '|' + sanitizeText(t.name, MAX_TRACK_NAME));
+    });
+    s.events.forEach(function (e) {
+      var base = 'ev=' + e.track + '|' + e.start_ms + '|' + e.duration_ms + '|' + e.type + '|';
+      var lbl = sanitizeText(e.label, MAX_LABEL);
+      if (e.type === 'audio_native') {
+        lines.push(base + sanitizeText(e.ref, MAX_ARG) + '|' + lbl);
+      } else if (e.type === 'audio_hcr') {
+        lines.push(base + (e.ch === 'B' ? 'B' : 'A') + '|' + clampInt(e.wav, 0, 9999, 0) + '|' + lbl);
+      } else if (e.type === 'audio_emote') {
+        lines.push(base + clampInt(e.emotion, 0, 4, 0) + '|' + clampInt(e.level, 0, 1, 0) + '|' + lbl);
+      } else if (e.type === 'servo') {
+        lines.push(base + e.servo_kind + '|' + sanitizeText(e.board, MAX_BOARD) + '|' +
+          e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
+      } else if (e.type === 'dome') {
+        lines.push(base + e.op + '|' + e.arg + '|' + lbl);
+      } else if (e.type === 'capi') {
+        lines.push(base + sanitizeText(e.board, MAX_BOARD) + '|' + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
+      } else {
+        lines.push(base + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
+      }
+    });
+    return lines.join('\n') + '\n';
+  }
+
+  function serializeAll(sequences) {
+    var out = ['# Amidala sequences (/sequences.txt)'];
+    (sequences || []).forEach(function (s) {
+      out.push(serializeSequence(s).replace(/\n$/, ''));
+    });
+    return out.join('\n') + '\n';
+  }
+
+  function parseText(text) {
+    var seqs = [];
+    var cur = null;
+    var lines = String(text || '').split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line || line.charAt(0) === '#') continue;
+      if (line.indexOf('seq=') === 0) {
+        cur = createEmptySequence(line.slice(4));
+        seqs.push(cur);
+      } else if (cur && line.indexOf('track=') === 0) {
+        var tp = line.slice(6).split('|');
+        if (tp.length === 3) {
+          var ti = parseInt(tp[0], 10);
+          if (ti >= 0 && ti < MAX_TRACKS) {
+            while (cur.tracks.length <= ti) {
+              var ni = cur.tracks.length;
+              cur.tracks.push({ index: ni, kind: ni === 0 ? 'audio' : 'anim', name: ni === 0 ? 'Audio' : ('Animation ' + ni) });
+            }
+            cur.tracks[ti] = { index: ti, kind: tp[1] === 'audio' ? 'audio' : 'anim', name: tp[2] };
+          }
+        }
+      } else if (cur && line.indexOf('ev=') === 0) {
+        var p = line.slice(3).split('|');
+        if (p.length >= 6) {
+          var kind = p[3];
+          var ev = {
+            _id: uid(),
+            track: parseInt(p[0], 10),
+            start_ms: parseInt(p[1], 10),
+            duration_ms: parseInt(p[2], 10),
+            type: kind,
+            label: p[p.length - 1]
+          };
+          if (kind === 'audio_native' && p.length === 6) {
+            ev.ref = p[4];
+          } else if (kind === 'audio_hcr' && p.length === 7) {
+            ev.ch = p[4]; ev.wav = parseInt(p[5], 10);
+          } else if (kind === 'audio_emote' && p.length === 7) {
+            ev.emotion = parseInt(p[4], 10); ev.level = parseInt(p[5], 10);
+          } else if (kind === 'servo' && p.length === 11) {
+            ev.servo_kind = p[4]; ev.board = p[5]; ev.id = parseInt(p[6], 10);
+            ev.start_pct = parseInt(p[7], 10); ev.end_pct = parseInt(p[8], 10); ev.easing = p[9];
+          } else if (kind === 'dome' && p.length === 7) {
+            ev.op = p[4]; ev.arg = parseInt(p[5], 10);
+          } else if (kind === 'capi' && p.length === 7) {
+            ev.board = p[4]; ev.cmd = p[5];
+          } else if (kind === 'serial' && p.length === 6) {
+            ev.cmd = p[4];
+          } else {
+            continue;
+          }
+          cur.events.push(normalizeEvent(ev, MAX_TRACKS));
+        }
+      }
+    }
+    return seqs.map(normalizeSequence);
+  }
+
+  function formatTime(ms) {
+    var s = Math.max(0, Number(ms || 0)) / 1000;
+    var mins = Math.floor(s / 60);
+    var rem = s - mins * 60;
+    if (mins > 0) {
+      return mins + ':' + (rem < 10 ? '0' : '') + rem.toFixed(1);
+    }
+    return s.toFixed(1) + 's';
+  }
+
+  function clipSummary(ev) {
+    if (!ev) return '';
+    if (ev.type === 'audio_native') return ev.ref || 'Native sound';
+    if (ev.type === 'audio_hcr') return 'HCR Ch ' + (ev.ch === 'B' ? 'B' : 'A') + ' · #' + ev.wav;
+    if (ev.type === 'audio_emote') {
+      var emo = HCR_EMOTIONS[ev.emotion] || 'Emote';
+      var lvl = HCR_LEVELS[ev.level] || '';
+      return emo + (lvl ? ' (' + lvl + ')' : '') + ' · ~' + formatTime(effectiveDurationMs(ev));
+    }
+    if (ev.type === 'servo') {
+      var fromTxt = (ev.start_pct !== undefined && ev.start_pct >= 0) ? (ev.start_pct + '%') : 'now';
+      return fromTxt + ' \u2192 ' + ev.end_pct + '% · ' + (ev.easing || 'linear');
+    }
+    if (ev.type === 'dome') {
+      if (ev.op === 'goto') return 'Go to ' + ev.arg + '\u00b0';
+      if (ev.op === 'turn') return 'Turn ' + (ev.arg > 0 ? '+' : '') + ev.arg + '\u00b0';
+      if (ev.op === 'pause') return 'Pause ' + ev.arg + 's';
+      return ev.op ? (ev.op.charAt(0).toUpperCase() + ev.op.slice(1)) : 'Dome';
+    }
+    if (ev.type === 'capi') return (ev.board ? ev.board + ' · ' : '') + (ev.cmd || '');
+    return ev.cmd || '';
+  }
+
+  // ---- Asset Bin builders from live /api/* payloads -----------------------
+
+  function buildAudioAssets(cfg, soundsData, hcrWavsData) {
+    var out = [];
+    var hw = (cfg && cfg.audiohw) || 'native';
+    var sounds = (soundsData && soundsData.sounds) || [];
+    sounds.forEach(function (s) {
+      if (!s || !s.name) return;
+      var ref = s.folder ? (s.folder + '/' + s.name) : s.name;
+      var hasDur = s.duration_ms != null && s.duration_ms > 0;
+      var dur = hasDur ? clampInt(s.duration_ms, 100, 86400000, DEFAULT_UNKNOWN_DUR_MS) : DEFAULT_UNKNOWN_DUR_MS;
+      out.push({
+        id: 'aud_nat_' + ref,
+        category: 'audio',
+        kindLabel: s.folder || 'Sound',
+        label: s.name,
+        badge: formatTime(dur) + (hasDur ? '' : ' ~'),
+        event: {
+          track: 0,
+          duration_ms: dur,
+          type: 'audio_native',
+          ref: ref,
+          label: sanitizeText(s.name, MAX_LABEL)
+        }
+      });
+    });
+
+    var wavs = (hcrWavsData && hcrWavsData.wavs) || [];
+    if (hw === 'hcr' || wavs.length > 0) {
+      wavs.forEach(function (w) {
+        if (!w || w.n == null) return;
+        var dur = (w.ms != null && w.ms > 0) ? clampInt(w.ms, 100, 86400000, DEFAULT_UNKNOWN_DUR_MS) : DEFAULT_UNKNOWN_DUR_MS;
+        var lbl = w.name || ('WAV #' + w.n);
+        out.push({
+          id: 'aud_hcr_' + w.n,
+          category: 'audio',
+          kindLabel: 'HCR WAV',
+          label: lbl,
+          badge: '#' + w.n + ' · ' + formatTime(dur),
+          event: {
+            track: 0,
+            duration_ms: dur,
+            type: 'audio_hcr',
+            ch: 'A',
+            wav: clampInt(w.n, 0, 9999, 0),
+            label: sanitizeText(lbl, MAX_LABEL)
+          }
+        });
+      });
+
+      HCR_EMOTIONS.forEach(function (emo, ei) {
+        HCR_LEVELS.forEach(function (lvl, li) {
+          out.push({
+            id: 'aud_emo_' + ei + '_' + li,
+            category: 'audio',
+            kindLabel: 'HCR Emote',
+            label: emo + ' (' + lvl + ')',
+            badge: '~3.0s',
+            event: {
+              track: 0,
+              duration_ms: DEFAULT_UNKNOWN_DUR_MS,
+              type: 'audio_emote',
+              emotion: ei,
+              level: li,
+              label: sanitizeText(emo + ' ' + lvl, MAX_LABEL)
+            }
+          });
+        });
+      });
+    }
+    return out;
+  }
+
+  function buildServoAssets(servosData) {
+    var out = [];
+    var data = servosData || {};
+    (data.boards || []).forEach(function (b) {
+      if (!b || !b.id) return;
+      (b.servos || []).forEach(function (s) {
+        if (!s || s.index == null) return;
+        var lbl = s.label || s.channel || ('Servo ' + s.index);
+        out.push({
+          id: 'srv_capi_' + b.id + '_' + s.index,
+          category: 'servo',
+          kindLabel: b.id,
+          label: lbl,
+          badge: s.channel || ('#' + s.index),
+          event: {
+            track: 1,
+            duration_ms: 800,
+            type: 'servo',
+            servo_kind: 'capi',
+            board: b.id,
+            id: clampInt(s.index, 0, 254, 0),
+            start_pct: -1,
+            end_pct: 100,
+            easing: 'ease-in-out',
+            label: sanitizeText(lbl, MAX_LABEL)
+          }
+        });
+      });
+    });
+
+    (data.amidala || []).forEach(function (s) {
+      if (!s || s.index == null) return;
+      var lbl = s.label || s.channel || ('Servo ' + (s.index + 1));
+      var owner = s.owner ? String(s.owner) : '';
+      out.push({
+        id: 'srv_am_' + s.index,
+        category: 'servo',
+        kindLabel: 'Amidala',
+        label: lbl,
+        badge: owner ? ('Owned: ' + owner) : (s.channel || ('#' + (s.index + 1))),
+        disabled: !!owner,
+        disabledReason: owner ? ('Assigned to ' + owner) : '',
+        event: {
+          track: 1,
+          duration_ms: 800,
+          type: 'servo',
+          servo_kind: 'amidala',
+          board: '',
+          id: clampInt(s.index, 0, 254, 0),
+          start_pct: -1,
+          end_pct: 100,
+          easing: 'ease-in-out',
+          label: sanitizeText(lbl, MAX_LABEL)
+        }
+      });
+    });
+
+    (data.manual || []).forEach(function (m) {
+      if (!m || !m.id) return;
+      var lbl = m.label || m.channel || ('Manual ' + m.id);
+      var supported = (m.kind === 'maestro' || m.kind === 'wcb_maestro');
+      out.push({
+        id: 'srv_man_' + m.id,
+        category: 'servo',
+        kindLabel: m.board || 'Maestro',
+        label: lbl,
+        badge: supported ? (m.channel || ('#' + m.id)) : (m.kind || 'manual'),
+        disabled: !supported,
+        disabledReason: supported ? '' : 'Not animatable via timeline',
+        event: {
+          track: 1,
+          duration_ms: 800,
+          type: 'servo',
+          servo_kind: 'manual',
+          board: sanitizeText(m.board || 'Maestro', MAX_BOARD),
+          id: clampInt(m.id, 1, 65535, 1),
+          start_pct: -1,
+          end_pct: 100,
+          easing: 'ease-in-out',
+          label: sanitizeText(lbl, MAX_LABEL)
+        }
+      });
+    });
+    return out;
+  }
+
+  function buildDomeAssets() {
+    var specs = [
+      { id: 'dome_front', lbl: 'Face Front', badge: '0\u00b0', op: 'front', arg: 0, dur: 1200 },
+      { id: 'dome_goto_90', lbl: 'Go to 90\u00b0', badge: 'Right', op: 'goto', arg: 90, dur: 1200 },
+      { id: 'dome_goto_180', lbl: 'Go to 180\u00b0', badge: 'Rear', op: 'goto', arg: 180, dur: 1500 },
+      { id: 'dome_goto_270', lbl: 'Go to 270\u00b0', badge: 'Left', op: 'goto', arg: 270, dur: 1200 },
+      { id: 'dome_turn_l45', lbl: 'Turn -45\u00b0', badge: 'CCW', op: 'turn', arg: -45, dur: 800 },
+      { id: 'dome_turn_r45', lbl: 'Turn +45\u00b0', badge: 'CW', op: 'turn', arg: 45, dur: 800 },
+      { id: 'dome_turn_r90', lbl: 'Turn +90\u00b0', badge: 'CW', op: 'turn', arg: 90, dur: 1000 },
+      { id: 'dome_pause', lbl: 'Pause Random', badge: '5s', op: 'pause', arg: 5, dur: 400 },
+      { id: 'dome_resume', lbl: 'Resume Random', badge: 'Random', op: 'resume', arg: 0, dur: 400 },
+      { id: 'dome_stop', lbl: 'Dome Stop', badge: 'Halt', op: 'stop', arg: 0, dur: 400 }
+    ];
+    return specs.map(function (s) {
+      return {
+        id: s.id,
+        category: 'dome',
+        kindLabel: 'Dome',
+        label: s.lbl,
+        badge: s.badge,
+        event: {
+          track: 1,
+          duration_ms: s.dur,
+          type: 'dome',
+          op: s.op,
+          arg: s.arg,
+          label: s.lbl
+        }
+      };
+    });
+  }
+
+  function buildCapiAssets(capiCmdsData) {
+    var out = [];
+    var boards = (capiCmdsData && capiCmdsData.boards) || [];
+    boards.forEach(function (b) {
+      if (!b || !b.id) return;
+      (b.commands || []).forEach(function (c) {
+        if (!c || !c.cmd || isForbiddenCommand(c.cmd)) return;
+        var dur = (c.duration_ms != null && c.duration_ms > 0) ? clampInt(c.duration_ms, 100, 86400000, 1000) : 1000;
+        var lbl = (c.desc && String(c.desc).trim()) ? String(c.desc).trim() : c.cmd;
+        out.push({
+          id: 'capi_' + b.id + '_' + c.cmd,
+          category: 'capi',
+          kindLabel: b.id,
+          label: lbl,
+          badge: c.cmd,
+          event: {
+            track: 1,
+            duration_ms: dur,
+            type: 'capi',
+            board: sanitizeText(b.id, MAX_BOARD),
+            cmd: sanitizeText(c.cmd, MAX_ARG),
+            label: sanitizeText(lbl, MAX_LABEL)
+          }
+        });
+      });
+    });
+    return out;
+  }
+
+  function buildSerialAssets(cfg) {
+    var out = [];
+    var sstr = (cfg && cfg.sstr) || [];
+    sstr.forEach(function (s, idx) {
+      if (!s || !s.c || isForbiddenCommand(s.c)) return;
+      var lbl = s.n || ('Command ' + (idx + 1));
+      out.push({
+        id: 'ser_' + idx,
+        category: 'serial',
+        kindLabel: 'Saved Cmd',
+        label: lbl,
+        badge: s.c,
+        event: {
+          track: 1,
+          duration_ms: 800,
+          type: 'serial',
+          cmd: sanitizeText(s.c, MAX_ARG),
+          label: sanitizeText(lbl, MAX_LABEL)
+        }
+      });
+    });
+    out.push({
+      id: 'ser_custom',
+      category: 'serial',
+      kindLabel: 'Custom',
+      label: 'Custom Serial…',
+      badge: 'Edit cmd',
+      event: {
+        track: 1,
+        duration_ms: 800,
+        type: 'serial',
+        cmd: 'LE:0',
+        label: 'Custom Serial'
+      }
+    });
+    return out;
+  }
+
+  return {
+    MAX_SEQUENCES: MAX_SEQUENCES,
+    MAX_TRACKS: MAX_TRACKS,
+    MAX_EVENTS: MAX_EVENTS,
+    MAX_SEQ_NAME: MAX_SEQ_NAME,
+    MAX_TRACK_NAME: MAX_TRACK_NAME,
+    MAX_LABEL: MAX_LABEL,
+    MAX_ARG: MAX_ARG,
+    MAX_BOARD: MAX_BOARD,
+    DEFAULT_UNKNOWN_DUR_MS: DEFAULT_UNKNOWN_DUR_MS,
+    DEFAULT_MIN_CLIP_MS: DEFAULT_MIN_CLIP_MS,
+    EASING_OPTIONS: EASING_OPTIONS,
+    DOME_OPS: DOME_OPS,
+    HCR_EMOTIONS: HCR_EMOTIONS,
+    HCR_LEVELS: HCR_LEVELS,
+    sanitizeText: sanitizeText,
+    validName: validName,
+    validTrackName: validTrackName,
+    isForbiddenCommand: isForbiddenCommand,
+    isAudioType: isAudioType,
+    isAudioEvent: isAudioEvent,
+    createEmptySequence: createEmptySequence,
+    cloneSequence: cloneSequence,
+    effectiveDurationMs: effectiveDurationMs,
+    visualDurationMs: visualDurationMs,
+    defaultLabel: defaultLabel,
+    normalizeEvent: normalizeEvent,
+    normalizeSequence: normalizeSequence,
+    sortEvents: sortEvents,
+    totalDurationMs: totalDurationMs,
+    addAnimationTrack: addAnimationTrack,
+    renameTrack: renameTrack,
+    removeAnimationTrack: removeAnimationTrack,
+    audioSpanMs: audioSpanMs,
+    hasAudioOverlap: hasAudioOverlap,
+    resolveAudioStart: resolveAudioStart,
+    snapTime: snapTime,
+    rippleShift: rippleShift,
+    serializeSequence: serializeSequence,
+    serializeAll: serializeAll,
+    parseText: parseText,
+    formatTime: formatTime,
+    clipSummary: clipSummary,
+    buildAudioAssets: buildAudioAssets,
+    buildServoAssets: buildServoAssets,
+    buildDomeAssets: buildDomeAssets,
+    buildCapiAssets: buildCapiAssets,
+    buildSerialAssets: buildSerialAssets
+  };
+})();

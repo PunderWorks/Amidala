@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sequences — AMIDALA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/common.css">
+<link rel="stylesheet" href="/assets/sequences.css">
+<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
+</head>
+<body>
+<div class="page-header">
+  <a class="back" href="/">&#9664; BACK</a>
+  <div class="page-title"><span class="dot"></span><span class="label">Sequences</span><span class="dot"></span></div>
+</div>
+
+<main class="seq-shell" id="seq-shell" data-phone-view="cues">
+  <div id="safety-banner" class="safety-banner" hidden></div>
+
+  <!-- Sequence Selector & Save Toolbar -->
+  <section class="seq-card seq-bar" aria-label="Sequence file controls">
+    <div class="seq-bar-left">
+      <select id="seq-select" class="sb-select seq-select" aria-label="Select sequence"></select>
+      <button type="button" class="sb-btn" id="btn-seq-new">+ New</button>
+      <button type="button" class="sb-btn" id="btn-seq-dup">Duplicate</button>
+      <button type="button" class="sb-btn" id="btn-seq-ren">Rename</button>
+      <button type="button" class="sb-btn danger" id="btn-seq-del">Delete</button>
+    </div>
+    <div class="seq-bar-right">
+      <button type="button" class="sb-btn icon" id="btn-undo" title="Undo (Ctrl/Cmd+Z)" disabled>&#8630; Undo</button>
+      <button type="button" class="sb-btn icon" id="btn-redo" title="Redo (Ctrl/Cmd+Shift+Z)" disabled>Redo &#8631;</button>
+      <span id="dirty-badge" class="dirty-badge">Saved</span>
+      <button type="button" class="sb-btn primary" id="btn-save">Save</button>
+    </div>
+  </section>
+
+  <!-- Collapsible Top Deck: Asset Bin today, structured to host future 3D Preview -->
+  <section id="top-deck" class="seq-card top-deck" data-deck-mode="bin" aria-label="Sequence deck">
+    <div class="deck-bar">
+      <div class="deck-modes" role="tablist" aria-label="Deck view">
+        <button type="button" class="deck-mode-tab active" data-mode="bin" role="tab" aria-selected="true">Asset Bin</button>
+      </div>
+      <button type="button" class="deck-toggle" id="btn-deck-toggle" aria-expanded="true" aria-controls="deck-body" title="Collapse or expand top deck (B)">
+        <span class="chev">&#9662;</span>
+        <span id="deck-toggle-label">Collapse Bin</span>
+        <span class="kbd-hint">B</span>
+      </button>
+    </div>
+    <div id="deck-body" class="deck-body">
+      <div class="bin-toolbar">
+        <div class="bin-tabs" role="tablist" aria-label="Asset categories">
+          <button type="button" class="bin-tab active" data-cat="audio">Audio</button>
+          <button type="button" class="bin-tab" data-cat="servo">Servos</button>
+          <button type="button" class="bin-tab" data-cat="dome">Dome</button>
+          <button type="button" class="bin-tab" data-cat="capi">Boards</button>
+          <button type="button" class="bin-tab" data-cat="serial">Serial</button>
+        </div>
+        <div class="bin-tools-right">
+          <input type="search" id="bin-filter" class="sb-input bin-filter" placeholder="Filter assets…" aria-label="Filter assets">
+          <span class="bin-hint">Drag onto timeline or click to insert at playhead</span>
+        </div>
+      </div>
+      <div class="bin-scroll scroller">
+        <div id="bin-grid" class="bin-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Transport, Playhead, Ripple Gap, Live Toggle & Zoom -->
+  <section class="seq-card transport-bar" aria-label="Playback and timeline tools">
+    <div class="transport-group">
+      <button type="button" class="sb-btn primary" id="btn-play" title="Play / Pause (Space)">&#9654; Play <span class="kbd-hint" style="color:inherit;border-color:rgba(255,255,255,.35)">Space</span></button>
+      <button type="button" class="sb-btn" id="btn-stop" title="Stop and return to 0:00">&#9632; 0:00</button>
+      <div id="timecode" class="timecode">0.0s / 0.0s</div>
+      <button type="button" class="live-switch" id="live-toggle" role="switch" aria-checked="false" title="Toggle live hardware preview on droid">
+        <span class="live-dot"></span>
+        <span id="live-label">Live on Droid: OFF</span>
+      </button>
+    </div>
+
+    <div class="transport-group">
+      <div class="gap-group" title="Ripple shift clips at or after the playhead">
+        <span class="gap-label">Gap</span>
+        <input type="number" id="gap-step" class="sb-input gap-step" value="0.5" min="0.1" max="30" step="0.1" aria-label="Ripple gap seconds">
+        <span class="gap-unit">s</span>
+        <button type="button" class="sb-btn icon" id="btn-gap-remove" title="Remove gap from playhead">- Gap</button>
+        <button type="button" class="sb-btn icon" id="btn-gap-add" title="Insert gap at playhead">+ Gap</button>
+      </div>
+
+      <label class="snap-pill" title="Snap dragged clips near playhead">
+        <input type="checkbox" id="snap-toggle" checked>
+        <span>Snap</span>
+      </label>
+
+      <div class="zoom-group">
+        <button type="button" class="sb-btn icon" id="btn-zoom-out" title="Zoom out">-</button>
+        <input type="range" id="zoom-range" class="zoom-slider" min="25" max="260" value="90" aria-label="Timeline zoom">
+        <button type="button" class="sb-btn icon" id="btn-zoom-in" title="Zoom in">+</button>
+        <button type="button" class="sb-btn icon" id="btn-zoom-fit" title="Fit sequence">Fit</button>
+        <span id="zoom-val" class="zoom-val">90px/s</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Phone View Switch -->
+  <section class="seq-card phone-view-bar" aria-label="Mobile view mode">
+    <div class="seg-switch">
+      <button type="button" class="seg-btn active" id="vp-cues">Cue Sheet</button>
+      <button type="button" class="seg-btn" id="vp-timeline">Mini Timeline</button>
+    </div>
+    <button type="button" class="sb-btn primary" id="btn-phone-add">+ Add Step</button>
+  </section>
+
+  <!-- Phone Cue Sheet -->
+  <section class="seq-card cue-sheet" id="cue-sheet" aria-label="Cue sheet">
+    <div id="cue-list" class="cue-list"></div>
+  </section>
+
+  <!-- Multi-track Timeline -->
+  <section class="seq-card timeline-card" id="timeline-card" aria-label="Sequence timeline">
+    <div class="tl-wrap">
+      <div class="tl-headers">
+        <div class="tl-corner">
+          <span>Tracks</span>
+          <span id="track-count">2/8</span>
+        </div>
+        <div id="tl-header-list"></div>
+        <div class="tl-add-track-row">
+          <button type="button" class="sb-btn tl-add-track-btn" id="btn-add-track">+ Add Anim Track</button>
+        </div>
+      </div>
+      <div class="tl-scroller scroller" id="tl-scroller">
+        <div class="tl-canvas" id="tl-canvas">
+          <div class="tl-ruler" id="tl-ruler" title="Click or drag to move playhead"></div>
+          <div class="tl-lanes" id="tl-lanes"></div>
+          <div class="tl-playhead" id="tl-playhead" style="left:0px"><div class="tl-playhead-cap" id="tl-playhead-cap"></div></div>
+          <div class="tl-snap-line" id="tl-snap-line" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Clip Inspector -->
+  <section class="seq-card inspector" id="inspector" aria-label="Clip inspector"></section>
+</main>
+
+<!-- Unsaved Changes Confirmation Dialog -->
+<dialog id="unsaved-dialog" closedby="none" aria-labelledby="unsaved-title">
+  <h1 id="unsaved-title">Unsaved Sequence Changes</h1>
+  <p class="dlg-body" id="unsaved-body">You have unsaved changes to your sequences. Would you like to save them before continuing?</p>
+  <p class="dlg-note-slot" id="unsaved-note">Choose Save, Discard, or Cancel to stay on the editor.</p>
+  <div class="dlg-actions">
+    <button type="button" class="sb-btn" id="dlg-cancel" autofocus>Cancel</button>
+    <button type="button" class="sb-btn danger" id="dlg-discard">Discard Changes</button>
+    <button type="button" class="sb-btn primary" id="dlg-save">Save Changes</button>
+  </div>
+</dialog>
+
+<!-- Name Prompt Dialog (New / Rename Sequence or Track) -->
+<dialog id="name-dialog" aria-labelledby="name-dlg-title">
+  <h1 id="name-dlg-title">Sequence Name</h1>
+  <form method="dialog" id="name-dlg-form">
+    <div class="field">
+      <label for="name-dlg-input" id="name-dlg-label">Name</label>
+      <input type="text" id="name-dlg-input" class="sb-input" maxlength="35" required autofocus>
+    </div>
+    <p class="dlg-note-slot" id="name-dlg-err"></p>
+    <div class="dlg-actions">
+      <button type="submit" value="cancel" class="sb-btn" formnovalidate>Cancel</button>
+      <button type="submit" value="ok" class="sb-btn primary">Confirm</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Phone Cue Add / Edit Sheet Dialog -->
+<dialog id="phone-dlg" aria-labelledby="phone-dlg-title">
+  <h1 id="phone-dlg-title">Edit Step</h1>
+  <div id="phone-dlg-body"></div>
+</dialog>
+
+<script src="/assets/edit.js"></script>
+<script src="/assets/sequence-model.js"></script>
+<script src="/assets/sequence-editor.js"></script>
+</body>
+</html>
