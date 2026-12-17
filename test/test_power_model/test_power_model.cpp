@@ -444,6 +444,36 @@ void test_begin_and_end_params() {
   m.endParams(9);
 }
 
+void test_conflict_survives_zero_deadline_and_millis_rollover() {
+  // Clash when nowMs + kOfflineMs wraps to exactly 0 (0xFFFFF448u).
+  {
+    PowerModel m;
+    Reading r;
+    r.circuit = 1;
+    const uint32_t clashStart = (uint32_t)(0u - kOfflineMs);
+    m.apply(r, kCan61, clashStart - 10);
+    m.apply(r, kCan62, clashStart);
+    TEST_ASSERT_TRUE(m.conflict(1, clashStart));
+    TEST_ASSERT_TRUE(m.conflict(1, 0xFFFFFFFFu));
+    TEST_ASSERT_FALSE(m.conflict(1, 0x00000000u));
+  }
+
+  // Clash across UINT32_MAX rollover, and verify it does not resurrect 25 days later.
+  {
+    PowerModel m;
+    Reading r;
+    r.circuit = 2;
+    m.apply(r, kSerial1, 0xFFFFFF00u);
+    m.apply(r, kSerial2, 0xFFFFFF80u);
+    TEST_ASSERT_TRUE(m.conflict(2, 0x00000100u));
+    TEST_ASSERT_FALSE(m.conflict(2, 0x00000B38u));  // +3000 ms from 0xFFFFFF80u
+
+    // Continue normal traffic long after (~25 days); old conflict must stay cleared.
+    m.apply(r, kSerial2, 0x00001000u);
+    TEST_ASSERT_FALSE(m.conflict(2, 0x80000000u));
+  }
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_flag_helpers_decode_cutoff_reason);
@@ -476,5 +506,6 @@ int main(int, char **) {
   RUN_TEST(test_board_node_id_from_parameter_or_default);
   RUN_TEST(test_node_id_clashes);
   RUN_TEST(test_begin_and_end_params);
+  RUN_TEST(test_conflict_survives_zero_deadline_and_millis_rollover);
   return UNITY_END();
 }

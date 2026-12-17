@@ -251,6 +251,7 @@ void DomeController::process() {
 
 void DomeController::feedGestureInput(bool stickUp, int8_t stickX, int8_t stickY,
                                        bool tapA, bool tapB, bool tapC, bool tapD) {
+  const uint32_t now = millis();
   if (!fGestureCollect) {
     if (!stickUp) return;
     DEBUG_PRINTLN("GESTURE START COLLECTING");
@@ -264,7 +265,7 @@ void DomeController::feedGestureInput(bool stickUp, int8_t stickX, int8_t stickY
     fDriver->disableDomeController();
     fGestureCollect = true;
     resetGestureState();
-    fGestureTimeOut = millis() + fDriver->params.gesturetimeout;
+    fGestureTimeOut = now + fDriver->params.gesturetimeout;
     return;
   } else if (stickUp) {
     // Checked ahead of the idle-timeout below on purpose (issue #172 field
@@ -314,14 +315,14 @@ void DomeController::feedGestureInput(bool stickUp, int8_t stickX, int8_t stickY
       fDriver->processGesture(fGestureBuffer);
     }
     return;
-  } else if (fGestureTimeOut < millis()) {
+  } else if (isGestureTimedOut(fGestureTimeOut, now)) {
     DEBUG_PRINTLN("GESTURE TIMEOUT");
     // overshoot = how far past the deadline this check actually landed.
     // Small (roughly one animate() cycle) means a genuine idle timeout.
     // Large means something blocked the main loop for a while mid-draw --
     // the desync symptom this is here to confirm or rule out.
     fDriver->fConsole.println("GESTURE: timeout (had \"" + String(fGestureBuffer) +
-                              "\", overshoot " + String(millis() - fGestureTimeOut) + "ms)");
+                              "\", overshoot " + String((uint32_t)(now - fGestureTimeOut)) + "ms)");
     fDriver->enableDomeController();
     resetGestureState();
     fGestureCollect = false;

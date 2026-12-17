@@ -82,6 +82,27 @@ void test_longpress_custom_threshold_respected() {
     TEST_ASSERT_TRUE(r.longUp);
 }
 
+void test_longpress_survives_millis_rollover() {
+    ButtonLongPress lp;
+    lp.update(true, false, true, 0xFFFFFC00u, 3000);
+    auto r1 = lp.update(false, false, true, 0xFFFFFC01u, 3000);
+    TEST_ASSERT_FALSE(r1.longUp);
+    auto r2 = lp.update(false, false, true, 0x000007B8u, 3000);  // +3000 ms (exact boundary)
+    TEST_ASSERT_FALSE(r2.longUp);
+    auto r3 = lp.update(false, false, true, 0x000007B9u, 3000);  // +3001 ms
+    TEST_ASSERT_TRUE(r3.longUp);
+    auto r4 = lp.update(false, true, false, 0x00000800u, 3000);  // release after long-press
+    TEST_ASSERT_FALSE(r4.up);
+    TEST_ASSERT_FALSE(r4.longUp);
+}
+
+void test_longpress_starting_at_time_zero_fires() {
+    ButtonLongPress lp;
+    lp.update(true, false, true, 0, 3000);
+    auto r = lp.update(false, false, true, 3001, 3000);
+    TEST_ASSERT_TRUE(r.longUp);
+}
+
 // ---- dispatchButtonPress ------------------------------------------------------
 
 void test_dispatch_up_with_no_alt_fires_notebuttonup() {
@@ -185,6 +206,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_longpress_suppresses_trailing_up_after_firing);
     RUN_TEST(test_longpress_released_before_threshold_does_not_fire);
     RUN_TEST(test_longpress_custom_threshold_respected);
+    RUN_TEST(test_longpress_survives_millis_rollover);
+    RUN_TEST(test_longpress_starting_at_time_zero_fires);
 
     RUN_TEST(test_dispatch_up_with_no_alt_fires_notebuttonup);
     RUN_TEST(test_dispatch_up_while_alt_held_routes_to_alt_layer);

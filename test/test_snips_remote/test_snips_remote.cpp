@@ -180,7 +180,7 @@ public:
 
     void checkFailsafe(uint32_t fst) {
         if (!fConnected) return;
-        if (fLastPacket + fst >= millis()) return;
+        if (!SnipsRemote::failsafeExpired(fLastPacket, millis(), fst)) return;
         disconnect();
     }
 
@@ -534,6 +534,35 @@ void test_checkfailsafe_disconnects_after_timeout() {
     TEST_ASSERT_FALSE(r.isConnected());
 }
 
+void test_checkfailsafe_survives_millis_rollover() {
+    FakeDriver driver;
+    TestSnipsRemote r(&driver, TestSnipsRemote::Side::kRight);
+
+    mock_millis_value = 0xFFFFFE00u;
+    Snips::UplinkPacket pkt;
+    r.onUplinkReceived(pkt);
+    TEST_ASSERT_TRUE(r.isConnected());
+
+    mock_millis_value = 0xFFFFFE01u;
+    TEST_ASSERT_FALSE(SnipsRemote::failsafeExpired(0xFFFFFE00u, mock_millis_value, 2000));
+    r.checkFailsafe(2000);
+    TEST_ASSERT_TRUE(r.isConnected());
+
+    mock_millis_value = 0xFFFFFFFFu;
+    r.checkFailsafe(2000);
+    TEST_ASSERT_TRUE(r.isConnected());
+
+    mock_millis_value = 0x000005D0u;  // +2000 ms (exact boundary)
+    TEST_ASSERT_FALSE(SnipsRemote::failsafeExpired(0xFFFFFE00u, mock_millis_value, 2000));
+    r.checkFailsafe(2000);
+    TEST_ASSERT_TRUE(r.isConnected());
+
+    mock_millis_value = 0x000005D1u;  // +2001 ms
+    TEST_ASSERT_TRUE(SnipsRemote::failsafeExpired(0xFFFFFE00u, mock_millis_value, 2000));
+    r.checkFailsafe(2000);
+    TEST_ASSERT_FALSE(r.isConnected());
+}
+
 void test_checkfailsafe_clears_alt_and_mute_state_on_disconnect() {
     FakeDriver driver;
     driver.params.altbtn = 7;
@@ -752,6 +781,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_downlink_is_paced_not_sent_per_uplink);
     RUN_TEST(test_reconnect_gets_a_downlink_right_away);
     RUN_TEST(test_checkfailsafe_disconnects_after_timeout);
+    RUN_TEST(test_checkfailsafe_survives_millis_rollover);
     RUN_TEST(test_checkfailsafe_clears_alt_and_mute_state_on_disconnect);
     RUN_TEST(test_checkfailsafe_leaves_other_sides_alt_state_alone);
 

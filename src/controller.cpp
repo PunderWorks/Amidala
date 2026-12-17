@@ -1057,38 +1057,39 @@ void AmidalaController::animate() {
 #endif
   fAudio.process();
 
+  const uint32_t stateNow = millis();
 #if DRIVE_SYSTEM == DRIVE_SYSTEM_PWM || DRIVE_SYSTEM == DRIVE_SYSTEM_SABER
   if (servoDispatch.currentPos(0) != 1450 ||
       servoDispatch.currentPos(1) != 1500) {
-    if (fDriveStateMillis + 1000 < millis()) {
+    if ((uint32_t)(stateNow - fDriveStateMillis) > 1000) {
       fDriveActiveIndicator = true;
-      fDriveStateMillis = millis();
+      fDriveStateMillis = stateNow;
     }
-  } else if (fDriveActiveIndicator && fDriveStateMillis + 1000 < millis()) {
+  } else if (fDriveActiveIndicator && (uint32_t)(stateNow - fDriveStateMillis) > 1000) {
     fDriveActiveIndicator = false;
-    fDriveStateMillis = millis();
+    fDriveStateMillis = stateNow;
   }
 #endif
 
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   if (fabsf(fDomeDrive->getLastCommandedSpeed()) > 0.01f) {
-    if (fDomeStateMillis + 1000 < millis()) {
+    if ((uint32_t)(stateNow - fDomeStateMillis) > 1000) {
       fDomeActiveIndicator = true;
-      fDomeStateMillis = millis();
+      fDomeStateMillis = stateNow;
     }
   } else if (fDomeActiveIndicator) {
     fDomeActiveIndicator = false;
-    fDomeStateMillis = millis();
+    fDomeStateMillis = stateNow;
   }
 #else
   if (fDomeDrive->isMoving()) {
-    if (fDomeStateMillis + 1000 < millis()) {
+    if ((uint32_t)(stateNow - fDomeStateMillis) > 1000) {
       fDomeActiveIndicator = true;
-      fDomeStateMillis = millis();
+      fDomeStateMillis = stateNow;
     }
   } else if (fDomeActiveIndicator) {
     fDomeActiveIndicator = false;
-    fDomeStateMillis = millis();
+    fDomeStateMillis = stateNow;
   }
 #endif
 
@@ -1194,7 +1195,7 @@ void AmidalaController::animate() {
           DEBUG_PRINTLN(r->y);
         }
 #endif
-        if (r->lastPacket + params.fst < millis())
+        if (r->isPacketTimedOut(millis(), params.fst))
           r->type = r->kFailsafe;
         r->update();
       }

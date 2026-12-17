@@ -153,6 +153,18 @@ struct PowerLinksInfo {
   uint8_t wcbWrongCircuit[2] = {0, 0};
 };
 
+inline int32_t lastSeenAgeMs(const CircuitState &c, uint32_t nowMs) {
+  if (!c.everSeen) return kAbsent;
+  if (c.lastCanMs != 0 && c.lastSerialMs != 0) {
+    uint32_t aCan = PowerModel::age(nowMs, c.lastCanMs);
+    uint32_t aSer = PowerModel::age(nowMs, c.lastSerialMs);
+    return (int32_t)(aCan < aSer ? aCan : aSer);
+  }
+  if (c.lastCanMs != 0) return (int32_t)PowerModel::age(nowMs, c.lastCanMs);
+  if (c.lastSerialMs != 0) return (int32_t)PowerModel::age(nowMs, c.lastSerialMs);
+  return kAbsent;
+}
+
 inline void appendCircuitJson(String &json, const PowerModel &model, const PowerSafetyPolicy &policy,
                               const PowerManager &mgr, uint8_t id, uint32_t nowMs,
                               const PeakTracker *peaks = nullptr) {
@@ -168,9 +180,8 @@ inline void appendCircuitJson(String &json, const PowerModel &model, const Power
   json += ",\"conflict\":";
   json += model.conflict(id, nowMs) ? "true" : "false";
   // Age of the last data, for "last seen N s ago" when offline.
-  uint32_t last = c.lastCanMs > c.lastSerialMs ? c.lastCanMs : c.lastSerialMs;
   json += ",";
-  appendJsonInt(json, "age_ms", c.everSeen ? (int32_t)PowerModel::age(nowMs, last) : kAbsent);
+  appendJsonInt(json, "age_ms", lastSeenAgeMs(c, nowMs));
   json += ",";
   appendJsonInt(json, "flags", c.flags);
   json += ",\"reason\":";

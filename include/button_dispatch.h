@@ -49,13 +49,16 @@ public:
     Result r{up, false};
     if (down) {
       fPressTime = now;
+      fPressActive = true;
       fLongPress = false;
     } else if (up) {
+      fPressActive = false;
       fPressTime = 0;
       if (fLongPress) r.up = false;
       fLongPress = false;
-    } else if (fPressTime != 0 && held) {
-      if (fPressTime + longPressMs < now) {
+    } else if (fPressActive && held) {
+      if ((uint32_t)(now - fPressTime) > longPressMs) {
+        fPressActive = false;
         fPressTime = 0;
         fLongPress = true;
         r.longUp = true;
@@ -66,6 +69,7 @@ public:
 
 private:
   uint32_t fPressTime = 0;
+  bool fPressActive = false;
   bool fLongPress = false;
 };
 

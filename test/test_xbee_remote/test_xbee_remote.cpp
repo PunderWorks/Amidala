@@ -149,7 +149,7 @@ FakeGestureOutcome fakeGestureTick(bool collecting, bool l3Released,
         return FakeGestureOutcome::kStarted;
     } else if (l3Released) {
         return FakeGestureOutcome::kEnded;
-    } else if (deadline < now) {
+    } else if (DomeController::isGestureTimedOut(deadline, now)) {
         return FakeGestureOutcome::kTimedOut;
     }
     return FakeGestureOutcome::kStroke;
@@ -175,6 +175,24 @@ void test_gesture_l3_release_before_deadline_ends_normally() {
     FakeGestureOutcome outcome = fakeGestureTick(
         /*collecting=*/true, /*l3Released=*/true, /*deadline=*/1000, /*now=*/500);
     TEST_ASSERT_TRUE(outcome == FakeGestureOutcome::kEnded);
+}
+
+void test_gesture_timeout_survives_millis_rollover() {
+    // Start at 0xFFFFF800u with 5000 ms timeout -> wrapped deadline 0x00000B88u.
+    const uint32_t deadline = (uint32_t)(0xFFFFF800u + 5000u);
+    TEST_ASSERT_FALSE(DomeController::isGestureTimedOut(deadline, 0xFFFFF801u));
+    TEST_ASSERT_FALSE(DomeController::isGestureTimedOut(deadline, 0xFFFFFFFFu));
+    TEST_ASSERT_FALSE(DomeController::isGestureTimedOut(deadline, 0x00000000u));
+    TEST_ASSERT_FALSE(DomeController::isGestureTimedOut(deadline, deadline));
+    TEST_ASSERT_TRUE(DomeController::isGestureTimedOut(deadline, deadline + 1));
+}
+
+void test_xbee_packet_timeout_survives_millis_rollover() {
+    XBeePocketRemote r;
+    r.lastPacket = 0xFFFFFC00u;
+    TEST_ASSERT_FALSE(r.isPacketTimedOut(0xFFFFFC01u, 2000));
+    TEST_ASSERT_FALSE(r.isPacketTimedOut(0x000003D0u, 2000));  // +2000 ms
+    TEST_ASSERT_TRUE(r.isPacketTimedOut(0x000003D1u, 2000));   // +2001 ms
 }
 
 // ---- XBeePocketRemote: initial state ----------------------------------------
@@ -344,6 +362,24 @@ void test_xbee_update_released_before_threshold_does_not_long_press() {
     TEST_ASSERT_TRUE(r.event.button_up.cross);  // normal press, not suppressed
 }
 
+void test_xbee_update_long_press_survives_millis_rollover() {
+    XBeePocketRemote r;
+    r.type = XBeePocketRemote::kXBee;
+
+    mock_millis_value = 0xFFFFFC00u;
+    r.button[1] = true;
+    r.update();
+    TEST_ASSERT_FALSE(r.event.long_button_up.circle);
+
+    mock_millis_value = 0xFFFFFC00u + LONG_PRESS_TIME;
+    r.update();
+    TEST_ASSERT_FALSE(r.event.long_button_up.circle);
+
+    mock_millis_value = 0xFFFFFC00u + LONG_PRESS_TIME + 1;
+    r.update();
+    TEST_ASSERT_TRUE(r.event.long_button_up.circle);
+}
+
 // ---- DriveController / DomeController: construction -------------------------
 
 void test_drive_controller_constructs() {
@@ -401,6 +437,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_xbee_update_button_up_event_fires_on_release);
     RUN_TEST(test_xbee_update_long_press_fires_after_threshold_and_suppresses_up);
     RUN_TEST(test_xbee_update_released_before_threshold_does_not_long_press);
+    RUN_TEST(test_xbee_update_long_press_survives_millis_rollover);
 
     RUN_TEST(test_drive_controller_constructs);
     RUN_TEST(test_dome_controller_constructs);
@@ -420,6 +457,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_gesture_l3_release_wins_over_expired_deadline);
     RUN_TEST(test_gesture_timeout_fires_when_l3_not_released);
     RUN_TEST(test_gesture_l3_release_before_deadline_ends_normally);
+    RUN_TEST(test_gesture_timeout_survives_millis_rollover);
+    RUN_TEST(test_xbee_packet_timeout_survives_millis_rollover);
 
     return UNITY_END();
 }

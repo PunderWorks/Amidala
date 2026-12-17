@@ -199,7 +199,8 @@ struct CircuitState {
   bool everSeen = false;
   // Set when two boards on the same link claim this circuit (a jumper
   // mistake); holds until kOfflineMs after the last clash.
-  uint32_t conflictUntilMs = 0;
+  bool conflictActive = false;
+  uint32_t conflictAtMs = 0;
 
   int32_t flags = 0;
   int32_t vbatMv = kAbsent;
@@ -439,7 +440,7 @@ public:
 
   bool conflict(uint8_t circuitId, uint32_t nowMs) const {
     const CircuitState *c = circuit(circuitId);
-    return c && c->conflictUntilMs != 0 && (int32_t)(c->conflictUntilMs - nowMs) > 0;
+    return c && c->conflictActive && age(nowMs, c->conflictAtMs) < kOfflineMs;
   }
 
 private:
@@ -459,14 +460,20 @@ private:
     CircuitState *c = circuit(circuitId);
     if (!c) return nullptr;
     if (nowMs == 0) nowMs = 1;  // 0 means "never" in lastCanMs/lastSerialMs
+    if (c->conflictActive && age(nowMs, c->conflictAtMs) >= kOfflineMs)
+      c->conflictActive = false;
     if (link.type == LinkType::kCan) {
-      if (c->lastCanMs != 0 && c->canNode != link.id && age(nowMs, c->lastCanMs) < kOfflineMs)
-        c->conflictUntilMs = nowMs + kOfflineMs;
+      if (c->lastCanMs != 0 && c->canNode != link.id && age(nowMs, c->lastCanMs) < kOfflineMs) {
+        c->conflictActive = true;
+        c->conflictAtMs = nowMs;
+      }
       c->lastCanMs = nowMs;
       c->canNode = link.id;
     } else if (link.type == LinkType::kSerial) {
-      if (c->lastSerialMs != 0 && c->serialSlot != link.id && age(nowMs, c->lastSerialMs) < kOfflineMs)
-        c->conflictUntilMs = nowMs + kOfflineMs;
+      if (c->lastSerialMs != 0 && c->serialSlot != link.id && age(nowMs, c->lastSerialMs) < kOfflineMs) {
+        c->conflictActive = true;
+        c->conflictAtMs = nowMs;
+      }
       c->lastSerialMs = nowMs;
       c->serialSlot = link.id;
     } else {
