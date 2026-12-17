@@ -1074,7 +1074,7 @@ private:
   void toggleRandomDome() {
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
     if (fDomeDrive->isHomed())
-        fDomeDrive->enableRandomMode();
+        fDomeDrive->toggleRandomMode();
     else
         fDomeDrive->disableAutoMode();
 #elif defined(RDH_SERIAL)

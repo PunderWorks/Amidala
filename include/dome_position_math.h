@@ -231,6 +231,110 @@ static inline float dome_abs_stick_speed(int error, int fudge,
 }
 
 // ===========================================================================
+// Random wander math (#231): home-relative bounded arc & front-arc routing
+// ===========================================================================
+
+typedef long (*DomeRandRangeFn)(long minVal, long maxVal);
+
+/**
+ * Signed angle from home/front (0°) in [-180, +180]:
+ *   positive = clockwise (right of front)
+ *   negative = counterclockwise (left of front)
+ */
+static inline int dome_signed_from_home(int degrees) {
+    return dome_angular_error(degrees, 0);
+}
+
+/** Clamp a single seek-range half-width (domeseekl / domeseekr) to [0, 180]. */
+static inline int dome_clamp_seek_bound(int bound) {
+    if (bound < 0) return 0;
+    if (bound > 180) return 180;
+    return bound;
+}
+
+/**
+ * Compute effective bounded seek limits from raw seekLeft/seekRight.
+ * Unless both sides reach 180° (full 360° circle), each side is capped at 179°
+ * so ±180° branch-cut ambiguity cannot flip direction across the back.
+ */
+static inline void dome_random_effective_bounds(int seekLeft, int seekRight,
+                                                int& outLeft, int& outRight) {
+    outLeft  = dome_clamp_seek_bound(seekLeft);
+    outRight = dome_clamp_seek_bound(seekRight);
+    if (outLeft + outRight < 360) {
+        if (outLeft > 179)  outLeft = 179;
+        if (outRight > 179) outRight = 179;
+    }
+}
+
+/** True when currentDegrees lies inside [-effLeft, +effRight] around home 0°. */
+static inline bool dome_random_in_arc(int currentDegrees, int seekLeft, int seekRight) {
+    int left = 0, right = 0;
+    dome_random_effective_bounds(seekLeft, seekRight, left, right);
+    if (left + right >= 360) return true;
+    int cur = dome_signed_from_home(currentDegrees);
+    return cur >= -left && cur <= right;
+}
+
+/**
+ * Compute signed closed-loop error from currentDegrees toward targetSigned.
+ * For bounded arcs (< 360°), always routes across front (0°) instead of
+ * taking a shortcut across the back (180°).
+ */
+static inline int dome_random_arc_error(int targetSigned, int currentDegrees,
+                                        int seekLeft, int seekRight) {
+    int left = 0, right = 0;
+    dome_random_effective_bounds(seekLeft, seekRight, left, right);
+    if (left + right >= 360) {
+        return dome_angular_error(dome_normalize_degrees(targetSigned), currentDegrees);
+    }
+    if (targetSigned < -left) targetSigned = -left;
+    if (targetSigned > right) targetSigned = right;
+    int cur = dome_signed_from_home(currentDegrees);
+    return targetSigned - cur;
+}
+
+/**
+ * Pick the next random target as a signed angle from home 0° within [-left, +right].
+ * If the dome is currently outside the configured arc, returns 0° (front/home)
+ * so it returns safely across the front before resuming random wander.
+ */
+static inline int dome_pick_random_target(int currentDegrees,
+                                          int seekLeft, int seekRight,
+                                          int fudge, int minMoveDeg,
+                                          DomeRandRangeFn randRange) {
+    int left = 0, right = 0;
+    dome_random_effective_bounds(seekLeft, seekRight, left, right);
+    if (left == 0 && right == 0) return 0;
+    if (!dome_random_in_arc(currentDegrees, seekLeft, seekRight)) return 0;
+
+    int minStep = (fudge + 1 > minMoveDeg) ? (fudge + 1) : minMoveDeg;
+    for (int i = 0; i < 16; i++) {
+        int cand = randRange ? (int)randRange(-(long)left, (long)right + 1L) : 0;
+        int err  = dome_random_arc_error(cand, currentDegrees, seekLeft, seekRight);
+        int dist = err < 0 ? -err : err;
+        if (dist >= minStep) return cand;
+    }
+
+    int errL = dome_random_arc_error(-left, currentDegrees, seekLeft, seekRight);
+    int distL = errL < 0 ? -errL : errL;
+    int errR = dome_random_arc_error(right, currentDegrees, seekLeft, seekRight);
+    int distR = errR < 0 ? -errR : errR;
+    if (distL >= distR && distL > fudge) return -left;
+    if (distR > fudge) return right;
+    return 0;
+}
+
+/** Compute the next inter-move pause duration in ms, guarding max < min. */
+static inline uint32_t dome_random_delay_ms(uint8_t minDelayS, uint8_t maxDelayS,
+                                            DomeRandRangeFn randRange) {
+    if (maxDelayS < minDelayS) maxDelayS = minDelayS;
+    long minMs = (long)minDelayS * 1000L;
+    long maxMs = (long)maxDelayS * 1000L;
+    return randRange ? (uint32_t)randRange(minMs, maxMs + 1L) : (uint32_t)minMs;
+}
+
+// ===========================================================================
 // State-machine decision functions
 //
 // These express the pure logic of each drive state.  They take all inputs as

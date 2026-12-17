@@ -262,10 +262,14 @@ public:
                                  uint8_t seekLeft,     uint8_t seekRight,
                                  uint8_t fudge,
                                  uint8_t speedTarget,  uint8_t speedMin,
-                                 uint8_t decelZone = DEFAULT_DOME_DECEL_ZONE);
+                                 uint8_t decelZone = DEFAULT_DOME_DECEL_ZONE,
+                                 uint8_t seekSpeed = 0);
 
     State getState() const { return fState; }
-    bool  isHomed()       const { return fState >= kStateHomed; }
+    bool  isHomed()       const {
+        return fHasHomed && fState != kStateManual &&
+               fState != kStateHoming && fState != kStateCalibrating;
+    }
     bool  isCalibrated()  const { return fTicksPerDomeRev > 0; }
     int   getCurrentDegrees() const { return fCurrentDegrees; }
     int32_t getTicksPerDomeRev() const { return fTicksPerDomeRev; }
@@ -367,7 +371,8 @@ private:
 
     // ---- State machine ------------------------------------------------------
 
-    State fState = kStateManual;
+    State fState    = kStateManual;
+    bool  fHasHomed = false;          ///< True only after hall homing completes
 
     // ---- Position tracking --------------------------------------------------
 
@@ -419,12 +424,14 @@ private:
     int      fGoToTargetDegrees   = 0;   ///< Target for kStateGoToAngle
 
     int      fRandomTargetDegrees = 0;
+    int      fRandomTargetSigned  = 0;   ///< Target signed offset from home 0°
     uint32_t fRandomNextMoveMs    = 0;
     bool     fRandomAtTarget      = true;   ///< true = waiting for next move
     uint8_t  fRandomSeekMinDelay  = DEFAULT_DOME_SEEK_MIN_DELAY;
     uint8_t  fRandomSeekMaxDelay  = DEFAULT_DOME_SEEK_MAX_DELAY;
     uint8_t  fRandomSeekLeft      = DEFAULT_DOME_SEEK_LEFT;
     uint8_t  fRandomSeekRight     = DEFAULT_DOME_SEEK_RIGHT;
+    uint8_t  fRandomSeekSpeed     = DEFAULT_DOME_SPEED_SEEK;
 
     // ---- Obstruction detection ----------------------------------------------
 
@@ -453,12 +460,17 @@ private:
     // ---- Private helpers ----------------------------------------------------
 
     void    driveFromJoystick();
-    int32_t readEncoder();
+    int32_t readEncoder(bool& valid);
     /**
-     * Compute the angular error to targetDegrees, issue the proportional speed
-     * command, and run the obstruction check.  Returns true when the dome is
-     * within the fudge zone (arrived at target).  Used by both
-     * handleAbsoluteStick() and handleRandomMode().
+     * Issue closed-loop speed for a precomputed angular error and target cruise
+     * speed %, and run the obstruction check.  Returns true when arrived
+     * within the fudge zone.
+     */
+    bool    driveClosedLoopError(int error, uint8_t speedTarget);
+    /**
+     * Compute the shortest-path angular error to targetDegrees, issue the
+     * proportional speed command, and run the obstruction check.  Returns true
+     * when the dome is within the fudge zone (arrived at target).
      */
     bool    driveClosedLoop(int targetDegrees);
     /**
@@ -499,7 +511,12 @@ public:
     /// (readEncoder() returns this instead of the real RoboClaw read).
     void    setMockEncoderPosition(int32_t p) { fMockEncoderPosition = p; }
     /// Expose state setter so tests can put the drive into kStateHomed etc.
-    void    setStateForTest(State s)        { fState = s; }
+    void    setStateForTest(State s) {
+        fState = s;
+        fHasHomed = (s >= kStateHomed && s != kStateObstructed && s != kStateCalibrating);
+    }
+    void    setHasHomedForTest(bool h)      { fHasHomed = h; }
+    void    setMockEncoderValid(bool v)     { fMockEncoderValid = v; }
     /// Expose commanded-speed setter (normally set via motor() callback).
     void    setLastCommandedSpeedForTest(float s) { fLastCommandedSpeed = s; }
     /// Expose stall-timer state for assertion.
@@ -515,6 +532,11 @@ public:
     void    setTicksPerRevForTest(int32_t t) { fTicksPerDomeRev = t; }
     /// Read back the target set by the most recent goToAngle() call.
     int     getGoToTargetForTest()     const { return fGoToTargetDegrees; }
+    int     getRandomTargetSignedForTest() const { return fRandomTargetSigned; }
+    int     getRandomTargetDegreesForTest() const { return fRandomTargetDegrees; }
+    uint8_t getRandomSeekSpeedForTest() const { return fRandomSeekSpeed; }
+    uint32_t getRandomNextMoveMsForTest() const { return fRandomNextMoveMs; }
+    bool    getRandomAtTargetForTest() const { return fRandomAtTarget; }
     /// Read back the RoboClaw packet address/channel for setAddress()/setChannel() tests.
     uint8_t getAddressForTest() const { return fAddress; }
     uint8_t getChannelForTest() const { return fChannel; }
@@ -523,6 +545,7 @@ public:
 private:
     int32_t fMockEncoderSpeed    = 0;
     int32_t fMockEncoderPosition = 0;
+    bool    fMockEncoderValid    = true;
 #endif
 };
 

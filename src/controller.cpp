@@ -539,7 +539,8 @@ void AmidalaController::setup() {
       params.domeseekmin, params.domeseekmax,
       params.domeseekl,   params.domeseekr,
       params.domefudge,
-      DEFAULT_DOME_SPEED_TARGET, params.domespeedmin);
+      DEFAULT_DOME_SPEED_TARGET, params.domespeedmin,
+      params.domedecelzone, params.domespeedseek);
   // Hall is a selectable role type (issue #133), defaulting to GPIO40 (see
   // pin_assignment.h) but reassignable if the sensor's been physically
   // rewired to a different pool pin. Must be called before setup() -- that's
