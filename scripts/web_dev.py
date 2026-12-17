@@ -11,6 +11,7 @@ Usage:
 Then open http://localhost:8080 in your browser.
 """
 
+import copy
 import json
 import math
 import os
@@ -3060,6 +3061,152 @@ class _Handler(SimpleHTTPRequestHandler):
         # Only log non-200 responses to keep the console clean
         if len(args) >= 2 and args[1] != "200":
             super().log_message(fmt, *args)
+
+
+def build_demo_seed() -> dict:
+    """Export a self-contained V2 Full showcase seed for the static live demo (#355).
+
+    Draws directly from web_dev.py's mock tables so the static browser mock
+    and local dev server stay in sync without duplicating mock data.
+    """
+    board = copy.deepcopy(_BOARDS["v2"])
+    cfg = parse_dev_config(_DEV_CONFIG)
+    cfg.update({
+        "assignablePins":  list(board["assignablePins"]),
+        "pinLabels":       list(board["pinLabels"]),
+        "pinAllowedRoles": copy.deepcopy(board["pinAllowedRoles"]),
+        "pinRoles":        list(board["pinRoles"]),
+        "controllertype":  1,          # Snips paired controllers
+        "audiohw":         "native",   # V2 onboard audio player
+        "can":             "y",
+        "cannode":         10,
+        "dpscan":          "y",
+        "wcbenable":       "y",
+        "wcbid":           1,
+        "wcbquantity":     4,
+        "maestroport":     "serial2",
+        "i2cenable":       "n",
+        "rcchn":           10,
+        "rc_aux": [
+            {"m": 1, "sw": 8, "inv": 0, "t1": 0, "t2": 0},
+            {"m": 2, "sw": 4, "inv": 0, "t1": 0, "t2": 0},
+            {"m": 3, "sw": 1, "inv": 0, "t1": 333, "t2": 667},
+            {"m": 0, "sw": 0, "inv": 0, "t1": 0, "t2": 0},
+            {"m": 0, "sw": 0, "inv": 0, "t1": 0, "t2": 0},
+            {"m": 0, "sw": 0, "inv": 0, "t1": 0, "t2": 0},
+        ],
+    })
+    _derive_pin_lists(cfg)
+
+    # Rich sample Snips controls so Buttons/Droid Control showcase sequences,
+    # native sounds, commands, safety, and analog triggers right away.
+    btns = cfg["buttons"]
+    btns[0]["p"] = {"t": 19, "n": "Scream & Panels"}
+    btns[0]["l"] = {"t": 17, "x": 0, "y": 0, "r": "happy/whistle"}
+    btns[1]["p"] = {"t": 17, "x": 0, "y": 0, "r": "happy/chirp"}
+    btns[2]["p"] = {"t": 18, "x": 0, "b": "ASTRO", "c": "DM:PIES"}
+    btns[6]["p"] = {"t": 0}  # Alt hold on Right Bumper (btn 7)
+    btns[6]["l"] = {"t": 12} # Long press -> E-stop / Resume
+    btns[8]["p"] = {"t": 17, "x": 0, "y": 0, "r": "ack"}
+    btns[9]["p"] = {"t": 9, "x": 0}
+    btns[24]["p"] = {"t": 0}
+    btns[25]["p"] = {"t": 17, "x": 0, "y": 0, "r": "beep"}
+    if not (cfg["snips_bindings"][0]["u"]):
+        cfg["snips_bindings"][0] = {"u": 1, "s": 0, "src": 0, "t": 6, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "DM:PIEPCT", "ap": ""}
+    if not (cfg["snips_bindings"][1]["u"]):
+        cfg["snips_bindings"][1] = {"u": 1, "s": 1, "src": 0, "t": 5, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "", "ap": ""}
+
+    capi_boards = [b for b in copy.deepcopy(_CAPI_BOARDS) if b["id"] != "PERI"]
+    capi_boards.append({
+        "id": "PERI", "name": "Periscope Lifter", "type": "ESP32-C3", "firmware": "0.3.0+g51c0a9e",
+        "date": "2026-12-12", "status": "reporting", "link": "can", "node": 30, "unsaved": False,
+        "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "CANFW", "version": 1, "count": None}],
+        "prefixes": ["PS:"],
+    })
+
+    sounds = []
+    for f, n, fmt, sz in _MOCK_SOUNDS:
+        ref = f"{f}/{n}" if f else n
+        sounds.append({
+            "folder": f, "name": n, "format": fmt, "size": sz,
+            "duration_ms": _MOCK_SOUND_DUR_MS.get(ref, 1200),
+        })
+
+    info = dict(_info)
+    info.update({
+        "board":             board["board"],
+        "board_rev":         board["board_rev"],
+        "can_available":     True,
+        "main_serial_label": board["mainSerialLabel"],
+        "main_serial_tag":   board["mainSerialTag"],
+        "reset_reason":      "poweron",
+        "reset_unexpected":  False,
+        "audio":             cfg["audiohw"],
+        "sstr_used":         len(cfg["sstr"]),
+        "serial1_role":      "roboclaw",
+        "serial2_role":      "maestro",
+        "main_serial_role":  "wcb",
+        "xbee_drive":        True,
+        "xbee_dome":         True,
+        "bt_connected":      False,
+        "debugmode":         False,
+        "power_seen":        True,
+        "powerstop":         False,
+        "poweralert":        None,
+    })
+
+    dps_state = copy.deepcopy(_dps)
+    c2 = dps_state["circuits"][1]
+    c2.update({
+        "flags": 0x0201,
+        "soc": 82,
+        "preset_id": 2,
+        "preset_name": _DPS_PRESETS[1]["name"],
+        "vbat_mv": 24100,
+        "vout_mv": 24050,
+        "rest_mv": 24250,
+        "capacity_mah": 12000,
+        "capacity_learned": True,
+        "used_mah": 2160,
+        "alert": None,
+    })
+    for p in c2["params"]:
+        if p["name"] == "BATT_PRESET":
+            p["value"] = 2
+
+    return {
+        "board":          board,
+        "info":           info,
+        "config":         cfg,
+        "configText":     _config_files["current"],
+        "whatsnew":       {"from": _whatsnew["from"], "pending": False, "notes": _SAMPLE_NOTES},
+        "sounds":         sounds,
+        "folders":        list(_MOCK_FOLDERS),
+        "hcrWavs":        [{"n": n, "ms": ms, "name": name} for n, ms, name in _HCR_WAVS],
+        "sequencesText":  _INITIAL_SEQUENCES_TXT,
+        "capiBoards":     capi_boards,
+        "capiCommands":   copy.deepcopy(_CAPI_COMMANDS),
+        "capiServos":     copy.deepcopy(_CAPI_SERVOS),
+        "capiRegistered": ["ASTRO", "BODY", "PERI"],
+        "servosStore": {
+            "overrides": [{"board": b, "index": idx, **ov} for (b, idx), ov in sorted(_servos_store["overrides"].items())],
+            "manual":    copy.deepcopy(_servos_store["manual"]),
+            "next_id":   _servos_store["next_id"],
+        },
+        "dpsPresets":     copy.deepcopy(_DPS_PRESETS),
+        "dps":            dps_state,
+        "dpsPeaks":       {"1": _dps_peaks(1), "2": _dps_peaks(2)},
+        "powerLogs":      dict(_POWER_LOGS),
+        "logFiles":       dict(_LOG_FILES),
+        "xbee":           dict(_xbee_at_state),
+        "bt":             dict(_bt_state),
+        "monitorLines": [
+            {"t": "Monitor initialized", "c": "info"},
+            {"t": f"Loaded {len(cfg['sstr'])} commands from config", "c": "info"},
+            {"t": "CAN bus running @ 1 Mbit/s (node 10)", "c": "info"},
+            {"t": "Dome driver ready @ RoboClaw 128", "c": "info"},
+        ],
+    }
 
 
 if __name__ == "__main__":

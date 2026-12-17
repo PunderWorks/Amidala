@@ -176,6 +176,7 @@ try:
     Import("env")               # noqa: F821 — injected by SCons
     run(env.subst("$PROJECT_DIR"))
 except NameError:
-    # Standalone
-    _here = os.path.dirname(os.path.abspath(__file__))
-    run(os.path.dirname(_here))
+    # Standalone CLI invocation only (so importing embed_web doesn't regenerate headers)
+    if __name__ == "__main__":
+        _here = os.path.dirname(os.path.abspath(__file__))
+        run(os.path.dirname(_here))

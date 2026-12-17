@@ -77,3 +77,7 @@ PCB/**/production/misc/*
 .stackup/
 manifest.local.kdl
 ci/stackup/target/
+
+# Static live demo build output (scripts/build_demo.py & GitHub Pages workflow)
+_site/
+demo-dist/
