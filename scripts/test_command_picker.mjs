@@ -86,7 +86,8 @@ test('a command inside a WCB serial port command is read as its device', () => {
   // Amidala's own and the WCB's commands never go through a WCB port.
   assert.equal(CP.routable(CP.device('amidala')), false);
   assert.equal(CP.routable(CP.device('wcb')), false);
-  assert.equal(CP.routable(CP.device('self')), false);
+  assert.equal(CP.routable(CP.device('dome')), false);
+  assert.equal(CP.routable(CP.device('sounds')), false);
   assert.equal(CP.routable(CP.device('psipro')), true);
 });
 
@@ -140,17 +141,24 @@ test('configured devices follow the droid\'s own settings', () => {
   // The Maestro on the main port leaves no wired WCB; the mesh is still one.
   assert.deepEqual(plain(CP.configured({maestroport: 'main', wcbenable: 'n'})), ['amidala']);
   assert.deepEqual(plain(CP.configured({maestroport: 'main', wcbenable: 'y'})), ['amidala', 'wcb']);
-  // Amidala's own dome commands with a RoboClaw dome only.
-  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'roboclaw'})), ['self', 'wcb']);
-  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'saber'})), ['wcb']);
+  // Dome drive only with a RoboClaw dome; Sounds whenever audio hardware is set.
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'roboclaw', audiohw: 'none'})), ['dome', 'wcb']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'saber', audiohw: 'hcr'})), ['sounds', 'wcb']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'roboclaw', audiohw: 'native'})), ['dome', 'sounds', 'wcb']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'saber', audiohw: 'none'})), ['wcb']);
 });
 
-test('Amidala\'s own commands build and read back', () => {
-  assert.equal(CP.build({dev: 'self', cmd: 'dome-angle', vals: {a: '90'}, via: null}), 'AM,DOME,90');
-  assert.equal(CP.build({dev: 'self', cmd: 'dome-turn', vals: {s: '-', n: '30'}, via: null}), 'AM,DOME,-30');
-  assert.equal(CP.build({dev: 'self', cmd: 'dome-pause', vals: {s: ''}, via: null}), 'AM,DOME,PAUSE');
-  assert.equal(CP.build({dev: 'self', cmd: 'dome-pause', vals: {s: '12'}, via: null}), 'AM,DOME,PAUSE,12');
-  assert.deepEqual(plain(CP.parse('AM,DOME,RANDOM,ON')), {dev: 'self', cmd: 'dome-random', vals: {v: 'ON'}, via: null});
+test('Dome drive and Sounds commands build and read back', () => {
+  assert.equal(CP.device('dome').name, 'Dome drive');
+  assert.equal(CP.device('sounds').name, 'Sounds');
+  assert.equal(CP.device('self'), null);
+  assert.equal(CP.build({dev: 'dome', cmd: 'dome-angle', vals: {a: '90'}, via: null}), 'AM,DOME,90');
+  assert.equal(CP.build({dev: 'dome', cmd: 'dome-turn', vals: {s: '-', n: '30'}, via: null}), 'AM,DOME,-30');
+  assert.equal(CP.build({dev: 'dome', cmd: 'dome-pause', vals: {s: ''}, via: null}), 'AM,DOME,PAUSE');
+  assert.equal(CP.build({dev: 'dome', cmd: 'dome-pause', vals: {s: '12'}, via: null}), 'AM,DOME,PAUSE,12');
+  assert.deepEqual(plain(CP.parse('AM,DOME,RANDOM,ON')), {dev: 'dome', cmd: 'dome-random', vals: {v: 'ON'}, via: null});
+  assert.equal(CP.build({dev: 'sounds', cmd: 'audio-vol', vals: {v: '65'}, via: null}), 'AM,AUDIO,VOL,65');
+  assert.deepEqual(plain(CP.parse('AM,AUDIO,MUTE,TOGGLE')), {dev: 'sounds', cmd: 'audio-mute', vals: {v: 'TOGGLE'}, via: null});
   // Only through the WCB's own serial command, never wrapped as Amidala's.
   assert.equal(CP.parse(';S2AM,DOME,90').dev, 'wcb');
 });

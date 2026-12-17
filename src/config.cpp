@@ -4,6 +4,7 @@
 #include "debug_file_logger.h"
 #include "xbee_link_key.h"
 #include "button_sound.h"
+#include "button_capi.h"
 #include "native_muse.h"
 
 void AmidalaConfig::init(AmidalaController *controller) {
@@ -574,6 +575,12 @@ static bool parseButtonLine(const char *cmd, AmidalaParameters &params,
     button_sound::parse(params, *b, rest ? rest + 1 : "");
     return true;
   }
+  if (args[1] == ButtonAction::kCapiCmd) {
+    const char *rest = strchr(cmd, ',');
+    rest = rest ? strchr(rest + 1, ',') : nullptr;
+    button_capi::parse(params, *b, rest ? rest + 1 : "");
+    return true;
+  }
   b->action = (uint8_t)args[1];
   switch (args[1]) {
   case ButtonAction::kSound:
@@ -935,6 +942,13 @@ bool AmidalaConfig::cfg_gesture(const char *cmd) {
       // What follows "SEQ,17," (see parseButtonLine()).
       const char *rest = strchr(cmd, ',');
       button_sound::parse(params, *b, rest ? rest + 1 : "");
+      if (params.gcount < params.getGestureCount())
+        params.gcount++;
+      return true;
+    }
+    if (argcount >= 1 && args[0] == ButtonAction::kCapiCmd) {
+      const char *rest = strchr(cmd, ',');
+      button_capi::parse(params, *b, rest ? rest + 1 : "");
       if (params.gcount < params.getGestureCount())
         params.gcount++;
       return true;

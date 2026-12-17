@@ -9230,9 +9230,9 @@ var COMMAND_LIBRARY = {"devices": [
 ]
 },
 {
-"id": "self",
-"name": "Amidala itself",
-"note": "Amidala's own commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. The dome commands need a RoboClaw dome, and nothing moves while the e-stop, a power stop or switched-off dome motors hold it. The audio commands work on whichever audio board is set; playing a sound by name needs Amidala's own player.",
+"id": "dome",
+"name": "Dome drive",
+"note": "Amidala's dome commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. Needs a RoboClaw dome, and nothing moves while the e-stop, a power stop or switched-off dome motors hold it.",
 "src": ["Amidala include/amidala_command.h (P3.7)"],
 "cmds": [
  {"id": "dome-angle", "name": "Dome to angle", "desc": "Turns the dome to an angle; 0 is the front.", "t": "AM,DOME,{a}", "p": [{"k": "a", "n": "Angle", "min": 0, "max": 359, "d": 0}]},
@@ -9242,7 +9242,15 @@ var COMMAND_LIBRARY = {"devices": [
  {"id": "dome-stop", "name": "Stop dome", "desc": "Stops the dome, and random movement with it.", "t": "AM,DOME,STOP"},
  {"id": "dome-random", "name": "Random dome", "desc": "Turns random dome movement on or off.", "t": "AM,DOME,RANDOM,{v}", "p": [{"k": "v", "n": "Random", "c": [["ON", "On"], ["OFF", "Off"]]}]},
  {"id": "dome-pause", "name": "Pause dome automation", "desc": "Holds automatic dome movement while a sequence runs (30 seconds when left out).", "t": "AM,DOME,PAUSE{s}", "p": [{"k": "s", "n": "Seconds", "min": 1, "max": 300, "o": 1, "pre": ","}]},
- {"id": "dome-resume", "name": "Resume dome automation", "desc": "Ends the pause.", "t": "AM,DOME,RESUME"},
+ {"id": "dome-resume", "name": "Resume dome automation", "desc": "Ends the pause.", "t": "AM,DOME,RESUME"}
+]
+},
+{
+"id": "sounds",
+"name": "Sounds",
+"note": "Amidala's audio commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. Volume, mute and stop work on whichever audio board is set; playing a sound by name needs Amidala's own player (full V2).",
+"src": ["Amidala include/amidala_command.h (P3.7)"],
+"cmds": [
  {"id": "audio-play", "name": "Play sound", "desc": "Plays a sound from Amidala's sound library now: a name (beep), a folder and name (happy/chirp), or a folder for a random sound from it (happy). Amidala's own player only (full V2).", "t": "AM,AUDIO,PLAY,{r}", "p": [{"k": "r", "n": "Sound", "len": 79, "chars": "A-Za-z0-9 _/().,'&!#+=@~-"}]},
  {"id": "audio-stop", "name": "Stop sound", "desc": "Stops what's playing.", "t": "AM,AUDIO,STOP"},
  {"id": "audio-vol", "name": "Set volume", "desc": "Sets the volume (the volume wheel's channels on an HCR). Not saved: it lasts until the next change or restart.", "t": "AM,AUDIO,VOL,{v}", "p": [{"k": "v", "n": "Volume", "min": 0, "max": 100, "d": 50}]},
@@ -9607,7 +9615,7 @@ var CommandPicker = (function () {
   // Not Amidala's own (they run on Amidala), the WCB's, or CAPI boards
   // (which Amidala routes automatically by declared prefix).
   function routable(dev) {
-    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'self';
+    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'dome' && dev.id !== 'sounds';
   }
 
   // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
@@ -9670,8 +9678,9 @@ var CommandPicker = (function () {
   // The devices this droid's own settings point at (cfg: /api/config).
   function configured(cfg) {
     var ids = [];
-    // Amidala's own commands are dome commands, for a RoboClaw dome.
-    if (cfg.domehw === 'roboclaw') ids.push('self');
+    // Dome commands need a RoboClaw dome; sound commands work when audio hardware is set.
+    if (cfg.domehw === 'roboclaw') ids.push('dome');
+    if (cfg.audiohw && cfg.audiohw !== 'none') ids.push('sounds');
     if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
     // The main serial port goes to a WCB unless the Maestro has it.
     if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');
@@ -17131,11 +17140,185 @@ var SoundAction = (function () {
 })();
 </script>
 <script>
+// capi-action.js -- the "Board Commands" button and gesture action on the
+// Controllers page.
+//
+// The action is type 18 (include/button_capi.h). In /api/config it reads
+// {t:18, x:SLOT[, b:BOARD, c:CMD]}: b is the board ID and c is the command
+// string. It saves as "18,0,<board>,<cmd>".
+//
+// Plain functions with no DOM, so scripts/test_capi_action.mjs runs them
+// under Node. The page wires them to its selects.
+var CapiAction = (function () {
+  'use strict';
+
+  var TYPE = 18;
+  var PREFIX = 'capi:';
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function isCapi(act) { return !!act && act.t === TYPE; }
+  function boardOf(act) { return isCapi(act) && act.b ? String(act.b) : ''; }
+  function cmdOf(act) { return isCapi(act) && act.c ? String(act.c) : ''; }
+
+  function selectVal(act) {
+    var b = boardOf(act);
+    return b ? PREFIX + b : '';
+  }
+
+  function isSelectVal(val) {
+    return typeof val === 'string' && val.indexOf(PREFIX) === 0 && val.length > PREFIX.length;
+  }
+
+  function boardFromSelectVal(val) {
+    return isSelectVal(val) ? val.slice(PREFIX.length) : '';
+  }
+
+  function value(boardId, cmd) {
+    return TYPE + ',0,' + boardId + ',' + cmd;
+  }
+
+  function formatDuration(ms) {
+    if (ms < 1000) return ms + ' ms';
+    return (ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(1)) + ' s';
+  }
+
+  function findBoard(boards, boardId) {
+    var list = boards || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === boardId) return list[i];
+    }
+    return null;
+  }
+
+  function findCommand(board, cmd) {
+    var cmds = (board && board.commands) || [];
+    for (var i = 0; i < cmds.length; i++) {
+      if (cmds[i] && cmds[i].cmd === cmd) return cmds[i];
+    }
+    return null;
+  }
+
+  function linkText(b) {
+    if (!b) return '';
+    if (b.link === 'main') return 'main serial port';
+    if (b.link === 'mesh') return b.node != null ? 'WCB mesh, node ' + b.node : 'WCB mesh';
+    if (b.link === 'can') return b.node != null ? 'CAN node ' + b.node : 'CAN bus';
+    return '';
+  }
+
+  function opt(v, label, sel) {
+    return '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + esc(label) + '</option>';
+  }
+
+  // Builds <optgroup label="Board Commands"> with one option per registered
+  // board that declares commands, plus an offline entry if `sel` still points
+  // at a board that isn't present right now.
+  function boardOptions(boards, sel) {
+    var h = '';
+    var seen = {};
+    (boards || []).forEach(function (b) {
+      if (!b || !b.id || !(b.commands || []).length) return;
+      seen[b.id] = true;
+      var label = (b.name && b.name !== b.id) ? (b.id + ' \u2014 ' + b.name + '\u2026') : (b.id + '\u2026');
+      h += opt(PREFIX + b.id, label, sel);
+    });
+    if (isSelectVal(sel)) {
+      var missing = boardFromSelectVal(sel);
+      if (!seen[missing]) {
+        var mb = findBoard(boards, missing);
+        var mlabel = mb && mb.name && mb.name !== mb.id
+          ? (missing + ' \u2014 ' + mb.name + ' (offline)\u2026')
+          : (missing + ' (offline)\u2026');
+        h += opt(sel, mlabel, sel);
+      }
+    }
+    return h ? '<optgroup label="Board Commands">' + h + '</optgroup>' : '';
+  }
+
+  // Options for the board's command sub-select. Keeps a saved command even if
+  // the board is offline or no longer lists it.
+  function commandOptions(boards, boardId, curCmd) {
+    var sel = curCmd || '';
+    var h = opt('', 'Choose a command\u2026', sel);
+    var b = findBoard(boards, boardId);
+    if (sel && !findCommand(b, sel)) {
+      h += opt(sel, sel + ' (not in current list)', sel);
+    }
+    var cmds = (b && b.commands) || [];
+    cmds.forEach(function (c) {
+      var d = String(c.desc || '').trim();
+      var dur = (c.duration_ms != null && c.duration_ms > 0) ? ' (' + formatDuration(c.duration_ms) + ')' : '';
+      var label = d ? (c.cmd + ' \u2014 ' + d + dur) : (c.cmd + dur);
+      h += opt(c.cmd, label, sel);
+    });
+    return h;
+  }
+
+  // Helper note beneath the command picker when everything looks healthy.
+  function note(boards, boardId, curCmd) {
+    if (!curCmd) return '';
+    var b = findBoard(boards, boardId);
+    if (!b || b.status === 'not reporting') return '';
+    var c = findCommand(b, curCmd);
+    if (!c) return '';
+    var parts = [];
+    if (c.desc) parts.push(String(c.desc).trim());
+    if (c.duration_ms != null && c.duration_ms > 0) parts.push(formatDuration(c.duration_ms));
+    var link = linkText(b);
+    if (link) parts.push('via ' + link);
+    return parts.join(' \u00b7 ');
+  }
+
+  // Warning why a saved CAPI board command might not run, or ''.
+  function why(boards, boardId, curCmd) {
+    if (!boardId) return '';
+    var b = findBoard(boards, boardId);
+    if (!b) {
+      return boardId + ' isn\u2019t registered or hasn\u2019t loaded yet' +
+        (curCmd ? ' \u2014 pressing this will still try to send ' + curCmd + '.' : '.');
+    }
+    if (b.status === 'not reporting') {
+      return boardId + ' isn\u2019t reporting right now' +
+        (curCmd ? ' \u2014 pressing this will still try to send ' + curCmd + '.' : '.');
+    }
+    if (b.loading && !b.loaded) return 'Reading ' + boardId + '\u2019s command list\u2026';
+    if (curCmd && b.loaded && !findCommand(b, curCmd)) {
+      return boardId + ' didn\u2019t list \u201c' + curCmd + '\u201d \u2014 pressing this will still send it.';
+    }
+    return '';
+  }
+
+  return {
+    TYPE: TYPE,
+    isCapi: isCapi,
+    boardOf: boardOf,
+    cmdOf: cmdOf,
+    selectVal: selectVal,
+    isSelectVal: isSelectVal,
+    boardFromSelectVal: boardFromSelectVal,
+    value: value,
+    formatDuration: formatDuration,
+    findBoard: findBoard,
+    findCommand: findCommand,
+    boardOptions: boardOptions,
+    commandOptions: commandOptions,
+    note: note,
+    why: why
+  };
+})();
+</script>
+<script>
 var _cfg = null;
-// "Play a Sound" (sound-action.js): the sound library (native audio) or the
-// HCR's WAV list, read once; and the selects switched to it whose sound isn't
-// chosen yet ('b:N:LAYER', 'g:INDEX' or 'new'), so nothing is saved until then.
+// "Play a Sound" (sound-action.js) and "Board Commands" (capi-action.js):
+// the sound library / HCR WAV list / CAPI board commands, plus selects
+// switched to a sub-picker whose item isn't chosen yet ('b:N:LAYER',
+// 'g:INDEX' or 'new'), so nothing is saved until then.
 var _sndLib = null, _sndWavs = null, _sndPending = {}, _newSound = '';
+var _capiBoards = [], _capiPending = {}, _newCapi = '';
 var _tab = 'btn';
 
 var CONTROLLER_TYPE_SNIPS     = 1;
@@ -17275,6 +17458,7 @@ function load() {
       renderControlTypeNote();
       render();
       loadSoundLists().then(render);
+      loadCapiCommands().then(render);
     })
     .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
 }
@@ -17322,6 +17506,29 @@ function loadSoundLists() {
   }).catch(function() {});
 }
 
+function loadCapiCommands() {
+  return fetch('/api/capi/commands', {cache: 'no-store'})
+    .then(function(r) { return r.ok ? r.json() : {boards: []}; })
+    .then(function(d) { _capiBoards = (d && d.boards) || []; })
+    .catch(function() {});
+}
+
+// The board command picker under an action select on 'capi:<BOARD>'.
+function capiRow(key, boardId, act) {
+  var curCmd = (CapiAction.isCapi(act) && CapiAction.boardOf(act) === boardId) ? CapiAction.cmdOf(act) : '';
+  var h = '<div class="snd-row"><select class="act-sel" aria-label="Board command" onchange="pickCapi(\'' + key + '\',\'' + escAttr(boardId) + '\',this.value)">' +
+          CapiAction.commandOptions(_capiBoards, boardId, curCmd) + '</select></div>';
+  var why = CapiAction.why(_capiBoards, boardId, curCmd);
+  var note = CapiAction.note(_capiBoards, boardId, curCmd);
+  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
+  else if (note) h += '<div class="snd-note">' + escAttr(note) + '</div>';
+  return h;
+}
+
+function pickCapi(key, boardId, cmd) {
+  if (cmd) saveCapi(key, CapiAction.value(boardId, cmd));
+}
+
 // The sound picker under an action select on 'snd', and why it won't play
 // when it won't. `act` is the saved action (or null).
 function soundRow(key, act) {
@@ -17355,12 +17562,22 @@ function pickWav(key) {
 }
 
 var LAYER_NAMES = {p: 'press', l: 'long', a: 'alt', d: 'double'};
-function saveSound(key, value) {
-  if (key === 'new') { _newSound = value; return; }
-  delete _sndPending[key];
+function postLayerOrGesture(key, value) {
   var k = key.split(':');
   if (k[0] === 'b') apiPost('btn_' + k[1] + '_' + LAYER_NAMES[k[2]], value);
   else apiPost('gesture_' + k[1], _cfg.gestures[+k[1]].seq + ',' + value);
+}
+
+function saveSound(key, value) {
+  if (key === 'new') { _newSound = value; return; }
+  delete _sndPending[key];
+  postLayerOrGesture(key, value);
+}
+
+function saveCapi(key, value) {
+  if (key === 'new') { _newCapi = value; return; }
+  delete _capiPending[key];
+  postLayerOrGesture(key, value);
 }
 
 function opt(v, label, sel) {
@@ -17369,6 +17586,7 @@ function opt(v, label, sel) {
 
 function actionOptions(sel) {
   var h = opt('0', '— None —', sel);
+  h += CapiAction.boardOptions(_capiBoards, sel);
   var sstr    = _cfg.sstr || [];
   var cats    = _cfg.sstr_cats || [];
   var userCnt = (_cfg.sstr_user_cnt !== undefined) ? _cfg.sstr_user_cnt : sstr.length;
@@ -17466,6 +17684,7 @@ function actToVal(act) {
   if (act.t === 15) return '15';
   if (act.t === 16) return '16,' + (act.x || 0);
   if (act.t === SoundAction.TYPE) return 'snd';
+  if (CapiAction.isCapi(act) && act.b) return CapiAction.selectVal(act);
   return '0';
 }
 
@@ -17474,7 +17693,9 @@ function getBtnValue(n, lyr) {
     if (_cfg.altbtn     === n) return 'altbtn';
     if (_cfg.mutebutton === n) return 'mutebutton';
   }
-  if (_sndPending['b:' + n + ':' + lyr]) return 'snd';
+  var key = 'b:' + n + ':' + lyr;
+  if (_sndPending[key]) return 'snd';
+  if (_capiPending[key]) return _capiPending[key];
   return actToVal(btnAct(n, lyr));
 }
 
@@ -17520,9 +17741,22 @@ function driveMode(n) {
 
 function saveBtn(n, lyr, sel) {
   var val = sel.value;
-  // Play a Sound: saved once a sound is chosen in the picker below.
-  if (val === 'snd') { _sndPending['b:' + n + ':' + lyr] = true; render(); return; }
-  delete _sndPending['b:' + n + ':' + lyr];
+  var key = 'b:' + n + ':' + lyr;
+  // Play a Sound or Board Command: saved once an item is chosen in the picker below.
+  if (val === 'snd') {
+    delete _capiPending[key];
+    _sndPending[key] = true;
+    render();
+    return;
+  }
+  if (CapiAction.isSelectVal(val)) {
+    delete _sndPending[key];
+    _capiPending[key] = val;
+    render();
+    return;
+  }
+  delete _sndPending[key];
+  delete _capiPending[key];
   var layerName = lyr === 'p' ? 'press' : lyr === 'l' ? 'long' : lyr === 'a' ? 'alt' : 'double';
   if (val === 'altbtn' || val === 'mutebutton') apiPost(val, String(n));
   else apiPost('btn_' + n + '_' + layerName, val);
@@ -17841,21 +18075,31 @@ function renderBtnCard(n, showAlt, altbtn, mutebutton, names) {
   return h;
 }
 
-// One layer's action select, and the sound picker when it plays a sound.
+// One layer's action select, and the sound or board command picker when needed.
 function layerRow(n, lyr, label) {
   var val = getBtnValue(n, lyr);
+  var key = 'b:' + n + ':' + lyr;
   var h = '<div class="lyr-row"><div class="lyr-label">' + label + '</div>';
   h += '<select name="btn-' + n + '-' + LAYER_NAMES[lyr] + '" class="act-sel" onchange="saveBtn(' + n + ',\'' + lyr + '\',this)">' + actionOptions(val) + '</select></div>';
-  if (val === 'snd') h += soundRow('b:' + n + ':' + lyr, _sndPending['b:' + n + ':' + lyr] ? null : btnAct(n, lyr));
+  if (val === 'snd') h += soundRow(key, _sndPending[key] ? null : btnAct(n, lyr));
+  else if (CapiAction.isSelectVal(val)) {
+    h += capiRow(key, CapiAction.boardFromSelectVal(val), _capiPending[key] ? null : btnAct(n, lyr));
+  }
   return h;
 }
 
-function gestToVal(g) { return actToVal({t: g.t, x: g.x, y: g.y}); }
+function gestToVal(g) { return actToVal(g); }
 
 function saveGest(i, seq, sel) {
   var val = sel.value;
-  if (val === 'snd') { _sndPending['g:' + i] = true; render(); return; }
-  if (_sndPending['g:' + i]) { delete _sndPending['g:' + i]; render(); }
+  var key = 'g:' + i;
+  if (val === 'snd') { delete _capiPending[key]; _sndPending[key] = true; render(); return; }
+  if (CapiAction.isSelectVal(val)) { delete _sndPending[key]; _capiPending[key] = val; render(); return; }
+  if (_sndPending[key] || _capiPending[key]) {
+    delete _sndPending[key];
+    delete _capiPending[key];
+    render();
+  }
   var body = seq + (val !== '0' ? ',' + val : ',0');
   fetch('/api/config', {
     method: 'POST',
@@ -17865,14 +18109,24 @@ function saveGest(i, seq, sel) {
     .catch(function() { showToast('Network error', true); });
 }
 
-function delGest(i) { _sndPending = {}; apiPost('gesture_del_' + i, ''); }
+function delGest(i) { _sndPending = {}; _capiPending = {}; apiPost('gesture_del_' + i, ''); }
 
-// The add form's action: its sound picker shows while it's on 'snd'.
+// The add form's action: its sound or board-command picker shows while selected.
 function newActChanged(sel) {
   _newSound = '';
+  _newCapi = '';
+  var v = sel.value;
   var box = document.getElementById('new-snd');
-  box.innerHTML = sel.value === 'snd' ? soundRow('new', null) : '';
-  box.style.display = sel.value === 'snd' ? '' : 'none';
+  if (v === 'snd') {
+    box.innerHTML = soundRow('new', null);
+    box.style.display = '';
+  } else if (CapiAction.isSelectVal(v)) {
+    box.innerHTML = capiRow('new', CapiAction.boardFromSelectVal(v), null);
+    box.style.display = '';
+  } else {
+    box.innerHTML = '';
+    box.style.display = 'none';
+  }
 }
 
 function addGest() {
@@ -17883,13 +18137,16 @@ function addGest() {
   if (val === 'snd') {
     if (!_newSound) { showToast('Choose a sound first', true); return; }
     val = _newSound;
+  } else if (CapiAction.isSelectVal(val)) {
+    if (!_newCapi) { showToast('Choose a command first', true); return; }
+    val = _newCapi;
   }
   // Digits 1-9 are joystick grid positions; A-D are triangle/circle/cross/
   // square taps mixed into the stroke (see Gesture::matches() in core.h) —
   // a captured gesture can legitimately end in a button tap.
   if (!seq || !/^[1-9A-D]+$/.test(seq)) { showToast('Enter a valid sequence (digits 1–9, A–D)', true); return; }
   var body  = seq + (val !== '0' ? ',' + val : ',0');
-  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; });
+  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; _newCapi = ''; });
 }
 
 // ---- Gesture capture (issue #138) -------------------------------------------
@@ -18000,14 +18257,17 @@ function renderGestures() {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      var gval = _sndPending['g:' + i] ? 'snd' : gestToVal(g);
+      var key  = 'g:' + i;
+      var gval = _sndPending[key] ? 'snd' : _capiPending[key] ? _capiPending[key] : gestToVal(g);
       var snd  = gval === 'snd';
-      h += '<div class="gest-row"' + (snd ? ' style="border-bottom:none"' : '') + '>';
+      var capi = CapiAction.isSelectVal(gval);
+      h += '<div class="gest-row"' + ((snd || capi) ? ' style="border-bottom:none"' : '') + '>';
       h += '<div class="gest-seq">' + g.seq + '</div>';
       h += '<select name="gest-' + i + '-action" class="act-sel" style="flex:1" onchange="saveGest(' + i + ',\'' + g.seq + '\',this)">' + actionOptions(gval) + '</select>';
       h += '<button class="gest-del" onclick="delGest(' + i + ')" title="Delete gesture">&#10005;</button>';
       h += '</div>';
-      if (snd) h += '<div class="gest-snd">' + soundRow('g:' + i, _sndPending['g:' + i] ? null : g) + '</div>';
+      if (snd) h += '<div class="gest-snd">' + soundRow(key, _sndPending[key] ? null : g) + '</div>';
+      else if (capi) h += '<div class="gest-snd">' + capiRow(key, CapiAction.boardFromSelectVal(gval), _capiPending[key] ? null : g) + '</div>';
     });
   }
   h += '<div class="add-form">';

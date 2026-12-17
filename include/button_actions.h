@@ -37,6 +37,16 @@ static const uint8_t kSoundRefSlots = 64;
 // "folder/name" with a NUL: SoundLibrary's 31 + 1 + 47 + 1.
 static const uint8_t kSoundRefLen = 80;
 
+// CAPI board commands that kCapiCmd actions send, kept in params.capiCmdRefs
+// (button_capi.h): identical (board, cmd) pairs share a slot.
+static const uint8_t kCapiCmdSlots = 64;
+static const uint8_t kCapiBoardLen = 8;   // board id (up to 6 chars + NUL)
+static const uint8_t kCapiCmdLen = 64;    // command text (kMaxCommandLength = 63 + NUL)
+struct CapiCmdRef {
+  char board[kCapiBoardLen];
+  char cmd[kCapiCmdLen];
+};
+
 struct ButtonAction {
   enum {
     kNone      = 0,
@@ -56,7 +66,8 @@ struct ButtonAction {
     kDriveMotorsToggle = 14, // Switch only the foot motors off/on (no args)
     kDomeMotorToggle = 15,  // Switch only the dome motor off/on (no args)
     kDriveMode = 16,        // Next drive mode (choice 0) or mode 1-3 (drive_modes.h)
-    kPlaySound = 17         // Play a sound or a WAV (button_sound.h): play.code
+    kPlaySound = 17,        // Play a sound or a WAV (button_sound.h): play.code
+    kCapiCmd = 18           // Send a CAPI board command (button_capi.h): capi.slot
   };
 
   // kPlaySound's source, in play.code's top two bits (button_sound.h).
@@ -125,6 +136,9 @@ struct ButtonAction {
     struct {
       uint16_t code;     // source << 14 | number (button_sound.h)
     } play;
+    struct {
+      uint8_t slot;      // index into params.capiCmdRefs (button_capi.h)
+    } capi;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).
@@ -258,6 +272,10 @@ struct ButtonAction {
         stream->print(play.code & 0x3FFF);
         stream->print((play.code >> 14) == kPlayHcrB ? F(" on B") : F(" on A"));
       }
+      break;
+    case kCapiCmd:
+      stream->print(F("Board Cmd #"));
+      stream->print(capi.slot);
       break;
     }
     if (action != kSerialStr && action != kI2CStr && serialid != 0) {

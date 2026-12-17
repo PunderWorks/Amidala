@@ -104,10 +104,25 @@ def _sound_action(text):
     return None
 
 
+def _capi_action(text):
+    """A Board Command action (include/button_capi.h) from what follows "18,":
+    "<serialid>,<board>,<cmd>". None if it's not one."""
+    p = text.split(",", 2)
+    try:
+        int(p[0])
+        if len(p) == 3 and p[1].strip() and p[2].strip():
+            return {"t": 18, "x": 0, "b": p[1].strip(), "c": p[2].strip()}
+    except ValueError:
+        pass
+    return None
+
+
 def _web_action(value):
     """A button or gesture action from the web API's value ("type[,arg1[,arg2]]")."""
     if value.startswith("17,"):
         return _sound_action(value[3:])
+    if value.startswith("18,"):
+        return _capi_action(value[3:])
     nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
     t = nums[0] if nums else 0
     act = {"t": t}
@@ -124,6 +139,8 @@ def _parse_action(parts, offset=0):
     """Parse Action[,Arg1[,Arg2]] from a list of string parts starting at offset."""
     if offset < len(parts) and parts[offset] == "17":
         return _sound_action(",".join(parts[offset + 1:])) or {"t": 0}
+    if offset < len(parts) and parts[offset] == "18":
+        return _capi_action(",".join(parts[offset + 1:])) or {"t": 0}
     t = int(parts[offset]) if offset < len(parts) else 0
     x = int(parts[offset + 1]) if offset + 1 < len(parts) else 0
     y = int(parts[offset + 2]) if offset + 2 < len(parts) else 0

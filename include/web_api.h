@@ -10,6 +10,7 @@
 
 #include "params.h"
 #include "button_sound.h"
+#include "button_capi.h"
 #include "version.h"
 #include "pin_assignment.h"
 #include "servo_channels.h"
@@ -117,6 +118,7 @@ inline String buildInfoJson(const char* drive, const char* dome,
 //   {t:11,x:DIR}        for kThrottleStep
 //   {t:16,x:CHOICE}     for kDriveMode (0 next, 1-3 that mode)
 //   {t:17,x:SRC,y:N[,r:NAME]} for kPlaySound (playSoundJson())
+//   {t:18,x:SLOT[,b:BOARD,c:CMD]} for kCapiCmd (capiCmdJson())
 // ---------------------------------------------------------------------------
 // kPlaySound's fields (button_sound.h): ,"x":SOURCE,"y":NUMBER and, for a
 // sound library name, ,"r":"NAME". Names can't hold a quote or backslash.
@@ -127,12 +129,22 @@ inline String playSoundJson(const ButtonAction& b, const AmidalaParameters* p) {
     return j;
 }
 
+inline String capiCmdJson(const ButtonAction& b, const AmidalaParameters* p) {
+    String j = ",\"x\":" + String(b.capi.slot);
+    const CapiCmdRef* r = p ? button_capi::ref(*p, b) : nullptr;
+    if (r) { j += ",\"b\":\""; j += r->board; j += "\",\"c\":\""; j += r->cmd; j += "\""; }
+    return j;
+}
+
 inline String buttonActionJson(const ButtonAction& b, const AmidalaParameters* p = nullptr) {
     String j = "{\"t\":";
     j += String(b.action);
     switch (b.action) {
     case ButtonAction::kPlaySound:
         j += playSoundJson(b, p);
+        break;
+    case ButtonAction::kCapiCmd:
+        j += capiCmdJson(b, p);
         break;
     case ButtonAction::kSerialStr:
         j += ",\"x\":"; j += String(b.serialid);
@@ -504,6 +516,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         switch (p.G[gi].action.action) {
         case ButtonAction::kPlaySound:
             json += playSoundJson(p.G[gi].action, &p);
+            break;
+        case ButtonAction::kCapiCmd:
+            json += capiCmdJson(p.G[gi].action, &p);
             break;
         case ButtonAction::kSerialStr:
             json += ",\"x\":"; json += String(p.G[gi].action.serialid);
