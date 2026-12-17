@@ -126,6 +126,8 @@ private:
 #include "amidala_command.h"
 #include "capi_routes.h"
 #include "servo_store.h"
+#include "sequence_store.h"
+#include "sequence_runner.h"
 
 class AmidalaController : public SetupEvent, public AnimatedEvent {
 public:
@@ -296,6 +298,7 @@ public:
   // screens.
   void estop() {
     fMotorLock.setEstop(true);
+    stopSequence(sequence_runner::StopReason::kEstop);
     emergencyStop();
     domeEmergencyStop();
     for (uint8_t i = 0; i < params.estopCmdCount; i++)
@@ -676,6 +679,17 @@ public:
   // Persistent store for manual / Maestro servos and Amidala-side label/group
   // overrides (/servos.txt, #359 part 2). Allocated lazily in PSRAM.
   servo_store::ServoStore &servoStore();
+
+  // Timeline sequences (/sequences.txt) and non-blocking runner (#351/#353).
+  sequence_store::SequenceStore &sequenceStore();
+  sequence_runner::Runner &sequenceRunner();
+  bool isSequenceRunning() const { return fSeqRunner && fSeqRunner->running(); }
+  bool startSequence(const char *name);
+  bool startPreviewSequence(const sequence_store::Sequence &seq);
+  void stopSequence(sequence_runner::StopReason reason = sequence_runner::StopReason::kUser);
+  void tickSequences(uint32_t nowMs);
+  bool moveLocalServoTimed(uint8_t index, int8_t startPct, uint8_t endPct,
+                           uint32_t durationMs, sequence_store::EasingKind easing);
 
   /**
    * Execute a dome command from a button or gesture action.
@@ -1058,6 +1072,7 @@ private:
   // these get their own dedicated state instead.
   bool fDriveActiveIndicator = false;
   bool fDomeActiveIndicator = false;
+  sequence_runner::Runner *fSeqRunner = nullptr;
   float fDomeThrottle = 0;
   float fDriveThrottle = 0;
 

@@ -1,6 +1,7 @@
 #include "controller.h"
 #include "button_names.h"
 #include "button_capi.h"
+#include "button_sequence.h"
 
 static int findSerialStringById(AmidalaParameters &params, uint16_t id) {
   if (id == 0) return -1;
@@ -89,6 +90,11 @@ void AmidalaConsole::process(ButtonAction &button) {
     print(F("Drive mode: "));
     println(fController->params.driveModes[fController->currentDriveMode()].name);
     break;
+  case button.kRunSequence: {
+    const char *name = button_sequence::ref(params, button);
+    if (name) fController->startSequence(name);
+    break;
+  }
   case button.kEstop:
     println(fController->isEstopActive() ? "RESUME (button)" : "! EMERGENCY STOP (button)");
     fController->toggleEstop();
@@ -111,7 +117,8 @@ void AmidalaConsole::process(ButtonAction &button) {
   if (button.action != ButtonAction::kNone &&
       button.action != ButtonAction::kHCREmote &&
       button.action != ButtonAction::kHCRMuse &&
-      button.action != ButtonAction::kPlaySound) {
+      button.action != ButtonAction::kPlaySound &&
+      button.action != ButtonAction::kRunSequence) {
     fController->fAudio.playAck();
   }
   // Side-effect serial string (only for actions where serialid is not already the primary ref)

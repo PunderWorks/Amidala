@@ -22,7 +22,7 @@ inline String buildSoundsJson(const SoundLibrary *lib) {
     json = "{\"available\":false,\"root\":\"/sounds\",\"count\":0,\"skipped\":0,\"folders\":[],\"sounds\":[]}";
     return json;
   }
-  json.reserve(96 + (size_t)lib->folderCount() * 24 + (size_t)lib->count() * 72);
+  json.reserve(96 + (size_t)lib->folderCount() * 24 + (size_t)lib->count() * 92);
   char buf[96];
   snprintf(buf, sizeof(buf), "{\"available\":true,\"root\":\"%s\",\"count\":%u,\"skipped\":%u,",
            SoundLibrary::kRoot, (unsigned)lib->count(), (unsigned)lib->skipped());
@@ -42,9 +42,12 @@ inline String buildSoundsJson(const SoundLibrary *lib) {
     monJsonAppendEscaped(json, e.folder);
     json += "\",\"name\":\"";
     monJsonAppendEscaped(json, e.name);
-    snprintf(buf, sizeof(buf), "\",\"format\":\"%s\",\"bytes\":%lu}", soundFormatName(e.format),
+    snprintf(buf, sizeof(buf), "\",\"format\":\"%s\",\"bytes\":%lu,\"duration_ms\":", soundFormatName(e.format),
              (unsigned long)e.bytes);
     json += buf;
+    if (e.durationMs > 0) json += String((unsigned long)e.durationMs);
+    else json += "null";
+    json += '}';
   }
   json += "]}";
   return json;

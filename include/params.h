@@ -292,6 +292,9 @@ struct AmidalaParameters {
   // The CAPI board commands kCapiCmd actions send, by slot (button_capi.h).
   // A slot no action points at is free.
   CapiCmdRef capiCmdRefs[kCapiCmdSlots];
+  // The sequence names kRunSequence actions run, by slot (button_sequence.h).
+  // A slot no action points at is free.
+  char seqRefs[kSeqRefSlots][kSeqRefLen];
   DigitalOut D[kAssignablePinCount];  // matches the assignable pool size -- no hardware ceiling on DOUT
                      // count below that, unlike Servo's LEDC-channel limit
   SerialString Str[MAX_SERIAL_STRINGS];

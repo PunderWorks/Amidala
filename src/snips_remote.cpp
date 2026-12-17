@@ -109,8 +109,15 @@ Snips::DownlinkPacket SnipsRemote::buildDownlinkPacket() const {
     // The emptiest DroidPowerSense pack, or unknown (-1) with none.
     const uint32_t now = millis();
     status.droidBatteryPercent = fDriver->power().model().lowestSocPct(now);
-    status.sequenceId = fDriver->fSequences.id();
-    status.sequenceName = fDriver->fSequences.nameAt(now);
+    if (fDriver->isSequenceRunning()) {
+      const sequence_runner::Runner &runner = fDriver->sequenceRunner();
+      status.sequenceId = runner.runId();
+      status.sequenceName = runner.activeName();
+      status.sequenceProgressPercent = runner.progressPercent(now);
+    } else {
+      status.sequenceId = fDriver->fSequences.id();
+      status.sequenceName = fDriver->fSequences.nameAt(now);
+    }
   }
   return SnipsDownlink::build(status);
 }

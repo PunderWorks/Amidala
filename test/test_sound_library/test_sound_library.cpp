@@ -215,7 +215,7 @@ void test_set_folder_moves_a_sound_into_a_listed_folder() {
 }
 
 void test_json_lists_every_sound() {
-    lib->add("happy", "chirp.wav", 2048);
+    lib->add("happy", "chirp.wav", 2048, 1500);
     lib->add("", "be\"ep.mp3", 10);
     lib->add("", "x.txt", 1);
     lib->add("", "x.wav", 1);
@@ -226,9 +226,9 @@ void test_json_lists_every_sound() {
     TEST_ASSERT_EQUAL_STRING(
         "{\"available\":true,\"root\":\"/sounds\",\"count\":3,\"skipped\":1,"
         "\"folders\":[\"empty\",\"happy\"],\"sounds\":["
-        "{\"folder\":\"\",\"name\":\"be\\\"ep\",\"format\":\"mp3\",\"bytes\":10},"
-        "{\"folder\":\"\",\"name\":\"x\",\"format\":\"wav\",\"bytes\":1},"
-        "{\"folder\":\"happy\",\"name\":\"chirp\",\"format\":\"wav\",\"bytes\":2048}]}",
+        "{\"folder\":\"\",\"name\":\"be\\\"ep\",\"format\":\"mp3\",\"bytes\":10,\"duration_ms\":null},"
+        "{\"folder\":\"\",\"name\":\"x\",\"format\":\"wav\",\"bytes\":1,\"duration_ms\":null},"
+        "{\"folder\":\"happy\",\"name\":\"chirp\",\"format\":\"wav\",\"bytes\":2048,\"duration_ms\":1500}]}",
         json.c_str());
 }
 

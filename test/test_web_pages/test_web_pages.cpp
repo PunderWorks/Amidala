@@ -1356,10 +1356,11 @@ void test_backup_page_downloads_and_restores() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "waitForRestart("));
     // The problem text is from the file: escaped before it's shown.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "esc(p.text)"));
-    // Servos backup/restore (/servos.txt) endpoints live on the same page.
+    // Servos & Sequences backup/restore (/servos.txt, /sequences.txt) endpoints live on the same page.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile/info"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile/previous"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/sequencesfile"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "opts.endpoint + '/info'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "opts.endpoint + '/previous'"));
 }
 
 // One reconnect poll, in edit.js, for the restart banner, the update page
@@ -1888,6 +1889,22 @@ void test_buttonActionJson_kCapiCmd_names_board_and_cmd() {
     TEST_ASSERT_FALSE(contains(emptyJson.c_str(), "\"c\""));
 }
 
+void test_buttonActionJson_kRunSequence_names_sequence() {
+    AmidalaParameters p = makeParams();
+    TEST_ASSERT_TRUE(button_sequence::Parse::kOk == button_sequence::parse(p, p.B[0], "0,Scream & Panels"));
+    String j = buttonActionJson(p.B[0], &p);
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"t\":19"));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"x\":0"));
+    TEST_ASSERT_TRUE(contains(j.c_str(), "\"n\":\"Scream & Panels\""));
+
+    TEST_ASSERT_TRUE(button_sequence::Parse::kOk == button_sequence::parse(p, p.G[0].action, "0,Cantina"));
+    p.G[0].gesture.setGesture("258");
+    p.gcount = 1;
+    String full = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(full.c_str(), "{\"p\":{\"t\":19,\"x\":0,\"n\":\"Scream & Panels\"}"));
+    TEST_ASSERT_TRUE(contains(full.c_str(), "\"seq\":\"258\",\"t\":19,\"x\":1,\"n\":\"Cantina\"}"));
+}
+
 void test_buttonActionJson_kSerialStr_index_one() {
     ButtonAction b = makeAction(ButtonAction::kSerialStr);
     b.serialid = 1;
@@ -2317,6 +2334,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_buttonActionJson_kPlaySound_native_names_the_sound);
     RUN_TEST(test_buttonActionJson_kPlaySound_hcr_has_no_name);
     RUN_TEST(test_buttonActionJson_kCapiCmd_names_board_and_cmd);
+    RUN_TEST(test_buttonActionJson_kRunSequence_names_sequence);
     RUN_TEST(test_buttonActionJson_kSerialStr_index_one);
     RUN_TEST(test_buttonActionJson_kHCREmote_emits_emotion_and_level);
     RUN_TEST(test_buttonActionJson_kHCREmote_happy_moderate);

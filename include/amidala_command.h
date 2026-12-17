@@ -27,6 +27,9 @@
 //   AM,AUDIO,VOL,+<n> / -<n> turn it up or down by n (1-100)
 //   AM,AUDIO,MUTE,ON / OFF / TOGGLE
 //
+//   AM,SEQ,<name>            run a saved timeline sequence (#351)
+//   AM,SEQ,STOP              stop the running sequence
+//
 // The volume isn't a setting: it's live, as the volume wheel's is.
 //
 // Words are case-insensitive. Plain C++, natively tested
@@ -62,9 +65,12 @@ enum class Op : uint8_t {
   kAudioMuteOn,
   kAudioMuteOff,
   kAudioMuteToggle,
+  kSeqRun,
+  kSeqStop,
 };
 
-inline bool isAudio(Op op) { return op >= Op::kAudioPlay; }
+inline bool isAudio(Op op) { return op >= Op::kAudioPlay && op <= Op::kAudioMuteToggle; }
+inline bool isSequence(Op op) { return op == Op::kSeqRun || op == Op::kSeqStop; }
 
 constexpr size_t kMaxRef = 80;  // "folder/name": SoundLibrary's 31 + 1 + 47, and a NUL
 
@@ -202,10 +208,37 @@ inline Outcome parseAudio(const char *line, const Fields &f, Command *out) {
   return {Result::kOk, ""};
 }
 
+// AM,SEQ,<name> or AM,SEQ,STOP (#351). The sequence name runs to the end of
+// the line, trimmed, since names may hold spaces or commas.
+inline Outcome parseSeq(const char *line, const Fields &f, Command *out) {
+  if (f.count < 2) return {Result::kInvalid, "SEQ needs a sequence name or STOP"};
+  const char *p = f.at[1];
+  const char *end = line + strlen(line);
+  while (end > p && (end[-1] == ' ' || end[-1] == '\r' || end[-1] == '\n' || end[-1] == '\t')) end--;
+  while (p < end && *p == ' ') p++;
+  size_t n = (size_t)(end - p);
+  if (n == 0) return {Result::kInvalid, "SEQ needs a sequence name or STOP"};
+  Command c;
+  if (wordIs(p, n, "STOP")) {
+    c.op = Op::kSeqStop;
+    *out = c;
+    return {Result::kOk, ""};
+  }
+  if (n >= kMaxRef) return {Result::kInvalid, "that sequence's name is too long"};
+  for (size_t i = 0; i < n; i++)
+    if ((unsigned char)p[i] < 0x20) return {Result::kInvalid, "a sequence's name can't hold control characters"};
+  memcpy(c.ref, p, n);
+  c.ref[n] = '\0';
+  c.op = Op::kSeqRun;
+  *out = c;
+  return {Result::kOk, ""};
+}
+
 // Reads a line that isMine(). On kOk, *out is the command.
 inline Outcome parse(const char *line, Command *out) {
   Fields f = split(line);
   if (f.count && wordIs(f.at[0], f.len[0], "AUDIO")) return parseAudio(line, f, out);
+  if (f.count && wordIs(f.at[0], f.len[0], "SEQ")) return parseSeq(line, f, out);
   if (f.count == 0 || !wordIs(f.at[0], f.len[0], "DOME")) return {Result::kUnknown, "unknown command"};
   if (f.tooMany) return {Result::kInvalid, "too many values"};
   if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "DOME needs an angle or an action"};
@@ -303,6 +336,20 @@ struct AudioState {
 inline Outcome checkAudio(const Command &c, const AudioState &s) {
   if (!s.board) return {Result::kRefused, "no audio board is set"};
   if (c.op == Op::kAudioPlay && !s.byName) return {Result::kRefused, "only Amidala's own player plays sounds by name"};
+  return {Result::kOk, ""};
+}
+
+// What the sequence runner can do.
+struct SeqState {
+  bool stopped = false;  // e-stop or power stop active
+  bool exists = false;   // a sequence with c.ref exists in SequenceStore
+};
+
+// Whether sequence command `c` may run now. Stopping always succeeds.
+inline Outcome checkSeq(const Command &c, const SeqState &s) {
+  if (c.op == Op::kSeqStop) return {Result::kOk, ""};
+  if (s.stopped) return {Result::kRefused, "motors are stopped"};
+  if (!s.exists) return {Result::kInvalid, "no sequence by that name"};
   return {Result::kOk, ""};
 }
 

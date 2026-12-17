@@ -35,6 +35,7 @@ struct SoundEntry {
   char name[kNameLen];
   SoundFormat format;
   uint32_t bytes;
+  uint32_t durationMs;
 };
 
 class SoundLibrary {
@@ -115,7 +116,7 @@ public:
 
   // One file found by the walk. `folder` is "" at the top of /sounds or the
   // subfolder's name; `fileName` is the bare file name with its extension.
-  AddResult add(const char *folder, const char *fileName, uint32_t bytes) {
+  AddResult add(const char *folder, const char *fileName, uint32_t bytes, uint32_t durationMs = 0) {
     if (!folder || !fileName || fileName[0] == '.' || folder[0] == '.') return AddResult::kIgnored;
     const char *dot = strrchr(fileName, '.');
     if (!dot || dot == fileName) return AddResult::kIgnored;
@@ -146,6 +147,7 @@ public:
     strcpy(e.name, name);
     e.format = format;
     e.bytes = bytes;
+    e.durationMs = durationMs;
     return AddResult::kAdded;
   }
 

@@ -47,12 +47,16 @@ struct CapiCmdRef {
   char cmd[kCapiCmdLen];
 };
 
+// Sequence names that kRunSequence actions play, kept in params.seqRefs
+// (button_sequence.h): identical names share a slot.
+static const uint8_t kSeqRefSlots = 64;
+static const uint8_t kSeqRefLen = 36;  // sequence name (up to 35 chars + NUL)
+
 struct ButtonAction {
   enum {
     kNone      = 0,
     kSound     = 1,
-    kServo     = 2,
-    kDigitalOut = 3,
+    // 2 (kServo) and 3 (kDigitalOut) are retired: never run, parsed as kNone.
     kI2CCmd    = 4,
     kSerialStr = 5,
     kI2CStr    = 6,
@@ -67,7 +71,8 @@ struct ButtonAction {
     kDomeMotorToggle = 15,  // Switch only the dome motor off/on (no args)
     kDriveMode = 16,        // Next drive mode (choice 0) or mode 1-3 (drive_modes.h)
     kPlaySound = 17,        // Play a sound or a WAV (button_sound.h): play.code
-    kCapiCmd = 18           // Send a CAPI board command (button_capi.h): capi.slot
+    kCapiCmd = 18,          // Send a CAPI board command (button_capi.h): capi.slot
+    kRunSequence = 19       // Run a saved timeline sequence (button_sequence.h): seq.slot
   };
 
   // kPlaySound's source, in play.code's top two bits (button_sound.h).
@@ -96,14 +101,6 @@ struct ButtonAction {
       uint8_t soundbank;
       uint8_t sound;
     } sound;
-    struct {
-      uint8_t num;
-      uint8_t pos;
-    } servo;
-    struct {
-      uint8_t num;
-      uint8_t state;
-    } dout;
     struct {
       uint8_t target;
       uint8_t cmd;
@@ -139,6 +136,9 @@ struct ButtonAction {
     struct {
       uint8_t slot;      // index into params.capiCmdRefs (button_capi.h)
     } capi;
+    struct {
+      uint8_t slot;      // index into params.seqRefs (button_sequence.h)
+    } seq;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).
@@ -156,28 +156,6 @@ struct ButtonAction {
       if (sound.sound != 0) {
         stream->print(F(","));
         stream->print(sound.sound);
-      }
-      break;
-    case kServo:
-      stream->print(F("Servo #"));
-      stream->print(servo.num);
-      stream->print(F(", On Pos="));
-      stream->print(servo.pos);
-      break;
-    case kDigitalOut:
-      stream->print(F("DOut #"));
-      stream->print(dout.num);
-      stream->print(F(", Type="));
-      switch (dout.state) {
-      case 0:
-        stream->print(F("NO"));
-        break;
-      case 1:
-        stream->print(F("NC"));
-        break;
-      case 2:
-        stream->print(F("MON"));
-        break;
       }
       break;
     case kI2CCmd:
@@ -276,6 +254,11 @@ struct ButtonAction {
     case kCapiCmd:
       stream->print(F("Board Cmd #"));
       stream->print(capi.slot);
+      break;
+    case kRunSequence:
+      stream->print(F("Run Sequence (slot "));
+      stream->print(seq.slot);
+      stream->print(F(")"));
       break;
     }
     if (action != kSerialStr && action != kI2CStr && serialid != 0) {

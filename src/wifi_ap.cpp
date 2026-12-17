@@ -1,6 +1,7 @@
 #include "wifi_ap.h"
 #include "web_pages.h"
 #include "button_capi.h"
+#include "button_sequence.h"
 
 // Must come before any other include that might transitively pull in
 // monitor_buf.h itself (e.g. controller.h -> debug_monitor_tee.h) --
@@ -223,6 +224,26 @@ static void loadServoStore() {
     }
     f.close();
     sCtrl->servoStore().loadText(text.c_str(), text.length());
+}
+
+static void loadSequenceStore() {
+    if (!sCtrl) return;
+    File f = SD.open(config_restore::kSequencesPaths.live, "r");
+    if (!f) {
+        sCtrl->sequenceStore().clear();
+        return;
+    }
+    String text;
+    size_t sz = f.size();
+    if (sz > config_restore::kMaxBytes) sz = config_restore::kMaxBytes;
+    text.reserve(sz + 1);
+    while (f.available() && text.length() < config_restore::kMaxBytes) {
+        int c = f.read();
+        if (c < 0) break;
+        text += (char)c;
+    }
+    f.close();
+    sCtrl->sequenceStore().loadText(text.c_str(), text.length());
 }
 
 static bool saveServoStore() {
@@ -692,6 +713,12 @@ static String buttonActionStr(const ButtonAction& b) {
         else s = "0";  // an empty slot: nothing to send
         break;
     }
+    case ButtonAction::kRunSequence: {
+        char text[button_sequence::kFormatLen];
+        if (button_sequence::format(sCtrl->params, b, text, sizeof(text))) s += "," + String(text);
+        else s = "0";  // an empty slot: nothing to run
+        break;
+    }
     case ButtonAction::kSerialStr:
         s += "," + String(b.serialid);
         break;
@@ -810,6 +837,16 @@ static bool setButtonAction(ButtonAction& b, const String& value, const char*& w
         if (r == button_capi::Parse::kOk) return true;
         b = old;
         why = button_capi::refusal(r);
+        return false;
+    }
+    if (type == ButtonAction::kRunSequence) {
+        ButtonAction old = b;
+        int c1 = value.indexOf(',');
+        button_sequence::Parse r = c1 > 0 ? button_sequence::parse(sCtrl->params, b, value.c_str() + c1 + 1)
+                                          : button_sequence::Parse::kBad;
+        if (r == button_sequence::Parse::kOk) return true;
+        b = old;
+        why = button_sequence::refusal(r);
         return false;
     }
     if (type != ButtonAction::kPlaySound) {
@@ -2817,6 +2854,192 @@ static void handleApiServosFilePrevious() {
     sServer.send(200, "text/plain", "OK");
 }
 
+#if AMIDALA_HAS_NATIVE_AUDIO
+// GET /api/sounds/file?ref=happy/chirp streams an exact sound library file
+// for browser waveform decoding and preview-only playback (#352).
+static void handleApiSoundFile() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    String ref = sServer.arg("ref");
+    if (ref.isEmpty()) { sServer.send(400, "text/plain", "missing ref"); return; }
+    const SoundLibrary &lib = sCtrl->sounds();
+    String folder = "", name = ref;
+    int slash = ref.indexOf('/');
+    if (slash >= 0) {
+        if (ref.indexOf('/', slash + 1) >= 0) {
+            sServer.send(400, "text/plain", "invalid ref");
+            return;
+        }
+        folder = ref.substring(0, slash);
+        name = ref.substring(slash + 1);
+    }
+    int idx = lib.indexOf(folder.c_str(), name.c_str());
+    if (idx < 0) { sServer.send(404, "text/plain", "sound not found"); return; }
+    char path[SoundLibrary::kMaxPathLen];
+    if (!lib.path((uint16_t)idx, path, sizeof(path))) {
+        sServer.send(500, "text/plain", "invalid sound path");
+        return;
+    }
+    File f = SD.open(path, "r");
+    if (!f) { sServer.send(404, "text/plain", "file not found"); return; }
+    const char *mime = (lib.at((uint16_t)idx).format == SoundFormat::kWav) ? "audio/wav" : "audio/mpeg";
+    streamFileFed(f, mime);
+    f.close();
+}
+#endif
+
+// ---- Timeline sequences (/sequences.txt, #351/#353) -------------------------
+
+static void handleApiSequencesGet() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    const uint32_t now = millis();
+    const char *why = servos_json::stopReason(sCtrl->motorLock());
+    const bool running = sCtrl->isSequenceRunning();
+    const sequence_runner::Runner &r = sCtrl->sequenceRunner();
+    sServer.send(200, "application/json",
+                 sCtrl->sequenceStore().buildJson(running, running ? r.activeName() : "",
+                                                  r.elapsedMs(now), r.totalMs(), why));
+}
+
+static void handleApiSequencesPost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no body"); return; }
+    String body = sServer.arg("plain");
+    config_restore::Report rep = sequence_store::SequenceStore::checkText(body.c_str(), body.length());
+    if (rep.tooBig || rep.outOfMemory || rep.problemCount > 0) {
+        int code = rep.tooBig ? 413 : rep.outOfMemory ? 503 : 400;
+        sServer.send(code, "application/json", config_restore::buildReportJson(rep));
+        return;
+    }
+    if (rep.settings == 0) {
+        if (SD.exists(config_restore::kSequencesPaths.live)) {
+            SD.remove(config_restore::kSequencesPaths.live);
+        }
+        sCtrl->sequenceStore().clear();
+        sServer.send(200, "application/json", "{\"ok\":true}");
+        return;
+    }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::install(fs, config_restore::kSequencesPaths,
+                                                         body.c_str(), body.length());
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    loadSequenceStore();
+    monAppend("SEQUENCES: saved /sequences.txt", 'i');
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiSequencesRun() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    const char *why = servos_json::stopReason(sCtrl->motorLock());
+    if (*why) { sServer.send(409, "text/plain", why); return; }
+    String name = sServer.arg("name");
+    if (name.isEmpty()) { sServer.send(400, "text/plain", "missing name"); return; }
+    if (!sCtrl->sequenceStore().findByName(name.c_str())) {
+        sServer.send(404, "text/plain", "sequence not found");
+        return;
+    }
+    if (!sCtrl->startSequence(name.c_str())) {
+        sServer.send(409, "text/plain", "couldn't start sequence (empty or stopped)");
+        return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiSequencesPreview() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    const char *why = servos_json::stopReason(sCtrl->motorLock());
+    if (*why) { sServer.send(409, "text/plain", why); return; }
+    if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no body"); return; }
+    String body = sServer.arg("plain");
+    sequence_store::Sequence *seq = new sequence_store::Sequence();
+    if (!seq) { sServer.send(503, "text/plain", "out of memory"); return; }
+    bool parsed = sequence_store::SequenceStore::parseSingleSequence(body.c_str(), body.length(), *seq);
+    if (!parsed || seq->eventCount == 0) {
+        delete seq;
+        sServer.send(400, "text/plain", "invalid or empty preview sequence");
+        return;
+    }
+    bool started = sCtrl->startPreviewSequence(*seq);
+    delete seq;
+    if (!started) {
+        sServer.send(409, "text/plain", "couldn't start preview");
+        return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiSequencesStop() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    sCtrl->stopSequence();
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiSequencesStatus() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    const char *why = servos_json::stopReason(sCtrl->motorLock());
+    sServer.send(200, "application/json",
+                 sCtrl->sequenceRunner().buildStatusJson(millis(), *why != '\0', why));
+}
+
+static void handleApiSequencesFileGet() {
+    File f = SD.open(config_restore::kSequencesPaths.live, "r");
+    if (!f) { sServer.send(404, "text/plain", "sequences.txt not found"); return; }
+    streamFileFed(f, "text/plain");
+    f.close();
+}
+
+static void handleApiSequencesFileInfo() {
+    String json = "{\"current\":";
+    json += SD.exists(config_restore::kSequencesPaths.live) ? "true" : "false";
+    json += ",\"previous\":";
+    json += SD.exists(config_restore::kSequencesPaths.backup) ? "true" : "false";
+    json += "}";
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiSequencesFilePost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no file"); return; }
+    String body = sServer.arg("plain");
+    config_restore::Report r = sequence_store::SequenceStore::checkText(body.c_str(), body.length());
+    String json = config_restore::buildReportJson(r);
+    const bool force = sServer.arg("force") == "1";
+    if (!(r.ok() || (force && r.canForce()))) {
+        int code = r.tooBig ? 413 : r.outOfMemory ? 503 : 400;
+        sServer.send(code, "application/json", json);
+        return;
+    }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::install(fs, config_restore::kSequencesPaths,
+                                                         body.c_str(), body.length());
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    loadSequenceStore();
+    monAppend("SEQUENCES: sequences.txt restored from backup", 'i');
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiSequencesFilePrevious() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::restorePrevious(fs, config_restore::kSequencesPaths);
+    if (res == config_restore::Result::kNoBackup) {
+        sServer.send(404, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    loadSequenceStore();
+    monAppend("SEQUENCES: previous sequences.txt restored", 'i');
+    sServer.send(200, "text/plain", "OK");
+}
+
 static void handleApiMonitorGet() {
     String json = "{\"seq\":";
     // No geometric growth in String::concat() (see WString.cpp) -- without
@@ -3335,6 +3558,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     loadGadgetConfig();
     loadCapiRegistry();
     loadServoStore();
+    loadSequenceStore();
     sCtrl->fCapiSave = rewriteCapiRegistry;
     sUserSerialCount = sCtrl->params.serialcount; // snapshot before builtin injection
     injectBuiltinSerialCmds();
@@ -3478,6 +3702,16 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/servosfile",     HTTP_POST, handleApiServosFilePost);
     sServer.on("/api/servosfile/info", HTTP_GET, handleApiServosFileInfo);
     sServer.on("/api/servosfile/previous", HTTP_POST, handleApiServosFilePrevious);
+    sServer.on("/api/sequences",          HTTP_GET,  handleApiSequencesGet);
+    sServer.on("/api/sequences",          HTTP_POST, handleApiSequencesPost);
+    sServer.on("/api/sequences/run",      HTTP_POST, handleApiSequencesRun);
+    sServer.on("/api/sequences/preview",  HTTP_POST, handleApiSequencesPreview);
+    sServer.on("/api/sequences/stop",     HTTP_POST, handleApiSequencesStop);
+    sServer.on("/api/sequences/status",   HTTP_GET,  handleApiSequencesStatus);
+    sServer.on("/api/sequencesfile",      HTTP_GET,  handleApiSequencesFileGet);
+    sServer.on("/api/sequencesfile",      HTTP_POST, handleApiSequencesFilePost);
+    sServer.on("/api/sequencesfile/info", HTTP_GET,  handleApiSequencesFileInfo);
+    sServer.on("/api/sequencesfile/previous", HTTP_POST, handleApiSequencesFilePrevious);
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);
@@ -3488,6 +3722,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/sounds/play", HTTP_POST, []() { handleApiSoundPlay(true); });
     sServer.on("/api/sounds/stop", HTTP_POST, []() { handleApiSoundPlay(false); });
 #if AMIDALA_HAS_NATIVE_AUDIO
+    sServer.on("/api/sounds/file", HTTP_GET, handleApiSoundFile);
     sServer.on("/api/sounds/upload", HTTP_POST, handleApiSoundUploadPost, handleApiSoundUploadChunk);
     sServer.on("/api/sounds/folder", HTTP_POST, []() { handleApiSoundOrganize(SoundOp::kMakeFolder); });
     sServer.on("/api/sounds/folder/delete", HTTP_POST, []() { handleApiSoundOrganize(SoundOp::kRemoveFolder); });

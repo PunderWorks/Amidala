@@ -17,8 +17,7 @@ void tearDown(void) {}
 void test_action_type_constants() {
     TEST_ASSERT_EQUAL(0, ButtonAction::kNone);
     TEST_ASSERT_EQUAL(1, ButtonAction::kSound);
-    TEST_ASSERT_EQUAL(2, ButtonAction::kServo);
-    TEST_ASSERT_EQUAL(3, ButtonAction::kDigitalOut);
+    // 2 (kServo) and 3 (kDigitalOut) were retired in #351.
     TEST_ASSERT_EQUAL(4, ButtonAction::kI2CCmd);
     TEST_ASSERT_EQUAL(5, ButtonAction::kSerialStr);
     TEST_ASSERT_EQUAL(6, ButtonAction::kI2CStr);
@@ -32,6 +31,7 @@ void test_action_type_constants() {
     TEST_ASSERT_EQUAL(14, ButtonAction::kDriveMotorsToggle);
     TEST_ASSERT_EQUAL(15, ButtonAction::kDomeMotorToggle);
     TEST_ASSERT_EQUAL(16, ButtonAction::kDriveMode);
+    TEST_ASSERT_EQUAL(19, ButtonAction::kRunSequence);
 }
 
 // ---- DomeCmdType sub-command constants --------------------------------------
@@ -80,24 +80,12 @@ void test_sound_fields_accessible() {
     TEST_ASSERT_EQUAL(2, b.serialid);
 }
 
-void test_servo_fields_accessible() {
+void test_run_sequence_fields_accessible() {
     ButtonAction b;
     memset(&b, 0, sizeof(b));
-    b.action     = ButtonAction::kServo;
-    b.servo.num  = 4;
-    b.servo.pos  = 90;
-    TEST_ASSERT_EQUAL(4,  b.servo.num);
-    TEST_ASSERT_EQUAL(90, b.servo.pos);
-}
-
-void test_dout_fields_accessible() {
-    ButtonAction b;
-    memset(&b, 0, sizeof(b));
-    b.action     = ButtonAction::kDigitalOut;
-    b.dout.num   = 2;
-    b.dout.state = 1;
-    TEST_ASSERT_EQUAL(2, b.dout.num);
-    TEST_ASSERT_EQUAL(1, b.dout.state);
+    b.action   = ButtonAction::kRunSequence;
+    b.seq.slot = 7;
+    TEST_ASSERT_EQUAL(7, b.seq.slot);
 }
 
 void test_emote_fields_accessible() {
@@ -124,9 +112,8 @@ void test_union_members_share_storage() {
     // serialid moved out of the union (now a top-level uint16_t).
     // Most union members are now 2 bytes; i2cstr is 1 byte (only needs target).
     ButtonAction b;
-    TEST_ASSERT_EQUAL(sizeof(b.sound), sizeof(b.servo));
-    TEST_ASSERT_EQUAL(sizeof(b.sound), sizeof(b.dout));
     TEST_ASSERT_EQUAL(sizeof(b.sound), sizeof(b.i2ccmd));
+    TEST_ASSERT_EQUAL(1, sizeof(b.seq));
     TEST_ASSERT_EQUAL(sizeof(b.sound), sizeof(b.serial));
     TEST_ASSERT_EQUAL(sizeof(b.sound), sizeof(b.emote));
     TEST_ASSERT_EQUAL(sizeof(b.sound), sizeof(b.dome));
@@ -172,50 +159,14 @@ void test_print_sound_with_specific_file() {
     TEST_ASSERT_NOT_NULL(strstr(out.buf, "5"));
 }
 
-void test_print_servo() {
+void test_print_run_sequence() {
     ButtonAction b;
     memset(&b, 0, sizeof(b));
-    b.action    = ButtonAction::kServo;
-    b.servo.num = 3;
-    b.servo.pos = 90;
+    b.action   = ButtonAction::kRunSequence;
+    b.seq.slot = 4;
     StringPrint out;
     b.printDescription(&out);
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "Servo #"));
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "On Pos="));
-}
-
-void test_print_dout_no() {
-    ButtonAction b;
-    memset(&b, 0, sizeof(b));
-    b.action     = ButtonAction::kDigitalOut;
-    b.dout.num   = 1;
-    b.dout.state = 0;  // Normally Open
-    StringPrint out;
-    b.printDescription(&out);
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "DOut #"));
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "NO"));
-}
-
-void test_print_dout_nc() {
-    ButtonAction b;
-    memset(&b, 0, sizeof(b));
-    b.action     = ButtonAction::kDigitalOut;
-    b.dout.num   = 2;
-    b.dout.state = 1;  // Normally Closed
-    StringPrint out;
-    b.printDescription(&out);
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "NC"));
-}
-
-void test_print_dout_mon() {
-    ButtonAction b;
-    memset(&b, 0, sizeof(b));
-    b.action     = ButtonAction::kDigitalOut;
-    b.dout.num   = 3;
-    b.dout.state = 2;  // Momentary
-    StringPrint out;
-    b.printDescription(&out);
-    TEST_ASSERT_NOT_NULL(strstr(out.buf, "MON"));
+    TEST_ASSERT_NOT_NULL(strstr(out.buf, "Run Sequence (slot 4)"));
 }
 
 void test_print_i2c_cmd() {
@@ -539,8 +490,7 @@ int main(int argc, char **argv) {
 
     RUN_TEST(test_zeroed_button_action_is_none);
     RUN_TEST(test_sound_fields_accessible);
-    RUN_TEST(test_servo_fields_accessible);
-    RUN_TEST(test_dout_fields_accessible);
+    RUN_TEST(test_run_sequence_fields_accessible);
     RUN_TEST(test_emote_fields_accessible);
     RUN_TEST(test_dome_fields_accessible);
     RUN_TEST(test_union_members_share_storage);
@@ -548,10 +498,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_print_none_produces_only_newline);
     RUN_TEST(test_print_sound_bank_only);
     RUN_TEST(test_print_sound_with_specific_file);
-    RUN_TEST(test_print_servo);
-    RUN_TEST(test_print_dout_no);
-    RUN_TEST(test_print_dout_nc);
-    RUN_TEST(test_print_dout_mon);
+    RUN_TEST(test_print_run_sequence);
     RUN_TEST(test_print_i2c_cmd);
     RUN_TEST(test_print_ser_str);
     RUN_TEST(test_print_i2c_str);

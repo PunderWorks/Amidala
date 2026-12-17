@@ -325,6 +325,39 @@ void test_line_reader_drops_an_overlong_line_whole() {
   TEST_ASSERT_EQUAL(amcmd::kMaxLine, lines[0].size());
 }
 
+void test_parse_and_check_seq_commands() {
+  Command c;
+  Outcome o = parsed("AM,SEQ,Scream & Panels", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Op::kSeqRun, (int)c.op);
+  TEST_ASSERT_TRUE(amcmd::isSequence(c.op));
+  TEST_ASSERT_FALSE(amcmd::isAudio(c.op));
+  TEST_ASSERT_EQUAL_STRING("Scream & Panels", c.ref);
+
+  o = parsed("am,seq,  stop \r\n", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Op::kSeqStop, (int)c.op);
+  TEST_ASSERT_TRUE(amcmd::isSequence(c.op));
+
+  expectBad("AM,SEQ", Result::kInvalid, "SEQ needs a sequence name or STOP");
+  expectBad("AM,SEQ,   ", Result::kInvalid, "SEQ needs a sequence name or STOP");
+  expectBad("AM,SEQ,a\tb", Result::kInvalid, "a sequence's name can't hold control characters");
+  std::string tooLong = "AM,SEQ," + std::string(amcmd::kMaxRef, 'x');
+  expectBad(tooLong.c_str(), Result::kInvalid, "that sequence's name is too long");
+
+  // checkSeq
+  parsed("AM,SEQ,Cantina", &c);
+  amcmd::SeqState okState{false, true};
+  amcmd::SeqState missingState{false, false};
+  amcmd::SeqState stoppedState{true, true};
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkSeq(c, okState).result);
+  TEST_ASSERT_EQUAL((int)Result::kInvalid, (int)amcmd::checkSeq(c, missingState).result);
+  TEST_ASSERT_EQUAL((int)Result::kRefused, (int)amcmd::checkSeq(c, stoppedState).result);
+
+  parsed("AM,SEQ,STOP", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkSeq(c, stoppedState).result);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_is_mine_only_for_the_am_prefix);
@@ -348,5 +381,6 @@ int main(int, char **) {
   RUN_TEST(test_route_cuts_an_overlong_piece_but_still_runs_it);
   RUN_TEST(test_line_reader_splits_on_cr_and_lf);
   RUN_TEST(test_line_reader_drops_an_overlong_line_whole);
+  RUN_TEST(test_parse_and_check_seq_commands);
   return UNITY_END();
 }

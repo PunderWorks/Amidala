@@ -5,6 +5,7 @@
 #include "xbee_link_key.h"
 #include "button_sound.h"
 #include "button_capi.h"
+#include "button_config_parse.h"
 #include "native_muse.h"
 
 void AmidalaConfig::init(AmidalaController *controller) {
@@ -561,94 +562,7 @@ void AmidalaConfig::writeCurrentConfiguration() {
 // actions it is an optional side-effect appended as the last numeric field.
 static bool parseButtonLine(const char *cmd, AmidalaParameters &params,
                             ButtonAction *arr) {
-  uint16_t args[6] = {};
-  uint8_t argcount = parseUintArgs(cmd, args, 6);
-  if (argcount < 2 || args[0] < 1 || args[0] > params.getButtonCount())
-    return false;
-  ButtonAction *b = &arr[args[0] - 1];
-  memset(b, '\0', sizeof(*b));
-  if (args[1] == ButtonAction::kPlaySound) {
-    // A sound's name may hold commas and isn't a number: its own parser,
-    // on what follows "N,17,". Refused, the button is left with nothing.
-    const char *rest = strchr(cmd, ',');
-    rest = rest ? strchr(rest + 1, ',') : nullptr;
-    button_sound::parse(params, *b, rest ? rest + 1 : "");
-    return true;
-  }
-  if (args[1] == ButtonAction::kCapiCmd) {
-    const char *rest = strchr(cmd, ',');
-    rest = rest ? strchr(rest + 1, ',') : nullptr;
-    button_capi::parse(params, *b, rest ? rest + 1 : "");
-    return true;
-  }
-  b->action = (uint8_t)args[1];
-  switch (args[1]) {
-  case ButtonAction::kSound:
-    b->sound.soundbank = (uint8_t)max(1, (int)min((int)args[2], (int)params.sbcount));
-    b->sound.sound = (argcount >= 4) ? (uint8_t)args[3] : 0;
-    if (b->sound.soundbank > 0)
-      b->sound.sound = (uint8_t)min((int)b->sound.sound, (int)params.SB[b->sound.soundbank - 1].numfiles);
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kServo:
-    b->servo.num = (uint8_t)max(1, min((int)args[2], 8));
-    b->servo.pos = (argcount >= 4) ? (uint8_t)min(max((int)args[3], 0), 180) : 0;
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kDigitalOut:
-    b->dout.num   = (uint8_t)max(1, min((int)args[2], 8));
-    b->dout.state = (argcount >= 4) ? (uint8_t)min(2, (int)args[3]) : 0;
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kI2CCmd:
-    b->i2ccmd.target = (uint8_t)min((int)args[2], 100);
-    b->i2ccmd.cmd    = (argcount >= 4) ? (uint8_t)args[3] : 0;
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kSerialStr:
-    b->serialid = args[2];
-    DEBUG_PRINT("BUTTON SERIAL ID: ");
-    DEBUG_PRINTLN(b->serialid);
-    break;
-  case ButtonAction::kI2CStr:
-    b->i2cstr.target = (uint8_t)min((int)args[2], 100);
-    b->serialid = args[3];
-    break;
-  case ButtonAction::kHCREmote:
-    b->emote.emotion = (uint8_t)min((int)args[2], 4);
-    b->emote.level   = (argcount >= 4) ? (uint8_t)min((int)args[3], 1) : 0;
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kHCRMuse:
-  case ButtonAction::kEstop:
-  case ButtonAction::kMotorsToggle:
-  case ButtonAction::kDriveMotorsToggle:
-  case ButtonAction::kDomeMotorToggle:
-    b->serialid = (argcount >= 3) ? args[2] : 0;
-    break;
-  case ButtonAction::kDomeCmd:
-    b->dome.subcmd = (uint8_t)args[2];
-    b->dome.arg    = (argcount >= 4) ? (uint8_t)args[3] : 0;
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kVolumeStep:
-    b->volstep.dir    = (uint8_t)args[2];
-    b->volstep.target = (argcount >= 4) ? (uint8_t)args[3] : 0;
-    b->serialid = (argcount >= 5) ? args[4] : 0;
-    break;
-  case ButtonAction::kThrottleStep:
-    b->throttlestep.dir = (uint8_t)args[2];
-    b->serialid = (argcount >= 4) ? args[3] : 0;
-    break;
-  case ButtonAction::kDriveMode:
-    b->drivemode.choice = (argcount >= 3) ? (uint8_t)args[2] : 0;
-    b->serialid = (argcount >= 4) ? args[3] : 0;
-    break;
-  default:
-    b->action = 0;
-    break;
-  }
-  return true;
+  return button_config::parseButtonLine(cmd, params, arr);
 }
 
 // ---------------------------------------------------------------------------
@@ -918,114 +832,7 @@ bool AmidalaConfig::cfg_resumestr(const char *cmd) {
 bool AmidalaConfig::cfg_gesture(const char *cmd) {
   if (!startswith(cmd, "g="))
     return false;
-  AmidalaParameters &params = P();
-  char gesture[MAX_GESTURE_LENGTH + 1];
-  char *gesture_end = &gesture[sizeof(gesture) - 1];
-  char *gest = gesture;
-  while (*cmd != ',' && *cmd != '\0') {
-    if (gest <= gesture_end) {
-      *gest++ = *cmd;
-      *gest = '\0';
-    }
-    cmd++;
-  }
-  if (*cmd == ',')
-    cmd++;
-  GestureAction *g =
-      &params.G[min((unsigned)params.gcount, params.getGestureCount() - 1)];
-  ButtonAction *b = &g->action;
-  g->gesture.setGesture(gesture);
-  if (!g->gesture.isEmpty()) {
-    uint16_t args[5] = {};
-    uint8_t argcount = parseUintArgs(cmd, args, 5);
-    if (argcount >= 1 && args[0] == ButtonAction::kPlaySound) {
-      // What follows "SEQ,17," (see parseButtonLine()).
-      const char *rest = strchr(cmd, ',');
-      button_sound::parse(params, *b, rest ? rest + 1 : "");
-      if (params.gcount < params.getGestureCount())
-        params.gcount++;
-      return true;
-    }
-    if (argcount >= 1 && args[0] == ButtonAction::kCapiCmd) {
-      const char *rest = strchr(cmd, ',');
-      button_capi::parse(params, *b, rest ? rest + 1 : "");
-      if (params.gcount < params.getGestureCount())
-        params.gcount++;
-      return true;
-    }
-    if (argcount >= 1) {
-      memset(b, '\0', sizeof(*b));
-      b->action = (uint8_t)args[0];
-      switch (args[0]) {
-      case ButtonAction::kSound:
-        b->sound.soundbank = (uint8_t)max(1, (int)min((int)args[1], (int)params.sbcount));
-        b->sound.sound = (argcount >= 3) ? (uint8_t)args[2] : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kServo:
-        b->servo.num = (uint8_t)max(1, min((int)args[1], 8));
-        b->servo.pos = (argcount >= 3) ? (uint8_t)min(max((int)args[2], 0), 180) : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kDigitalOut:
-        b->dout.num   = (uint8_t)max(1, min((int)args[1], 8));
-        b->dout.state = (argcount >= 3) ? (uint8_t)min(2, (int)args[2]) : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kI2CCmd:
-        b->i2ccmd.target = (uint8_t)min((int)args[1], 100);
-        b->i2ccmd.cmd    = (argcount >= 3) ? (uint8_t)args[2] : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kSerialStr:
-        b->serialid = args[1];
-        DEBUG_PRINT("GESTURE SERIAL ID: ");
-        DEBUG_PRINTLN(b->serialid);
-        break;
-      case ButtonAction::kI2CStr:
-        b->i2cstr.target = (uint8_t)min((int)args[1], 100);
-        b->serialid = args[2];
-        break;
-      case ButtonAction::kHCREmote:
-        b->emote.emotion = (uint8_t)min((int)args[1], 4);
-        b->emote.level   = (argcount >= 3) ? (uint8_t)min((int)args[2], 1) : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kHCRMuse:
-      case ButtonAction::kEstop:
-      case ButtonAction::kMotorsToggle:
-      case ButtonAction::kDriveMotorsToggle:
-      case ButtonAction::kDomeMotorToggle:
-        b->serialid = (argcount >= 2) ? args[1] : 0;
-        break;
-      case ButtonAction::kDomeCmd:
-        b->dome.subcmd = (uint8_t)args[1];
-        b->dome.arg    = (argcount >= 3) ? (uint8_t)args[2] : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kVolumeStep:
-        b->volstep.dir    = (uint8_t)args[1];
-        b->volstep.target = (argcount >= 3) ? (uint8_t)args[2] : 0;
-        b->serialid = (argcount >= 4) ? args[3] : 0;
-        break;
-      case ButtonAction::kThrottleStep:
-        b->throttlestep.dir = (uint8_t)args[1];
-        b->serialid = (argcount >= 3) ? args[2] : 0;
-        break;
-      case ButtonAction::kDriveMode:
-        b->drivemode.choice = (argcount >= 2) ? (uint8_t)args[1] : 0;
-        b->serialid = (argcount >= 3) ? args[2] : 0;
-        break;
-      default:
-        b->action = 0;
-        break;
-      }
-      if (params.gcount < params.getGestureCount())
-        params.gcount++;
-      return true;
-    }
-  }
-  return false;
+  return button_config::parseGestureLine(cmd, P());
 }
 
 // ---- Audio hardware selection ------------------------------------------------
