@@ -245,7 +245,7 @@ var CommandPicker = (function () {
   // Not Amidala's own (they run on Amidala), the WCB's, or CAPI boards
   // (which Amidala routes automatically by declared prefix).
   function routable(dev) {
-    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'dome' && dev.id !== 'sounds';
+    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'dome' && dev.id !== 'sounds' && dev.id !== 'sequences' && dev.id !== 'i2c';
   }
 
   // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
@@ -312,6 +312,7 @@ var CommandPicker = (function () {
     if (cfg.domehw === 'roboclaw') ids.push('dome');
     if (cfg.audiohw && cfg.audiohw !== 'none') ids.push('sounds');
     if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
+    if (cfg.i2cenable === 'y') ids.push('i2c');
     // The main serial port goes to a WCB unless the Maestro has it.
     if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');
     return ids;
@@ -344,10 +345,11 @@ var CommandPicker = (function () {
   }
 
   // Devices in the order the form offers them: this droid's first.
-  function order() {
-    var mine = ui.ctx.mine || [], ids = [], all = devices();
-    all.forEach(function (d) { if (mine.indexOf(d.id) >= 0) ids.push(d.id); });
-    all.forEach(function (d) { if (mine.indexOf(d.id) < 0) ids.push(d.id); });
+  function order(includeHidden) {
+    var mine = ui.ctx.mine || [], hidden = includeHidden ? [] : (ui.ctx.hidden || []), ids = [], all = devices();
+    function visible(id) { return hidden.indexOf(id) < 0 || (ui.sel && ui.sel.dev === id); }
+    all.forEach(function (d) { if (mine.indexOf(d.id) >= 0 && visible(d.id)) ids.push(d.id); });
+    all.forEach(function (d) { if (mine.indexOf(d.id) < 0 && visible(d.id)) ids.push(d.id); });
     return ids;
   }
 
@@ -357,11 +359,11 @@ var CommandPicker = (function () {
     return order().filter(function (id) { return mine.indexOf(id) >= 0; });
   }
 
-  // Mounts the form in element `hostId`. ctx: {mine: [device ids], delim,
+  // Mounts the form in element `hostId`. ctx: {mine: [device ids], hidden?: [device ids], delim,
   // onString(s, name)}. Opens filled in when s came from the library.
   function attach(hostId, ctx, s) {
-    ui.host = hostId; ui.ctx = ctx; ui.note = '';
-    var m = s ? parse(s, order()) : null;
+    ui.host = hostId; ui.ctx = ctx; ui.note = ''; ui.sel = null;
+    var m = s ? parse(s, order(true)) : null;
     if (m) { ui.sel = m; ui.open = true; ui.showAll = (ctx.mine || []).indexOf(m.dev) < 0; }
     else { ui.sel = null; ui.open = false; ui.showAll = false; }
     draw();
@@ -477,7 +479,7 @@ var CommandPicker = (function () {
       h += '<option value="' + id + '"' + (id === dev.id ? ' selected' : '') + '>' + esc(device(id).name) + '</option>';
     });
     h += '</select></label>';
-    if (mine.length && mine.length < devices().length)
+    if (mine.length && mine.length < order().length)
       h += '<div class="pk-row"><span></span><label class="pk-all"><input type="checkbox"' + (ui.showAll ? ' checked' : '') +
         ' onchange="CommandPicker.setShowAll(this.checked)">Show all devices</label></div>';
     h += '<label class="pk-row" for="pk-cmd"><span class="pk-lbl">Action</span><select id="pk-cmd" onchange="CommandPicker.setCommand(this.value)">';

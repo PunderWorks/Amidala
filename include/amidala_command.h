@@ -30,6 +30,9 @@
 //   AM,SEQ,<name>            run a saved timeline sequence (#351)
 //   AM,SEQ,STOP              stop the running sequence
 //
+//   AM,I2C,<1-127>,<text>    send printable ASCII text to an I2C address (#148)
+//   AM,I2C,BYTE,<1-127>,<0-255>  send a single byte to an I2C address (#148)
+//
 // The volume isn't a setting: it's live, as the volume wheel's is.
 //
 // Words are case-insensitive. Plain C++, natively tested
@@ -67,19 +70,23 @@ enum class Op : uint8_t {
   kAudioMuteToggle,
   kSeqRun,
   kSeqStop,
+  kI2cSend,
+  kI2cByte,
 };
 
 inline bool isAudio(Op op) { return op >= Op::kAudioPlay && op <= Op::kAudioMuteToggle; }
 inline bool isSequence(Op op) { return op == Op::kSeqRun || op == Op::kSeqStop; }
+inline bool isI2c(Op op) { return op == Op::kI2cSend || op == Op::kI2cByte; }
 
 constexpr size_t kMaxRef = 80;  // "folder/name": SoundLibrary's 31 + 1 + 47, and a NUL
 
 struct Command {
   Op op = Op::kDomeStop;
   // degrees (kDomeGoTo, kDomeTurn), milliseconds (kDomePause), a volume
-  // (kAudioVolume) or a step (kAudioVolumeStep, signed)
+  // (kAudioVolume) or a step (kAudioVolumeStep, signed), or 7-bit I2C addr
   int32_t arg = 0;
-  char ref[kMaxRef] = "";  // the sound (kAudioPlay)
+  int32_t arg2 = 0;        // single byte value for kI2cByte
+  char ref[kMaxRef] = "";  // the sound (kAudioPlay), sequence, or I2C payload
 };
 
 // result, and why when it isn't kOk (a static string; "" when it is).
@@ -234,11 +241,53 @@ inline Outcome parseSeq(const char *line, const Fields &f, Command *out) {
   return {Result::kOk, ""};
 }
 
+// AM,I2C,<1-127>,<text> or AM,I2C,BYTE,<1-127>,<0-255> (#148).
+// Text runs to end of line (commas and spaces preserved; CR/LF stripped).
+inline Outcome parseI2c(const char *line, const Fields &f, Command *out) {
+  if (f.count < 2 || f.len[1] == 0)
+    return {Result::kInvalid, "I2C needs an address and text, or BYTE,<addr>,<val>"};
+  Command c;
+  if (wordIs(f.at[1], f.len[1], "BYTE")) {
+    if (f.tooMany || f.count > 4) return {Result::kInvalid, "too many values"};
+    if (f.count < 4 || f.len[2] == 0 || f.len[3] == 0)
+      return {Result::kInvalid, "BYTE needs an address (1-127) and a value (0-255)"};
+    int32_t addr = number(f.at[2], f.len[2]);
+    if (addr < 1 || addr > 127) return {Result::kInvalid, "I2C address 1 to 127"};
+    int32_t val = number(f.at[3], f.len[3]);
+    if (val < 0 || val > 255) return {Result::kInvalid, "byte value 0 to 255"};
+    c.op = Op::kI2cByte;
+    c.arg = addr;
+    c.arg2 = val;
+    *out = c;
+    return {Result::kOk, ""};
+  }
+  int32_t addr = number(f.at[1], f.len[1]);
+  if (addr < 1 || addr > 127) return {Result::kInvalid, "I2C address 1 to 127"};
+  if (f.count < 3) return {Result::kInvalid, "I2C needs text to send"};
+  const char *p = f.at[2];
+  const char *end = line + strlen(line);
+  while (end > p && (end[-1] == '\r' || end[-1] == '\n')) end--;
+  size_t n = (size_t)(end - p);
+  if (n == 0) return {Result::kInvalid, "I2C needs text to send"};
+  if (n >= kMaxRef) return {Result::kInvalid, "that I2C payload is too long"};
+  for (size_t i = 0; i < n; i++) {
+    unsigned char ch = (unsigned char)p[i];
+    if (ch < 0x20 || ch > 0x7E) return {Result::kInvalid, "I2C text must be printable ASCII"};
+  }
+  memcpy(c.ref, p, n);
+  c.ref[n] = '\0';
+  c.op = Op::kI2cSend;
+  c.arg = addr;
+  *out = c;
+  return {Result::kOk, ""};
+}
+
 // Reads a line that isMine(). On kOk, *out is the command.
 inline Outcome parse(const char *line, Command *out) {
   Fields f = split(line);
   if (f.count && wordIs(f.at[0], f.len[0], "AUDIO")) return parseAudio(line, f, out);
   if (f.count && wordIs(f.at[0], f.len[0], "SEQ")) return parseSeq(line, f, out);
+  if (f.count && wordIs(f.at[0], f.len[0], "I2C")) return parseI2c(line, f, out);
   if (f.count == 0 || !wordIs(f.at[0], f.len[0], "DOME")) return {Result::kUnknown, "unknown command"};
   if (f.tooMany) return {Result::kInvalid, "too many values"};
   if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "DOME needs an angle or an action"};
@@ -350,6 +399,17 @@ inline Outcome checkSeq(const Command &c, const SeqState &s) {
   if (c.op == Op::kSeqStop) return {Result::kOk, ""};
   if (s.stopped) return {Result::kRefused, "motors are stopped"};
   if (!s.exists) return {Result::kInvalid, "no sequence by that name"};
+  return {Result::kOk, ""};
+}
+
+// What the I2C bus can do (#148).
+struct I2cState {
+  bool enabled = false;
+};
+
+// Whether an I2C command may run now.
+inline Outcome checkI2c(const Command &, const I2cState &s) {
+  if (!s.enabled) return {Result::kRefused, "I2C is disabled (enable it in General Settings)"};
   return {Result::kOk, ""};
 }
 

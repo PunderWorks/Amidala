@@ -124,6 +124,7 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         {"wifipassword=",   String(params.wifiPassword)},
         {"wifichannel=",    String(params.wifichannel)},
         {"debugmode=",      fmtBool(params.debugmode)},
+        {"i2cenable=",      fmtBool(params.i2cenable)},
         {"btcontrolleron=", fmtBool(params.btcontrolleron)},
         {"btaddr=",         String(params.btaddr)},
         {"btl2pct=",        String(params.btpct[0])},

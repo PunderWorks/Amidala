@@ -229,6 +229,7 @@ void test_general_page_schema_keys() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialbaud'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialdelim'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialeol'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'i2cenable'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'myi2c'"));
 }
 
@@ -495,6 +496,7 @@ void test_full_config_json_general_keys() {
     TEST_ASSERT_TRUE(contains(s, "\"serialbaud\""));
     TEST_ASSERT_TRUE(contains(s, "\"serialdelim\""));
     TEST_ASSERT_TRUE(contains(s, "\"serialeol\""));
+    TEST_ASSERT_TRUE(contains(s, "\"i2cenable\""));
     TEST_ASSERT_TRUE(contains(s, "\"myi2c\""));
 }
 

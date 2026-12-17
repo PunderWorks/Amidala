@@ -20,6 +20,7 @@
 </main>
 <script src="/assets/edit.js"></script>
 <script>
+function i2cOn(d) { return d.i2cenable === 'y'; }
 var SCHEMA = [
   {section:'Drive'},
   {key:'goslow',     label:'Start in Slow Mode',             type:'bool'},
@@ -36,7 +37,9 @@ var SCHEMA = [
   {key:'auxserial3', label:'Enable Serial 2', type:'bool', restart:true,
     note:'Real hardware UART2, not software serial. Force it on even if neither the dome nor drive system claims it — see Serial Ports.'},
   {section:'I²C'},
-  {key:'myi2c',      label:"This Board's Address",           type:'number', min:0, max:100}
+  {key:'i2cenable',  label:'Enable I²C Bus',                 type:'bool',
+    note:'Off by default. When enabled, exposes I²C commands in the Commands page.'},
+  {key:'myi2c',      label:"This Board's Address",           type:'number', min:0, max:100, when:i2cOn}
 ];
 buildPage(SCHEMA, '/api/config');
 </script>

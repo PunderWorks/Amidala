@@ -647,6 +647,8 @@ public:
   // board, the console, or a button or saved command that sends one. `from`
   // labels the Serial Monitor line. Defined in src/controller.cpp.
   amcmd::Outcome runAmidalaCommand(const char* line, const char* from);
+  // Applies params.i2cenable live (begins or ends Wire cleanly).
+  void applyI2CEnabled();
   // The AM,AUDIO,... half of it.
   amcmd::Outcome runAudioCommand(const amcmd::Command &c);
 #if AMIDALA_HAS_CAN
@@ -942,6 +944,7 @@ private:
   void captureStopOutputs();
   PPMDecoder fPPMDecoder;
   bool fMinimal = true;
+  bool fI2CBegun = false;
   AltHold fAltHold;
   bool fMuteBtnPending = false;
   uint32_t fLastMuteBtnUpTime = 0;

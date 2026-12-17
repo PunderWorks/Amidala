@@ -88,6 +88,8 @@ test('a command inside a WCB serial port command is read as its device', () => {
   assert.equal(CP.routable(CP.device('wcb')), false);
   assert.equal(CP.routable(CP.device('dome')), false);
   assert.equal(CP.routable(CP.device('sounds')), false);
+  assert.equal(CP.routable(CP.device('sequences')), false);
+  assert.equal(CP.routable(CP.device('i2c')), false);
   assert.equal(CP.routable(CP.device('psipro')), true);
 });
 
@@ -146,6 +148,18 @@ test('configured devices follow the droid\'s own settings', () => {
   assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'saber', audiohw: 'hcr'})), ['sounds', 'wcb']);
   assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'roboclaw', audiohw: 'native'})), ['dome', 'sounds', 'wcb']);
   assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', domehw: 'saber', audiohw: 'none'})), ['wcb']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', i2cenable: 'y'})), ['i2c', 'wcb']);
+  assert.deepEqual(plain(CP.configured({maestroport: 'none', wcbenable: 'n', i2cenable: 'n'})), ['wcb']);
+});
+
+test('I2C commands build and read back', () => {
+  assert.equal(CP.device('i2c').name, 'I2C device');
+  assert.equal(CP.build({dev: 'i2c', cmd: 'i2c-text', vals: {addr: '10', s: 'HELLO,WORLD'}, via: null}), 'AM,I2C,10,HELLO,WORLD');
+  assert.deepEqual(plain(CP.parse('AM,I2C,10,HELLO')), {dev: 'i2c', cmd: 'i2c-text', vals: {addr: '10', s: 'HELLO'}, via: null});
+  assert.equal(CP.build({dev: 'i2c', cmd: 'i2c-byte', vals: {addr: '42', b: '255'}, via: null}), 'AM,I2C,BYTE,42,255');
+  assert.deepEqual(plain(CP.parse('AM,I2C,BYTE,42,0')), {dev: 'i2c', cmd: 'i2c-byte', vals: {addr: '42', b: '0'}, via: null});
+  // Never wrapped through WCB serial port.
+  assert.equal(CP.parse(';S2AM,I2C,10,HI').dev, 'wcb');
 });
 
 test('Dome drive and Sounds commands build and read back', () => {

@@ -305,6 +305,8 @@ void AmidalaConfig::showCurrentConfiguration() {
       fOutput->println();
     }
     fOutput->println();
+    fOutput->print(F("I2C Enabled: "));
+    fOutput->println(params.i2cenable ? F("On") : F("Off"));
     fOutput->print(F("My i2c Address: "));
     fOutput->println(params.myi2c);
     fOutput->print(F("Configured i2c devices: "));
@@ -955,6 +957,9 @@ bool AmidalaConfig::cfg_rcd(const char *cmd) {
 }
 bool AmidalaConfig::cfg_rcj(const char *cmd) {
   return intparam(cmd, "rcj=", P().rcj, 1, 40);
+}
+bool AmidalaConfig::cfg_i2cenable(const char *cmd) {
+  return boolparam(cmd, "i2cenable=", P().i2cenable);
 }
 bool AmidalaConfig::cfg_myi2c(const char *cmd) {
   return intparam(cmd, "myi2c=", P().myi2c, 0, 100);
@@ -1640,6 +1645,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_rcchn,
     &AmidalaConfig::cfg_rcd,
     &AmidalaConfig::cfg_rcj,
+    &AmidalaConfig::cfg_i2cenable,
     &AmidalaConfig::cfg_myi2c,
     &AmidalaConfig::cfg_serialbaud,
     &AmidalaConfig::cfg_serialdelim,

@@ -358,6 +358,69 @@ void test_parse_and_check_seq_commands() {
   TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkSeq(c, stoppedState).result);
 }
 
+void test_parse_and_check_i2c_commands() {
+  Command c;
+  Outcome o = parsed("AM,I2C,10,HELLO", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Op::kI2cSend, (int)c.op);
+  TEST_ASSERT_TRUE(amcmd::isI2c(c.op));
+  TEST_ASSERT_FALSE(amcmd::isAudio(c.op));
+  TEST_ASSERT_FALSE(amcmd::isSequence(c.op));
+  TEST_ASSERT_EQUAL(10, c.arg);
+  TEST_ASSERT_EQUAL_STRING("HELLO", c.ref);
+
+  // Commas and spaces preserved; CR/LF stripped.
+  o = parsed("am,i2c,127,a,b,c,d \r\n", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Op::kI2cSend, (int)c.op);
+  TEST_ASSERT_EQUAL(127, c.arg);
+  TEST_ASSERT_EQUAL_STRING("a,b,c,d ", c.ref);
+
+  // Single-space payload is valid (used by command-library min char test).
+  o = parsed("AM,I2C,1, ", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL(1, c.arg);
+  TEST_ASSERT_EQUAL_STRING(" ", c.ref);
+
+  // BYTE form
+  o = parsed("AM,I2C,BYTE,42,255\r\n", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Op::kI2cByte, (int)c.op);
+  TEST_ASSERT_TRUE(amcmd::isI2c(c.op));
+  TEST_ASSERT_EQUAL(42, c.arg);
+  TEST_ASSERT_EQUAL(255, c.arg2);
+
+  o = parsed("am,i2c,byte,1,0", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL(1, c.arg);
+  TEST_ASSERT_EQUAL(0, c.arg2);
+
+  // Error cases
+  expectBad("AM,I2C", Result::kInvalid, "I2C needs an address and text, or BYTE,<addr>,<val>");
+  expectBad("AM,I2C,", Result::kInvalid, "I2C needs an address and text, or BYTE,<addr>,<val>");
+  expectBad("AM,I2C,0,HI", Result::kInvalid, "I2C address 1 to 127");
+  expectBad("AM,I2C,128,HI", Result::kInvalid, "I2C address 1 to 127");
+  expectBad("AM,I2C,abc,HI", Result::kInvalid, "I2C address 1 to 127");
+  expectBad("AM,I2C,10", Result::kInvalid, "I2C needs text to send");
+  expectBad("AM,I2C,10,", Result::kInvalid, "I2C needs text to send");
+  expectBad("AM,I2C,10,a\tb", Result::kInvalid, "I2C text must be printable ASCII");
+  std::string tooLong = "AM,I2C,10," + std::string(amcmd::kMaxRef, 'x');
+  expectBad(tooLong.c_str(), Result::kInvalid, "that I2C payload is too long");
+
+  expectBad("AM,I2C,BYTE,10", Result::kInvalid, "BYTE needs an address (1-127) and a value (0-255)");
+  expectBad("AM,I2C,BYTE,0,1", Result::kInvalid, "I2C address 1 to 127");
+  expectBad("AM,I2C,BYTE,128,1", Result::kInvalid, "I2C address 1 to 127");
+  expectBad("AM,I2C,BYTE,10,256", Result::kInvalid, "byte value 0 to 255");
+  expectBad("AM,I2C,BYTE,10,1,2", Result::kInvalid, "too many values");
+
+  // checkI2c
+  amcmd::I2cState off{false};
+  amcmd::I2cState on{true};
+  TEST_ASSERT_EQUAL((int)Result::kRefused, (int)amcmd::checkI2c(c, off).result);
+  TEST_ASSERT_EQUAL_STRING("I2C is disabled (enable it in General Settings)", amcmd::checkI2c(c, off).why);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkI2c(c, on).result);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_is_mine_only_for_the_am_prefix);
@@ -382,5 +445,6 @@ int main(int, char **) {
   RUN_TEST(test_line_reader_splits_on_cr_and_lf);
   RUN_TEST(test_line_reader_drops_an_overlong_line_whole);
   RUN_TEST(test_parse_and_check_seq_commands);
+  RUN_TEST(test_parse_and_check_i2c_commands);
   return UNITY_END();
 }

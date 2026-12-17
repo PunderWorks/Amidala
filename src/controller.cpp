@@ -331,13 +331,7 @@ void AmidalaController::setup() {
 
   fConsole.println(F("Activating Servos"));
   fConsole.println(F("Activating Digital Outputs"));
-  fConsole.println(F("Init i2c Bus"));
-
-  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-  Wire.setClock(100000L);
-#if defined(WIRE_HAS_TIMEOUT)
-  Wire.setWireTimeout(3000, true);
-#endif
+  applyI2CEnabled();
 
   if (params.autocorrect)
     fConsole.println(F("Auto Correct Gestures Enabled"));
@@ -1352,6 +1346,21 @@ amcmd::Outcome AmidalaController::runAudioCommand(const amcmd::Command &c) {
 static_assert(amcmd::kMaxRef >= SoundEntry::kFolderLen + SoundEntry::kNameLen, "a sound's ref fits");
 #endif
 
+void AmidalaController::applyI2CEnabled() {
+  if (params.i2cenable && !fI2CBegun) {
+    fConsole.println(F("Init i2c Bus"));
+    Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+    Wire.setClock(100000L);
+#if defined(WIRE_HAS_TIMEOUT)
+    Wire.setWireTimeout(3000, true);
+#endif
+    fI2CBegun = true;
+  } else if (!params.i2cenable && fI2CBegun) {
+    Wire.end();
+    fI2CBegun = false;
+  }
+}
+
 amcmd::Outcome AmidalaController::runAmidalaCommand(const char *line, const char *from) {
   amcmd::Command c;
   amcmd::Outcome o = amcmd::parse(line, &c);
@@ -1368,6 +1377,15 @@ amcmd::Outcome AmidalaController::runAmidalaCommand(const char *line, const char
       } else if (!startSequence(c.ref)) {
         o = {amcmd::Result::kRefused, "sequence couldn't start"};
       }
+    }
+  } else if (o.result == amcmd::Result::kOk && amcmd::isI2c(c.op)) {
+    o = amcmd::checkI2c(c, amcmd::I2cState{params.i2cenable});
+    if (o.result == amcmd::Result::kOk) {
+      applyI2CEnabled();
+      uint8_t err = (c.op == amcmd::Op::kI2cByte)
+          ? sendI2CCmd((uint8_t)c.arg, (uint8_t)c.arg2)
+          : sendI2CStr((uint8_t)c.arg, c.ref);
+      if (err != 0) o = {amcmd::Result::kRefused, "no device answered at that I2C address"};
     }
   } else if (o.result == amcmd::Result::kOk) {
     amcmd::DomeState s;

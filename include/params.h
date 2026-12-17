@@ -340,6 +340,7 @@ struct AmidalaParameters {
   uint32_t mindelay;
   uint32_t maxdelay;
   bool mix12;
+  bool    i2cenable;
   uint8_t myi2c;
   uint32_t serialbaud;
   char serialinit[16];
@@ -712,6 +713,7 @@ struct AmidalaParameters {
       maestroPort = OptionalSerialPort::kNone;
       maestroBaud = maestro::kDefaultBaud;
       maestroDev = maestro::kDefaultDevice;
+      i2cenable = false;
       myi2c = 0;
       serialbaud = 9600;
       serialdelim = ':';

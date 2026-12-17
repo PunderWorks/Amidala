@@ -93,6 +93,7 @@ void test_no_change_when_all_keys_present() {
         "domeerrlog=y\ndrivecenter=y\n"
         "wifion=n\nwifissid=other\nwifipassword=otherpass\nwifichannel=1\n"
         "debugmode=y\n"
+        "i2cenable=n\n"
         "btcontrolleron=n\nbtaddr=\nbtl2pct=\nbtr2pct=\nbtl2altpct=\nbtr2altpct=\n"
         "wcbenable=n\nwcboct2=0\nwcboct3=0\nwcbpassword=\nwcbquantity=0\n"
         "wcbid=0\noutboundserial=0\nhcrlink=0\ndps1powers=15\ndps2powers=15\n"
@@ -137,6 +138,7 @@ void test_appends_missing_bool_key_as_y_or_n() {
     TEST_ASSERT_TRUE(ensureConfigDefaults(p));
     std::string got = configTxt();
     TEST_ASSERT_TRUE(got.find("btcontrolleron=y") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("i2cenable=n") != std::string::npos);
 }
 
 void test_appends_missing_int_key_with_current_value() {
@@ -191,6 +193,7 @@ void test_appends_all_when_file_has_none_of_the_keys() {
     TEST_ASSERT_TRUE(got.find("wifichannel=6") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("debugmode=y") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("btcontrolleron=y") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("i2cenable=n") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("btaddr=AA:BB:CC:DD:EE:FF") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("wcbenable=y") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("wcboct2=0A") != std::string::npos);

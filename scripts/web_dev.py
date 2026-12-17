@@ -291,6 +291,7 @@ def parse_dev_config(path):
         "serialbaud":    9600,
         "serialdelim":   58,
         "serialeol":     13,
+        "i2cenable":     "n",
         "myi2c":         0,
         "wifion":        "y",
         "wifissid":      "amidala",
@@ -451,7 +452,7 @@ def parse_dev_config(path):
                   "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
                   "powerloginterval", "powerlogmaxkb", "cannode", "maestrobaud", "maestrodev"}
     _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
-                  "wifion", "wifissid", "wifipassword", "xbr", "xbl",
+                  "i2cenable", "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "drivecenter", "can", "dpscan",

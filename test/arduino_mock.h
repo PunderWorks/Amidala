@@ -97,11 +97,22 @@ static MockEEPROM EEPROM;
 // ---- Wire (I2C) mock ----
 struct MockWire {
   byte endTransmissionResult = 0;  // configurable for tests
-  void begin()                          {}
-  void end()                            {}
-  void beginTransmission(byte /*addr*/) {}
-  void write(byte /*b*/)                {}
-  void write(const char * /*s*/)        {}
+  byte lastAddr = 0;
+  std::vector<uint8_t> written;
+  bool began = false;
+  void reset() {
+    endTransmissionResult = 0;
+    lastAddr = 0;
+    written.clear();
+  }
+  void begin()                          { began = true; }
+  void begin(int /*sda*/, int /*scl*/)  { began = true; }
+  void end()                            { began = false; }
+  void beginTransmission(byte addr)     { lastAddr = addr; written.clear(); }
+  void write(byte b)                    { written.push_back(b); }
+  void write(const uint8_t *buf, size_t len) {
+    if (buf && len) written.insert(written.end(), buf, buf + len);
+  }
   void setClock(uint32_t /*hz*/)        {}
   void setWireTimeout(uint32_t /*us*/, bool /*reset*/) {}
   byte endTransmission() { return endTransmissionResult; }
