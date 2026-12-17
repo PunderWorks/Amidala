@@ -276,6 +276,19 @@ void test_name_helpers() {
   TEST_ASSERT_EQUAL_STRING("none", policyTriggerName(PolicyTrigger::kNone));
 }
 
+void test_age_ms_picks_newest_link_across_millis_rollover() {
+  PowerModel m;
+  PowerSafetyPolicy p;
+  PowerManager mgr(m);
+  Reading r;
+  r.circuit = 1;
+  r.flags = kFlagLoadOn;
+  m.apply(r, {LinkType::kSerial, 1}, 0xFFFFFF00u);
+  m.apply(r, kCan61, 0x00000100u);
+  String j = buildPowerJson(m, p, mgr, PowerLinksInfo(), 0x00000200u);
+  TEST_ASSERT_TRUE(contains(j, "\"age_ms\":256,"));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_json_string_escaping);
@@ -292,5 +305,6 @@ int main(int, char **) {
   RUN_TEST(test_unknown_soc_reads_null);
   RUN_TEST(test_powerstop_and_countdown_and_op_in_json);
   RUN_TEST(test_name_helpers);
+  RUN_TEST(test_age_ms_picks_newest_link_across_millis_rollover);
   return UNITY_END();
 }

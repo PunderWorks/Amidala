@@ -364,6 +364,28 @@ void test_power_log_json_lists_our_files_newest_first() {
                                "{\"name\":\"power_00002.csv\",\"size\":300}]}"));
 }
 
+void test_log_utc_clock_survives_millis_rollover() {
+  FakeStore st;
+  PowerLog log(st);
+  log.configure(true, 5, 1 << 20, 0xFFFFE000u);
+  // Clock synced at 0xFFFFF000u = 2026-12-09T16:40:05Z.
+  log.setClock(1796834405000ull, 0xFFFFF000u);
+  log.sample(status(1, 500), 0xFFFFF000u);
+  // Peak 2 s before setClock -> 16:40:03Z.
+  Peak p;
+  p.atMs = 0xFFFFF000u - 2000u;
+  p.ma = 9000;
+  p.mv = 24000;
+  p.vbatMv = 24100;
+  log.peak(1, p, 0xFFFFF800u);
+  // Sample tick +5000 ms after 0xFFFFF000u wraps across UINT32_MAX -> 0x00000388u, 16:40:10Z.
+  log.tick(0x00000388u);
+  log.flush(0x00000388u);
+  std::string f = st.get("power_00001.csv");
+  TEST_ASSERT_TRUE(contains(f, "peak,2026-12-09T16:40:03Z,"));
+  TEST_ASSERT_TRUE(contains(f, "s,2026-12-09T16:40:10Z,"));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_log_file_index_and_utc_time);
@@ -384,5 +406,6 @@ int main(int, char **) {
   RUN_TEST(test_history_json_unknown_voltage_and_charge_are_null);
   RUN_TEST(test_power_json_has_the_session_peak);
   RUN_TEST(test_power_log_json_lists_our_files_newest_first);
+  RUN_TEST(test_log_utc_clock_survives_millis_rollover);
   return UNITY_END();
 }

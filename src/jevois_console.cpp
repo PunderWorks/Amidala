@@ -91,9 +91,10 @@ void JevoisConsole::process() {
     }
     fLastTime = millis();
   }
-  if (fLastTime + 50 < millis()) {
+  const uint32_t now = millis();
+  if (isIdleTimeout(fLastTime, now)) {
     processCommand();
-    fLastTime = millis();
+    fLastTime = now;
   }
 }
 

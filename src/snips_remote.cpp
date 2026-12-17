@@ -65,7 +65,7 @@ XBeePocketRemote &SnipsRemote::stickRemote() const {
 
 void SnipsRemote::checkFailsafe(uint32_t fst) {
   if (!fConnected) return;
-  if (fLastPacket + fst >= millis()) return;
+  if (!failsafeExpired(fLastPacket, millis(), fst)) return;
   disconnect();
 }
 

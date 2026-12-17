@@ -500,17 +500,22 @@ public:
   // button (see dispatchButtonPress()): there mute takes a double-tap.
   inline void noteMuteBtnUp() {
     uint32_t now = millis();
-    if (fLastMuteBtnUpTime != 0 &&
+    if (fMuteBtnPending &&
         now - fLastMuteBtnUpTime <= DOUBLE_PRESS_MS) {
+      fMuteBtnPending = false;
       fLastMuteBtnUpTime = 0;
       toggleMute();
     } else {
+      fMuteBtnPending = true;
       fLastMuteBtnUpTime = now;
     }
   }
 
   // Reset the double-press timer (call on controller disconnect).
-  inline void resetMutePressTimer() { fLastMuteBtnUpTime = 0; }
+  inline void resetMutePressTimer() {
+    fMuteBtnPending = false;
+    fLastMuteBtnUpTime = 0;
+  }
 
   AmidalaConsole fConsole;
   AmidalaAudio fAudio;
@@ -924,6 +929,7 @@ private:
   PPMDecoder fPPMDecoder;
   bool fMinimal = true;
   AltHold fAltHold;
+  bool fMuteBtnPending = false;
   uint32_t fLastMuteBtnUpTime = 0;
   MotorLock fMotorLock;
   // A waiting request to turn the drive on, until the stick is centered

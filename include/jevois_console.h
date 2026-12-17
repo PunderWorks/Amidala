@@ -44,6 +44,10 @@ public:
   void processCommand(char *cmd = nullptr);
   void process();
 
+  static bool isIdleTimeout(uint32_t lastTimeMs, uint32_t nowMs, uint32_t timeoutMs = 50) {
+    return (uint32_t)(nowMs - lastTimeMs) > timeoutMs;
+  }
+
 private:
   AmidalaController *fController = nullptr;
   TargetSteering fSteering;

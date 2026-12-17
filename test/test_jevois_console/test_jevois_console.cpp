@@ -38,6 +38,13 @@ void test_jevois_console_fcontroller_default_null() {
     j.init(nullptr);
 }
 
+void test_jevois_idle_timeout_survives_millis_rollover() {
+    const uint32_t lastTime = 0xFFFFFFE0u;
+    TEST_ASSERT_FALSE(JevoisConsole::isIdleTimeout(lastTime, 0xFFFFFFE1u));
+    TEST_ASSERT_FALSE(JevoisConsole::isIdleTimeout(lastTime, 0x00000012u));  // +50 ms
+    TEST_ASSERT_TRUE(JevoisConsole::isIdleTimeout(lastTime, 0x00000013u));   // +51 ms
+}
+
 // ---- main -------------------------------------------------------------------
 
 int main(int argc, char **argv) {
@@ -46,6 +53,7 @@ int main(int argc, char **argv) {
 
     RUN_TEST(test_jevois_console_constructs);
     RUN_TEST(test_jevois_console_fcontroller_default_null);
+    RUN_TEST(test_jevois_idle_timeout_survives_millis_rollover);
 
     return UNITY_END();
 }

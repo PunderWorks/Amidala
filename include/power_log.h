@@ -114,7 +114,8 @@ public:
 
   // The real time, from the Power page: epochMs at nowMs.
   void setClock(uint64_t epochMs, uint32_t nowMs) {
-    fEpochAtBootMs = epochMs - nowMs;
+    fClockEpochMs = epochMs;
+    fClockAtMs = nowMs;
     fClockKnown = true;
   }
   bool clockKnown() const { return fClockKnown; }
@@ -191,7 +192,11 @@ private:
   // "kind,time,uptime_s,circuit"
   int rowStart(char *row, size_t size, const char *kind, uint8_t circuit, uint32_t atMs) const {
     char when[24] = "";
-    if (fClockKnown) formatUtc((fEpochAtBootMs + atMs) / 1000, when, sizeof(when));
+    if (fClockKnown) {
+      int64_t deltaMs = (int64_t)(int32_t)(atMs - fClockAtMs);
+      int64_t utcMs = (int64_t)fClockEpochMs + deltaMs;
+      if (utcMs >= 0) formatUtc((uint64_t)utcMs / 1000, when, sizeof(when));
+    }
     return snprintf(row, size, "%s,%s,%lu.%lu,%u", kind, when, (unsigned long)(atMs / 1000),
                     (unsigned long)(atMs % 1000 / 100), (unsigned)circuit);
   }
@@ -264,7 +269,8 @@ private:
   bool fCapped = false;
   uint32_t fIntervalMs = 10000;
   uint32_t fMaxBytes = 4u * 1024 * 1024;
-  uint64_t fEpochAtBootMs = 0;
+  uint64_t fClockEpochMs = 0;
+  uint32_t fClockAtMs = 0;
   bool fClockKnown = false;
   Accumulator fAcc[kCircuitCount];
   char fPending[2048];

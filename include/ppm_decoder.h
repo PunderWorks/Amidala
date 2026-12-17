@@ -110,7 +110,7 @@ private:
 
     // On falling edge: report pulse length.
     if (fPinState == HIGH && state == LOW) {
-      unsigned long fallingTime = micros();
+      uint32_t fallingTime = micros();
       pulseLength = fallingTime - fRisingTime;
     }
 

@@ -94,6 +94,10 @@ public:
 
   bool failsafe() { return (type == XBeePocketRemote::kFailsafe); }
 
+  bool isPacketTimedOut(uint32_t nowMs, uint32_t timeoutMs) const {
+    return (uint32_t)(nowMs - lastPacket) > timeoutMs;
+  }
+
   void update() {
     Event evt = {};
     State prev = state;
@@ -211,6 +215,10 @@ public:
   bool isWebCapturing() const { return fGestureCollect && fWebCapture; }
   bool isCaptureDone() const { return fCaptureDone; }
   const char *captureResult() const { return fGestureBuffer; }
+
+  static bool isGestureTimedOut(uint32_t deadlineMs, uint32_t nowMs) {
+    return (int32_t)(nowMs - deadlineMs) > 0;
+  }
 
   // Drives the gesture-collection state machine from plain inputs instead of
   // this object's own physical x/y/button[]/event fields, so an unrelated

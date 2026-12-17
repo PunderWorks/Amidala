@@ -123,6 +123,10 @@ public:
     return (num >= 1 && num <= 8) || (num >= 21 && num <= 24);
   }
 
+  static bool failsafeExpired(uint32_t lastPacketMs, uint32_t nowMs, uint32_t fst) {
+    return (uint32_t)(nowMs - lastPacketMs) > fst;
+  }
+
   // Inverse of buttonNumberFor() -- which SnipsButtons::Index bit button
   // `num` (already confirmed via ownsButtonNumber()) corresponds to on
   // `side`. Public/static alongside the other two for the same reason.
