@@ -68,7 +68,8 @@ static void feedMainLine(capi_hub::Hub &hub, const std::string &line, uint32_t n
 
 static std::string servosJson(const capi_hub::Hub &hub, const AmidalaParameters &p,
                               const servo_channels::Channels &owned, const MotorLock &lock) {
-  return std::string(servos_json::build(p, hub, owned, lock).c_str());
+  servo_store::ServoStore emptyStore;
+  return std::string(servos_json::build(p, hub, owned, lock, emptyStore).c_str());
 }
 
 static bool contains(const std::string &hay, const char *needle) {
@@ -261,6 +262,7 @@ void test_readonly_and_error_reasons_are_recorded_and_preserved_across_reload() 
   MotorLock lock;
   std::string j = servosJson(hub, p, servo_channels::Channels(), lock);
   TEST_ASSERT_TRUE(contains(j, "\"readonly\":[\"ACCEL\"]"));
+  TEST_ASSERT_TRUE(contains(j, "\"reason\":\"readonly\""));
   TEST_ASSERT_TRUE(contains(j, "\"error\":\"read-only on this board\""));
 
   // Timeout records "board didn't answer".
@@ -270,6 +272,7 @@ void test_readonly_and_error_reasons_are_recorded_and_preserved_across_reload() 
   TEST_ASSERT_FALSE(hub.servos(0).lastOp().ok);
   TEST_ASSERT_TRUE(hub.servos(0).lastOp().timedOut);
   j = servosJson(hub, p, servo_channels::Channels(), lock);
+  TEST_ASSERT_TRUE(contains(j, "\"reason\":\"timeout\""));
   TEST_ASSERT_TRUE(contains(j, "\"error\":\"board didn't answer\""));
 }
 

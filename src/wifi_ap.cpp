@@ -202,6 +202,58 @@ static void rewriteCapiRegistry() {
     wf.close();
 }
 
+// ---- Servos store (/servos.txt, #359 part 2) --------------------------------
+
+static void loadServoStore() {
+    if (!sCtrl) return;
+    File f = SD.open(config_restore::kServosPaths.live, "r");
+    if (!f) {
+        sCtrl->servoStore().clear();
+        return;
+    }
+    String text;
+    size_t sz = f.size();
+    if (sz > config_restore::kMaxBytes) sz = config_restore::kMaxBytes;
+    text.reserve(sz + 1);
+    while (f.available() && text.length() < config_restore::kMaxBytes) {
+        int c = f.read();
+        if (c < 0) break;
+        text += (char)c;
+    }
+    f.close();
+    sCtrl->servoStore().loadText(text.c_str(), text.length());
+}
+
+static bool saveServoStore() {
+    if (!sCtrl) return false;
+    const servo_store::ServoStore &store = sCtrl->servoStore();
+    const char *path = config_restore::kServosPaths.live;
+    if (store.empty()) {
+        if (SD.exists(path)) return SD.remove(path);
+        return true;
+    }
+    String out = store.serialize();
+    const char *staged = config_restore::kServosPaths.staged;
+    if (SD.exists(staged)) SD.remove(staged);
+    File wf = SD.open(staged, "w");
+    if (!wf) return false;
+    size_t wrote = wf.write((const uint8_t *)out.c_str(), out.length());
+    wf.close();
+    if (wrote != out.length()) {
+        SD.remove(staged);
+        return false;
+    }
+    if (SD.exists(path) && !SD.remove(path)) {
+        SD.remove(staged);
+        return false;
+    }
+    if (!SD.rename(staged, path)) {
+        SD.remove(staged);
+        return false;
+    }
+    return true;
+}
+
 static String buildGadgetsCfgJson() {
     String j = "[";
     for (uint8_t i = 0; i < GADGET_COUNT; i++) {
@@ -1764,7 +1816,8 @@ static void sendServoSeqJson(uint32_t seq, const char *errMsg) {
 static void handleApiServos() {
     if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
     sServer.send(200, "application/json",
-                 servos_json::build(sCtrl->params, sCtrl->capi(), servo_channels::build(), sCtrl->motorLock()));
+                 servos_json::build(sCtrl->params, sCtrl->capi(), servo_channels::build(),
+                                    sCtrl->motorLock(), sCtrl->servoStore()));
 }
 
 static void handleApiServosMove() {
@@ -1772,11 +1825,43 @@ static void handleApiServosMove() {
     const char *why = servos_json::stopReason(sCtrl->motorLock());
     if (*why) { sServer.send(409, "text/plain", why); return; }
 
+    String src = sServer.arg("source");
+    if (src == "manual") {
+        uint16_t id = 0, pct = 0;
+        if (!parseU16Arg(sServer.arg("id"), 65535, id) || id == 0) {
+            sServer.send(400, "text/plain", "invalid manual servo id"); return;
+        }
+        if (!parseU16Arg(sServer.arg("pct"), 100, pct)) {
+            sServer.send(400, "text/plain", "pct must be 0 to 100"); return;
+        }
+        const servo_store::ManualServo *m = sCtrl->servoStore().findManual(id);
+        if (!m) {
+            sServer.send(404, "text/plain", "manual servo not found"); return;
+        }
+        uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, (uint8_t)pct);
+        uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs, m->speedMs);
+        if (m->kind == servo_store::ManualKind::kMaestro) {
+            if (!sCtrl->moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd)) {
+                sServer.send(409, "text/plain", "Maestro serial port is not configured or ready"); return;
+            }
+            sServer.send(200, "application/json", "{\"ok\":true}");
+            return;
+        }
+        if (m->kind == servo_store::ManualKind::kWcbMaestro) {
+            if (!sCtrl->moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd)) {
+                sServer.send(409, "text/plain", "WCB mesh is not enabled or ready"); return;
+            }
+            sServer.send(200, "application/json", "{\"ok\":true}");
+            return;
+        }
+        sServer.send(409, "text/plain", "no live link for this manual servo");
+        return;
+    }
+
     uint16_t idx = 0;
     if (!parseU16Arg(sServer.arg("index"), capabilities::kMaxIndex, idx)) {
         sServer.send(400, "text/plain", "invalid servo index"); return;
     }
-    String src = sServer.arg("source");
     if (src == "amidala") {
         uint16_t pct = 0;
         if (!parseU16Arg(sServer.arg("pct"), 100, pct)) {
@@ -1888,6 +1973,148 @@ static void handleApiServosRefresh() {
     if (!sCtrl->capi().requestServoList(sServer.arg("board").c_str(), millis())) {
         sServer.send(409, "text/plain", "board isn't reporting or has no SERVO capability");
         return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiServosOverride() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    board.trim();
+    uint16_t idx = 0;
+    if (!board.length() || !parseU16Arg(sServer.arg("index"), 254, idx)) {
+        sServer.send(400, "text/plain", "invalid board or servo index"); return;
+    }
+    servo_store::ServoStore &store = sCtrl->servoStore();
+    if (sServer.arg("clear") == "1") {
+        store.removeOverride(board.c_str(), (uint8_t)idx);
+    } else {
+        bool hasLabel = sServer.hasArg("label");
+        bool hasGroup = sServer.hasArg("group");
+        if (!hasLabel && !hasGroup) {
+            sServer.send(400, "text/plain", "provide label, group, or clear=1"); return;
+        }
+        String labelStr = sServer.arg("label");
+        String groupStr = sServer.arg("group");
+        labelStr.trim();
+        groupStr.trim();
+        bool ok = true;
+        if (hasLabel && hasGroup) {
+            ok = store.setOverride(board.c_str(), (uint8_t)idx, groupStr.c_str(), labelStr.c_str());
+        } else if (hasLabel) {
+            ok = store.setOverrideField(board.c_str(), (uint8_t)idx, false, labelStr.c_str());
+        } else {
+            ok = store.setOverrideField(board.c_str(), (uint8_t)idx, true, groupStr.c_str());
+        }
+        if (!ok) {
+            sServer.send(400, "text/plain", "invalid label or group override (or limit reached)"); return;
+        }
+    }
+    if (!saveServoStore()) {
+        sServer.send(500, "text/plain", "couldn't save /servos.txt"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiServosManual() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    uint16_t id = 0;
+    if (sServer.hasArg("id") && sServer.arg("id").length() > 0 && sServer.arg("id") != "0") {
+        if (!parseU16Arg(sServer.arg("id"), 65535, id) || id == 0) {
+            sServer.send(400, "text/plain", "invalid manual servo id"); return;
+        }
+    }
+    servo_store::ManualServo m;
+    memset(&m, 0, sizeof(m));
+    String kindStr = sServer.arg("kind");
+    kindStr.trim();
+    if (!servo_store::kindFromName(kindStr.c_str(), m.kind)) {
+        sServer.send(400, "text/plain", "kind must be maestro, wcb_maestro, or other"); return;
+    }
+    String board = sServer.arg("board");
+    board.trim();
+    if (board.length() > servo_store::kMaxBoardLen) {
+        sServer.send(400, "text/plain", "board name too long"); return;
+    }
+    strncpy(m.board, board.c_str(), sizeof(m.board) - 1);
+
+    String devStr = sServer.arg("device");
+    devStr.trim();
+    String chStr = sServer.arg("channel");
+    chStr.trim();
+    if (m.kind == servo_store::ManualKind::kMaestro || m.kind == servo_store::ManualKind::kWcbMaestro) {
+        if (devStr.length() > 0) {
+            uint16_t dev = 0;
+            uint16_t maxDev = (m.kind == servo_store::ManualKind::kWcbMaestro) ? 9 : maestro::kMaxDevice;
+            if (!parseU16Arg(devStr, maxDev, dev) ||
+                (m.kind == servo_store::ManualKind::kWcbMaestro && dev < 1)) {
+                sServer.send(400, "text/plain", "invalid Maestro device/number"); return;
+            }
+            m.hasDevice = true;
+            m.device = (uint8_t)dev;
+        } else if (m.kind == servo_store::ManualKind::kWcbMaestro) {
+            sServer.send(400, "text/plain", "WCB Maestro number (1-9) is required"); return;
+        }
+        uint16_t ch = 0;
+        if (!parseU16Arg(chStr, maestro::kMaxChannel, ch)) {
+            sServer.send(400, "text/plain", "Maestro channel must be 0 to 23"); return;
+        }
+        m.channelNum = (uint8_t)ch;
+    } else {
+        if (!chStr.length() || chStr.length() > servo_store::kMaxChannelLen) {
+            sServer.send(400, "text/plain", "channel name must be 1 to 16 characters"); return;
+        }
+        strncpy(m.channel, chStr.c_str(), sizeof(m.channel) - 1);
+    }
+
+    String grp = sServer.arg("group");
+    grp.trim();
+    String lbl = sServer.arg("label");
+    lbl.trim();
+    if (grp.length() > servo_store::kMaxGroupLen || !lbl.length() || lbl.length() > servo_store::kMaxLabelLen) {
+        sServer.send(400, "text/plain", "invalid label or group"); return;
+    }
+    strncpy(m.group, grp.c_str(), sizeof(m.group) - 1);
+    strncpy(m.label, lbl.c_str(), sizeof(m.label) - 1);
+
+    if (!parseU16Arg(sServer.arg("closed"), servo_store::kMaxPulseUs, m.closedUs) ||
+        !parseU16Arg(sServer.arg("open"), servo_store::kMaxPulseUs, m.openUs) ||
+        !parseU16Arg(sServer.arg("speed"), 65535, m.speedMs)) {
+        sServer.send(400, "text/plain", "invalid closed, open, or speed value"); return;
+    }
+
+    servo_store::ServoStore &store = sCtrl->servoStore();
+    if (id == 0) {
+        uint16_t newId = store.addManual(m);
+        if (newId == 0) {
+            sServer.send(409, "text/plain", "couldn't add servo (check fields or limit reached)"); return;
+        }
+        id = newId;
+    } else {
+        if (!store.findManual(id)) {
+            sServer.send(404, "text/plain", "manual servo not found"); return;
+        }
+        if (!store.updateManual(id, m)) {
+            sServer.send(400, "text/plain", "invalid servo values"); return;
+        }
+    }
+    if (!saveServoStore()) {
+        sServer.send(500, "text/plain", "couldn't save /servos.txt"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true,\"id\":" + String((unsigned)id) + "}");
+}
+
+static void handleApiServosManualDelete() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    uint16_t id = 0;
+    if (!parseU16Arg(sServer.arg("id"), 65535, id) || id == 0) {
+        sServer.send(400, "text/plain", "invalid manual servo id"); return;
+    }
+    if (!sCtrl->servoStore().removeManual(id)) {
+        sServer.send(404, "text/plain", "manual servo not found"); return;
+    }
+    if (!saveServoStore()) {
+        sServer.send(500, "text/plain", "couldn't save /servos.txt"); return;
     }
     sServer.send(200, "application/json", "{\"ok\":true}");
 }
@@ -2499,6 +2726,68 @@ static void handleApiConfigFilePrevious() {
     replyAndRestart("text/plain", "OK");
 }
 
+// ---- Servos backup and restore (/servos.txt, #359 part 2) -------------------
+
+static void handleApiServosFileGet() {
+    File f = SD.open(config_restore::kServosPaths.live, "r");
+    if (!f) { sServer.send(404, "text/plain", "servos.txt not found"); return; }
+    streamFileFed(f, "text/plain");
+    f.close();
+}
+
+static void handleApiServosFileInfo() {
+    String json = "{\"current\":";
+    json += SD.exists(config_restore::kServosPaths.live) ? "true" : "false";
+    json += ",\"previous\":";
+    json += SD.exists(config_restore::kServosPaths.backup) ? "true" : "false";
+    json += "}";
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiServosFilePost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    if (!sServer.hasArg("plain")) {
+        sServer.send(400, "text/plain", "no file");
+        return;
+    }
+    String body = sServer.arg("plain");
+    config_restore::Report r = servo_store::ServoStore::checkText(body.c_str(), body.length());
+    String json = config_restore::buildReportJson(r);
+    const bool force = sServer.arg("force") == "1";
+    if (!(r.ok() || (force && r.canForce()))) {
+        int code = r.tooBig ? 413 : r.outOfMemory ? 503 : 400;
+        sServer.send(code, "application/json", json);
+        return;
+    }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::install(fs, config_restore::kServosPaths,
+                                                         body.c_str(), body.length());
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    loadServoStore();
+    monAppend("SERVOS: servos.txt restored from backup", 'i');
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiServosFilePrevious() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    SdConfigFs fs;
+    config_restore::Result res = config_restore::restorePrevious(fs, config_restore::kServosPaths);
+    if (res == config_restore::Result::kNoBackup) {
+        sServer.send(404, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    if (res != config_restore::Result::kOk) {
+        sServer.send(500, "text/plain", config_restore::resultText(res));
+        return;
+    }
+    loadServoStore();
+    monAppend("SERVOS: previous servos.txt restored", 'i');
+    sServer.send(200, "text/plain", "OK");
+}
+
 static void handleApiMonitorGet() {
     String json = "{\"seq\":";
     // No geometric growth in String::concat() (see WString.cpp) -- without
@@ -3016,6 +3305,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     };
     loadGadgetConfig();
     loadCapiRegistry();
+    loadServoStore();
     sCtrl->fCapiSave = rewriteCapiRegistry;
     sUserSerialCount = sCtrl->params.serialcount; // snapshot before builtin injection
     injectBuiltinSerialCmds();
@@ -3151,6 +3441,13 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/servos/home",    HTTP_POST, []() { handleApiServosBoardOp(capabilities::Verb::kHome); });
     sServer.on("/api/servos/relax",   HTTP_POST, []() { handleApiServosBoardOp(capabilities::Verb::kRelax); });
     sServer.on("/api/servos/refresh", HTTP_POST, handleApiServosRefresh);
+    sServer.on("/api/servos/override", HTTP_POST, handleApiServosOverride);
+    sServer.on("/api/servos/manual", HTTP_POST, handleApiServosManual);
+    sServer.on("/api/servos/manual/delete", HTTP_POST, handleApiServosManualDelete);
+    sServer.on("/api/servosfile",     HTTP_GET,  handleApiServosFileGet);
+    sServer.on("/api/servosfile",     HTTP_POST, handleApiServosFilePost);
+    sServer.on("/api/servosfile/info", HTTP_GET, handleApiServosFileInfo);
+    sServer.on("/api/servosfile/previous", HTTP_POST, handleApiServosFilePrevious);
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);

@@ -1535,6 +1535,49 @@ bool AmidalaController::moveLocalServo(uint8_t index, uint8_t pct) {
   return true;
 }
 
+servo_store::ServoStore &AmidalaController::servoStore() {
+  static servo_store::ServoStore *store = nullptr;
+  if (!store) {
+    void *mem = heap_caps_malloc(sizeof(servo_store::ServoStore), MALLOC_CAP_SPIRAM);
+    if (!mem) mem = malloc(sizeof(servo_store::ServoStore));
+    store = new (mem) servo_store::ServoStore();
+  }
+  return *store;
+}
+
+bool AmidalaController::moveMaestroServo(bool hasDevice, uint8_t device, uint8_t channel,
+                                         uint16_t targetQuarterUs, uint16_t maestroSpeed) {
+  if (isEstopActive() || isPowerStopActive()) return false;
+  if (!fMaestroSerial || channel > maestro::kMaxChannel) return false;
+  if (hasDevice && device > maestro::kMaxDevice) return false;
+  uint8_t dev = hasDevice ? device : params.maestroDev;
+  if (targetQuarterUs > maestro::kMax14Bit) targetQuarterUs = maestro::kMax14Bit;
+  if (maestroSpeed > maestro::kMax14Bit) maestroSpeed = maestro::kMax14Bit;
+  if (!sendMaestroPacket(this, maestro::setSpeed(dev, channel, maestroSpeed))) return false;
+  return sendMaestroPacket(this, maestro::setTarget(dev, channel, targetQuarterUs));
+}
+
+bool AmidalaController::moveWcbMaestroServo(uint8_t maestroNum, uint8_t channel,
+                                            uint16_t targetQuarterUs, uint16_t maestroSpeed) {
+  if (isEstopActive() || isPowerStopActive()) return false;
+  if (!params.wcbenable || maestroNum < 1 || maestroNum > 9 || channel > maestro::kMaxChannel) {
+    return false;
+  }
+  char spdCmd[48], tgtCmd[48];
+  if (!servo_store::formatWcbMaestroSpeed(maestroNum, channel, maestroSpeed, spdCmd, sizeof(spdCmd))) {
+    return false;
+  }
+  if (!servo_store::formatWcbMaestroTarget(maestroNum, channel, targetQuarterUs, tgtCmd, sizeof(tgtCmd))) {
+    return false;
+  }
+  if (!fWCB.broadcast(spdCmd) || !fWCB.broadcast(tgtCmd)) return false;
+  if (fSerialTxLog) {
+    fSerialTxLog(spdCmd, true);
+    fSerialTxLog(tgtCmd, true);
+  }
+  return true;
+}
+
 void AmidalaController::tickCapi(uint32_t nowMs) {
   capi_hub::Hub &hub = capi();
   hub.tick(nowMs);

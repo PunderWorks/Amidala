@@ -18,6 +18,7 @@
 #include "params.h"
 #include "pin_assignment.h"
 #include "servo_channels.h"
+#include "servo_store.h"
 
 namespace servos_json {
 
@@ -28,7 +29,8 @@ inline const char *stopReason(const MotorLock &lock) {
 }
 
 inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
-                    const servo_channels::Channels &owned, const MotorLock &lock) {
+                    const servo_channels::Channels &owned, const MotorLock &lock,
+                    const servo_store::ServoStore &store) {
   const char *why = stopReason(lock);
   String json;
   json.reserve(2048);
@@ -40,6 +42,12 @@ inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
   json += String((unsigned)p.minpulse);
   json += ",\"maxpulse\":";
   json += String((unsigned)p.maxpulse);
+  json += ",\"maestro_ready\":";
+  json += (p.maestroPort != OptionalSerialPort::kNone) ? "true" : "false";
+  json += ",\"maestro_dev\":";
+  json += String((unsigned)p.maestroDev);
+  json += ",\"wcb_ready\":";
+  json += p.wcbenable ? "true" : "false";
   json += ",\"amidala\":[";
   for (uint8_t i = 0; i < p.getServoCount(); i++) {
     if (i > 0) json += ',';
@@ -51,10 +59,26 @@ inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
       silk = fallback;
     }
     const char *owner = servo_channels::label(servo_channels::ownerOf(owned, i));
+    const servo_store::LabelOverride *ov = store.findOverride(servo_store::kAmidalaBoardId, i);
+    const bool hasLabelOv = ov && ov->label[0] != '\0';
+    const bool hasGroupOv = ov && ov->group[0] != '\0';
+    const char *effLabel = hasLabelOv ? ov->label : silk;
+    const char *effGroup = hasGroupOv ? ov->group : "Amidala/Outputs";
     json += "{\"index\":";
     json += String((unsigned)i);
     json += ",\"channel\":";
     json_text::appendString(json, silk);
+    json += ",\"label\":";
+    json_text::appendString(json, effLabel);
+    json += ",\"group\":";
+    json_text::appendString(json, effGroup);
+    json += ",\"orig_label\":";
+    json_text::appendString(json, silk);
+    json += ",\"orig_group\":\"Amidala/Outputs\"";
+    json += ",\"label_override\":";
+    json += hasLabelOv ? "true" : "false";
+    json += ",\"group_override\":";
+    json += hasGroupOv ? "true" : "false";
     json += ",\"owner\":";
     json_text::appendString(json, owner);
     json += ",\"min\":";
@@ -74,8 +98,36 @@ inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
     json += '}';
   }
   json += "],\"boards\":";
-  hub.appendServosBoardsJson(json);
-  json += '}';
+  hub.appendServosBoardsJson(json, &store);
+  json += ",\"manual\":[";
+  for (uint8_t i = 0; i < store.manualCount(); i++) {
+    const servo_store::ManualServo &m = store.manualAt(i);
+    if (i > 0) json += ',';
+    json += "{\"id\":";
+    json += String((unsigned)m.id);
+    json += ",\"kind\":\"";
+    json += servo_store::kindName(m.kind);
+    json += "\",\"board\":";
+    json_text::appendString(json, m.board);
+    json += ",\"device\":";
+    json += m.hasDevice ? String((unsigned)m.device) : String("null");
+    json += ",\"channel_num\":";
+    json += String((unsigned)m.channelNum);
+    json += ",\"channel\":";
+    json_text::appendString(json, m.channel);
+    json += ",\"group\":";
+    json_text::appendString(json, m.group);
+    json += ",\"label\":";
+    json_text::appendString(json, m.label);
+    json += ",\"closed\":";
+    json += String((unsigned)m.closedUs);
+    json += ",\"open\":";
+    json += String((unsigned)m.openUs);
+    json += ",\"speed\":";
+    json += String((unsigned)m.speedMs);
+    json += '}';
+  }
+  json += "]}";
   return json;
 }
 

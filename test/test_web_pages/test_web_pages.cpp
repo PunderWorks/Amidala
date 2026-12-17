@@ -379,6 +379,11 @@ void test_servos_page_has_edit_ui() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "var ServosUI"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "applyCapiEdit"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "applyAmidalaEdit"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "applyManualEdit"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "/api/servos/override"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "/api/servos/manual"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "/api/servos/manual/delete"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "Maestro Control Center"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS, "key: 's'"));
 }
 
@@ -1347,6 +1352,10 @@ void test_backup_page_downloads_and_restores() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "waitForRestart("));
     // The problem text is from the file: escaped before it's shown.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "esc(p.text)"));
+    // Servos backup/restore (/servos.txt) endpoints live on the same page.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile/info"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile/previous"));
 }
 
 // One reconnect poll, in edit.js, for the restart banner, the update page
