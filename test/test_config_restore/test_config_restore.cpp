@@ -397,6 +397,32 @@ void test_every_result_has_text() {
   for (Result r : all) TEST_ASSERT_TRUE(strlen(resultText(r)) > 1);
 }
 
+void test_servos_paths_install_and_restore_previous_without_touching_config() {
+  FakeFs fs;
+  fs.files["/config.txt"] = "cfg-live";
+  fs.files["/servos.txt"] = "sv-old";
+  TEST_ASSERT_TRUE(install(fs, kServosPaths, "sv-new", 6) == Result::kOk);
+  TEST_ASSERT_EQUAL_STRING("sv-new", fs.files["/servos.txt"].c_str());
+  TEST_ASSERT_EQUAL_STRING("sv-old", fs.files["/servos.bak"].c_str());
+  TEST_ASSERT_FALSE(fs.exists("/servos.new"));
+  TEST_ASSERT_EQUAL_STRING("cfg-live", fs.files["/config.txt"].c_str());
+
+  TEST_ASSERT_TRUE(restorePrevious(fs, kServosPaths) == Result::kOk);
+  TEST_ASSERT_EQUAL_STRING("sv-old", fs.files["/servos.txt"].c_str());
+  TEST_ASSERT_EQUAL_STRING("sv-new", fs.files["/servos.bak"].c_str());
+  TEST_ASSERT_FALSE(fs.exists("/servos.swp"));
+  TEST_ASSERT_EQUAL_STRING("cfg-live", fs.files["/config.txt"].c_str());
+}
+
+void test_servos_paths_swap_failure_rolls_back() {
+  FakeFs fs;
+  fs.files["/servos.txt"] = "sv-old";
+  fs.failOn = "rename /servos.new /servos.txt";
+  TEST_ASSERT_TRUE(install(fs, kServosPaths, "sv-new", 6) == Result::kSwapFailed);
+  TEST_ASSERT_EQUAL_STRING("sv-old", fs.files["/servos.txt"].c_str());
+  TEST_ASSERT_FALSE(fs.exists("/servos.new"));
+}
+
 // ---- buildReportJson() ---------------------------------------------------------
 
 void test_json_for_a_good_file() {
@@ -485,6 +511,8 @@ int main(int, char **) {
   RUN_TEST(test_restore_previous_failure_puts_the_current_file_back);
   RUN_TEST(test_restore_previous_that_cant_move_current_changes_nothing);
   RUN_TEST(test_every_result_has_text);
+  RUN_TEST(test_servos_paths_install_and_restore_previous_without_touching_config);
+  RUN_TEST(test_servos_paths_swap_failure_rolls_back);
   RUN_TEST(test_json_for_a_good_file);
   RUN_TEST(test_json_lists_problems);
   RUN_TEST(test_json_says_a_file_with_some_accepted_lines_can_be_forced);

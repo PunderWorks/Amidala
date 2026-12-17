@@ -125,6 +125,7 @@ private:
 #include "maestro_command.h"
 #include "amidala_command.h"
 #include "capi_routes.h"
+#include "servo_store.h"
 
 class AmidalaController : public SetupEvent, public AnimatedEvent {
 public:
@@ -337,6 +338,14 @@ public:
   // False while MotorLock holds motion or when the channel is motor-owned.
   // Defined in src/controller.cpp.
   bool moveLocalServo(uint8_t index, uint8_t pct);
+
+  // Moves a channel on a Pololu Maestro connected to Amidala's serial port
+  // or via a WCB on the mesh (#359 part 2). Refuses while MotorLock stops
+  // motion or the link isn't active. Defined in src/controller.cpp.
+  bool moveMaestroServo(bool hasDevice, uint8_t device, uint8_t channel,
+                        uint16_t targetQuarterUs, uint16_t maestroSpeed);
+  bool moveWcbMaestroServo(uint8_t maestroNum, uint8_t channel,
+                           uint16_t targetQuarterUs, uint16_t maestroSpeed);
 
   // DroidPowerSense boards: what's known about each power circuit. The
   // links feed it; the web API reads it and starts operations through it.
@@ -658,6 +667,10 @@ public:
   void tickCapi(uint32_t nowMs);
   // Set by the web server: writes the registry to config.txt.
   void (*fCapiSave)() = nullptr;
+
+  // Persistent store for manual / Maestro servos and Amidala-side label/group
+  // overrides (/servos.txt, #359 part 2). Allocated lazily in PSRAM.
+  servo_store::ServoStore &servoStore();
 
   /**
    * Execute a dome command from a button or gesture action.

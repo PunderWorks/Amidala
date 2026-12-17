@@ -20,6 +20,7 @@
 #include <CapabilitiesAPI.h>
 
 #include "json_text.h"
+#include "servo_store.h"
 
 namespace capi_servos {
 
@@ -228,6 +229,20 @@ public:
     }
   }
 
+  static const char *reasonName(cap::ErrorReason r, bool timedOut) {
+    if (timedOut) return "timeout";
+    switch (r) {
+    case cap::ErrorReason::kStopped: return "stopped";
+    case cap::ErrorReason::kReadonly: return "readonly";
+    case cap::ErrorReason::kManaged: return "managed";
+    case cap::ErrorReason::kRange: return "range";
+    case cap::ErrorReason::kIndex: return "index";
+    case cap::ErrorReason::kStorage: return "storage";
+    case cap::ErrorReason::kSyntax: return "syntax";
+    default: return "error";
+    }
+  }
+
   static const char *errorMessage(cap::ErrorReason r, bool timedOut) {
     if (timedOut) return "board didn't answer";
     switch (r) {
@@ -243,7 +258,8 @@ public:
   }
 
   // Appends: "loaded":bool,"loading":bool,"lastOp":{...},"servos":[...]
-  void appendJsonFields(String &json) const {
+  void appendJsonFields(String &json, const char *boardId = nullptr,
+                        const servo_store::ServoStore *store = nullptr) const {
     json += "\"loaded\":";
     json += fLoaded ? "true" : "false";
     json += ",\"loading\":";
@@ -252,7 +268,11 @@ public:
     json += String((unsigned long)fLastOp.seq);
     json += ",\"ok\":";
     json += fLastOp.ok ? "true" : "false";
-    json += ",\"error\":";
+    json += ",\"reason\":\"";
+    if (fLastOp.seq != 0 && !fLastOp.ok) {
+      json += reasonName(fLastOp.reason, fLastOp.timedOut);
+    }
+    json += "\",\"error\":";
     if (fLastOp.seq == 0 || fLastOp.ok) {
       json += "\"\"";
     } else {
@@ -261,15 +281,29 @@ public:
     json += "},\"servos\":[";
     for (uint8_t i = 0; i < fCount; i++) {
       const ServoItem &s = fItems[i];
+      const servo_store::LabelOverride *ov =
+          (store && boardId) ? store->findOverride(boardId, s.index) : nullptr;
+      const bool hasGroupOv = ov && ov->group[0] != '\0';
+      const bool hasLabelOv = ov && ov->label[0] != '\0';
+      const char *effGroup = hasGroupOv ? ov->group : s.group;
+      const char *effLabel = hasLabelOv ? ov->label : s.label;
       if (i) json += ',';
       json += "{\"index\":";
       json += String((unsigned)s.index);
       json += ",\"channel\":";
       json_text::appendString(json, s.channel);
       json += ",\"group\":";
-      json_text::appendString(json, s.group);
+      json_text::appendString(json, effGroup);
       json += ",\"label\":";
+      json_text::appendString(json, effLabel);
+      json += ",\"orig_group\":";
+      json_text::appendString(json, s.group);
+      json += ",\"orig_label\":";
       json_text::appendString(json, s.label);
+      json += ",\"group_override\":";
+      json += hasGroupOv ? "true" : "false";
+      json += ",\"label_override\":";
+      json += hasLabelOv ? "true" : "false";
       json += ",\"closed\":";
       json += String((unsigned)s.closedUs);
       json += ",\"open\":";

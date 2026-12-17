@@ -445,7 +445,7 @@ public:
   }
 
   // Writes a JSON array of every registered board that has the SERVO capability.
-  void appendServosBoardsJson(String &json) const {
+  void appendServosBoardsJson(String &json, const servo_store::ServoStore *store = nullptr) const {
     json += '[';
     bool first = true;
     for (uint8_t i = 0; i < fClient.boardCount(); i++) {
@@ -465,7 +465,7 @@ public:
       json += ",\"unsaved\":";
       json += x.dirty ? "true" : "false";
       json += ',';
-      fServos[i].appendJsonFields(json);
+      fServos[i].appendJsonFields(json, b.id, store);
       json += '}';
     }
     json += ']';

@@ -1010,8 +1010,8 @@ def _mk_sv(idx, ch, grp, lbl, closed, op, spd, accel=None, panel=True, managed=F
 
 _CAPI_SERVOS = {
     "ASTRO": [
-        _mk_sv(0, "P1", "Dome/Panels", "Door 4 (P4)", 1100, 1900, 150, ro=["ACCEL"]),
-        _mk_sv(1, "P2", "Dome/Panels", "Door 3 (P3)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(0, "P1", "Dome/Panels", "Door 4 (P4)", 1100, 1900, 150, ro=["ACCEL", "LABEL", "GROUP"]),
+        _mk_sv(1, "P2", "Dome/Panels", "Door 3 (P3)", 1100, 1900, 150, ro=["ACCEL", "LABEL", "GROUP"]),
         _mk_sv(2, "P3", "Dome/Panels", "Door 2 (P2)", 1100, 1900, 150, ro=["ACCEL"]),
         _mk_sv(3, "P4", "Dome/Panels", "Door 1 (P1)", 1100, 1900, 150, ro=["ACCEL"]),
         _mk_sv(4, "P5", "Dome/Panels", "Door 5 (P7)", 1100, 1900, 150, ro=["ACCEL"]),
@@ -1042,6 +1042,100 @@ _CAPI_SERVOS = {
 _capi_servo_seq = {"n": 1}
 _capi_servo_op = {}
 
+# /servos.txt store mock (#359 part 2)
+_servos_store = {
+    "overrides": {
+        ("AMIDALA", 3): {"group": "Dome/Periscope", "label": "Periscope Lift"},
+    },
+    "manual": [
+        {"id": 1, "kind": "maestro", "board": "Maestro", "device": None,
+         "channel_num": 0, "channel": "CH0", "group": "Body/Arms",
+         "label": "Upper Utility Arm", "closed": 1000, "open": 2000, "speed": 500},
+        {"id": 2, "kind": "other", "board": "Periscope", "device": None,
+         "channel_num": 0, "channel": "S1", "group": "Dome/Periscope",
+         "label": "Dish Rotate", "closed": 1100, "open": 1900, "speed": 400},
+    ],
+    "next_id": 3,
+}
+
+
+def _serialize_servos_txt():
+    lines = ["# Amidala servos (/servos.txt)"]
+    for (board, idx), ov in sorted(_servos_store["overrides"].items()):
+        lines.append(f"override={board}|{idx}|{ov['group']}|{ov['label']}")
+    for m in _servos_store["manual"]:
+        dev = "" if m["device"] is None else str(m["device"])
+        ch = str(m["channel_num"]) if m["kind"] in ("maestro", "wcb_maestro") else m["channel"]
+        lines.append(f"servo={m['id']}|{m['kind']}|{m['board']}|{dev}|{ch}|{m['group']}|{m['label']}|{m['closed']}|{m['open']}|{m['speed']}")
+    return "\n".join(lines) + "\n"
+
+
+def _check_servos_txt(text):
+    if len(text.encode("utf-8", "replace")) > 64 * 1024:
+        return {"ok": False, "canForce": False, "tooBig": True, "outOfMemory": False,
+                "settings": 0, "accepted": 0, "problemCount": 0, "problems": []}
+    settings = accepted = problem_count = 0
+    problems = []
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        s = raw.lstrip(" \t")
+        if not s or s.startswith("#"):
+            continue
+        settings += 1
+        good = False
+        why = "rejected"
+        if len(raw) > 192:
+            why = "tooLong"
+        elif raw.startswith("override="):
+            parts = raw[9:].split("|")
+            if len(parts) == 4 and parts[0] and parts[1].isdigit() and 0 <= int(parts[1]) <= 254 and (parts[2] or parts[3]):
+                good = True
+        elif raw.startswith("servo="):
+            parts = raw[6:].split("|")
+            if len(parts) == 10 and parts[0].isdigit() and int(parts[0]) >= 1 and parts[1] in ("maestro", "wcb_maestro", "other") and parts[2] and parts[6]:
+                if parts[7].isdigit() and parts[8].isdigit() and parts[9].isdigit():
+                    good = True
+        if good:
+            accepted += 1
+        else:
+            problem_count += 1
+            if len(problems) < 20:
+                problems.append({"line": lineno, "why": why, "text": raw[:47]})
+    return {"ok": settings > 0 and problem_count == 0, "canForce": accepted > 0,
+            "tooBig": False, "outOfMemory": False, "settings": settings,
+            "accepted": accepted, "problemCount": problem_count, "problems": problems}
+
+
+def _load_servos_txt(text):
+    _servos_store["overrides"].clear()
+    _servos_store["manual"].clear()
+    max_id = 0
+    for raw in text.splitlines():
+        s = raw.lstrip(" \t")
+        if not s or s.startswith("#") or len(raw) > 192:
+            continue
+        if raw.startswith("override="):
+            parts = raw[9:].split("|")
+            if len(parts) == 4 and parts[0] and parts[1].isdigit() and (parts[2] or parts[3]):
+                _servos_store["overrides"][(parts[0], int(parts[1]))] = {"group": parts[2], "label": parts[3]}
+        elif raw.startswith("servo="):
+            parts = raw[6:].split("|")
+            if len(parts) == 10 and parts[0].isdigit() and parts[1] in ("maestro", "wcb_maestro", "other") and parts[2] and parts[6]:
+                sid = int(parts[0])
+                max_id = max(max_id, sid)
+                dev = int(parts[3]) if parts[3].isdigit() else None
+                is_m = parts[1] in ("maestro", "wcb_maestro")
+                ch_num = int(parts[4]) if (is_m and parts[4].isdigit()) else 0
+                ch_txt = f"CH{ch_num}" if is_m else parts[4]
+                _servos_store["manual"].append({
+                    "id": sid, "kind": parts[1], "board": parts[2], "device": dev,
+                    "channel_num": ch_num, "channel": ch_txt, "group": parts[5],
+                    "label": parts[6], "closed": int(parts[7]), "open": int(parts[8]), "speed": int(parts[9]),
+                })
+    _servos_store["next_id"] = max_id + 1
+
+
+_servos_files = {"current": _serialize_servos_txt(), "previous": None}
+
 
 def _servos_json():
     stopped = bool(_can_safety["estop"] or _dps["powerstop"]["active"])
@@ -1050,9 +1144,19 @@ def _servos_json():
     amidala = []
     sv_src = _config["servos"] or [{"min": 0, "max": 180, "n": 90, "d": 4, "t": 0, "sp": 50, "r": 0} for _ in range(4)]
     for i, sv in enumerate(sv_src):
+        ch_lbl = "Servo %d" % (i + 1)
+        ov = _servos_store["overrides"].get(("AMIDALA", i))
+        lbl_ov = bool(ov and ov["label"])
+        grp_ov = bool(ov and ov["group"])
         amidala.append({
             "index": i,
-            "channel": "Servo %d" % (i + 1),
+            "channel": ch_lbl,
+            "label": ov["label"] if lbl_ov else ch_lbl,
+            "group": ov["group"] if grp_ov else "Amidala/Outputs",
+            "orig_label": ch_lbl,
+            "orig_group": "Amidala/Outputs",
+            "label_override": lbl_ov,
+            "group_override": grp_ov,
             "owner": owners.get(i, ""),
             "min": sv["min"], "max": sv["max"], "n": sv["n"], "d": sv["d"],
             "t": sv["t"], "sp": sv["sp"], "r": bool(sv["r"]),
@@ -1065,18 +1169,36 @@ def _servos_json():
             continue
         if not any(c["name"] == "SERVO" for c in b["caps"]):
             continue
-        last_op = _capi_servo_op.get(b["id"], {"seq": 0, "ok": True, "error": ""})
+        last_op = _capi_servo_op.get(b["id"], {"seq": 0, "ok": True, "reason": "", "error": ""})
+        b_servos = []
+        for s in _CAPI_SERVOS.get(b["id"], []):
+            ov = _servos_store["overrides"].get((b["id"], s["index"]))
+            lbl_ov = bool(ov and ov["label"])
+            grp_ov = bool(ov and ov["group"])
+            row = dict(s)
+            row["orig_label"] = s["label"]
+            row["orig_group"] = s["group"]
+            row["label_override"] = lbl_ov
+            row["group_override"] = grp_ov
+            if lbl_ov:
+                row["label"] = ov["label"]
+            if grp_ov:
+                row["group"] = ov["group"]
+            b_servos.append(row)
         boards.append({
             "id": b["id"], "name": b["name"], "status": b["status"],
             "link": b["link"], "node": b["node"], "unsaved": b["unsaved"],
             "loaded": True, "loading": False, "lastOp": last_op,
-            "servos": _CAPI_SERVOS.get(b["id"], []),
+            "servos": b_servos,
         })
     return {
         "stopped": stopped, "stop_reason": why,
         "minpulse": int(_config.get("minpulse", 1000)),
         "maxpulse": int(_config.get("maxpulse", 2000)),
-        "amidala": amidala, "boards": boards,
+        "maestro_ready": _config.get("maestroport", "none") != "none",
+        "maestro_dev": int(_config.get("maestrodev", 12)),
+        "wcb_ready": _config.get("wcbenable", "n") == "y",
+        "amidala": amidala, "boards": boards, "manual": list(_servos_store["manual"]),
     }
 
 
@@ -1381,6 +1503,16 @@ class _Handler(SimpleHTTPRequestHandler):
             self._json({"current": _config_files["current"] is not None,
                         "previous": _config_files["previous"] is not None})
             return
+        if path == "/api/servosfile":
+            if _servos_files["current"] is None:
+                self._text("servos.txt not found", status=404)
+            else:
+                self._text(_servos_files["current"])
+            return
+        if path == "/api/servosfile/info":
+            self._json({"current": _servos_files["current"] is not None,
+                        "previous": _servos_files["previous"] is not None})
+            return
         if path == "/api/monitor":
             self._json(_monitor)
             return
@@ -1508,6 +1640,9 @@ class _Handler(SimpleHTTPRequestHandler):
         if path in ("/api/configfile", "/api/configfile/previous"):
             self._config_file_post(path, body)
             return
+        if path in ("/api/servosfile", "/api/servosfile/previous"):
+            self._servos_file_post(path, body)
+            return
         params = {k: v[0] for k, v in parse_qs(body).items()}
         key    = params.get("key", "")
         value  = params.get("value", "")
@@ -1581,11 +1716,91 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/api/servos/"):
             op = path.rsplit("/", 1)[1]
-            form = parse_qs(body) if body else {}
+            form = parse_qs(body, keep_blank_values=True) if body else {}
             def arg(k, d=""):
-                return form.get(k, parse_qs(urlparse(self.path).query).get(k, [d]))[0]
+                return form.get(k, parse_qs(urlparse(self.path).query, keep_blank_values=True).get(k, [d]))[0]
             if op in ("move", "home") and (_can_safety["estop"] or _dps["powerstop"]["active"]):
                 self._text("Emergency stop is active", 409)
+                return
+            if op == "move" and arg("source") == "manual":
+                sid = int(arg("id", "0"))
+                m = next((x for x in _servos_store["manual"] if x["id"] == sid), None)
+                if not m:
+                    self._text("manual servo not found", 404)
+                    return
+                if m["kind"] == "other":
+                    self._text("no live link for this manual servo", 409)
+                    return
+                if m["kind"] == "maestro" and _config.get("maestroport", "none") == "none":
+                    self._text("Maestro serial port is not configured or ready", 409)
+                    return
+                if m["kind"] == "wcb_maestro" and _config.get("wcbenable", "n") != "y":
+                    self._text("WCB mesh is not enabled or ready", 409)
+                    return
+                self._json({"ok": True})
+                return
+            if op == "override":
+                board = arg("board").strip()
+                idx = int(arg("index", "-1"))
+                if not board or idx < 0 or idx > 254:
+                    self._text("invalid board or servo index", 400)
+                    return
+                key = (board, idx)
+                if arg("clear") == "1":
+                    _servos_store["overrides"].pop(key, None)
+                else:
+                    cur = _servos_store["overrides"].get(key, {"group": "", "label": ""})
+                    grp = arg("group", cur["group"]).strip() if "group" in form else cur["group"]
+                    lbl = arg("label", cur["label"]).strip() if "label" in form else cur["label"]
+                    if not grp and not lbl:
+                        _servos_store["overrides"].pop(key, None)
+                    else:
+                        _servos_store["overrides"][key] = {"group": grp, "label": lbl}
+                _servos_files["current"] = _serialize_servos_txt()
+                self._json({"ok": True})
+                return
+            if op == "manual":
+                sid = int(arg("id", "0") or "0")
+                kind = arg("kind").strip()
+                board = arg("board").strip() or ("Maestro" if kind == "maestro" else "WCB Maestro" if kind == "wcb_maestro" else "")
+                dev_raw = arg("device").strip()
+                dev = int(dev_raw) if dev_raw else None
+                ch_raw = arg("channel").strip()
+                is_m = kind in ("maestro", "wcb_maestro")
+                ch_num = int(ch_raw) if (is_m and ch_raw.isdigit()) else 0
+                ch_txt = f"CH{ch_num}" if is_m else ch_raw
+                entry = {
+                    "id": sid, "kind": kind, "board": board, "device": dev,
+                    "channel_num": ch_num, "channel": ch_txt,
+                    "group": arg("group").strip(), "label": arg("label").strip(),
+                    "closed": int(arg("closed", "1000")), "open": int(arg("open", "2000")),
+                    "speed": int(arg("speed", "500")),
+                }
+                if not entry["label"] or not entry["board"] or not ch_txt:
+                    self._text("invalid servo values", 400)
+                    return
+                if sid == 0:
+                    entry["id"] = _servos_store["next_id"]
+                    _servos_store["next_id"] += 1
+                    _servos_store["manual"].append(entry)
+                else:
+                    idx_m = next((i for i, x in enumerate(_servos_store["manual"]) if x["id"] == sid), None)
+                    if idx_m is None:
+                        self._text("manual servo not found", 404)
+                        return
+                    _servos_store["manual"][idx_m] = entry
+                _servos_files["current"] = _serialize_servos_txt()
+                self._json({"ok": True, "id": entry["id"]})
+                return
+            if path == "/api/servos/manual/delete":
+                sid = int(arg("id", "0") or "0")
+                before = len(_servos_store["manual"])
+                _servos_store["manual"] = [x for x in _servos_store["manual"] if x["id"] != sid]
+                if len(_servos_store["manual"]) == before:
+                    self._text("manual servo not found", 404)
+                    return
+                _servos_files["current"] = _serialize_servos_txt()
+                self._json({"ok": True})
                 return
             if op == "move" and arg("source") == "amidala":
                 idx = int(arg("index", "-1"))
@@ -1617,9 +1832,9 @@ class _Handler(SimpleHTTPRequestHandler):
                 val = arg("value")
                 sv = next((s for s in _CAPI_SERVOS.get(bid, []) if s["index"] == idx), None)
                 if not sv:
-                    _capi_servo_op[bid] = {"seq": seq, "ok": False, "error": "invalid servo index"}
+                    _capi_servo_op[bid] = {"seq": seq, "ok": False, "reason": "index", "error": "invalid servo index"}
                 elif field in sv.get("readonly", []):
-                    _capi_servo_op[bid] = {"seq": seq, "ok": False, "error": "read-only on this board"}
+                    _capi_servo_op[bid] = {"seq": seq, "ok": False, "reason": "readonly", "error": "read-only on this board"}
                 else:
                     if field == "CLOSED": sv["closed"] = int(val)
                     elif field == "OPEN": sv["open"] = int(val)
@@ -1628,12 +1843,12 @@ class _Handler(SimpleHTTPRequestHandler):
                     elif field == "LABEL": sv["label"] = val
                     elif field == "GROUP": sv["group"] = val
                     b["unsaved"] = True
-                    _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+                    _capi_servo_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             elif op == "save":
                 b["unsaved"] = False
-                _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+                _capi_servo_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             else:
-                _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+                _capi_servo_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             self._json({"ok": True, "seq": seq})
             return
         if path == "/api/network/clear":
@@ -2376,6 +2591,27 @@ class _Handler(SimpleHTTPRequestHandler):
         _config_files["current"] = body
         _load_config_text(body)
         print(f"  CONFIG restored {len(body)} bytes (simulated restart)")
+        self._json(rep)
+
+    def _servos_file_post(self, path, body):
+        """POST /api/servosfile (restore) and /api/servosfile/previous."""
+        if path == "/api/servosfile/previous":
+            if _servos_files["previous"] is None:
+                self._text("there's no previous servos.txt to restore", 404)
+                return
+            _servos_files["current"], _servos_files["previous"] = (
+                _servos_files["previous"], _servos_files["current"])
+            _load_servos_txt(_servos_files["current"])
+            self._text("OK")
+            return
+        rep = _check_servos_txt(body)
+        force = parse_qs(urlparse(self.path).query).get("force", [""])[0] == "1"
+        if not (rep["ok"] or (force and rep["canForce"])):
+            self._json(rep, 413 if rep["tooBig"] else 400)
+            return
+        _servos_files["previous"] = _servos_files["current"]
+        _servos_files["current"] = body
+        _load_servos_txt(body)
         self._json(rep)
 
     def _json(self, data: dict, status: int = 200) -> None:

@@ -11983,7 +11983,13 @@ main{max-width:920px;margin:0 auto}
 .sv-edit-grid input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem;min-width:0}
 .sv-edit-grid label.sv-chk{flex-direction:row;align-items:center;gap:6px;padding-top:1.1rem;color:var(--text);cursor:pointer}
 .sv-edit-acts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:.6rem}
-.sv-edit-right{display:flex;gap:6px}
+.sv-edit-left,.sv-edit-right{display:flex;gap:6px;flex-wrap:wrap}
+.sv-edit-grid select{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem;min-width:0}
+.sv-edit-note{font-size:.68rem;color:var(--muted);margin-top:.45rem;line-height:1.4}
+.sv-edit-note.warn{color:#b7791f}
+.sv-edit-note a{color:var(--accent);text-decoration:underline}
+.sv-add-card{background:var(--surface);border:1px solid var(--accent);border-radius:6px;padding:.75rem .85rem;margin:.6rem 0}
+.sv-add-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.55rem}
 #pulse-sec{margin-top:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.2rem .8rem .5rem}
 @media (max-width:600px){
   .sv-main{flex-direction:column;align-items:stretch;gap:8px}
@@ -12009,8 +12015,11 @@ main{max-width:920px;margin:0 auto}
     <div class="sv-filters">
       <input id="sv-search" type="search" oninput="setSearch(this.value)" placeholder="Filter by label, board, or channel&#8230;">
       <label><input id="sv-hide-locked" type="checkbox" onchange="setHideLocked(this.checked)"> Hide managed / motor-owned</label>
+      <button type="button" id="add-btn" class="btn primary" onclick="toggleAddForm()">+ Add Servo</button>
     </div>
   </div>
+  <div id="add-host"></div>
+  <datalist id="sv-groups-list"></datalist>
   <div id="groups-host"><div id="status">LOADING&#8230;</div></div>
   <details id="pulse-sec">
     <summary>Global Pulse Limits (Amidala)</summary>
@@ -12619,6 +12628,13 @@ var ServosUI = (function () {
     return '—';
   }
 
+  function canMoveManual(m, data) {
+    if (!m || !data) return false;
+    if (m.kind === 'maestro') return !!data.maestro_ready;
+    if (m.kind === 'wcb_maestro') return !!data.wcb_ready;
+    return false;
+  }
+
   function normalize(data) {
     var list = [];
     (data.boards || []).forEach(function (b) {
@@ -12634,6 +12650,10 @@ var ServosUI = (function () {
           channel: s.channel || String(s.index),
           group: s.group || 'Other/General',
           label: s.label || s.channel || ('Servo ' + s.index),
+          origGroup: s.orig_group != null ? s.orig_group : (s.group || 'Other/General'),
+          origLabel: s.orig_label != null ? s.orig_label : (s.label || s.channel || ('Servo ' + s.index)),
+          groupOverride: !!s.group_override,
+          labelOverride: !!s.label_override,
           closed: s.closed,
           open: s.open,
           speed: s.speed,
@@ -12647,6 +12667,7 @@ var ServosUI = (function () {
       });
     });
     (data.amidala || []).forEach(function (a) {
+      var ch = a.channel || ('Servo ' + (a.index + 1));
       list.push({
         id: 'amidala:' + a.index,
         source: 'amidala',
@@ -12654,9 +12675,13 @@ var ServosUI = (function () {
         boardName: 'Amidala',
         boardReporting: true,
         index: a.index,
-        channel: a.channel || ('Servo ' + (a.index + 1)),
-        group: 'Amidala/Outputs',
-        label: a.channel || ('Servo ' + (a.index + 1)),
+        channel: ch,
+        group: a.group || 'Amidala/Outputs',
+        label: a.label || ch,
+        origGroup: a.orig_group || 'Amidala/Outputs',
+        origLabel: a.orig_label || ch,
+        groupOverride: !!a.group_override,
+        labelOverride: !!a.label_override,
         owner: a.owner || '',
         min: a.min,
         max: a.max,
@@ -12670,7 +12695,39 @@ var ServosUI = (function () {
         readonly: []
       });
     });
+    (data.manual || []).forEach(function (m) {
+      list.push({
+        id: 'manual:' + m.id,
+        source: 'manual',
+        manualId: m.id,
+        kind: m.kind || 'other',
+        board: m.board || 'Manual',
+        boardName: m.board || 'Manual',
+        boardReporting: canMoveManual(m, data),
+        device: m.device,
+        channelNum: m.channel_num != null ? m.channel_num : 0,
+        channel: m.channel || String(m.channel_num != null ? 'CH' + m.channel_num : ''),
+        group: m.group || 'Other/General',
+        label: m.label || m.channel || ('Servo ' + m.id),
+        closed: m.closed,
+        open: m.open,
+        speed: m.speed,
+        managed: false,
+        panel: false,
+        readonly: [],
+        owner: ''
+      });
+    });
     return list;
+  }
+
+  function groupSuggestions(items) {
+    var seen = Object.create(null);
+    seen['Amidala/Outputs'] = true;
+    (items || []).forEach(function (s) {
+      if (s.group) seen[s.group] = true;
+    });
+    return Object.keys(seen).sort(natCmp);
   }
 
   function isLocked(s) {
@@ -12773,6 +12830,70 @@ var ServosUI = (function () {
     return (s.readonly || []).indexOf(fieldName) >= 0;
   }
 
+  function manualFieldsHtml(v, kindFn) {
+    var k = v.kind || 'maestro';
+    var isM = k === 'maestro' || k === 'wcb_maestro';
+    var devLabel = k === 'wcb_maestro' ? 'Maestro # (1–9)' : k === 'maestro' ? 'Device (optional)' : 'Device';
+    var devAttrs = k === 'wcb_maestro'
+      ? 'type="number" min="1" max="9" required value="' + (v.device != null ? esc(v.device) : '1') + '"'
+      : k === 'maestro'
+        ? 'type="number" min="0" max="127" placeholder="default" value="' + (v.device != null ? esc(v.device) : '') + '"'
+        : 'type="text" disabled placeholder="—" value=""';
+    var chLabel = isM ? 'Channel (0–23)' : 'Channel';
+    var chVal = isM ? (v.channelNum != null ? v.channelNum : 0) : (v.channel || '');
+    var chAttrs = isM
+      ? 'type="number" min="0" max="23" required value="' + esc(chVal) + '"'
+      : 'type="text" maxlength="16" required placeholder="e.g. S1" value="' + esc(chVal) + '"';
+    return '<div class="sv-edit-grid">'
+      + '<label class="sv-wide"><span>Connection</span>'
+      + '<select name="kind" onchange="' + kindFn + '(this)">'
+      + '<option value="maestro"' + (k === 'maestro' ? ' selected' : '') + '>Maestro on Amidala port</option>'
+      + '<option value="wcb_maestro"' + (k === 'wcb_maestro' ? ' selected' : '') + '>Maestro on WCB mesh</option>'
+      + '<option value="other"' + (k === 'other' ? ' selected' : '') + '>Other non-CAPI board</option>'
+      + '</select></label>'
+      + '<label><span>Board name</span><input name="board" maxlength="16" required placeholder="' + (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : 'Periscope') + '" value="' + esc(v.board || '') + '"></label>'
+      + '<label><span>' + devLabel + '</span><input name="device" ' + devAttrs + '></label>'
+      + '<label class="sv-wide"><span>Label</span><input name="label" maxlength="24" required placeholder="e.g. Left utility arm" value="' + esc(v.label || '') + '"></label>'
+      + '<label class="sv-wide"><span>Group</span><input name="group" maxlength="28" list="sv-groups-list" placeholder="e.g. Body/Arms" value="' + esc(v.group || '') + '"></label>'
+      + '<label><span>' + chLabel + '</span><input name="channel" ' + chAttrs + '></label>'
+      + '<label><span>Closed (µs)</span><input name="closed" type="number" min="0" max="4095" required value="' + esc(v.closed != null ? v.closed : 1000) + '"></label>'
+      + '<label><span>Open (µs)</span><input name="open" type="number" min="0" max="4095" required value="' + esc(v.open != null ? v.open : 2000) + '"></label>'
+      + '<label><span>Speed (ms)</span><input name="speed" type="number" min="0" max="65535" required value="' + esc(v.speed != null ? v.speed : 500) + '"></label>'
+      + '</div>'
+      + (isM ? '<div class="sv-edit-note">Hardware limits are set in Maestro Control Center.</div>' : '');
+  }
+
+  function addFormHtml(opts) {
+    var k = (opts && opts.kind) || 'maestro';
+    var hint = '';
+    if (k === 'maestro' && opts && !opts.maestroReady) {
+      hint = '<div class="sv-edit-note warn">Maestro serial port is not configured yet (set it on <a href="/config/serial-ports">Serial Ports</a> to test live moves).</div>';
+    } else if (k === 'wcb_maestro' && opts && !opts.wcbReady) {
+      hint = '<div class="sv-edit-note warn">WCB mesh is not enabled yet (enable it on <a href="/config/connectivity">Connectivity</a> to test live moves).</div>';
+    }
+    var defaults = {
+      kind: k,
+      board: (opts && opts.board) != null ? opts.board : (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : ''),
+      device: (opts && opts.device) != null ? opts.device : (k === 'wcb_maestro' ? 1 : null),
+      channelNum: (opts && opts.channelNum) != null ? opts.channelNum : 0,
+      channel: (opts && opts.channel) || '',
+      label: (opts && opts.label) || '',
+      group: (opts && opts.group) || '',
+      closed: (opts && opts.closed) != null ? opts.closed : 1000,
+      open: (opts && opts.open) != null ? opts.open : 2000,
+      speed: (opts && opts.speed) != null ? opts.speed : 500
+    };
+    return '<form class="sv-add-card" onsubmit="submitAddManual(event)">'
+      + '<div class="sv-add-hd"><span>Add non-CAPI / Maestro servo</span>'
+      + '<button type="button" class="btn" onclick="toggleAddForm(false)">Cancel</button></div>'
+      + hint
+      + manualFieldsHtml(defaults, 'onAddKindChange')
+      + '<div class="sv-edit-acts"><span></span><div class="sv-edit-right">'
+      + '<button type="button" class="btn" onclick="toggleAddForm(false)">Cancel</button>'
+      + '<button type="submit" class="btn primary">Add Servo</button>'
+      + '</div></div></form>';
+  }
+
   function editDrawerHtml(s) {
     var safeId = esc(s.id);
     if (s.source === 'capi') {
@@ -12783,12 +12904,15 @@ var ServosUI = (function () {
       var roSpeed = isReadonly(s, 'SPEED');
       var roAccel = isReadonly(s, 'ACCEL');
       var dis = !s.boardReporting;
+      var hasOv = !!(s.labelOverride || s.groupOverride);
+      var lblTag = (roLabel || s.labelOverride) ? ' (saved on Amidala)' : '';
+      var grpTag = (roGroup || s.groupOverride) ? ' (saved on Amidala)' : '';
       return '<form class="sv-edit" onsubmit="applyCapiEdit(event,\'' + safeId + '\')">'
         + '<div class="sv-edit-grid">'
-        + '<label class="sv-wide' + (roLabel ? ' ro' : '') + '"><span>Label' + (roLabel ? ' (read-only)' : '') + '</span>'
-        + '<input name="label" maxlength="24" value="' + esc(s.label) + '"' + (roLabel || dis ? ' disabled' : '') + '></label>'
-        + '<label class="sv-wide' + (roGroup ? ' ro' : '') + '"><span>Group' + (roGroup ? ' (read-only)' : '') + '</span>'
-        + '<input name="group" maxlength="28" value="' + esc(s.group) + '"' + (roGroup || dis ? ' disabled' : '') + '></label>'
+        + '<label class="sv-wide"><span>Label' + lblTag + '</span>'
+        + '<input name="label" maxlength="24" value="' + esc(s.label) + '"></label>'
+        + '<label class="sv-wide"><span>Group' + grpTag + '</span>'
+        + '<input name="group" maxlength="28" list="sv-groups-list" value="' + esc(s.group) + '"></label>'
         + '<label class="' + (roClosed ? 'ro' : '') + '"><span>Closed (µs)' + (roClosed ? ' (read-only)' : '') + '</span>'
         + '<input name="closed" type="number" min="0" max="65535" value="' + esc(s.closed) + '"' + (roClosed || dis ? ' disabled' : '') + '></label>'
         + '<label class="' + (roOpen ? 'ro' : '') + '"><span>Open (µs)' + (roOpen ? ' (read-only)' : '') + '</span>'
@@ -12798,16 +12922,31 @@ var ServosUI = (function () {
         + '<label class="' + (roAccel ? 'ro' : '') + '"><span>Accel' + (roAccel ? ' (read-only)' : ' (0–255)') + '</span>'
         + '<input name="accel" type="number" min="0" max="255" placeholder="default" value="' + (s.accel == null ? '' : esc(s.accel)) + '"' + (roAccel || dis ? ' disabled' : '') + '></label>'
         + '</div>'
-        + '<div class="sv-edit-acts">'
+        + '<div class="sv-edit-acts"><div class="sv-edit-left">'
         + '<button type="button" class="btn" onclick="resetSingleServo(\'' + esc(s.board) + '\',' + s.index + ')"' + (dis ? ' disabled' : '') + '>Reset servo</button>'
-        + '<div class="sv-edit-right">'
+        + (hasOv ? ' <button type="button" class="btn" onclick="clearOverride(\'' + esc(s.board) + '\',' + s.index + ')">Clear override</button>' : '')
+        + '</div><div class="sv-edit-right">'
         + '<button type="button" class="btn" onclick="toggleEdit(\'' + safeId + '\')">Cancel</button>'
-        + '<button type="submit" class="btn primary"' + (dis ? ' disabled' : '') + '>Apply</button>'
+        + '<button type="submit" class="btn primary">Apply</button>'
         + '</div></div></form>';
     }
 
+    if (s.source === 'manual') {
+      return '<form class="sv-edit" onsubmit="applyManualEdit(event,' + s.manualId + ')">'
+        + manualFieldsHtml(s, 'onEditManualKindChange')
+        + '<div class="sv-edit-acts"><div class="sv-edit-left">'
+        + '<button type="button" class="btn danger" onclick="deleteManual(' + s.manualId + ',\'' + esc(s.label) + '\')">Delete</button>'
+        + '</div><div class="sv-edit-right">'
+        + '<button type="button" class="btn" onclick="toggleEdit(\'' + safeId + '\')">Cancel</button>'
+        + '<button type="submit" class="btn primary">Save</button>'
+        + '</div></div></form>';
+    }
+
+    var hasAmOv = !!(s.labelOverride || s.groupOverride);
     return '<form class="sv-edit" onsubmit="applyAmidalaEdit(event,' + s.index + ')">'
       + '<div class="sv-edit-grid sv-amidala-grid">'
+      + '<label class="sv-wide"><span>Label</span><input name="label" maxlength="24" value="' + esc(s.label) + '"></label>'
+      + '<label class="sv-wide"><span>Group</span><input name="group" maxlength="28" list="sv-groups-list" placeholder="Amidala/Outputs" value="' + esc(s.group) + '"></label>'
       + '<label><span>Min (°)</span><input name="min" type="number" min="0" max="180" value="' + esc(s.min) + '"></label>'
       + '<label><span>Max (°)</span><input name="max" type="number" min="0" max="180" value="' + esc(s.max) + '"></label>'
       + '<label><span>Neutral (°)</span><input name="n" type="number" min="0" max="180" value="' + esc(s.n) + '"></label>'
@@ -12816,7 +12955,9 @@ var ServosUI = (function () {
       + '<label><span>Speed</span><input name="sp" type="number" min="1" max="100" value="' + esc(s.sp) + '"></label>'
       + '<label class="sv-chk"><input name="r" type="checkbox"' + (s.r ? ' checked' : '') + '><span>Reversed</span></label>'
       + '</div>'
-      + '<div class="sv-edit-acts"><span></span><div class="sv-edit-right">'
+      + '<div class="sv-edit-acts"><div class="sv-edit-left">'
+      + (hasAmOv ? '<button type="button" class="btn" onclick="clearOverride(\'AMIDALA\',' + s.index + ')">Reset label/group</button>' : '')
+      + '</div><div class="sv-edit-right">'
       + '<button type="button" class="btn" onclick="toggleEdit(\'' + safeId + '\')">Cancel</button>'
       + '<button type="submit" class="btn primary">Save</button>'
       + '</div></div></form>';
@@ -12836,14 +12977,33 @@ var ServosUI = (function () {
     if (s.managed) badges.push('<span class="badge warn">Managed</span>');
     if (s.owner) badges.push('<span class="badge warn">' + esc(s.owner) + '</span>');
     if (s.source === 'capi' && !s.boardReporting) badges.push('<span class="badge danger">Offline</span>');
+    if (s.source === 'capi' && (s.labelOverride || s.groupOverride)) badges.push('<span class="badge">Saved on Amidala</span>');
+    if (s.source === 'manual') {
+      var kBadge = s.kind === 'maestro' ? 'Maestro' : s.kind === 'wcb_maestro' ? 'WCB Maestro' : 'Manual';
+      badges.push('<span class="badge">' + kBadge + '</span>');
+    }
 
     var rangeText = s.source === 'amidala'
       ? s.min + '° – ' + s.max + '° · spd ' + s.sp + (s.r ? ' · rev' : '')
-      : s.closed + ' – ' + s.open + ' µs · ' + s.speed + ' ms';
+      : s.source === 'manual'
+        ? s.closed + ' – ' + s.open + ' µs · ' + (s.speed ? s.speed + ' ms' : 'max spd')
+        : s.closed + ' – ' + s.open + ' µs · ' + s.speed + ' ms';
+
+    var devTag = '';
+    if (s.source === 'manual' && s.device != null) {
+      devTag = s.kind === 'wcb_maestro' ? (' #M' + s.device) : (' dev ' + s.device);
+    }
 
     var moveHtml;
     if (locked) {
       moveHtml = '<span class="sv-locked">' + (s.owner ? 'Reserved by ' + esc(s.owner.toLowerCase()) : 'Managed by board') + '</span>';
+    } else if (s.source === 'manual' && !s.boardReporting) {
+      var msg = s.kind === 'other'
+        ? 'No live link — stored on Amidala'
+        : s.kind === 'maestro'
+          ? 'Configure Maestro on Serial Ports'
+          : 'Enable WCB mesh on Connectivity';
+      moveHtml = '<span class="sv-locked">' + msg + '</span>';
     } else {
       moveHtml = '<button type="button" class="btn sv-mv" onclick="moveServo(\'' + safeId + '\',0,false)"' + (disMove ? ' disabled' : '') + '>Close</button>'
         + '<div class="sv-slider"><input id="rng-' + safeId + '" type="range" min="0" max="100" value="' + esc(pct) + '"'
@@ -12856,7 +13016,7 @@ var ServosUI = (function () {
     return '<div class="sv-row' + (locked ? ' locked' : '') + '">'
       + '<div class="sv-main">'
       + '<div class="sv-id"><div class="sv-title-line"><span class="sv-name">' + esc(s.label) + '</span>' + badges.join('') + '</div>'
-      + '<div class="sv-meta"><span class="sv-ch">' + esc(s.board) + ' · ' + esc(s.channel) + '</span>'
+      + '<div class="sv-meta"><span class="sv-ch">' + esc(s.board + devTag) + ' · ' + esc(s.channel) + '</span>'
       + ' · <span class="sv-range">' + esc(rangeText) + '</span></div></div>'
       + '<div class="sv-ctrl">' + moveHtml
       + '<button type="button" class="btn sv-ed-btn' + (editing ? ' on' : '') + '" onclick="toggleEdit(\'' + safeId + '\')">'
@@ -12891,12 +13051,15 @@ var ServosUI = (function () {
     natCmp: natCmp,
     splitGroup: splitGroup,
     linkLabel: linkLabel,
+    canMoveManual: canMoveManual,
+    groupSuggestions: groupSuggestions,
     normalize: normalize,
     areas: areas,
     filterItems: filterItems,
     groupItems: groupItems,
     boardStripHtml: boardStripHtml,
     areaTabsHtml: areaTabsHtml,
+    addFormHtml: addFormHtml,
     groupsHtml: groupsHtml
   };
 })();
@@ -12912,7 +13075,41 @@ var _collapsed = {};
 var _pctById = {};
 var _lastSliderSent = {};
 var _dragging = false;
+var _adding = false;
+var _addDraft = {kind: 'maestro'};
+var _pendingOv = {};
 var _pulseBuilt = false;
+
+function renderGroupSuggestions() {
+  var dl = document.getElementById('sv-groups-list');
+  if (!dl) return;
+  dl.innerHTML = ServosUI.groupSuggestions(_items).map(function (g) {
+    return '<option value="' + ServosUI.esc(g) + '">';
+  }).join('');
+}
+
+function renderAddHost() {
+  var host = document.getElementById('add-host');
+  if (!host) return;
+  if (!_adding) {
+    host.innerHTML = '';
+    return;
+  }
+  host.innerHTML = ServosUI.addFormHtml({
+    kind: _addDraft.kind || 'maestro',
+    board: _addDraft.board,
+    device: _addDraft.device,
+    channelNum: _addDraft.channelNum,
+    channel: _addDraft.channel,
+    label: _addDraft.label,
+    group: _addDraft.group,
+    closed: _addDraft.closed,
+    open: _addDraft.open,
+    speed: _addDraft.speed,
+    maestroReady: !!(_data && _data.maestro_ready),
+    wcbReady: !!(_data && _data.wcb_ready)
+  });
+}
 
 function renderAll(forceGroups) {
   if (!_data) return;
@@ -12926,11 +13123,12 @@ function renderAll(forceGroups) {
   document.getElementById('boards-strip').innerHTML = ServosUI.boardStripHtml(_data);
 
   _items = ServosUI.normalize(_data);
+  renderGroupSuggestions();
   var areaList = ServosUI.areas(_items);
   if (!areaList.some(function (a) { return a.name === _area; })) _area = 'All';
   document.getElementById('area-tabs').innerHTML = ServosUI.areaTabsHtml(areaList, _area);
 
-  if (forceGroups || (!_editingId && !_dragging)) {
+  if (forceGroups || (!_editingId && !_dragging && !_adding)) {
     var filtered = ServosUI.filterItems(_items, {area: _area, search: _search, hideLocked: _hideLocked});
     var groups = ServosUI.groupItems(filtered);
     document.getElementById('groups-host').innerHTML = ServosUI.groupsHtml(groups, {
@@ -12967,10 +13165,85 @@ function load(forceGroups) {
 function setArea(a) { _area = a; _editingId = null; renderAll(true); }
 function setSearch(v) { _search = v; renderAll(true); }
 function setHideLocked(c) { _hideLocked = c; renderAll(true); }
-function toggleEdit(id) { _editingId = (_editingId === id) ? null : id; renderAll(true); }
+function toggleEdit(id) {
+  _editingId = (_editingId === id) ? null : id;
+  if (_editingId && _adding) { _adding = false; renderAddHost(); }
+  renderAll(true);
+}
+function toggleAddForm(open) {
+  _adding = (open === undefined) ? !_adding : !!open;
+  if (_adding) {
+    _editingId = null;
+    _addDraft = {kind: 'maestro'};
+  }
+  renderAddHost();
+  renderAll(true);
+}
 function onAreaToggle(el) {
   if (el.open) delete _collapsed[el.dataset.area];
   else _collapsed[el.dataset.area] = true;
+}
+
+function onAddKindChange(sel) {
+  var f = sel.form;
+  var kind = sel.value;
+  var oldBoard = f.board.value.trim();
+  var board = (oldBoard === 'Maestro' || oldBoard === 'WCB Maestro' || oldBoard === '')
+    ? (kind === 'maestro' ? 'Maestro' : kind === 'wcb_maestro' ? 'WCB Maestro' : '')
+    : oldBoard;
+  _addDraft = {
+    kind: kind,
+    board: board,
+    device: kind === 'wcb_maestro' ? 1 : null,
+    channelNum: 0,
+    channel: '',
+    label: f.label.value,
+    group: f.group.value,
+    closed: f.closed.value,
+    open: f.open.value,
+    speed: f.speed.value
+  };
+  renderAddHost();
+}
+
+function onEditManualKindChange(sel) {
+  var f = sel.form;
+  var kind = sel.value;
+  var devInp = f.device;
+  var chInp = f.channel;
+  var devSpan = devInp.parentNode.querySelector('span');
+  var chSpan = chInp.parentNode.querySelector('span');
+  if (kind === 'wcb_maestro') {
+    devSpan.textContent = 'Maestro # (1\u20139)';
+    devInp.disabled = false; devInp.required = true; devInp.type = 'number';
+    devInp.min = '1'; devInp.max = '9'; devInp.placeholder = '';
+    if (!devInp.value) devInp.value = '1';
+  } else if (kind === 'maestro') {
+    devSpan.textContent = 'Device (optional)';
+    devInp.disabled = false; devInp.required = false; devInp.type = 'number';
+    devInp.min = '0'; devInp.max = '127'; devInp.placeholder = 'default';
+  } else {
+    devSpan.textContent = 'Device';
+    devInp.disabled = true; devInp.required = false; devInp.type = 'text';
+    devInp.value = ''; devInp.placeholder = '\u2014';
+  }
+  if (kind === 'other') {
+    chSpan.textContent = 'Channel';
+    chInp.type = 'text'; chInp.maxLength = 16; chInp.removeAttribute('min'); chInp.removeAttribute('max');
+    chInp.placeholder = 'e.g. S1';
+  } else {
+    chSpan.textContent = 'Channel (0\u201323)';
+    chInp.type = 'number'; chInp.min = '0'; chInp.max = '23'; chInp.placeholder = '';
+    if (isNaN(parseInt(chInp.value, 10))) chInp.value = '0';
+  }
+  var note = f.querySelector('.sv-edit-note');
+  if (kind === 'other' && note) note.remove();
+  else if (kind !== 'other' && !note) {
+    var d = document.createElement('div');
+    d.className = 'sv-edit-note';
+    d.textContent = 'Hardware limits are set in Maestro Control Center.';
+    f.querySelector('.sv-edit-grid').insertAdjacentElement('afterend', d);
+  }
 }
 
 function findItem(id) {
@@ -12989,13 +13262,35 @@ function postForm(url, params) {
   });
 }
 
+function applyOverrideFromFallback(boardId, entry) {
+  var payload = {board: boardId, index: entry.index};
+  payload[entry.field === 'LABEL' ? 'label' : 'group'] = (entry.value === entry.orig ? '' : entry.value);
+  return postForm('/api/servos/override', payload).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { showToast(t || 'Override save failed', true); });
+    showToast('Saved on Amidala (read-only on ' + boardId + ')');
+    return load(true);
+  });
+}
+
 function waitBoardOp(boardId, seq, tries) {
   return load(false).then(function (d) {
     if (!d || !d.boards) return;
     var b = d.boards.filter(function (x) { return x.id === boardId; })[0];
     if (!b || !b.lastOp) return;
     if (b.lastOp.seq >= seq) {
-      if (!b.lastOp.ok && b.lastOp.error) showToast(boardId + ': ' + b.lastOp.error, true);
+      var pending = _pendingOv[seq];
+      delete _pendingOv[seq];
+      if (!b.lastOp.ok && pending && (b.lastOp.reason === 'readonly' || (b.lastOp.error || '').indexOf('read-only') >= 0)) {
+        return applyOverrideFromFallback(boardId, pending);
+      }
+      if (!b.lastOp.ok && b.lastOp.error) {
+        showToast(boardId + ': ' + b.lastOp.error, true);
+      } else if (b.lastOp.ok && pending && pending.hadOverride) {
+        var clr = {board: boardId, index: pending.index};
+        clr[pending.field === 'LABEL' ? 'label' : 'group'] = '';
+        postForm('/api/servos/override', clr).then(function () { load(true); });
+        return;
+      }
       renderAll(true);
       return;
     }
@@ -13019,7 +13314,9 @@ function moveServo(id, pct, isLive) {
 
   var p = s.source === 'amidala'
     ? {source: 'amidala', index: s.index, pct: pct}
-    : {source: 'capi', board: s.board, index: s.index, pct: pct};
+    : s.source === 'manual'
+      ? {source: 'manual', id: s.manualId, pct: pct}
+      : {source: 'capi', board: s.board, index: s.index, pct: pct};
   postForm('/api/servos/move', p).then(function (r) {
     if (!r.ok) return r.text().then(function (t) { showToast(t || 'Move failed', true); });
     return r.json().then(function (j) {
@@ -13066,27 +13363,67 @@ function applyCapiEdit(ev, id) {
     SPEED: String(s.speed),
     ACCEL: s.accel == null ? '' : String(s.accel)
   };
-  var changed = pairs.filter(function (kv) {
-    var inp = form[kv[0].toLowerCase()];
-    return inp && !inp.disabled && kv[1] !== orig[kv[0]];
+  var roSet = Object.create(null);
+  (s.readonly || []).forEach(function (r) { roSet[r] = true; });
+
+  var boardChanges = [];
+  var ovParams = {board: s.board, index: s.index};
+  var hasOvChange = false;
+
+  pairs.forEach(function (kv) {
+    var k = kv[0], v = kv[1];
+    if (v === orig[k]) return;
+    if (k === 'LABEL' || k === 'GROUP') {
+      var origVal = k === 'LABEL' ? s.origLabel : s.origGroup;
+      if (roSet[k] || !s.boardReporting) {
+        ovParams[k === 'LABEL' ? 'label' : 'group'] = (v === origVal ? '' : v);
+        hasOvChange = true;
+      } else {
+        boardChanges.push(kv);
+      }
+    } else {
+      var inp = form[k.toLowerCase()];
+      if (inp && !inp.disabled) boardChanges.push(kv);
+    }
   });
-  if (!changed.length) { _editingId = null; renderAll(true); return; }
+
+  if (!boardChanges.length && !hasOvChange) { _editingId = null; renderAll(true); return; }
 
   var lastSeq = 0;
   var chain = Promise.resolve();
-  changed.forEach(function (kv) {
+  if (hasOvChange) {
+    chain = chain.then(function () {
+      return postForm('/api/servos/override', ovParams).then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Override save failed'); });
+      });
+    });
+  }
+  boardChanges.forEach(function (kv) {
     chain = chain.then(function () {
       return postForm('/api/servos/set', {board: s.board, index: s.index, field: kv[0], value: kv[1]})
         .then(function (r) {
           if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Set failed'); });
-          return r.json().then(function (j) { if (j && j.seq) lastSeq = j.seq; });
+          return r.json().then(function (j) {
+            if (j && j.seq) {
+              lastSeq = j.seq;
+              if (kv[0] === 'LABEL' || kv[0] === 'GROUP') {
+                _pendingOv[j.seq] = {
+                  index: s.index,
+                  field: kv[0],
+                  value: kv[1],
+                  orig: kv[0] === 'LABEL' ? s.origLabel : s.origGroup,
+                  hadOverride: kv[0] === 'LABEL' ? s.labelOverride : s.groupOverride
+                };
+              }
+            }
+          });
         });
     });
   });
 
   chain.then(function () {
     _editingId = null;
-    showToast('Updated ' + s.label);
+    showToast(hasOvChange && !boardChanges.length ? 'Saved on Amidala' : 'Updated ' + s.label);
     if (lastSeq) return waitBoardOp(s.board, lastSeq, 10);
     return load(true);
   }).catch(function (err) {
@@ -13098,18 +13435,101 @@ function applyCapiEdit(ev, id) {
 function applyAmidalaEdit(ev, index) {
   ev.preventDefault();
   var f = ev.target;
+  var s = findItem('amidala:' + index);
   var vals = [f.min.value, f.max.value, f.n.value, f.d.value, f.t.value, f.sp.value].map(function (v) {
     return parseInt(v, 10);
   });
-  if (vals.some(isNaN)) { showToast('All fields must be numbers', true); return; }
+  if (vals.some(isNaN)) { showToast('All numeric fields must be filled', true); return; }
   var rev = f.r.checked ? 1 : 0;
-  postForm('/api/config', {key: 's', value: (index + 1) + ',' + vals.join(',') + ',' + rev})
+
+  var lbl = f.label.value.trim();
+  var grp = f.group.value.trim() || 'Amidala/Outputs';
+  var ovChanged = s && (lbl !== s.label || grp !== s.group);
+  var hwChanged = !s || vals[0] !== s.min || vals[1] !== s.max || vals[2] !== s.n ||
+    vals[3] !== s.d || vals[4] !== s.t || vals[5] !== s.sp || (!!rev) !== (!!s.r);
+
+  if (!ovChanged && !hwChanged) { _editingId = null; renderAll(true); return; }
+
+  var p = Promise.resolve();
+  if (ovChanged) {
+    p = p.then(function () {
+      var ovLabel = (lbl && lbl !== s.origLabel) ? lbl : '';
+      var ovGroup = (grp && grp !== s.origGroup) ? grp : '';
+      return postForm('/api/servos/override', {board: 'AMIDALA', index: index, label: ovLabel, group: ovGroup})
+        .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Override save failed'); }); });
+    });
+  }
+  if (hwChanged) {
+    p = p.then(function () {
+      return postForm('/api/config', {key: 's', value: (index + 1) + ',' + vals.join(',') + ',' + rev})
+        .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Save failed'); }); });
+    });
+  }
+  p.then(function () {
+    _editingId = null;
+    showToast('Saved');
+    load(true);
+  }).catch(function (err) { showToast(err.message || 'Save failed', true); });
+}
+
+function collectManualParams(form, id) {
+  var params = {
+    kind: form.kind.value,
+    board: form.board.value.trim(),
+    device: form.device.disabled ? '' : form.device.value.trim(),
+    channel: form.channel.value.trim(),
+    label: form.label.value.trim(),
+    group: form.group.value.trim(),
+    closed: form.closed.value,
+    open: form.open.value,
+    speed: form.speed.value
+  };
+  if (id) params.id = id;
+  return params;
+}
+
+function submitAddManual(ev) {
+  ev.preventDefault();
+  postForm('/api/servos/manual', collectManualParams(ev.target, 0))
+    .then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Add failed'); });
+      _adding = false;
+      renderAddHost();
+      showToast('Servo added');
+      load(true);
+    }).catch(function (err) { showToast(err.message || 'Add failed', true); });
+}
+
+function applyManualEdit(ev, manualId) {
+  ev.preventDefault();
+  postForm('/api/servos/manual', collectManualParams(ev.target, manualId))
     .then(function (r) {
       if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Save failed'); });
       _editingId = null;
       showToast('Saved');
       load(true);
     }).catch(function (err) { showToast(err.message || 'Save failed', true); });
+}
+
+function deleteManual(manualId, label) {
+  if (!confirm('Remove manual servo \u201c' + label + '\u201d?')) return;
+  postForm('/api/servos/manual/delete', {id: manualId})
+    .then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Delete failed'); });
+      _editingId = null;
+      showToast('Removed ' + label);
+      load(true);
+    }).catch(function (err) { showToast(err.message || 'Delete failed', true); });
+}
+
+function clearOverride(board, index) {
+  postForm('/api/servos/override', {board: board, index: index, clear: 1})
+    .then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Reset failed'); });
+      _editingId = null;
+      showToast('Cleared Amidala override');
+      load(true);
+    }).catch(function (err) { showToast(err.message || 'Reset failed', true); });
 }
 
 function boardOp(url, params, okMsg) {
@@ -29608,9 +30028,9 @@ footer a:hover { opacity: 1; }
 .warn-box{border:1px solid #c59000;background:#fffbeb;color:#7c5e00;padding:.9rem 1.1rem;font-size:.78rem;line-height:1.7;margin:.8rem 0;border-radius:4px}
 .warn-box strong{color:#5a4300;letter-spacing:.05em}
 .file-row{padding:.9rem 0;border-bottom:1px solid var(--border)}
-#restore-file{font-size:.8rem;color:var(--muted);width:100%}
-#restore-file::file-selector-button{background:var(--surface);color:var(--text);border:1px solid var(--border);padding:.3rem .8rem;cursor:pointer;font-size:.75rem;letter-spacing:.08em;margin-right:.7rem;border-radius:4px}
-#restore-file::file-selector-button:hover{border-color:var(--accent);color:var(--accent)}
+#restore-file,#sv-restore-file{font-size:.8rem;color:var(--muted);width:100%}
+#restore-file::file-selector-button,#sv-restore-file::file-selector-button{background:var(--surface);color:var(--text);border:1px solid var(--border);padding:.3rem .8rem;cursor:pointer;font-size:.75rem;letter-spacing:.08em;margin-right:.7rem;border-radius:4px}
+#restore-file::file-selector-button:hover,#sv-restore-file::file-selector-button:hover{border-color:var(--accent);color:var(--accent)}
 .danger-btn{margin-top:1rem;background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger);padding:.5rem 1.6rem;font-size:.78rem;letter-spacing:.15em;text-transform:uppercase;border-radius:4px;cursor:pointer}
 .danger-btn:disabled{opacity:.35;cursor:default}
 .danger-btn:not(:disabled):hover{background:var(--danger);color:#fff}
@@ -29667,6 +30087,29 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
     <div class="row-label">Settings from before the last restore</div>
     <button class="be-action" id="previous-btn" onclick="restorePrevious()" disabled>Restore Previous</button>
     <div class="edit-note" id="previous-note">Checking&hellip;</div>
+  </div>
+
+  <div class="section-label" style="margin-top:2.4rem">Servos (servos.txt)</div>
+  <div class="note">Manual/Maestro servos and Amidala-side label/group overrides live in <code>servos.txt</code> on the SD card. Settings stored on CAPI daughter boards stay on those boards.</div>
+  <div class="row">
+    <div class="row-label">servos.txt</div>
+    <button class="be-action" id="sv-download-btn" onclick="downloadServosBackup()">Download</button>
+  </div>
+  <div id="sv-restore-form">
+    <div class="file-row"><input type="file" id="sv-restore-file" accept=".txt,text/plain"></div>
+    <button class="danger-btn" id="sv-restore-btn" disabled>Restore Servos</button>
+  </div>
+  <div id="sv-restore-prog" hidden>
+    <div class="prog-wrap">
+      <div class="prog-label" id="sv-prog-label">Uploading&hellip;</div>
+      <progress id="sv-prog" value="0" max="100"></progress>
+    </div>
+  </div>
+  <div id="sv-problems" class="problems" hidden></div>
+  <div class="row has-note" style="margin-top:1rem">
+    <div class="row-label">servos.txt from before the last restore</div>
+    <button class="be-action" id="sv-previous-btn" onclick="restorePreviousServos()" disabled>Restore Previous</button>
+    <div class="edit-note" id="sv-previous-note">Checking&hellip;</div>
   </div>
 </main>
 <script>
@@ -30423,6 +30866,149 @@ function restorePrevious() {
 }
 
 loadInfo();
+
+// ---- servos.txt backup & restore (#359 part 2) ----
+
+var svLastText = null;
+var svFileInput = document.getElementById('sv-restore-file');
+var svRestoreBtn = document.getElementById('sv-restore-btn');
+var svProg = document.getElementById('sv-prog');
+var svProgLabel = document.getElementById('sv-prog-label');
+
+function loadServosInfo() {
+  fetch('/api/servosfile/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
+    document.getElementById('sv-download-btn').disabled = !d.current;
+    document.getElementById('sv-previous-btn').disabled = !d.previous;
+    document.getElementById('sv-previous-note').textContent = d.previous
+      ? 'Swaps the two back and reloads immediately without restarting.'
+      : 'Nothing to restore yet: there\u2019s a previous servos.txt only after a restore.';
+  }).catch(function() {
+    document.getElementById('sv-previous-note').textContent = 'Couldn\u2019t check the SD card.';
+  });
+}
+
+function servosBackupFileName() {
+  var name = droidName.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'amidala';
+  var d = new Date();
+  var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+  return name + '-servos-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.txt';
+}
+
+function downloadServosBackup() {
+  fetch('/api/servosfile', { cache: 'no-store' }).then(function(r) {
+    if (!r.ok) throw new Error('There\u2019s no servos.txt on the SD card yet.');
+    return r.blob();
+  }).then(function(blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = servosBackupFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+  }).catch(function(e) {
+    showToast(e.message || 'Download failed', true);
+  });
+}
+
+svFileInput.onchange = function() {
+  svRestoreBtn.disabled = !svFileInput.files.length;
+  document.getElementById('sv-problems').hidden = true;
+};
+
+function showServosProblems(rep) {
+  var box = document.getElementById('sv-problems');
+  var html;
+  if (rep.tooBig) {
+    html = '<strong>Not restored:</strong> that file is too big to be a servos.txt.';
+  } else if (!rep.settings) {
+    html = '<strong>Not restored:</strong> that file has no servo entries in it.';
+  } else {
+    var n = rep.problemCount;
+    html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
+      + (n === 1 ? ' wasn\u2019t' : ' weren\u2019t') + ' accepted, so nothing was changed.<ul>'
+      + rep.problems.map(function(p) {
+          var why = p.why === 'tooLong' ? ' (too long)' : '';
+          return '<li>Line ' + p.line + why + ': <code>' + esc(p.text) + '</code></li>';
+        }).join('')
+      + (n > rep.problems.length ? '<li>\u2026and ' + (n - rep.problems.length) + ' more</li>' : '')
+      + '</ul>';
+    if (rep.canForce) {
+      html += '<div class="note">Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.</div>'
+        + '<button class="danger-btn" onclick="restoreServosAnyway()">Restore Anyway</button>';
+    }
+  }
+  box.innerHTML = html;
+  box.hidden = false;
+}
+
+svRestoreBtn.onclick = function() {
+  var file = svFileInput.files[0];
+  if (!file) return;
+  if (file.size > MAX_BYTES) {
+    showServosProblems({tooBig: true});
+    return;
+  }
+  file.text().then(function(text) {
+    if (!confirm('Replace servos.txt with this backup?')) return;
+    startServosRestore(text);
+  });
+};
+
+function restoreServosAnyway() {
+  if (svLastText === null) return;
+  if (!confirm('Restore servos.txt without the invalid lines?')) return;
+  startServosRestore(svLastText, true);
+}
+
+function startServosRestore(text, force) {
+  svLastText = text;
+  document.getElementById('sv-problems').hidden = true;
+  document.getElementById('sv-restore-form').hidden = true;
+  document.getElementById('sv-restore-prog').hidden = false;
+  svProgLabel.textContent = 'Uploading\u2026';
+  svProg.value = 30;
+  svProg.classList.add('busy');
+
+  var xhr = new XMLHttpRequest();
+  xhr.onload = function() {
+    svProg.classList.remove('busy');
+    document.getElementById('sv-restore-form').hidden = false;
+    document.getElementById('sv-restore-prog').hidden = true;
+    var rep = null;
+    try { rep = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status === 200) {
+      showToast('Servos restored');
+      loadServosInfo();
+      return;
+    }
+    if (rep) showServosProblems(rep);
+    else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
+  };
+  xhr.onerror = function() {
+    svProg.classList.remove('busy');
+    document.getElementById('sv-restore-form').hidden = false;
+    document.getElementById('sv-restore-prog').hidden = true;
+    showToast('Upload failed \u2014 check the connection and try again.', true);
+  };
+  xhr.open('POST', '/api/servosfile' + (force ? '?force=1' : ''));
+  xhr.setRequestHeader('Content-Type', 'text/plain');
+  xhr.send(text);
+}
+
+function restorePreviousServos() {
+  if (!confirm('Put back the previous servos.txt?')) return;
+  fetch('/api/servosfile/previous', { method: 'POST' }).then(function(r) {
+    if (r.ok) {
+      showToast('Previous servos restored');
+      loadServosInfo();
+      return;
+    }
+    return r.text().then(function(t) { showToast(t || 'Restore failed', true); });
+  }).catch(function() { showToast('Couldn\u2019t reach the droid', true); });
+}
+
+loadServosInfo();
 </script>
 </body>
 </html>

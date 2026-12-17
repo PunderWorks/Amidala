@@ -118,3 +118,60 @@ test('groupsHtml handles stopped, managed, owner, readonly fields, and escaping'
   assert.match(html, /<details class="sv-area" data-area="Body" ontoggle/);
   assert.match(html, /<details class="sv-area" data-area="Dome" open ontoggle/);
 });
+
+test('supports manual/Maestro servos, readiness gating, Amidala overrides, and escaping', () => {
+  const data = sampleData();
+  data.maestro_ready = false;
+  data.wcb_ready = true;
+  data.amidala[1] = {
+    index: 1, channel: 'Servo 2', label: 'Periscope Lift', group: 'Dome/Periscope',
+    orig_label: 'Servo 2', orig_group: 'Amidala/Outputs',
+    label_override: true, group_override: true,
+    owner: '', min: 20, max: 160, n: 90, d: 2, t: 0, sp: 50, r: true,
+  };
+  data.boards[0].servos[0].readonly = ['ACCEL', 'LABEL', 'GROUP'];
+  data.boards[0].servos[0].label_override = true;
+  data.manual = [
+    {id: 1, kind: 'maestro', board: 'Maestro', device: 12, channel_num: 0, channel: 'CH0',
+      group: 'Body/Arms', label: 'Upper Arm', closed: 1000, open: 2000, speed: 500},
+    {id: 2, kind: 'wcb_maestro', board: 'WCB Maestro', device: 3, channel_num: 4, channel: 'CH4',
+      group: 'Dome/Flaps', label: 'Top Flap', closed: 1100, open: 1900, speed: 300},
+    {id: 3, kind: 'other', board: '<Ext>', device: null, channel_num: 0, channel: 'S1',
+      group: 'Body/Other', label: '<b>Aux</b>', closed: 1200, open: 1800, speed: 0},
+  ];
+
+  const items = S.normalize(data);
+  // Servo 2 moved from Amidala into Dome/Periscope via override.
+  const areas = JSON.parse(JSON.stringify(S.areas(items)));
+  assert.deepEqual(areas.map((a) => a.name), ['All', 'Body', 'Dome', 'Amidala']);
+  const groups = S.groupItems(items);
+  const html = S.groupsHtml(groups, {
+    stopped: false,
+    editingId: 'capi:ASTRO:0',
+    collapsedAreas: {},
+    pctById: {},
+  });
+  assert.match(html, /Configure Maestro on Serial Ports/);
+  assert.match(html, /No live link — stored on Amidala/);
+  assert.match(html, /&lt;b&gt;Aux&lt;\/b&gt;/);
+  assert.match(html, /&lt;Ext&gt;/);
+  assert.match(html, /Saved on Amidala/);
+  assert.match(html, /Label \(saved on Amidala\)/);
+  assert.match(html, /Clear override/);
+  // Read-only CAPI label/group inputs stay enabled so Amidala stores overrides.
+  assert.doesNotMatch(html, /name="label"[^>]*disabled/);
+  assert.doesNotMatch(html, /name="group"[^>]*disabled/);
+
+  const manualEditHtml = S.groupsHtml(groups, {editingId: 'manual:1', pctById: {}});
+  assert.match(manualEditHtml, /Maestro Control Center/);
+  assert.match(manualEditHtml, /deleteManual\(1,/);
+
+  const addHtml = S.addFormHtml({kind: 'maestro', maestroReady: false, wcbReady: true});
+  assert.match(addHtml, /Maestro Control Center/);
+  assert.match(addHtml, /\/config\/serial-ports/);
+
+  assert.equal(S.canMoveManual({kind: 'maestro'}, data), false);
+  assert.equal(S.canMoveManual({kind: 'wcb_maestro'}, data), true);
+  assert.equal(S.canMoveManual({kind: 'other'}, data), false);
+  assert.ok(S.groupSuggestions(items).includes('Dome/Periscope'));
+});

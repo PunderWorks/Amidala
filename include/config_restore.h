@@ -33,6 +33,16 @@ constexpr const char *kNewPath = "/config.new";
 constexpr const char *kBackupPath = "/config.bak";
 constexpr const char *kSwapPath = "/config.swp";
 
+struct FilePaths {
+  const char *live;
+  const char *staged;
+  const char *backup;
+  const char *swap;
+};
+
+constexpr FilePaths kConfigPaths = {kConfigPath, kNewPath, kBackupPath, kSwapPath};
+constexpr FilePaths kServosPaths = {"/servos.txt", "/servos.new", "/servos.bak", "/servos.swp"};
+
 enum class Why : uint8_t {
   kRejected,  // the parser didn't accept it: unknown setting or bad value
   kTooLong,   // longer than a config line can be
@@ -146,43 +156,51 @@ enum class Result : uint8_t {
   kNoBackup,      // restorePrevious(): there's no /config.bak
 };
 
-inline Result install(ConfigFs &fs, const char *text, size_t len) {
-  if (fs.exists(kNewPath)) fs.remove(kNewPath);
-  if (!fs.write(kNewPath, text, len)) {
-    fs.remove(kNewPath);
+inline Result install(ConfigFs &fs, const FilePaths &paths, const char *text, size_t len) {
+  if (fs.exists(paths.staged)) fs.remove(paths.staged);
+  if (!fs.write(paths.staged, text, len)) {
+    fs.remove(paths.staged);
     return Result::kWriteFailed;
   }
-  const bool hadConfig = fs.exists(kConfigPath);
+  const bool hadConfig = fs.exists(paths.live);
   if (hadConfig) {
-    if (fs.exists(kBackupPath) && !fs.remove(kBackupPath)) {
-      fs.remove(kNewPath);
+    if (fs.exists(paths.backup) && !fs.remove(paths.backup)) {
+      fs.remove(paths.staged);
       return Result::kBackupFailed;
     }
-    if (!fs.rename(kConfigPath, kBackupPath)) {
-      fs.remove(kNewPath);
+    if (!fs.rename(paths.live, paths.backup)) {
+      fs.remove(paths.staged);
       return Result::kBackupFailed;
     }
   }
-  if (!fs.rename(kNewPath, kConfigPath)) {
-    if (hadConfig) fs.rename(kBackupPath, kConfigPath);
-    fs.remove(kNewPath);
+  if (!fs.rename(paths.staged, paths.live)) {
+    if (hadConfig) fs.rename(paths.backup, paths.live);
+    fs.remove(paths.staged);
     return Result::kSwapFailed;
   }
   return Result::kOk;
 }
 
-inline Result restorePrevious(ConfigFs &fs) {
-  if (!fs.exists(kBackupPath)) return Result::kNoBackup;
-  if (fs.exists(kSwapPath)) fs.remove(kSwapPath);
-  const bool hadConfig = fs.exists(kConfigPath);
-  if (hadConfig && !fs.rename(kConfigPath, kSwapPath)) return Result::kBackupFailed;
-  if (!fs.rename(kBackupPath, kConfigPath)) {
-    if (hadConfig) fs.rename(kSwapPath, kConfigPath);
+inline Result install(ConfigFs &fs, const char *text, size_t len) {
+  return install(fs, kConfigPaths, text, len);
+}
+
+inline Result restorePrevious(ConfigFs &fs, const FilePaths &paths) {
+  if (!fs.exists(paths.backup)) return Result::kNoBackup;
+  if (fs.exists(paths.swap)) fs.remove(paths.swap);
+  const bool hadConfig = fs.exists(paths.live);
+  if (hadConfig && !fs.rename(paths.live, paths.swap)) return Result::kBackupFailed;
+  if (!fs.rename(paths.backup, paths.live)) {
+    if (hadConfig) fs.rename(paths.swap, paths.live);
     return Result::kSwapFailed;
   }
   // The file just replaced becomes the backup, so this can be undone too.
-  if (hadConfig) fs.rename(kSwapPath, kBackupPath);
+  if (hadConfig) fs.rename(paths.swap, paths.backup);
   return Result::kOk;
+}
+
+inline Result restorePrevious(ConfigFs &fs) {
+  return restorePrevious(fs, kConfigPaths);
 }
 
 inline const char *resultText(Result r) {
