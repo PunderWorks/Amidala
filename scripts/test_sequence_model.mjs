@@ -1,0 +1,163 @@
+// Tests for web/assets/sequence-model.js:
+//   node --test scripts/test_sequence_model.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ctx = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(root, 'web/assets/sequence-model.js'), 'utf8'), ctx, {
+  filename: 'web/assets/sequence-model.js',
+});
+const SM = ctx.SequenceModel;
+
+test('validation rejects pipes, empty strings, and forbidden foot/sequence commands', () => {
+  assert.equal(SM.validName('Scream & Panels'), true);
+  assert.equal(SM.validName(''), false);
+  assert.equal(SM.validName('bad|name'), false);
+  assert.equal(SM.validName('x'.repeat(SM.MAX_SEQ_NAME + 1)), false);
+
+  assert.equal(SM.isForbiddenCommand(''), true);
+  assert.equal(SM.isForbiddenCommand('am,drive,50,0'), true);
+  assert.equal(SM.isForbiddenCommand('AM,SEQ,Foo'), true);
+  assert.equal(SM.isForbiddenCommand('DM:LEIA'), false);
+  assert.equal(SM.isForbiddenCommand('AM,DOME,90'), false);
+});
+
+test('serializeAll and parseText round-trip all 7 event kinds identically', () => {
+  const seq = SM.createEmptySequence('Show One');
+  SM.addAnimationTrack(seq, 'Panels & Dome');
+  seq.events = [
+    {track: 0, start_ms: 0, duration_ms: 2100, type: 'audio_native', ref: 'happy/whistle', label: 'Whistle'},
+    {track: 0, start_ms: 2500, duration_ms: 1400, type: 'audio_hcr', ch: 'B', wav: 12, label: 'HCR B 12'},
+    {track: 0, start_ms: 4200, duration_ms: 0, type: 'audio_emote', emotion: 2, level: 1, label: 'Mad Strong'},
+    {track: 1, start_ms: 150, duration_ms: 900, type: 'servo', servo_kind: 'capi', board: 'ASTRO', id: 3, start_pct: -1, end_pct: 100, easing: 'bounce', label: 'Panel 3'},
+    {track: 2, start_ms: 500, duration_ms: 1200, type: 'dome', op: 'goto', arg: 135, label: 'Dome 135'},
+    {track: 2, start_ms: 900, duration_ms: 1500, type: 'capi', board: 'ASTRO', cmd: 'DM:LEIA', label: 'Leia'},
+    {track: 1, start_ms: 1700, duration_ms: 800, type: 'serial', cmd: 'LE:1', label: 'Logic Blue'},
+  ];
+
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^# Amidala sequences/m);
+  assert.match(txt, /^seq=Show One$/m);
+  assert.match(txt, /^ev=0\|4200\|3000\|audio_emote\|2\|1\|Mad Strong$/m);
+
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].tracks.length, 3);
+  assert.equal(parsed[0].events.length, 7);
+  assert.equal(parsed[0].events[0].ref, 'happy/whistle');
+  assert.equal(parsed[0].events[1].easing, 'bounce');
+  assert.equal(parsed[0].events[3].board, 'ASTRO');
+  assert.equal(parsed[0].events[6].duration_ms, 3000);
+});
+
+test('track management guards audio track and adjusts higher indices', () => {
+  const seq = SM.createEmptySequence('Tracks');
+  assert.equal(SM.removeAnimationTrack(seq, 0).ok, false);
+  assert.equal(SM.removeAnimationTrack(seq, 1).ok, false);
+
+  assert.equal(SM.addAnimationTrack(seq, 'Track Two').index, 2);
+  assert.equal(SM.addAnimationTrack(seq, 'Track Three').index, 3);
+  seq.events = [
+    {track: 1, start_ms: 100, duration_ms: 500, type: 'serial', cmd: 'A', label: 'A'},
+    {track: 2, start_ms: 200, duration_ms: 500, type: 'serial', cmd: 'B', label: 'B'},
+    {track: 3, start_ms: 300, duration_ms: 500, type: 'serial', cmd: 'C', label: 'C'},
+  ];
+  SM.normalizeSequence(seq);
+  assert.equal(SM.removeAnimationTrack(seq, 2).ok, true);
+  assert.equal(seq.tracks.length, 3);
+  assert.equal(seq.events.length, 2);
+  assert.equal(seq.events[1].track, 2);
+  assert.equal(seq.events[1].label, 'C');
+});
+
+test('single audio track prevents overlap on drop and drag', () => {
+  const events = [
+    {_id: 'a1', track: 0, start_ms: 1000, duration_ms: 2000, type: 'audio_native'},
+    {_id: 'a2', track: 0, start_ms: 4000, duration_ms: 1000, type: 'audio_native'},
+  ];
+  assert.equal(SM.hasAudioOverlap(events, 500, 600), true);
+  assert.equal(SM.hasAudioOverlap(events, 3000, 1000), false);
+  assert.equal(SM.hasAudioOverlap(events, 1200, 1000, 'a1'), false);
+
+  const r1 = SM.resolveAudioStart(events, 1400, 1000);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.shifted, true);
+  assert.equal(r1.startMs, 0);
+
+  const r1b = SM.resolveAudioStart(events, 1600, 1000);
+  assert.equal(r1b.ok, true);
+  assert.equal(r1b.shifted, true);
+  assert.equal(r1b.startMs, 3000);
+
+  const r2 = SM.resolveAudioStart(events, 2600, 1500);
+  assert.equal(r2.ok, true);
+  assert.equal(r2.startMs, 5000);
+});
+
+test('playhead snapping snaps near playhead and falls back to grid', () => {
+  const s1 = SM.snapTime(1440, 1500, 100, 120);
+  assert.equal(s1.snappedToPlayhead, true);
+  assert.equal(s1.ms, 1500);
+
+  const s2 = SM.snapTime(1180, 1500, 100, 120);
+  assert.equal(s2.snappedToPlayhead, false);
+  assert.equal(s2.ms, 1200);
+});
+
+test('rippleShift shifts forward and backwards while clamping at 0 and fixed audio', () => {
+  const events = [
+    {_id: 'e1', track: 0, start_ms: 0, duration_ms: 2000, type: 'audio_native'},
+    {_id: 'e2', track: 1, start_ms: 500, duration_ms: 600, type: 'serial', cmd: 'A'},
+    {_id: 'e3', track: 0, start_ms: 2500, duration_ms: 1000, type: 'audio_emote'},
+    {_id: 'e4', track: 1, start_ms: 2400, duration_ms: 800, type: 'dome', op: 'front', arg: 0},
+  ];
+
+  const fwd = SM.rippleShift(events, 2000, 500);
+  assert.equal(fwd.appliedDeltaMs, 500);
+  assert.equal(fwd.movedCount, 2);
+  assert.equal(fwd.events.find((e) => e._id === 'e4').start_ms, 2900);
+  assert.equal(fwd.events.find((e) => e._id === 'e3').start_ms, 3000);
+
+  // Pull back past fixed audio ending at 2000 -> clamped to -1000 instead of -1200.
+  const back = SM.rippleShift(fwd.events, 2200, -1200);
+  assert.equal(back.clamped, true);
+  assert.equal(back.appliedDeltaMs, -1000);
+  assert.equal(back.events.find((e) => e._id === 'e3').start_ms, 2000);
+  assert.equal(back.events.find((e) => e._id === 'e4').start_ms, 1900);
+
+  // Negative pull beyond zero clamps cleanly at 0.
+  const zero = SM.rippleShift([{_id: 's1', track: 1, start_ms: 300, duration_ms: 400, type: 'serial'}], 300, -1000);
+  assert.equal(zero.clamped, true);
+  assert.equal(zero.appliedDeltaMs, -300);
+  assert.equal(zero.events[0].start_ms, 0);
+});
+
+test('asset bin builders transform firmware payloads safely', () => {
+  const aud = SM.buildAudioAssets(
+    {audiohw: 'hcr'},
+    {sounds: [{folder: 'happy', name: 'whistle', duration_ms: 1850}]},
+    {wavs: [{n: 3, ms: 2400, name: 'Alarm'}]}
+  );
+  assert.equal(aud[0].event.type, 'audio_native');
+  assert.equal(aud[0].event.ref, 'happy/whistle');
+  assert.equal(aud.some((a) => a.event.type === 'audio_hcr' && a.event.wav === 3), true);
+  assert.equal(aud.some((a) => a.event.type === 'audio_emote' && a.event.duration_ms === 3000), true);
+
+  const srv = SM.buildServoAssets({
+    amidala: [{index: 0, channel: 'Servo 1', owner: 'Drive right'}, {index: 3, channel: 'Servo 4', label: 'Periscope'}],
+    boards: [{id: 'ASTRO', servos: [{index: 0, channel: 'P1', label: 'Pie 1'}]}],
+    manual: [{id: 1, kind: 'maestro', board: 'Maestro', channel: 'CH0', label: 'Arm'}],
+  });
+  assert.equal(srv.find((a) => a.id === 'srv_am_0').disabled, true);
+  assert.equal(srv.find((a) => a.id === 'srv_am_3').disabled, false);
+  assert.equal(srv.find((a) => a.id === 'srv_man_1').event.servo_kind, 'manual');
+
+  const ser = SM.buildSerialAssets({sstr: [{n: 'DriveHack', c: 'AM,DRIVE,50'}, {n: 'Wave', c: 'DM:WAVE'}]});
+  assert.equal(ser.some((a) => a.label === 'DriveHack'), false);
+  assert.equal(ser.some((a) => a.label === 'Wave'), true);
+});

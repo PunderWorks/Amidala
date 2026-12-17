@@ -2132,6 +2132,30 @@ void test_controllers_page_analog_tab_follows_the_alt_button() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "<span class=\"badge\" title=\"Works while the Alt button is held\">ALT</span>"));
 }
 
+void test_sequences_page_has_editor_deck_ripple_and_unsaved_guard() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/sequences\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"unsaved-dialog\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-deck-toggle\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "data-deck-mode=\"bin\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-gap-remove\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-gap-add\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"gap-step\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"live-toggle\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "e.code === 'Space'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sequences/preview"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sequences/stop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sounds/file"));
+}
+
+void test_controllers_and_droid_control_integrate_sequences() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "SequenceAction"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Run a Sequence"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "/api/sequences"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "/api/sequences/run"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "/api/sequences/stop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "href=\"/sequences\""));
+}
+
 int main(int /*argc*/, char** /*argv*/) {
     UNITY_BEGIN();
 
@@ -2375,5 +2399,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_long_help_is_behind_popovers);
     RUN_TEST(test_audio_page_offers_the_native_player);
     RUN_TEST(test_sounds_page_shows_the_audio_boards_files);
+    RUN_TEST(test_sequences_page_has_editor_deck_ripple_and_unsaved_guard);
+    RUN_TEST(test_controllers_and_droid_control_integrate_sequences);
     return UNITY_END();
 }

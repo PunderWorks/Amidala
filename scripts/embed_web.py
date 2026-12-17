@@ -34,6 +34,7 @@ PAGES = [
     ("safety.html",                 "WEB_PAGE_SAFETY"),
     ("power.html",                  "WEB_PAGE_POWER"),
     ("sounds.html",                 "WEB_PAGE_SOUNDS"),
+    ("sequences.html",              "WEB_PAGE_SEQUENCES"),
     ("network.html",                "WEB_PAGE_NETWORK"),
     ("power-circuit.html",          "WEB_PAGE_POWER_CIRCUIT"),
     ("monitor.html",                "WEB_PAGE_MONITOR"),

@@ -73,6 +73,8 @@
 <script src="/assets/edit.js"></script>
 <script>
 var _cfg = null;
+var _seqData = null;
+var _seqPoller = null;
 var _tab = 'favorites';
 
 var ANGLES    = [0,45,90,135,180,225,270,315];
@@ -118,10 +120,17 @@ function load() {
       initHashTabs('favorites', function(t) { _tab = t; render(); });
     })
     .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
+  fetch('/api/sequences', {cache: 'no-store'})
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(d) {
+      if (d) { _seqData = d; if (_tab === 'sequences') renderSequences(); }
+    })
+    .catch(function() {});
 }
 
 function render() {
   if (_tab !== 'dome') stopDomePoll();
+  if (_tab !== 'sequences') stopSeqPoll();
   if      (_tab === 'dome')      renderDome();
   else if (_tab === 'favorites') renderFavorites();
   else if (_tab === 'sequences') renderSequences();
@@ -319,7 +328,32 @@ function esc(s) {
 
 function renderSequences() {
   var sstr = _cfg.sstr || [];
+  var seqs = (_seqData && _seqData.sequences) || [];
+  var running = !!(_seqData && _seqData.running);
+  var activeName = (_seqData && _seqData.active) || '';
   var h = '<div class="ctrl-section">';
+
+  h += '<div class="cat-hdr" style="display:flex;justify-content:space-between;align-items:center">' +
+       '<span>Timeline Sequences</span>' +
+       '<a href="/sequences" style="font-size:.7rem;letter-spacing:.08em">Sequence Builder &rsaquo;</a></div>';
+  if (running) {
+    var pct = (_seqData.total_ms > 0) ? Math.min(100, Math.round(((_seqData.elapsed_ms || 0) / _seqData.total_ms) * 100)) : 0;
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:.3rem 0 .6rem;padding:.55rem .75rem;border:1px solid var(--accent);border-radius:6px;background:var(--glow)">' +
+         '<span style="font-size:.82rem">Running: <strong>' + esc(activeName) + '</strong> (' + pct + '%)</span>' +
+         '<button class="dome-stop" style="width:auto;margin:0;padding:.45rem .9rem;font-size:.82rem" onclick="seqStop()">&#9632; STOP</button>' +
+         '</div>';
+    startSeqPoll();
+  }
+  if (seqs.length === 0) {
+    h += '<div class="empty-note">No timeline sequences yet. <a href="/sequences">Create one in Sequence Builder.</a></div>';
+  } else {
+    h += '<div class="cmd-grid" style="margin-bottom:.6rem">';
+    seqs.forEach(function(sq) {
+      var sec = sq.duration_ms ? (' <span style="font-size:.72rem;opacity:.7">(' + (sq.duration_ms / 1000).toFixed(1) + 's)</span>') : '';
+      h += '<button class="grid-btn" onclick="seqRun(' + JSON.stringify(sq.name).replace(/"/g, '&quot;') + ')">' + esc(sq.name) + sec + '</button>';
+    });
+    h += '</div>';
+  }
 
   // Filter: not hidden, not assigned to a gadget via legacy sstr[] assignment,
   // and not categorized as an enabled gadget name
@@ -449,6 +483,48 @@ function renderGadgets() {
   });
   h += '</div>';
   document.getElementById('main').innerHTML = h;
+}
+
+function seqRun(name) {
+  fetch('/api/sequences/run', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'name=' + encodeURIComponent(name)
+  }).then(function(r) {
+    if (!r.ok) return r.text().then(function(t) { showToast(t || 'Failed', true); });
+    showToast('Started ' + name);
+    refreshSeqStatus();
+    startSeqPoll();
+  }).catch(function() { showToast('Network error', true); });
+}
+
+function seqStop() {
+  fetch('/api/sequences/stop', {method: 'POST'})
+    .then(function() { showToast('Stopped'); refreshSeqStatus(); })
+    .catch(function() { showToast('Network error', true); });
+}
+
+function refreshSeqStatus() {
+  fetch('/api/sequences/status', {cache: 'no-store'})
+    .then(function(r) { return r.json(); })
+    .then(function(st) {
+      if (!_seqData) _seqData = {sequences: []};
+      _seqData.running = !!st.running;
+      _seqData.active = st.active || '';
+      _seqData.elapsed_ms = st.elapsed_ms || 0;
+      _seqData.total_ms = st.total_ms || 0;
+      if (!st.running) stopSeqPoll();
+      if (_tab === 'sequences') renderSequences();
+    }).catch(function() {});
+}
+
+function startSeqPoll() {
+  if (_seqPoller) return;
+  _seqPoller = setInterval(refreshSeqStatus, 400);
+}
+
+function stopSeqPoll() {
+  if (_seqPoller) { clearInterval(_seqPoller); _seqPoller = null; }
 }
 
 load();
