@@ -1689,6 +1689,15 @@ static void handleApiConfigPost() {
         }
     }
 
+    if (key.startsWith("rcaux")) {
+        rcaux::SlotConfig rc;
+        if (key.length() != 6 || key.charAt(5) < '1' || key.charAt(5) > ('0' + rcaux::kMaxSlots) ||
+            !rcaux::parse(value.c_str(), rc)) {
+            sServer.send(400, "text/plain", "invalid RC aux switch config (mode 0-3, sw 0-8, inv 0-1, thresholds 0 or 50-950)");
+            return;
+        }
+    }
+
     // Keys that are lists in config.txt (one line per entry) have their own
     // keys above (sstr_N, sstr_favs, estopstr_N, ...); the generic path
     // rewrites a single line, so it would drop the rest of the list.
@@ -1713,6 +1722,12 @@ static void handleApiConfigPost() {
         sCtrl->applyI2CEnabled();
     }
     // Apply BT controller enable/disable immediately — no reboot required.
+    if (key == "rcchn") {
+        sCtrl->setRcChannelCount(sCtrl->params.getRadioChannelCount());
+    } else if (key.startsWith("rcaux") && key.length() == 6 &&
+               key.charAt(5) >= '1' && key.charAt(5) <= ('0' + rcaux::kMaxSlots)) {
+        sCtrl->resetRcAuxSlot((uint8_t)(key.charAt(5) - '1'));
+    }
     if (key == "btcontrolleron") {
         if (sCtrl->params.btcontrolleron) {
             gBTGamepad.setup();
@@ -2690,6 +2705,26 @@ static void handleApiLogsGet() {
 }
 
 // GET /api/configfile -> raw text/plain content of /config.txt (read-only viewer)
+static void handleApiRcChannels() {
+    bool active = sCtrl && sCtrl->params.controllertype == CONTROLLER_TYPE_RC;
+    bool signal = active && sCtrl->rcSignalLive();
+    unsigned count = sCtrl ? sCtrl->rcChannelCount() : 6;
+    if (count > 12) count = 12;
+    String json = "{\"active\":"; json += active ? "true" : "false";
+    json += ",\"signal\":"; json += signal ? "true" : "false";
+    json += ",\"count\":"; json += String(count);
+    json += ",\"channels\":[";
+    for (unsigned i = 0; i < count; i++) {
+        if (i > 0) json += ",";
+        json += "{\"ch\":"; json += String(i + 1);
+        json += ",\"val\":"; json += String(signal ? sCtrl->rcLiveNorm(i) : 500);
+        json += ",\"us\":"; json += String(signal ? sCtrl->rcLiveRaw(i) : 0);
+        json += "}";
+    }
+    json += "]}";
+    sServer.send(200, "application/json", json);
+}
+
 static void handleApiConfigFileGet() {
     File f = SD.open("/config.txt", "r");
     if (!f) { sServer.send(404, "text/plain", "config.txt not found"); return; }
@@ -3762,6 +3797,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/xbee/set",               HTTP_POST, handleApiXbeeSet);
     sServer.on("/api/xbee/status",            HTTP_GET,  handleApiXbeeStatus);
     sServer.on("/api/xbee/linkkey",           HTTP_GET,  handleApiXbeeLinkKey);
+    sServer.on("/api/rc/channels",            HTTP_GET,  handleApiRcChannels);
     sServer.on("/api/wcb/status",        HTTP_GET,  handleApiWcbStatus);
     sServer.on("/debugging",             HTTP_GET,  handleDebugging);
     sServer.on("/api/logs",              HTTP_GET,  handleApiLogsGet);

@@ -63,6 +63,8 @@ var CommandsModel = (function () {
     return cnt;
   }
 
+  var RC_SW_NAMES = ['', 'SA', 'SB', 'SC', 'SD', 'SE', 'SF', 'SG', 'SH'];
+
   function activeButtonList(cfg) {
     var t = Number((cfg && cfg.controllertype) || 0);
     if (t === 1) {
@@ -79,7 +81,19 @@ var CommandsModel = (function () {
       if (!cfg.btr2pct) bt.push(13);
       return bt;
     }
-    if (t === 3) return [];
+    if (t === 3) {
+      var rc = [];
+      var auxList = (cfg && cfg.rc_aux) || [];
+      var maxAux = Math.min(6, Math.max(0, Number((cfg && cfg.rcchn) || 6) - 6));
+      for (var s = 0; s < maxAux; s++) {
+        var m = Number((auxList[s] && auxList[s].m) || 0);
+        var b0 = 1 + s * 3;
+        if (m === 1) rc.push(b0);
+        else if (m === 2) rc.push(b0, b0 + 1);
+        else if (m === 3) rc.push(b0, b0 + 1, b0 + 2);
+      }
+      return rc;
+    }
     return [1, 2, 3, 4, 5, 6, 7, 8, 9];
   }
 
@@ -95,6 +109,18 @@ var CommandsModel = (function () {
       return s + ' · ' + (SNIPS_NAMES[n] || ('Btn ' + n));
     }
     if (t === 2) return 'Gamepad · ' + (BT_NAMES[n] || ('Btn ' + n));
+    if (t === 3) {
+      var slot = Math.floor((n - 1) / 3);
+      var pos  = (n - 1) % 3;
+      var aux  = (cfg && cfg.rc_aux && cfg.rc_aux[slot]) || {};
+      var m    = Number(aux.m || 0);
+      var swN  = RC_SW_NAMES[Number(aux.sw || 0)] || '';
+      var hdr  = swN ? (swN + ' (Ch ' + (7 + slot) + ')') : ('RC Ch ' + (7 + slot));
+      if (m === 1) return hdr;
+      if (m === 2) return hdr + ' · ' + (pos === 0 ? 'Low' : 'High');
+      if (m === 3) return hdr + ' · ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
+      return hdr + ' · Pos ' + (pos + 1);
+    }
     var xs = n <= 5 ? 'Right XBee' : 'Left XBee';
     return xs + ' · ' + (XBEE_NAMES[n] || ('Btn ' + n));
   }
@@ -109,17 +135,21 @@ var CommandsModel = (function () {
       if (map[id].indexOf(text) < 0) map[id].push(text);
     }
 
+    var t = Number(cfg.controllertype || 0);
     var buttons = cfg.buttons || [];
-    var alt = Number(cfg.altbtn || 0);
+    var alt = t === 3 ? 0 : Number(cfg.altbtn || 0);
     var mute = Number(cfg.mutebutton || 0);
     activeButtonList(cfg).forEach(function (n) {
       var b = buttons[n - 1];
       if (!b) return;
+      var multiPos = t === 3 && Number((((cfg.rc_aux || [])[Math.floor((n - 1) / 3)] || {}).m) || 0) >= 2;
       LAYER_LABELS.forEach(function (ly) {
+        if (multiPos && ly[0] !== 'p') return;
+        if (t === 3 && ly[0] === 'a') return;
         if (ly[0] === 'p' && (n === alt || n === mute)) return;
         var act = b[ly[0]];
         if (act && act.t === 5 && act.x > 0) {
-          add(act.x, buttonLabel(cfg, n) + ' (' + ly[1] + ')');
+          add(act.x, buttonLabel(cfg, n) + (multiPos ? '' : (' (' + ly[1] + ')')));
         }
       });
     });

@@ -178,3 +178,48 @@ test('bind helpers and itemSummary handle Snips trigger and Bluetooth Send Perce
   assert.equal(btSum.mapped, true);
   assert.equal(btSum.chips[0].tag, 'Send %');
 });
+
+test('RC aux switch items, button names, and summaries follow rcchn and rc_aux', () => {
+  const rc6 = makeCfg({controllertype: M.CONTROLLER_TYPE_RC, rcchn: 6});
+  const items6 = M.itemsForController(rc6);
+  assert.equal(items6.length, 5);
+  assert.equal(items6[4].kind, 'rc-expand');
+
+  const buttons = Array.from({length: 30}, () => ({p: {t: 0}, l: {t: 0}, a: {t: 0}, d: {t: 0}}));
+  buttons[0].p = {t: 5, x: 11}; // slot 0 Mom Press (btn 1)
+  buttons[0].l = {t: 12};       // slot 0 Mom Long  (btn 1)
+  buttons[3].p = {t: 14};       // slot 1 3-pos Low (btn 4)
+  buttons[4].p = {t: 15};       // slot 1 3-pos Mid (btn 5)
+  buttons[5].p = {t: 13};       // slot 1 3-pos High (btn 6)
+  const rc8 = makeCfg({
+    controllertype: M.CONTROLLER_TYPE_RC,
+    rcchn: 8,
+    rc_aux: [
+      {m: 1, sw: 8, inv: 0, t1: 0, t2: 0},
+      {m: 3, sw: 1, inv: 0, t1: 300, t2: 700},
+      {m: 0, sw: 0, inv: 0, t1: 0, t2: 0},
+    ],
+    buttons,
+  });
+  const items8 = M.itemsForController(rc8);
+  assert.equal(items8.length, 6);
+  assert.equal(items8[4].kind, 'rc-aux');
+  assert.equal(items8[4].ctl, 'sh');
+  assert.equal(items8[5].ctl, 'sa');
+  assert.equal(M.btnNameByNum(rc8, 1), 'SH (Ch 7)');
+  assert.equal(M.btnNameByNum(rc8, 4), 'SA (Ch 8) · Low');
+  assert.equal(M.btnNameByNum(rc8, 5), 'SA (Ch 8) · Mid');
+  assert.equal(M.btnNameByNum(rc8, 6), 'SA (Ch 8) · High');
+
+  const sMom = M.itemSummary(items8[4], rc8, {}, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true);
+  assert.equal(sMom.mapped, true);
+  assert.equal(sMom.chips.length, 2);
+  assert.equal(sMom.chips[0].tag, 'Press');
+  assert.equal(sMom.chips[1].tag, 'Long');
+
+  const s3 = M.itemSummary(items8[5], rc8, {}, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true);
+  assert.equal(s3.mapped, true);
+  assert.equal(s3.chips.length, 3);
+  assert.equal(s3.chips[1].tag, 'Mid');
+  assert.equal(M.rcAuxCsv(rc8.rc_aux[1]), '3,1,0,300,700');
+});

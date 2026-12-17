@@ -6005,7 +6005,7 @@ function _refreshDynamicOptions() {
 <script>
 var SCHEMA = [
   {section:'Radio'},
-  {key:'rcchn', label:'Channel Count',       type:'number', min:6,   max:8},
+  {key:'rcchn', label:'Channel Count',       type:'number', min:6,   max:12},
   {key:'rcd',   label:'Deadzone',            type:'number', min:1,   max:50},
   {key:'rcj',   label:'Jitter Filter',       type:'number', min:1,   max:40},
   {key:'fst',   label:'Failsafe Timeout',    type:'number', min:1000,max:3000, note:'ms'},
@@ -10441,6 +10441,8 @@ var CommandsModel = (function () {
     return cnt;
   }
 
+  var RC_SW_NAMES = ['', 'SA', 'SB', 'SC', 'SD', 'SE', 'SF', 'SG', 'SH'];
+
   function activeButtonList(cfg) {
     var t = Number((cfg && cfg.controllertype) || 0);
     if (t === 1) {
@@ -10457,7 +10459,19 @@ var CommandsModel = (function () {
       if (!cfg.btr2pct) bt.push(13);
       return bt;
     }
-    if (t === 3) return [];
+    if (t === 3) {
+      var rc = [];
+      var auxList = (cfg && cfg.rc_aux) || [];
+      var maxAux = Math.min(6, Math.max(0, Number((cfg && cfg.rcchn) || 6) - 6));
+      for (var s = 0; s < maxAux; s++) {
+        var m = Number((auxList[s] && auxList[s].m) || 0);
+        var b0 = 1 + s * 3;
+        if (m === 1) rc.push(b0);
+        else if (m === 2) rc.push(b0, b0 + 1);
+        else if (m === 3) rc.push(b0, b0 + 1, b0 + 2);
+      }
+      return rc;
+    }
     return [1, 2, 3, 4, 5, 6, 7, 8, 9];
   }
 
@@ -10473,6 +10487,18 @@ var CommandsModel = (function () {
       return s + ' · ' + (SNIPS_NAMES[n] || ('Btn ' + n));
     }
     if (t === 2) return 'Gamepad · ' + (BT_NAMES[n] || ('Btn ' + n));
+    if (t === 3) {
+      var slot = Math.floor((n - 1) / 3);
+      var pos  = (n - 1) % 3;
+      var aux  = (cfg && cfg.rc_aux && cfg.rc_aux[slot]) || {};
+      var m    = Number(aux.m || 0);
+      var swN  = RC_SW_NAMES[Number(aux.sw || 0)] || '';
+      var hdr  = swN ? (swN + ' (Ch ' + (7 + slot) + ')') : ('RC Ch ' + (7 + slot));
+      if (m === 1) return hdr;
+      if (m === 2) return hdr + ' · ' + (pos === 0 ? 'Low' : 'High');
+      if (m === 3) return hdr + ' · ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
+      return hdr + ' · Pos ' + (pos + 1);
+    }
     var xs = n <= 5 ? 'Right XBee' : 'Left XBee';
     return xs + ' · ' + (XBEE_NAMES[n] || ('Btn ' + n));
   }
@@ -10487,17 +10513,21 @@ var CommandsModel = (function () {
       if (map[id].indexOf(text) < 0) map[id].push(text);
     }
 
+    var t = Number(cfg.controllertype || 0);
     var buttons = cfg.buttons || [];
-    var alt = Number(cfg.altbtn || 0);
+    var alt = t === 3 ? 0 : Number(cfg.altbtn || 0);
     var mute = Number(cfg.mutebutton || 0);
     activeButtonList(cfg).forEach(function (n) {
       var b = buttons[n - 1];
       if (!b) return;
+      var multiPos = t === 3 && Number((((cfg.rc_aux || [])[Math.floor((n - 1) / 3)] || {}).m) || 0) >= 2;
       LAYER_LABELS.forEach(function (ly) {
+        if (multiPos && ly[0] !== 'p') return;
+        if (t === 3 && ly[0] === 'a') return;
         if (ly[0] === 'p' && (n === alt || n === mute)) return;
         var act = b[ly[0]];
         if (act && act.t === 5 && act.x > 0) {
-          add(act.x, buttonLabel(cfg, n) + ' (' + ly[1] + ')');
+          add(act.x, buttonLabel(cfg, n) + (multiPos ? '' : (' (' + ly[1] + ')')));
         }
       });
     });
@@ -18348,6 +18378,125 @@ footer a:hover { opacity: 1; }
   flex-shrink: 0;
 }
 .pk-empty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: .82rem; }
+
+/* ---- RC (PPM) Aux Switch Controls ---- */
+.rc-note-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rc-chn-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rc-chn-ctl select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: .78rem;
+}
+.rc-live-card {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.rc-live-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rc-sig-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 9px;
+}
+.rc-sig-pill.live {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.rc-live-empty { font-size: .74rem; color: var(--muted); line-height: 1.4; }
+.rc-live-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.rc-live-ch {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rc-live-ch:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.rc-live-ch.active { border-color: var(--accent); }
+.rc-live-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font: 600 10px/1.1 ui-monospace, 'SF Mono', Menlo, monospace;
+}
+.rc-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.rc-ed-meter .rc-bar-track {
+  width: auto;
+  flex: 1;
+}
+.rc-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width .12s linear;
+}
+.rc-ed-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+.rc-ed-read { white-space: nowrap; color: var(--text); }
+.rc-mode-seg { margin-bottom: 2px; }
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .78rem;
+  color: var(--text);
+  cursor: pointer;
+}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -19964,7 +20113,19 @@ var ControllersModel = (function () {
     { id: 'reserved-r3', kind: 'reserved', ctl: 'r3', name: 'Right Stick Click (R3)', pos: 'Reserved for Gesture Drawing' }
   ];
 
-  var RC_ITEMS = [
+  var RC_AUX_COUNT = 6;
+  var RC_MODES     = ['Off', 'Momentary', '2-Position', '3-Position'];
+  var RC_SWITCHES  = [
+    ['0', 'None (Aux channel only)'],
+    ['1', 'SA (Top-left 3-pos)'], ['2', 'SB (Top-left 3-pos)'],
+    ['3', 'SC (Top-right 3-pos)'], ['4', 'SD (Top-right 2-pos)'],
+    ['5', 'SE (Shoulder 3-pos)'], ['6', 'SF (Shoulder 2-pos)'],
+    ['7', 'SG (Shoulder 3-pos)'], ['8', 'SH (Shoulder momentary)']
+  ];
+  var RC_SW_CTLS   = ['', 'sa', 'sb', 'sc', 'sd', 'se', 'sf', 'sg', 'sh'];
+  var RC_SW_NAMES  = ['', 'SA', 'SB', 'SC', 'SD', 'SE', 'SF', 'SG', 'SH'];
+
+  var RC_FIXED_ITEMS = [
     { id: 'rc-rstick', kind: 'rc-info', ctl: 'right-stick', name: 'Right Gimbal (Ch 1–2)', pos: 'Drive Steering & Throttle',
       note: 'Mapped automatically to Foot Drive when Controller Type is RC (PPM).' },
     { id: 'rc-lstick', kind: 'rc-info', ctl: 'left-stick',  name: 'Left Gimbal (Ch 3–4)',  pos: 'Dome Rotation & Pitch',
@@ -19972,10 +20133,50 @@ var ControllersModel = (function () {
     { id: 'rc-s1',     kind: 'rc-info', ctl: 's1',          name: 'Left Pot S1 (Ch 5)',     pos: 'Foot Drive Throttle Trim',
       note: 'Decoded on PPM channel 5. Calibrate channels on the RC Radio page.' },
     { id: 'rc-s2',     kind: 'rc-info', ctl: 's2',          name: 'Right Pot S2 (Ch 6)',    pos: 'Dome Speed Scale',
-      note: 'Decoded on PPM channel 6. Calibrate channels on the RC Radio page.' },
-    { id: 'rc-sw',     kind: 'rc-soon', ctl: 'sa',          name: 'Switches SA–SH (Button Mapping)', pos: 'Pending future firmware support',
-      note: 'Configurable RC switch button mapping is not active in firmware yet.' }
+      note: 'Decoded on PPM channel 6. Calibrate channels on the RC Radio page.' }
   ];
+
+  function rcBtnNum(slotIdx, pos) {
+    return 1 + slotIdx * 3 + pos;
+  }
+
+  function rcAuxCfg(cfg, slotIdx) {
+    var list = (cfg && cfg.rc_aux) || [];
+    return list[slotIdx] || { m: 0, sw: 0, inv: 0, t1: 0, t2: 0 };
+  }
+
+  function rcAuxCsv(a) {
+    return [Number(a.m || 0), Number(a.sw || 0), a.inv ? 1 : 0, Number(a.t1 || 0), Number(a.t2 || 0)].join(',');
+  }
+
+  function buildRcItems(cfg) {
+    var items = RC_FIXED_ITEMS.slice();
+    var chCount = Math.max(6, Math.min(12, Number((cfg && cfg.rcchn) || 6)));
+    var auxCount = Math.min(RC_AUX_COUNT, Math.max(0, chCount - 6));
+    if (auxCount === 0) {
+      items.push({
+        id: 'rc-expand', kind: 'rc-expand', ctl: '',
+        name: 'Aux Switch Channels (Ch 7–12)', pos: 'Channel Count is currently 6',
+        note: 'Set Channel Count to 7–12 above (or on RC Radio) to unlock aux channels for momentary, 2-position, and 3-position switches.'
+      });
+      return items;
+    }
+    for (var i = 0; i < auxCount; i++) {
+      var a = rcAuxCfg(cfg, i);
+      var swIdx = Number(a.sw || 0);
+      var swName = RC_SW_NAMES[swIdx] || '';
+      items.push({
+        id: 'rc-aux-' + i,
+        kind: 'rc-aux',
+        slot: i,
+        ch: 7 + i,
+        ctl: RC_SW_CTLS[swIdx] || '',
+        name: (swName ? swName + ' · ' : '') + 'Aux Ch ' + (7 + i),
+        pos: 'PPM Channel ' + (7 + i) + (swName ? ' · Switch ' + swName : '')
+      });
+    }
+    return items;
+  }
 
   function resolveDeps(deps) {
     deps = deps || {};
@@ -20051,7 +20252,7 @@ var ControllersModel = (function () {
     if (t === CONTROLLER_TYPE_SNIPS) return SNIPS_ITEMS[s];
     if (t === CONTROLLER_TYPE_XBEE)  return XBEE_ITEMS[s];
     if (t === CONTROLLER_TYPE_BLUETOOTH) return GAMEPAD_ITEMS;
-    return RC_ITEMS;
+    return buildRcItems(cfg);
   }
 
   function btnNameByNum(cfg, n) {
@@ -20075,6 +20276,17 @@ var ControllersModel = (function () {
           return (num <= 5 ? 'Right · ' : 'Left · ') + xPool[j].name;
         }
       }
+    } else if (t === CONTROLLER_TYPE_RC && num >= 1 && num <= RC_AUX_COUNT * 3) {
+      var slot = Math.floor((num - 1) / 3);
+      var pos  = (num - 1) % 3;
+      var a = rcAuxCfg(cfg, slot);
+      var m = Number(a.m || 0);
+      var swName = RC_SW_NAMES[Number(a.sw || 0)] || '';
+      var prefix = swName ? (swName + ' (Ch ' + (7 + slot) + ')') : ('RC Ch ' + (7 + slot));
+      if (m === 1) return prefix;
+      if (m === 2) return prefix + ' · ' + (pos === 0 ? 'Low' : 'High');
+      if (m === 3) return prefix + ' · ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
+      return prefix + ' · Pos ' + (pos + 1);
     }
     return 'Button ' + num;
   }
@@ -20454,8 +20666,32 @@ var ControllersModel = (function () {
     if (item.kind === 'rc-info') {
       return { mapped: true, chips: [{ tag: 'PPM', label: item.pos, analog: true }] };
     }
-    if (item.kind === 'rc-soon') {
+    if (item.kind === 'rc-expand') {
       return { mapped: false, chips: [] };
+    }
+    if (item.kind === 'rc-aux') {
+      var aux = rcAuxCfg(cfg, item.slot);
+      var mode = Number(aux.m || 0);
+      if (mode === 0) return { mapped: false, chips: [] };
+      var bBase = rcBtnNum(item.slot, 0);
+      if (mode === 1) {
+        [['p', 'Press'], ['l', 'Long'], ['d', '2×']].forEach(function (ly) {
+          if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
+          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+          if (dc.val !== '0') chips.push({ tag: ly[1], label: dc.label, warn: !!dc.why });
+        });
+        if (!chips.length) chips.push({ tag: 'Momentary', label: 'No action yet', analog: true });
+        return { mapped: true, chips: chips };
+      }
+      var posTags = mode === 2 ? [['Low', 0], ['High', 1]] : [['Low', 0], ['Mid', 1], ['High', 2]];
+      posTags.forEach(function (pt) {
+        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+        if (dp.val !== '0') chips.push({ tag: pt[0], label: dp.label, warn: !!dp.why });
+      });
+      if (!chips.length) {
+        chips.push({ tag: RC_MODES[mode], label: mode === 2 ? 'Low / High' : 'Low / Mid / High', analog: true });
+      }
+      return { mapped: true, chips: chips };
     }
 
     var n = item.id;
@@ -20503,7 +20739,15 @@ var ControllersModel = (function () {
     SNIPS_ITEMS: SNIPS_ITEMS,
     XBEE_ITEMS: XBEE_ITEMS,
     GAMEPAD_ITEMS: GAMEPAD_ITEMS,
-    RC_ITEMS: RC_ITEMS,
+    RC_FIXED_ITEMS: RC_FIXED_ITEMS,
+    RC_AUX_COUNT: RC_AUX_COUNT,
+    RC_MODES: RC_MODES,
+    RC_SWITCHES: RC_SWITCHES,
+    RC_SW_CTLS: RC_SW_CTLS,
+    RC_SW_NAMES: RC_SW_NAMES,
+    rcBtnNum: rcBtnNum,
+    rcAuxCfg: rcAuxCfg,
+    rcAuxCsv: rcAuxCsv,
     driveMode: driveMode,
     btTriggerAnalog: btTriggerAnalog,
     activeAltButton: activeAltButton,
@@ -20539,6 +20783,8 @@ var _newGestSeq = '', _newGestAct = {t: 0};
 var _pickerTarget = null; // { mode: 'btn'|'gest'|'new-gest', btnNum, lyr, gestIdx, title }
 var _pickerCat = 'All';
 var _hcrChannel = 'A';
+var _rcTimer = null;
+var _rcChannels = null;
 var _svgCache = { snips: '', xbee: '', gamepad: '', frsky: '' };
 
 function escAttr(s) {
@@ -20657,6 +20903,52 @@ function render() {
     wireDiagramEvents();
     requestAnimationFrame(updateDiagramVisuals);
   }
+  syncRcPolling(t === M.CONTROLLER_TYPE_RC && _tab === 'btn');
+}
+
+function syncRcPolling(active) {
+  if (!active) {
+    if (_rcTimer) { clearInterval(_rcTimer); _rcTimer = null; }
+    return;
+  }
+  if (_rcTimer) return;
+  pollRcChannels();
+  _rcTimer = setInterval(pollRcChannels, 300);
+}
+
+function pollRcChannels() {
+  if (!_cfg || Number(_cfg.controllertype || 0) !== M.CONTROLLER_TYPE_RC || _tab !== 'btn') {
+    syncRcPolling(false);
+    return;
+  }
+  fetch('/api/rc/channels', {cache: 'no-store'})
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(d) {
+      if (!d) return;
+      _rcChannels = d;
+      updateRcChannelBars();
+    }).catch(function() {});
+}
+
+function updateRcChannelBars() {
+  var d = _rcChannels;
+  if (!d || !d.channels) return;
+  var sig = document.getElementById('rc-sig-pill');
+  if (sig) {
+    sig.textContent = d.signal ? 'Signal Live' : 'No Signal';
+    sig.className = 'rc-sig-pill' + (d.signal ? ' live' : '');
+  }
+  d.channels.forEach(function(c) {
+    var pct = Math.max(0, Math.min(100, Math.round(c.val / 10)));
+    var fill = document.getElementById('rc-bar-' + c.ch);
+    if (fill) fill.style.width = pct + '%';
+    var lbl = document.getElementById('rc-val-' + c.ch);
+    if (lbl) lbl.textContent = d.signal ? (pct + '%') : '—';
+    var edLbl = document.getElementById('rc-ed-val-' + c.ch);
+    if (edLbl) edLbl.textContent = d.signal ? (c.val + ' (' + pct + '% · ' + c.us + ' µs)') : 'No PPM signal';
+    var edBar = document.getElementById('rc-ed-bar-' + c.ch);
+    if (edBar) edBar.style.width = pct + '%';
+  });
 }
 
 // ---- Collapsible Settings Drawer ----
@@ -20746,7 +21038,11 @@ function renderButtonsWorkspace() {
   } else if (t === M.CONTROLLER_TYPE_BLUETOOTH) {
     h += '<div class="ctrl-note-bar">Single paired Bluetooth gamepad (Xbox / PlayStation layout). R3 starts/ends gesture drawing. LT &amp; RT can act as buttons or Send Percent triggers.</div>';
   } else if (t === M.CONTROLLER_TYPE_RC) {
-    h += '<div class="ctrl-note-bar">RC (PPM) decodes 6 analog channels automatically. See <a href="/config/rc-radio">RC Radio</a> for calibration and channel settings.</div>';
+    var rch = Math.max(6, Math.min(12, Number(_cfg.rcchn || 6)));
+    h += '<div class="ctrl-note-bar rc-note-bar"><span>Ch 1–6 map sticks &amp; S1/S2 trim. Extra channels (Ch 7–12) map momentary, 2-position, and 3-position switches. See <a href="/config/rc-radio">RC Radio</a> for stick calibration.</span>' +
+         '<label class="rc-chn-ctl">Channels <select name="rcchn" onchange="saveGlobal(\'rcchn\',this.value)">';
+    for (var cn = 6; cn <= 12; cn++) h += opt(String(cn), String(cn) + ' ch', String(rch));
+    h += '</select></label></div>';
   }
 
   h += '<div class="split-layout">';
@@ -20790,6 +21086,10 @@ function renderButtonsWorkspace() {
   h += '<div id="ctl-callout" class="ctl-callout hidden"></div>';
   h += '</div>'; // diag-stage
 
+  if (t === M.CONTROLLER_TYPE_RC) {
+    h += renderRcLivePanel();
+  }
+
   h += '<div class="diag-legend"><span><i class="leg-swatch mapped"></i>Mapped</span><span><i class="leg-swatch active"></i>Editing</span></div>';
   h += '<div class="diag-hint">Click any button on the diagram or list.<br>Click off or press Esc to collapse.</div>';
   h += '</div>'; // diag-card
@@ -20813,7 +21113,7 @@ function renderButtonRow(item) {
   var isOpen = (_selectedId === item.id);
   var alt  = M.activeAltButton(_cfg, _btPctPicked) === item.id;
   var mute = Number(_cfg.mutebutton || 0) === item.id;
-  var isReserved = item.kind === 'reserved' || item.kind === 'rc-soon';
+  var isReserved = item.kind === 'reserved' || item.kind === 'rc-expand';
   var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
 
   var h = '<div class="btn-row' + (isOpen ? ' open' : '') + (isReserved ? ' reserved-row' : '') + '" id="row-' + escAttr(item.id) + '">';
@@ -20822,6 +21122,10 @@ function renderButtonRow(item) {
   if (alt)  h += '<span class="btn-row-badge">ALT</span>';
   if (mute) h += '<span class="btn-row-badge">MUTE</span>';
   if (item.kind === 'reserved') h += '<span class="btn-row-badge muted-badge">GESTURES</span>';
+  if (item.kind === 'rc-aux') {
+    var rMode = Number(M.rcAuxCfg(_cfg, item.slot).m || 0);
+    if (rMode > 0) h += '<span class="btn-row-badge muted-badge">' + escAttr(M.RC_MODES[rMode]) + '</span>';
+  }
   h += '</div><div class="btn-row-summary">';
   if (sum.chips.length) {
     sum.chips.forEach(function(c) {
@@ -20830,8 +21134,8 @@ function renderButtonRow(item) {
     });
   } else if (item.kind === 'reserved') {
     h += '<span class="sum-empty">Draws gestures (Gestures tab)</span>';
-  } else if (item.kind === 'rc-soon') {
-    h += '<span class="sum-empty">Pending RC switch support</span>';
+  } else if (item.kind === 'rc-expand') {
+    h += '<span class="sum-empty">Raise Channel Count above 6</span>';
   } else {
     h += '<span class="sum-empty">Unassigned</span>';
   }
@@ -20844,8 +21148,10 @@ function renderButtonRow(item) {
 
     if (item.kind === 'reserved') {
       h += '<div class="ed-help-note">This stick click starts/ends gesture drawing. <button class="ed-link-btn" onclick="showHashTab(\'gest\')">Edit Gestures &rarr;</button></div>';
-    } else if (item.kind === 'rc-info' || item.kind === 'rc-soon') {
+    } else if (item.kind === 'rc-info' || item.kind === 'rc-expand') {
       h += '<div class="ed-help-note">' + escAttr(item.note) + '</div>';
+    } else if (item.kind === 'rc-aux') {
+      h += renderRcAuxEditor(item);
     } else if (item.kind === 'snips-trigger') {
       h += renderSnipsTriggerEditor(item.side);
     } else if (item.kind === 'bt-trigger') {
@@ -20908,6 +21214,140 @@ function renderBtnFlags(btnNum) {
          '<button class="flag-btn' + (isMute ? ' on' : '') + '" onclick="saveGlobal(\'mutebutton\',\'' + (isMute ? 0 : btnNum) + '\')">' +
          (isMute ? '&#10003; Mute Button' : 'Set as Mute Button') + '</button>' +
          '</div>';
+}
+
+function renderRcLivePanel() {
+  var chCount = Math.max(6, Math.min(12, Number(_cfg.rcchn || 6)));
+  var nAux = Math.max(0, chCount - 6);
+  var sig = _rcChannels && _rcChannels.signal;
+  var h = '<div class="rc-live-card">';
+  h += '<div class="rc-live-hdr"><span>Live Aux Input</span><span id="rc-sig-pill" class="rc-sig-pill' + (sig ? ' live' : '') + '">' +
+       (sig ? 'Signal Live' : 'Waiting for PPM') + '</span></div>';
+  if (!nAux) {
+    h += '<div class="rc-live-empty">Channels 1–6 drive sticks &amp; pots. Set <b>Channels &ge; 7</b> above to see aux switch channels here.</div>';
+  } else {
+    h += '<div class="rc-live-grid">';
+    for (var i = 0; i < nAux; i++) {
+      var ch = 7 + i;
+      var cObj = _rcChannels && _rcChannels.channels ? _rcChannels.channels[ch - 1] : null;
+      var pct = cObj ? Math.max(0, Math.min(100, Math.round(cObj.val / 10))) : 50;
+      var a = M.rcAuxCfg(_cfg, i);
+      var swLbl = M.RC_SW_NAMES[Number(a.sw || 0)] || '';
+      h += '<button type="button" class="rc-live-ch' + (_selectedId === 'rc-aux-' + i ? ' active' : '') +
+           '" onclick="selectControl(\'rc-aux-' + i + '\',true)">' +
+           '<div class="rc-live-top"><span>Ch ' + ch + (swLbl ? ' · ' + escAttr(swLbl) : '') + '</span>' +
+           '<span id="rc-val-' + ch + '">' + (sig ? (pct + '%') : '—') + '</span></div>' +
+           '<div class="rc-bar-track"><div id="rc-bar-' + ch + '" class="rc-bar-fill" style="width:' + pct + '%"></div></div>' +
+           '</button>';
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function saveRcAux(slot, patch) {
+  var cur = Object.assign({}, M.rcAuxCfg(_cfg, slot), patch);
+  if (Number(cur.m) === 3) {
+    var lo = Number(cur.t1 || 0) || 333;
+    var hi = Number(cur.t2 || 0) || 667;
+    if ((cur.t1 && (cur.t1 < 50 || cur.t1 > 950)) || (cur.t2 && (cur.t2 < 50 || cur.t2 > 950)) || hi < lo + 80) {
+      showToast('3-Pos splits must be 50–950 with High at least 80 above Low', true);
+      render();
+      return;
+    }
+  } else if ((cur.t1 && (cur.t1 < 50 || cur.t1 > 950))) {
+    showToast('Threshold must be 0 (default) or 50–950', true);
+    render();
+    return;
+  }
+  apiPost('rcaux' + (slot + 1), M.rcAuxCsv(cur));
+}
+
+function renderSinglePosPicker(btnNum, posLabel, titleLabel) {
+  var desc = M.describeAction(M.btnAct(_cfg, btnNum, 'p'), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+  var hasAct = desc.val !== '0';
+  var h = '<div class="lyr-block"><div class="lyr-edit-row"><div class="lyr-edit-lbl">' + escAttr(posLabel) + '</div>';
+  h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
+       'onclick="openPickerForBtn(' + btnNum + ',\'p\',\'' + escAttr(titleLabel + ' → ' + posLabel) + '\')">' +
+       '<span class="act-pick-main">' +
+       (desc.cat ? '<span class="act-cat-pill">' + escAttr(desc.cat) + '</span>' : '') +
+       '<span class="act-pick-text">' + escAttr(desc.label) + '</span></span>' +
+       '<span class="act-change-lbl">' + (hasAct ? 'Change' : 'Pick') + '</span></button>';
+  h += '<button class="act-clear-btn"' + (hasAct ? '' : ' disabled') + ' title="Clear" onclick="clearBtnLayer(' + btnNum + ',\'p\')">&#10005;</button>';
+  h += '</div>';
+  if (desc.why) h += '<div class="snd-why">' + escAttr(desc.why) + '</div>';
+  else if (desc.note) h += '<div class="snd-note">' + escAttr(desc.note) + '</div>';
+  h += '</div>';
+  return h;
+}
+
+function renderRcAuxEditor(item) {
+  var slot = item.slot;
+  var ch = item.ch;
+  var a = M.rcAuxCfg(_cfg, slot);
+  var m = Number(a.m || 0);
+  var sw = Number(a.sw || 0);
+  var cObj = _rcChannels && _rcChannels.channels ? _rcChannels.channels[ch - 1] : null;
+  var sig = _rcChannels && _rcChannels.signal;
+  var pct = cObj ? Math.max(0, Math.min(100, Math.round(cObj.val / 10))) : 50;
+
+  var h = '<div class="trig-mode-seg rc-mode-seg">';
+  M.RC_MODES.forEach(function(lbl, idx) {
+    h += '<button class="trig-mode-btn' + (m === idx ? ' active' : '') + '" onclick="saveRcAux(' + slot + ',{m:' + idx + '})">' + escAttr(lbl) + '</button>';
+  });
+  h += '</div>';
+
+  h += '<div class="rc-ed-meter"><span>PPM Ch ' + ch + '</span>' +
+       '<div class="rc-bar-track"><div id="rc-ed-bar-' + ch + '" class="rc-bar-fill" style="width:' + pct + '%"></div></div>' +
+       '<span id="rc-ed-val-' + ch + '" class="rc-ed-read">' + (sig && cObj ? (cObj.val + ' (' + pct + '% · ' + cObj.us + ' µs)') : 'No PPM signal') + '</span></div>';
+
+  h += '<div class="inline-grid">';
+  h += '<div class="inline-field">Transmitter Switch <select onchange="saveRcAux(' + slot + ',{sw:Number(this.value)})">';
+  M.RC_SWITCHES.forEach(function(pair) { h += opt(pair[0], pair[1], String(sw)); });
+  h += '</select></div>';
+  if (m === 1 || m === 2) {
+    h += '<div class="inline-field">Threshold (0–1000) <input type="number" min="50" max="950" placeholder="500" value="' +
+         (a.t1 ? a.t1 : '') + '" onchange="saveRcAux(' + slot + ',{t1:this.value===\'\'?0:Number(this.value)})"></div>';
+  } else if (m === 3) {
+    h += '<div class="inline-field">Low Split <input type="number" min="50" max="870" placeholder="333" value="' +
+         (a.t1 ? a.t1 : '') + '" onchange="saveRcAux(' + slot + ',{t1:this.value===\'\'?0:Number(this.value)})"></div>';
+    h += '<div class="inline-field">High Split <input type="number" min="130" max="950" placeholder="667" value="' +
+         (a.t2 ? a.t2 : '') + '" onchange="saveRcAux(' + slot + ',{t2:this.value===\'\'?0:Number(this.value)})"></div>';
+  }
+  h += '</div>';
+
+  if (m === 1) {
+    h += '<label class="inline-check"><input type="checkbox"' + (a.inv ? ' checked' : '') +
+         ' onchange="saveRcAux(' + slot + ',{inv:this.checked?1:0})"> Active when Low (&lt; threshold)</label>';
+  }
+
+  var clash = false;
+  if (sw > 0) {
+    var nAux = Math.max(0, Math.min(6, Number(_cfg.rcchn || 6) - 6));
+    for (var j = 0; j < nAux; j++) {
+      if (j !== slot && Number(M.rcAuxCfg(_cfg, j).sw || 0) === sw) { clash = true; break; }
+    }
+  }
+  if (clash) h += '<div class="card-note bind-warn">&#9888; Another aux channel is also linked to ' + escAttr(M.RC_SW_NAMES[sw]) + '.</div>';
+
+  if (m === 0) {
+    h += '<div class="ed-help-note">Pick <b>Momentary</b> (press/long/double), <b>2-Position</b>, or <b>3-Position</b> above to map this channel.</div>';
+    return h;
+  }
+
+  var btnBase = M.rcBtnNum(slot, 0);
+  if (m === 1) {
+    h += renderLayerEditors(btnBase, item.name);
+  } else if (m === 2) {
+    h += renderSinglePosPicker(btnBase, 'Low (< split)', item.name);
+    h += renderSinglePosPicker(btnBase + 1, 'High (≥ split)', item.name);
+  } else if (m === 3) {
+    h += renderSinglePosPicker(btnBase, 'Low (< low split)', item.name);
+    h += renderSinglePosPicker(btnBase + 1, 'Mid (between splits)', item.name);
+    h += renderSinglePosPicker(btnBase + 2, 'High (≥ high split)', item.name);
+  }
+  return h;
 }
 
 // ---- Bluetooth L2/R2 Inline Trigger Editor ----
@@ -21174,7 +21614,19 @@ function wireDiagramEvents() {
         }
       }
       if (Number(_cfg.controllertype || 0) === M.CONTROLLER_TYPE_RC) {
-        selectControl('rc-sw', true);
+        var swIdx = M.RC_SW_CTLS.indexOf(ctlName);
+        if (swIdx > 0) {
+          var auxItems = items.filter(function(it) { return it.kind === 'rc-aux'; });
+          if (!auxItems.length) {
+            showToast('Set Channels to 7+ above to unlock aux switch channels', true);
+            selectControl('rc-expand', true);
+            return;
+          }
+          var free = auxItems.find(function(it) { return !M.rcAuxCfg(_cfg, it.slot).sw; }) || auxItems[0];
+          var defMode = M.rcAuxCfg(_cfg, free.slot).m || (swIdx === 8 ? 1 : (swIdx === 4 || swIdx === 6 ? 2 : 3));
+          _selectedId = free.id;
+          saveRcAux(free.slot, { sw: swIdx, m: defMode });
+        }
       }
     });
   });
@@ -21302,7 +21754,7 @@ function toggleControlRow(rawId) {
 // Click outside active row or empty stage area collapses the expanded editor.
 document.addEventListener('click', function(ev) {
   if (_tab !== 'btn' || _selectedId === null || _pickerTarget) return;
-  if (ev.target.closest('.btn-row, .under-trig-btn, .picker-modal, .settings-drawer, .settings-toggle, .help')) return;
+  if (ev.target.closest('.btn-row, .under-trig-btn, .picker-modal, .settings-drawer, .settings-toggle, .help, .rc-live-ch, .rc-chn-ctl')) return;
   if (ev.target.closest('.diag-card') && ev.target.closest('.side-seg, .ctl')) return;
   selectControl(null, false);
 });

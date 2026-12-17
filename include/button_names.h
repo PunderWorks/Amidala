@@ -65,10 +65,20 @@ inline const char *btName(unsigned num) {
   }
 }
 
+// RC (PPM) aux switch channels (Ch 7-12 -> synthetic buttons 1-18).
+// Each aux channel occupies 3 sequential slots (e.g. Ch 7 = 1..3).
+inline const char *rcName(unsigned num, char *out, size_t len) {
+  if (num < 1 || num > rcaux::kMaxSlots * rcaux::kButtonsPerSlot) return nullptr;
+  unsigned ch = rcaux::kFirstChannel + 1u + (num - 1u) / rcaux::kButtonsPerSlot;
+  unsigned pos = 1u + (num - 1u) % rcaux::kButtonsPerSlot;
+  snprintf(out, len, "RC Ch %u Pos %u (%u)", ch, pos, num);
+  return out;
+}
+
 // Writes the label for button `num` under `controllerType` into `out`, as
 // "<Right|Left> Controller <name> (<num>)" ("Snips Controller" for Snips,
-// no side for Bluetooth). Buttons the Controllers page has no name for fall
-// back to "Button <num>". Returns `out`.
+// no side for Bluetooth, "RC Ch <ch> Pos <p> (<num>)" for RC). Buttons the
+// Controllers page has no name for fall back to "Button <num>". Returns `out`.
 inline const char *label(uint8_t controllerType, unsigned num, char *out, size_t len) {
   bool right = true;
   const char *name = nullptr;
@@ -90,6 +100,9 @@ inline const char *label(uint8_t controllerType, unsigned num, char *out, size_t
     case CONTROLLER_TYPE_BLUETOOTH:
       name = btName(num);
       sided = false;
+      break;
+    case CONTROLLER_TYPE_RC:
+      if (rcName(num, out, len)) return out;
       break;
     default:
       name = xbeeName(num, right);

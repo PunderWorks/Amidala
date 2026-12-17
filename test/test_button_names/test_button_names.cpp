@@ -36,8 +36,12 @@ void test_xbee_unnamed_buttons_fall_back_to_number() {
     TEST_ASSERT_EQUAL_STRING("Button 24", lbl(CONTROLLER_TYPE_XBEE, 24));
 }
 
-void test_rc_uses_xbee_names_like_the_web_ui() {
-    TEST_ASSERT_EQUAL_STRING("Left Controller Trigger Left (7)", lbl(CONTROLLER_TYPE_RC, 7));
+void test_rc_names_map_aux_channels_and_positions() {
+    TEST_ASSERT_EQUAL_STRING("RC Ch 7 Pos 1 (1)",  lbl(CONTROLLER_TYPE_RC, 1));
+    TEST_ASSERT_EQUAL_STRING("RC Ch 7 Pos 3 (3)",  lbl(CONTROLLER_TYPE_RC, 3));
+    TEST_ASSERT_EQUAL_STRING("RC Ch 8 Pos 1 (4)",  lbl(CONTROLLER_TYPE_RC, 4));
+    TEST_ASSERT_EQUAL_STRING("RC Ch 12 Pos 3 (18)", lbl(CONTROLLER_TYPE_RC, 18));
+    TEST_ASSERT_EQUAL_STRING("Button 19",          lbl(CONTROLLER_TYPE_RC, 19));
 }
 
 // ---- Snips Controllers ------------------------------------------------------
@@ -113,7 +117,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_xbee_right_controller_buttons);
     RUN_TEST(test_xbee_left_controller_buttons);
     RUN_TEST(test_xbee_unnamed_buttons_fall_back_to_number);
-    RUN_TEST(test_rc_uses_xbee_names_like_the_web_ui);
+    RUN_TEST(test_rc_names_map_aux_channels_and_positions);
     RUN_TEST(test_same_number_reads_differently_per_controller_type);
     RUN_TEST(test_snips_right_fire_and_forget_buttons);
     RUN_TEST(test_snips_left_fire_and_forget_buttons);

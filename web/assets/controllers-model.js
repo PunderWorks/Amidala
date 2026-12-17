@@ -100,7 +100,19 @@ var ControllersModel = (function () {
     { id: 'reserved-r3', kind: 'reserved', ctl: 'r3', name: 'Right Stick Click (R3)', pos: 'Reserved for Gesture Drawing' }
   ];
 
-  var RC_ITEMS = [
+  var RC_AUX_COUNT = 6;
+  var RC_MODES     = ['Off', 'Momentary', '2-Position', '3-Position'];
+  var RC_SWITCHES  = [
+    ['0', 'None (Aux channel only)'],
+    ['1', 'SA (Top-left 3-pos)'], ['2', 'SB (Top-left 3-pos)'],
+    ['3', 'SC (Top-right 3-pos)'], ['4', 'SD (Top-right 2-pos)'],
+    ['5', 'SE (Shoulder 3-pos)'], ['6', 'SF (Shoulder 2-pos)'],
+    ['7', 'SG (Shoulder 3-pos)'], ['8', 'SH (Shoulder momentary)']
+  ];
+  var RC_SW_CTLS   = ['', 'sa', 'sb', 'sc', 'sd', 'se', 'sf', 'sg', 'sh'];
+  var RC_SW_NAMES  = ['', 'SA', 'SB', 'SC', 'SD', 'SE', 'SF', 'SG', 'SH'];
+
+  var RC_FIXED_ITEMS = [
     { id: 'rc-rstick', kind: 'rc-info', ctl: 'right-stick', name: 'Right Gimbal (Ch 1–2)', pos: 'Drive Steering & Throttle',
       note: 'Mapped automatically to Foot Drive when Controller Type is RC (PPM).' },
     { id: 'rc-lstick', kind: 'rc-info', ctl: 'left-stick',  name: 'Left Gimbal (Ch 3–4)',  pos: 'Dome Rotation & Pitch',
@@ -108,10 +120,50 @@ var ControllersModel = (function () {
     { id: 'rc-s1',     kind: 'rc-info', ctl: 's1',          name: 'Left Pot S1 (Ch 5)',     pos: 'Foot Drive Throttle Trim',
       note: 'Decoded on PPM channel 5. Calibrate channels on the RC Radio page.' },
     { id: 'rc-s2',     kind: 'rc-info', ctl: 's2',          name: 'Right Pot S2 (Ch 6)',    pos: 'Dome Speed Scale',
-      note: 'Decoded on PPM channel 6. Calibrate channels on the RC Radio page.' },
-    { id: 'rc-sw',     kind: 'rc-soon', ctl: 'sa',          name: 'Switches SA–SH (Button Mapping)', pos: 'Pending future firmware support',
-      note: 'Configurable RC switch button mapping is not active in firmware yet.' }
+      note: 'Decoded on PPM channel 6. Calibrate channels on the RC Radio page.' }
   ];
+
+  function rcBtnNum(slotIdx, pos) {
+    return 1 + slotIdx * 3 + pos;
+  }
+
+  function rcAuxCfg(cfg, slotIdx) {
+    var list = (cfg && cfg.rc_aux) || [];
+    return list[slotIdx] || { m: 0, sw: 0, inv: 0, t1: 0, t2: 0 };
+  }
+
+  function rcAuxCsv(a) {
+    return [Number(a.m || 0), Number(a.sw || 0), a.inv ? 1 : 0, Number(a.t1 || 0), Number(a.t2 || 0)].join(',');
+  }
+
+  function buildRcItems(cfg) {
+    var items = RC_FIXED_ITEMS.slice();
+    var chCount = Math.max(6, Math.min(12, Number((cfg && cfg.rcchn) || 6)));
+    var auxCount = Math.min(RC_AUX_COUNT, Math.max(0, chCount - 6));
+    if (auxCount === 0) {
+      items.push({
+        id: 'rc-expand', kind: 'rc-expand', ctl: '',
+        name: 'Aux Switch Channels (Ch 7–12)', pos: 'Channel Count is currently 6',
+        note: 'Set Channel Count to 7–12 above (or on RC Radio) to unlock aux channels for momentary, 2-position, and 3-position switches.'
+      });
+      return items;
+    }
+    for (var i = 0; i < auxCount; i++) {
+      var a = rcAuxCfg(cfg, i);
+      var swIdx = Number(a.sw || 0);
+      var swName = RC_SW_NAMES[swIdx] || '';
+      items.push({
+        id: 'rc-aux-' + i,
+        kind: 'rc-aux',
+        slot: i,
+        ch: 7 + i,
+        ctl: RC_SW_CTLS[swIdx] || '',
+        name: (swName ? swName + ' · ' : '') + 'Aux Ch ' + (7 + i),
+        pos: 'PPM Channel ' + (7 + i) + (swName ? ' · Switch ' + swName : '')
+      });
+    }
+    return items;
+  }
 
   function resolveDeps(deps) {
     deps = deps || {};
@@ -187,7 +239,7 @@ var ControllersModel = (function () {
     if (t === CONTROLLER_TYPE_SNIPS) return SNIPS_ITEMS[s];
     if (t === CONTROLLER_TYPE_XBEE)  return XBEE_ITEMS[s];
     if (t === CONTROLLER_TYPE_BLUETOOTH) return GAMEPAD_ITEMS;
-    return RC_ITEMS;
+    return buildRcItems(cfg);
   }
 
   function btnNameByNum(cfg, n) {
@@ -211,6 +263,17 @@ var ControllersModel = (function () {
           return (num <= 5 ? 'Right · ' : 'Left · ') + xPool[j].name;
         }
       }
+    } else if (t === CONTROLLER_TYPE_RC && num >= 1 && num <= RC_AUX_COUNT * 3) {
+      var slot = Math.floor((num - 1) / 3);
+      var pos  = (num - 1) % 3;
+      var a = rcAuxCfg(cfg, slot);
+      var m = Number(a.m || 0);
+      var swName = RC_SW_NAMES[Number(a.sw || 0)] || '';
+      var prefix = swName ? (swName + ' (Ch ' + (7 + slot) + ')') : ('RC Ch ' + (7 + slot));
+      if (m === 1) return prefix;
+      if (m === 2) return prefix + ' · ' + (pos === 0 ? 'Low' : 'High');
+      if (m === 3) return prefix + ' · ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
+      return prefix + ' · Pos ' + (pos + 1);
     }
     return 'Button ' + num;
   }
@@ -590,8 +653,32 @@ var ControllersModel = (function () {
     if (item.kind === 'rc-info') {
       return { mapped: true, chips: [{ tag: 'PPM', label: item.pos, analog: true }] };
     }
-    if (item.kind === 'rc-soon') {
+    if (item.kind === 'rc-expand') {
       return { mapped: false, chips: [] };
+    }
+    if (item.kind === 'rc-aux') {
+      var aux = rcAuxCfg(cfg, item.slot);
+      var mode = Number(aux.m || 0);
+      if (mode === 0) return { mapped: false, chips: [] };
+      var bBase = rcBtnNum(item.slot, 0);
+      if (mode === 1) {
+        [['p', 'Press'], ['l', 'Long'], ['d', '2×']].forEach(function (ly) {
+          if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
+          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+          if (dc.val !== '0') chips.push({ tag: ly[1], label: dc.label, warn: !!dc.why });
+        });
+        if (!chips.length) chips.push({ tag: 'Momentary', label: 'No action yet', analog: true });
+        return { mapped: true, chips: chips };
+      }
+      var posTags = mode === 2 ? [['Low', 0], ['High', 1]] : [['Low', 0], ['Mid', 1], ['High', 2]];
+      posTags.forEach(function (pt) {
+        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+        if (dp.val !== '0') chips.push({ tag: pt[0], label: dp.label, warn: !!dp.why });
+      });
+      if (!chips.length) {
+        chips.push({ tag: RC_MODES[mode], label: mode === 2 ? 'Low / High' : 'Low / Mid / High', analog: true });
+      }
+      return { mapped: true, chips: chips };
     }
 
     var n = item.id;
@@ -639,7 +726,15 @@ var ControllersModel = (function () {
     SNIPS_ITEMS: SNIPS_ITEMS,
     XBEE_ITEMS: XBEE_ITEMS,
     GAMEPAD_ITEMS: GAMEPAD_ITEMS,
-    RC_ITEMS: RC_ITEMS,
+    RC_FIXED_ITEMS: RC_FIXED_ITEMS,
+    RC_AUX_COUNT: RC_AUX_COUNT,
+    RC_MODES: RC_MODES,
+    RC_SWITCHES: RC_SWITCHES,
+    RC_SW_CTLS: RC_SW_CTLS,
+    RC_SW_NAMES: RC_SW_NAMES,
+    rcBtnNum: rcBtnNum,
+    rcAuxCfg: rcAuxCfg,
+    rcAuxCsv: rcAuxCsv,
     driveMode: driveMode,
     btTriggerAnalog: btTriggerAnalog,
     activeAltButton: activeAltButton,

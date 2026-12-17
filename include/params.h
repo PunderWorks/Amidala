@@ -39,6 +39,7 @@
 #include "dps_wcb_route.h"
 #include "can_routes.h"
 #include "drive_modes.h"
+#include "rc_aux.h"
 
 // ---- Audio hardware selection -----------------------------------------------
 // AUDIO_HW_NONE / AUDIO_HW_HCR, the values of audiohw below.
@@ -559,6 +560,11 @@ struct AmidalaParameters {
   SstrCat  sstr_cats[MAX_SSTR_CATS];
   uint8_t  sstr_cat_count;
 
+  // ---- RC (PPM) aux switch slots (rcaux1..rcaux6=) --------------------------
+  // PPM channels 7-12 mapped to momentary, 2-pos, or 3-pos switch buttons
+  // inside B[0..17] (3 slots per aux channel, see rc_aux.h, #212).
+  rcaux::SlotConfig rcAux[rcaux::kMaxSlots];
+
   // ---- E-stop / Resume broadcast commands ----------------------------------
   // Serial strings sent to the WCB whenever an emergency-stop or resume is
   // triggered from the web UI.  Allows per-build customisation of which child
@@ -715,6 +721,7 @@ struct AmidalaParameters {
       maestroDev = maestro::kDefaultDevice;
       i2cenable = false;
       myi2c = 0;
+      for (uint8_t i = 0; i < rcaux::kMaxSlots; i++) rcAux[i] = rcaux::SlotConfig();
       serialbaud = 9600;
       serialdelim = ':';
       serialeol = 13;
@@ -859,7 +866,7 @@ struct AmidalaParameters {
       // rather than trusting raw bytes straight into a running remote's
       // failsafe timeout or a servo's pulse limits.
       rcchn = EEPROM.read(offs++);
-      rcchn = min(max(rcchn, (uint8_t)6), (uint8_t)8);
+      rcchn = min(max(rcchn, (uint8_t)6), (uint8_t)12);
 
       unsigned unknown;
       // ?
