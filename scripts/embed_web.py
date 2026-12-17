@@ -48,8 +48,9 @@ PAGES = [
 # Any /assets/ stylesheet or script a page links is inlined (the firmware
 # serves no separate asset files): common.css and edit.js on every page,
 # power.css and power.js on the two Power pages.
-_LINK_RE   = re.compile(r'[ \t]*<link rel="stylesheet" href="/assets/([\w.-]+\.css)">\n?')
-_SCRIPT_RE = re.compile(r'[ \t]*<script src="/assets/([\w.-]+\.js)"></script>\n?')
+_LINK_RE    = re.compile(r'[ \t]*<link rel="stylesheet" href="/assets/([\w.-]+\.css)">\n?')
+_SCRIPT_RE  = re.compile(r'[ \t]*<script src="/assets/([\w.-]+\.js)"></script>\n?')
+_SVG_TPL_RE = re.compile(r'[ \t]*<template([^>]*) data-svg="/assets/([\w./-]+\.svg)"></template>\n?')
 
 # Content-Security-Policy injected into every page.
 # 'unsafe-inline' is required for <script> blocks and onclick= handlers.
@@ -153,6 +154,7 @@ def run(project_dir: str) -> None:
 
         html = _LINK_RE.sub(lambda m: f"<style>\n{asset(m.group(1))}\n</style>\n", html)
         html = _SCRIPT_RE.sub(lambda m: f"<script>\n{asset(m.group(1))}\n</script>\n", html)
+        html = _SVG_TPL_RE.sub(lambda m: f"<template{m.group(1)}>\n{asset(m.group(2))}\n</template>\n", html)
         html = html.replace("<head>\n", f"<head>\n{_CSP_TAG}{_DEBUG_BANNER_TAG}{_POWER_BANNER_TAG}", 1)
 
         if ')html"' in html:

@@ -8,54 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/common.css">
-<style>
-.ctrl-type-strip{text-align:center;padding:.5rem 1rem;border-bottom:1px solid var(--border);font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.ctrl-type-strip span{color:var(--accent)}
-.ctrl-type-sel{background:var(--surface);border:1px solid var(--border);color:var(--accent);padding:.2rem .4rem;font:inherit;letter-spacing:.12em;text-transform:uppercase;border-radius:4px;margin-left:.4rem}
-.ctrl-type-sel:focus{outline:none;border-color:var(--accent)}
-.ctrl-type-note{max-width:820px;margin:0 auto;font-size:.72rem;color:var(--muted);padding:.6rem 1rem;border-bottom:1px solid var(--border);line-height:1.6}
-.ctrl-section{max-width:820px;margin:0 auto}
-.row{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--border);gap:.5rem}
-.row-label{flex:0 0 130px;font-size:.78rem;color:var(--muted)}
-.row-sel{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.8rem;border-radius:4px}
-.row-sel:focus{outline:none;border-color:var(--accent)}
-.badge{display:inline-block;font-size:.55rem;background:var(--accent);color:#fff;padding:.05rem .3rem;border-radius:2px;vertical-align:middle;margin-left:.3rem}
-.btn-card{max-width:820px;margin:0 auto;border-bottom:1px solid var(--border);padding:.5rem 0 .4rem}
-.btn-title{font-size:.78rem;color:var(--text);margin-bottom:.3rem}
-.lyr-row{display:flex;align-items:center;margin:.15rem 0}
-.lyr-label{flex:0 0 80px;font-size:.68rem;color:var(--muted)}
-.act-sel{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
-.act-sel:focus{outline:none;border-color:var(--accent)}
-.gest-note{max-width:820px;margin:0 auto;font-size:.72rem;color:var(--muted);padding:.6rem 0;border-bottom:1px solid var(--border);line-height:1.7}
-.gest-row{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.6rem}
-.gest-seq{flex:0 0 72px;font-size:.88rem;letter-spacing:.12em;color:var(--accent);font-family:ui-monospace,'SF Mono',Menlo,monospace}
-.gest-del{background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:.15rem .45rem;font-size:.7rem;flex-shrink:0;border-radius:3px;transition:border-color .15s,color .15s}
-.gest-del:hover{color:var(--danger);border-color:var(--danger)}
-.add-form{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;padding:.7rem 0;gap:.5rem;border-bottom:1px solid var(--border)}
-.add-form input{flex:0 0 80px;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;border-radius:4px}
-.add-form input:focus{outline:none;border-color:var(--accent)}
-.add-btn{background:none;border:1px solid var(--border);color:var(--text);cursor:pointer;padding:.3rem .9rem;font-size:.72rem;flex-shrink:0;border-radius:4px;transition:border-color .15s,color .15s}
-.add-btn:hover{border-color:var(--accent);color:var(--accent)}
-.empty-note{max-width:820px;margin:0 auto;padding:.8rem 0;font-size:.75rem;color:var(--muted)}
-.bind-row{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border);gap:.4rem}
-.bind-row select,.bind-row input[type=number],.bind-row input[type=text]{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;font-family:inherit;font-size:.75rem;border-radius:4px}
-.bind-row input[type=number]{width:4.2rem}
-.bind-row input[type=text]{width:7.5rem;font-family:var(--mono,monospace)}
-.card-note{font-size:.65rem;color:var(--muted);margin:.3rem 0;flex-basis:100%}
-.card-note.bind-warn{color:var(--danger)}
-.bind-row label{font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:.25rem}
-.snd-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.15rem 0 .25rem 80px}
-.snd-row .act-sel{flex:1 1 180px}
-.snd-row .snd-ch{flex:0 0 auto}
-.snd-why{font-size:.65rem;color:var(--danger);margin:.1rem 0 .3rem 80px;line-height:1.5}
-.snd-note{font-size:.65rem;color:var(--muted);margin:.1rem 0 .3rem 80px;line-height:1.5}
-.gest-snd{max-width:820px;margin:0 auto;border-bottom:1px solid var(--border);padding-bottom:.3rem}
-.gest-snd .snd-row,.gest-snd .snd-why,.gest-snd .snd-note{margin-left:calc(72px + .6rem)}
-#new-snd .snd-row,#new-snd .snd-why,#new-snd .snd-note{margin-left:0}
-.capture-status{max-width:820px;margin:0 auto;display:flex;align-items:center;padding:.7rem 0;gap:.6rem;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--text)}
-.capture-status .cap-seq{font-family:ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);letter-spacing:.12em;min-width:1.5rem}
-.capture-status .cap-hint{flex:1;color:var(--muted)}
-</style>
+<link rel="stylesheet" href="/assets/controllers.css">
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
 <body>
@@ -63,170 +16,108 @@
   <a class="back" href="/">&#9664; BACK</a>
   <div class="page-title"><span class="dot"></span><span class="label">Controllers</span><span class="dot"></span></div>
 </div>
-<div class="ctrl-type-strip">Controller Type:
-  <select id="ctrl-type-sel" class="ctrl-type-sel" onchange="saveGlobal('controllertype', this.value)">
-    <option value="0">XBee Pocket Remote</option>
-    <option value="1">Snips Controllers</option>
-    <option value="2">Bluetooth Gamepad</option>
-    <option value="3">RC (PPM)</option>
-  </select>
+
+<div class="top-controls">
+  <div class="ctrl-pick-group">
+    <span class="ctrl-pick-label">Controller Type</span>
+    <select id="ctrl-type-sel" class="ctrl-type-sel" onchange="saveGlobal('controllertype', this.value)">
+      <option value="0">XBee Pocket Remote</option>
+      <option value="1">Snips Controllers</option>
+      <option value="2">Bluetooth Gamepad</option>
+      <option value="3">RC (PPM)</option>
+    </select>
+  </div>
+  <button id="settings-toggle" class="settings-toggle" aria-expanded="false" onclick="toggleSettingsDrawer()">
+    <span>Settings</span>
+    <span id="settings-summary" class="st-summary"></span>
+    <span class="st-chev">&#9662;</span>
+  </button>
 </div>
-<div id="ctrl-type-note" class="ctrl-type-note" style="display:none"></div>
+
+<div id="settings-drawer" class="settings-drawer" hidden></div>
+
 <div class="tabs">
   <button class="tab" data-tab="btn"    onclick="showHashTab('btn')">Buttons</button>
-  <button class="tab" data-tab="analog" onclick="showHashTab('analog')">Analog</button>
+  <button class="tab" data-tab="motion" onclick="showHashTab('motion')">Motion</button>
   <button class="tab" data-tab="gest"   onclick="showHashTab('gest')">Gestures</button>
 </div>
-<div id="main"><div id="status">LOADING&#8230;</div></div>
+
+<div id="main" class="workspace-wrap"><div id="status">LOADING&#8230;</div></div>
+
+<!-- Embedded by scripts/embed_web.py for firmware; fetched lazily under scripts/web_dev.py. -->
+<template id="ctl-svg-snips" data-svg="/assets/controllers/snips-top.svg"></template>
+<template id="ctl-svg-xbee" data-svg="/assets/controllers/xbee-top.svg"></template>
+<template id="ctl-svg-gamepad" data-svg="/assets/controllers/gamepad-top.svg"></template>
+<template id="ctl-svg-frsky" data-svg="/assets/controllers/frsky-top.svg"></template>
+
+<!-- Searchable Tabbed Action Picker Modal -->
+<div id="picker-backdrop" class="picker-backdrop hidden" onclick="if(event.target===this)closePicker()">
+  <div class="picker-modal" role="dialog" aria-modal="true" aria-labelledby="pk-title">
+    <div class="pk-hdr">
+      <div id="pk-title" class="pk-title">Pick Action</div>
+      <button class="pk-close" onclick="closePicker()" aria-label="Close picker">&#10005;</button>
+    </div>
+    <div class="pk-search-wrap">
+      <input id="pk-search" class="pk-search" type="search" placeholder="Search commands, sequences, sounds, board commands…" oninput="renderPickerBody()">
+      <button class="pk-none-btn" onclick="selectActionValue('0')">Clear (None)</button>
+    </div>
+    <div id="pk-hcr-bar" class="pk-hcr-bar" hidden></div>
+    <div id="pk-tabs" class="pk-tabs"></div>
+    <div id="pk-body" class="pk-body"></div>
+  </div>
+</div>
+
 <script src="/assets/edit.js"></script>
 <script src="/assets/sound-action.js"></script>
 <script src="/assets/capi-action.js"></script>
 <script src="/assets/sequence-action.js"></script>
+<script src="/assets/controllers-model.js"></script>
 <script>
+var M = ControllersModel;
 var _cfg = null;
-// "Play a Sound" (sound-action.js), "Board Commands" (capi-action.js), and
-// "Run a Sequence" (sequence-action.js): the loaded lists plus selects
-// switched to a sub-picker whose item isn't chosen yet.
-var _sndLib = null, _sndWavs = null, _sndPending = {}, _newSound = '';
-var _capiBoards = [], _capiPending = {}, _newCapi = '';
-var _seqList = [], _seqLoaded = false, _seqPending = {}, _newSeq = '';
+var _sndLib = null, _sndWavs = null;
+var _capiBoards = [];
+var _seqList = [], _seqLoaded = false;
 var _tab = 'btn';
-
-var CONTROLLER_TYPE_SNIPS     = 1;
-var CONTROLLER_TYPE_BLUETOOTH = 2;
-
-var BTN_NAMES = [
-  '', // index 0 unused (buttons are 1-based)
-  'Trigger Right', 'Trigger Left', 'Top', 'Bottom', 'Stick Press',
-  'Trigger Right', 'Trigger Left', 'Top', 'Bottom'
-];
-
-// 12 buttons per Snips controller (see include/snips_buttons.h): Macro1-6,
-// Bumper, Stick Click, then the 4 stateful "step a value" buttons (Left
-// Up/Down, Right Up/Down -- fully reassignable, not fixed to volume/
-// throttle by hardware position). Numbering matches
-// SnipsRemote::buttonNumberFor() (include/snips_remote.h) -- NOT a simple
-// contiguous per-side split: fire-and-forget buttons are 1-8 (Right) /
-// 9-16 (Left), but the stateful buttons are pushed past 16 for BOTH sides
-// (Left's at 17-20, Right's at 21-24) so a compiled-in default for one of
-// them (see params.h's init()) can never land on 1-9, which
-// CONTROLLER_TYPE_XBEE/_BLUETOOTH give a real, live meaning.
-var SNIPS_BTN_NAMES = [
-  '', // index 0 unused (buttons are 1-based)
-  'Macro 1', 'Macro 2', 'Macro 3', 'Macro 4', 'Macro 5', 'Macro 6', 'Bumper', 'Stick Click',   // 1-8 Right
-  'Macro 1', 'Macro 2', 'Macro 3', 'Macro 4', 'Macro 5', 'Macro 6', 'Bumper', 'Stick Click',   // 9-16 Left
-  'Left Up', 'Left Down', 'Right Up', 'Right Down',   // 17-20 Left's stateful
-  'Left Up', 'Left Down', 'Right Up', 'Right Down',   // 21-24 Right's stateful
-  'Analog 1', 'Analog 2', 'Analog 3', 'Analog 4', 'Analog 5', 'Analog 6'   // 25-30 virtual (analog bindings)
-];
-
-// Which button numbers belong to which physical Snips controller -- see
-// the numbering comment above. Rendered/iterated explicitly (not as a
-// numeric range) since Right's set isn't contiguous. The left controller's
-// Stick Click (16) isn't listed: it starts/ends gesture drawing, like the
-// dome remote's own stick click (SnipsRemote::isGestureButton()).
-var SNIPS_RIGHT_BUTTONS = [1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24];
-var SNIPS_LEFT_BUTTONS  = [9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20];
-
-// Single Bluetooth gamepad -- one physical controller, so no Right/Left
-// split. Numbering matches BTGamepad::_dispatchButtons() (src/bt_gamepad.cpp):
-// face buttons + stick click stay at 1-5 (same slots XBee's drive remote
-// uses), bumpers/triggers are pushed to 10-13 to avoid the 6-9 block
-// reserved for a future dome-stick feature. Face buttons are dual-labeled
-// (Xbox / PlayStation) since either kind of gamepad can pair over BLE HID.
-// R3 (right stick click) isn't listed here at all -- it drives gesture
-// drawing directly and isn't a configurable button, exactly like the dome
-// remote's own reserved stick click (see CTRL_TYPE_NOTES below).
-var BT_BTN_NAMES = {
-  1: 'A / Cross', 2: 'B / Circle', 3: 'X / Square', 4: 'Y / Triangle',
-  5: 'Left Stick Click (L3)',
-  10: 'Left Bumper', 11: 'Left Trigger', 12: 'Right Bumper', 13: 'Right Trigger'
-};
-var BT_BUTTONS = [10, 11, 12, 13, 1, 2, 3, 4, 5];
-// A BT trigger can stream percent commands instead of being a button
-// (params.btpct, bt_gamepad.cpp): button number -> its config key.
-var BT_TRIGGER_KEYS = {11: 'btl2pct', 13: 'btr2pct'};
-// ...and the command while the Alt button is held ("" = the same).
-var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};
-// Triggers switched to "Send percent" whose command isn't typed yet.
+var _side = 'right';
+var _selectedId = null;
+var _settingsOpen = false;
 var _btPctPicked = {};
+var _newGestSeq = '', _newGestAct = {t: 0};
+var _pickerTarget = null; // { mode: 'btn'|'gest'|'new-gest', btnNum, lyr, gestIdx, title }
+var _pickerCat = 'All';
+var _hcrChannel = 'A';
+var _svgCache = { snips: '', xbee: '', gamepad: '', frsky: '' };
 
-function btTriggerAnalog(n) {
-  var key = BT_TRIGGER_KEYS[n];
-  return !!(key && (_cfg[key] || _btPctPicked[n]));
+function escAttr(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function setBtTriggerUse(n, use) {
-  if (use === 'pct') {
-    _btPctPicked[n] = true;
-    render();  // the open tab, not always Buttons
-    return;
-  }
-  delete _btPctPicked[n];
-  apiPost(BT_TRIGGER_KEYS[n], '');
-}
-
-function saveBtTriggerPrefix(n, el, alt) {
-  var v = el.value.trim();
-  if (v && !validPercentPrefix(v)) {
-    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
-    return;
-  }
-  if (alt) { apiPost(BT_TRIGGER_ALT_KEYS[n], v); return; }
-  if (!v) delete _btPctPicked[n];
-  apiPost(BT_TRIGGER_KEYS[n], v);
-}
-
-// L2/R2 on the Analog tab: a button (its press actions on the Buttons tab),
-// or a percent command.
-function renderBtTriggerCard(n) {
-  var analog = btTriggerAnalog(n);
-  var h = '<div class="btn-card">';
-  h += '<div class="btn-title">' + BT_BTN_NAMES[n] + '</div>';
-  h += '<div class="lyr-row"><div class="lyr-label">Use as</div>' +
-       '<select name="btn-' + n + '-use" class="act-sel" onchange="setBtTriggerUse(' + n + ',this.value)">' +
-       opt('button', 'Button (pressed past half way)', analog ? 'pct' : 'button') +
-       opt('pct', 'Send percent (how far it’s pulled)', analog ? 'pct' : 'button') + '</select></div>';
-  if (!analog) {
-    h += '<div class="card-note">Its Press and Long Press actions are on the Buttons tab.</div>';
-    return h + '</div>';
-  }
-  h += '<div class="lyr-row"><div class="lyr-label">Command</div>';
-  h += '<input type="text" name="btn-' + n + '-prefix" class="act-sel" maxlength="15" placeholder="DM:PIEPCT" value="' +
-       escAttr(_cfg[BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,false)"></div>';
-  if (activeAltButton()) {  // hidden without one; a saved value is kept
-    h += '<div class="lyr-row"><div class="lyr-label">Alt Command</div>';
-    h += '<input type="text" name="btn-' + n + '-altprefix" class="act-sel" maxlength="15" placeholder="same as Command" value="' +
-         escAttr(_cfg[BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
-  }
-  if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
-  h += '<div class="card-note">Sends the command followed by 0–100 as the trigger moves.' + helpTip(
-       'For example <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
-       'Letting go, or the gamepad dropping out, sends 0.' +
-       (activeAltButton() ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
-                            'pressing or letting go of Alt mid-pull closes the one it leaves.' : ''), 'How trigger commands work') + '</div>';
-  return h + '</div>';
-}
-
-var CTRL_TYPE_NOTES = {
-  '1': 'The right controller’s stick drives and the left controller’s stick turns the dome. The left controller’s stick click starts/ends gesture drawing (see the Gestures tab) and isn’t configurable here. Triggers, tilt and rotation are set on the Analog tab.',
-  '2': 'Right stick click starts/ends gesture drawing exactly like the dome remote’s own stick click (see the Gestures tab) and isn’t configurable here. D-pad, Start/Select/PS, and a few reserved slots aren’t configurable yet. The triggers can be buttons or analog controls (Analog tab).'
-};
-
-function renderControlTypeNote() {
-  var note = document.getElementById('ctrl-type-note');
-  var text = CTRL_TYPE_NOTES[String(_cfg.controllertype)];
-  note.style.display = text ? '' : 'none';
-  note.textContent = text || '';
+function loadControllerSvgs() {
+  var keys = ['snips', 'xbee', 'gamepad', 'frsky'];
+  return Promise.all(keys.map(function(k) {
+    var tpl = document.getElementById('ctl-svg-' + k);
+    if (!tpl) return Promise.resolve();
+    var inline = tpl.innerHTML.trim();
+    if (inline) { _svgCache[k] = inline; return Promise.resolve(); }
+    var src = tpl.getAttribute('data-svg');
+    if (!src) return Promise.resolve();
+    return fetch(src).then(function(r) { return r.ok ? r.text() : ''; }).then(function(svg) {
+      if (svg) _svgCache[k] = svg.trim();
+    }).catch(function() {});
+  }));
 }
 
 function load() {
+  if (location.hash === '#analog' && history.replaceState) {
+    history.replaceState(null, '', '#motion');
+  }
+  loadControllerSvgs().then(function() { if (_cfg) render(); });
   fetch('/api/config')
     .then(function(r) { return r.json(); })
     .then(function(d) {
       _cfg = d;
-      document.getElementById('ctrl-type-sel').value = String(d.controllertype || 0);
-      renderControlTypeNote();
       render();
       loadSoundLists().then(render);
       loadCapiCommands().then(render);
@@ -237,38 +128,6 @@ function load() {
 
 initHashTabs('btn', function(t) { _tab = t; if (_cfg) render(); });
 
-function render() {
-  if (!_cfg) return;
-  document.getElementById('ctrl-type-sel').value = String(_cfg.controllertype || 0);
-  renderControlTypeNote();
-  var analog = hasAnalogTab();
-  document.querySelector('.tab[data-tab="analog"]').style.display = analog ? '' : 'none';
-  if (_tab === 'btn') renderButtons();
-  else if (_tab === 'analog') renderAnalog(analog);
-  else renderGestures();
-}
-
-// Only Snips controllers (analog inputs) and the BT gamepad (L2/R2) have
-// anything analog to set up.
-function hasAnalogTab() {
-  var t = Number(_cfg.controllertype);
-  return t === CONTROLLER_TYPE_SNIPS || t === CONTROLLER_TYPE_BLUETOOTH;
-}
-
-function renderAnalog(analog) {
-  var h = '<div class="ctrl-section">';
-  if (!analog) {
-    h += '<div class="empty-note">This controller type has no analog inputs.</div>';
-  } else if (Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS) {
-    h += renderAnalogInputs();
-  } else {
-    h += '<div class="sec-hdr">Triggers</div>' + altButtonNote();
-    [11, 13].forEach(function(n) { h += renderBtTriggerCard(n); });
-  }
-  document.getElementById('main').innerHTML = h + '</div>';
-}
-
-// What the sound pickers list: the sound library or the HCR's WAVs.
 function loadSoundLists() {
   var hw = _cfg.audiohw;
   var url = hw === 'native' ? '/api/sounds' : hw === 'hcr' ? '/api/hcr/wavs' : null;
@@ -292,221 +151,6 @@ function loadSequences() {
     .catch(function() {});
 }
 
-function seqRow(key, act) {
-  var curName = SequenceAction.nameOf(act);
-  var h = '<div class="snd-row"><select class="act-sel" aria-label="Sequence" onchange="pickSeq(\'' + key + '\',this.value)">' +
-          SequenceAction.sequenceOptions(_seqList, curName) + '</select></div>';
-  var why = SequenceAction.why(_seqList, curName, _seqLoaded);
-  var note = SequenceAction.note(_seqList, curName);
-  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
-  else if (note) h += '<div class="snd-note">' + escAttr(note) + '</div>';
-  return h;
-}
-
-function pickSeq(key, name) {
-  if (name) saveSeq(key, SequenceAction.value(name));
-}
-
-// The board command picker under an action select on 'capi:<BOARD>'.
-function capiRow(key, boardId, act) {
-  var curCmd = (CapiAction.isCapi(act) && CapiAction.boardOf(act) === boardId) ? CapiAction.cmdOf(act) : '';
-  var h = '<div class="snd-row"><select class="act-sel" aria-label="Board command" onchange="pickCapi(\'' + key + '\',\'' + escAttr(boardId) + '\',this.value)">' +
-          CapiAction.commandOptions(_capiBoards, boardId, curCmd) + '</select></div>';
-  var why = CapiAction.why(_capiBoards, boardId, curCmd);
-  var note = CapiAction.note(_capiBoards, boardId, curCmd);
-  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
-  else if (note) h += '<div class="snd-note">' + escAttr(note) + '</div>';
-  return h;
-}
-
-function pickCapi(key, boardId, cmd) {
-  if (cmd) saveCapi(key, CapiAction.value(boardId, cmd));
-}
-
-// The sound picker under an action select on 'snd', and why it won't play
-// when it won't. `act` is the saved action (or null).
-function soundRow(key, act) {
-  var hw = _cfg.audiohw, cur = SoundAction.current(act, hw), h = '';
-  if (hw === 'native') {
-    h += '<div class="snd-row"><select class="act-sel" aria-label="Sound" onchange="pickSound(\'' + key + '\',this.value)">' +
-         SoundAction.nativeOptions(_sndLib, cur.ref) + '</select></div>';
-  } else if (hw === 'hcr') {
-    h += '<div class="snd-row"><select class="act-sel" aria-label="WAV" id="wav-' + key + '" onchange="pickWav(\'' + key + '\')">' +
-         SoundAction.hcrOptions(_sndWavs, cur.wav) + '</select>' +
-         '<select class="act-sel snd-ch" aria-label="Channel" id="ch-' + key + '" onchange="pickWav(\'' + key + '\')">' +
-         SoundAction.channelOptions(cur.src) + '</select></div>';
-  }
-  var why = SoundAction.why(act, hw, _sndLib, _sndWavs);
-  if (why) h += '<div class="snd-why">' + escAttr(why) + '</div>';
-  else if (hw === 'hcr' && _sndWavs && !(_sndWavs.wavs || []).length)
-    h += '<div class="snd-note">No WAVs listed yet: the <a href="/sounds">Sounds</a> page reads the HCR’s files.</div>';
-  else if (hw === 'native' && _sndLib && !(_sndLib.sounds || []).length)
-    h += '<div class="snd-note">No sounds on the SD card yet: add some on the <a href="/sounds">Sounds</a> page.</div>';
-  return h;
-}
-
-function pickSound(key, ref) {
-  if (ref) saveSound(key, SoundAction.nativeValue(ref));
-}
-
-function pickWav(key) {
-  var wav = document.getElementById('wav-' + key).value;
-  var ch  = document.getElementById('ch-' + key).value;
-  if (wav !== '') saveSound(key, SoundAction.hcrValue(ch === 'B' ? SoundAction.HCR_B : SoundAction.HCR_A, wav));
-}
-
-var LAYER_NAMES = {p: 'press', l: 'long', a: 'alt', d: 'double'};
-function postLayerOrGesture(key, value) {
-  var k = key.split(':');
-  if (k[0] === 'b') apiPost('btn_' + k[1] + '_' + LAYER_NAMES[k[2]], value);
-  else apiPost('gesture_' + k[1], _cfg.gestures[+k[1]].seq + ',' + value);
-}
-
-function saveSound(key, value) {
-  if (key === 'new') { _newSound = value; return; }
-  delete _sndPending[key];
-  postLayerOrGesture(key, value);
-}
-
-function saveCapi(key, value) {
-  if (key === 'new') { _newCapi = value; return; }
-  delete _capiPending[key];
-  postLayerOrGesture(key, value);
-}
-
-function saveSeq(key, value) {
-  if (key === 'new') { _newSeq = value; return; }
-  delete _seqPending[key];
-  postLayerOrGesture(key, value);
-}
-
-function opt(v, label, sel) {
-  return '<option value="' + v + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + label + '</option>';
-}
-
-function actionOptions(sel) {
-  var h = opt('0', '— None —', sel);
-  h += '<optgroup label="Sequences">' + opt(SequenceAction.SELECT_VAL, SequenceAction.optionLabel(), sel) + '</optgroup>';
-  h += CapiAction.boardOptions(_capiBoards, sel);
-  var sstr    = _cfg.sstr || [];
-  var cats    = _cfg.sstr_cats || [];
-  var userCnt = (_cfg.sstr_user_cnt !== undefined) ? _cfg.sstr_user_cnt : sstr.length;
-
-  // Map 1-based index → category name
-  var catOf = {};
-  cats.forEach(function(c) {
-    (c.idx || []).forEach(function(idx) { catOf[idx] = c.name; });
-  });
-
-  // Group user-defined commands by category, preserving insertion order
-  var groups = {};   // catName → [{idx, name}]
-  var order  = [];
-  for (var i = 0; i < userCnt; i++) {
-    var s = sstr[i]; if (!s) continue;
-    var idx = i + 1;
-    var cat = catOf[idx] || '';
-    if (!groups[cat]) { groups[cat] = []; order.push(cat); }
-    groups[cat].push({idx: idx, id: s.id, name: s.n});
-  }
-  // De-dup while preserving first-seen order
-  var seen = {};
-  order = order.filter(function(c) { return seen[c] ? false : (seen[c] = true); });
-
-  order.forEach(function(cat) {
-    var items = groups[cat];
-    if (!items || !items.length) return;
-    var label = cat || 'Commands';
-    h += '<optgroup label="' + label.replace(/"/g, '&quot;') + '">';
-    items.forEach(function(item) { h += opt('5,' + item.id, item.name, sel); });
-    h += '</optgroup>';
-  });
-
-  var sndLabel = SoundAction.optionLabel(_cfg.audiohw);
-  if (sndLabel || sel === 'snd') {
-    h += '<optgroup label="Sound">' + opt('snd', sndLabel || 'Play a Sound…', sel);
-    // Muse on Amidala's own player (the HCR's is in its own group below).
-    if (_cfg.audiohw === 'native') h += opt('8', 'Random Sounds On/Off', sel);
-    h += '</optgroup>';
-  }
-  h += '<optgroup label="Value Adjust">';
-  h += opt('10,1,0', 'Volume Up',        sel);
-  h += opt('10,0,0', 'Volume Down',      sel);
-  h += opt('10,1,1', 'Alt Volume Up',    sel);
-  h += opt('10,0,1', 'Alt Volume Down',  sel);
-  h += opt('11,1',   'Drive Throttle Up',   sel);
-  h += opt('11,0',   'Drive Throttle Down', sel);
-  h += '</optgroup>';
-  h += '<optgroup label="Drive Modes">';
-  h += opt('16,0', 'Next Drive Mode', sel);
-  for (var dm = 1; dm <= 3; dm++) {
-    h += opt('16,' + dm, 'Drive Mode: ' + driveMode(dm).name, sel);
-  }
-  h += '</optgroup>';
-  h += '<optgroup label="Dome">';
-  h += opt('9,0', 'Random Mode Toggle', sel);
-  h += opt('9,8', 'Abs-Stick Toggle',   sel);
-  h += '</optgroup>';
-  if (_cfg.audiohw === 'hcr') {
-    h += '<optgroup label="HCR Audio">';
-    h += opt('8', 'Musing Toggle', sel);
-    var emos = ['Happy','Sad','Mad','Scared','Overload'];
-    var lvls = ['Moderate','Strong'];
-    lvls.forEach(function(lvl, li) {
-      emos.forEach(function(emo, ei) {
-        h += opt('7,' + ei + ',' + li, emo + ' (' + lvl + ')', sel);
-      });
-    });
-    h += '</optgroup>';
-  }
-  h += '<optgroup label="Safety">';
-  h += opt('12', 'E-stop / Resume', sel);
-  h += opt('13', 'All Motors On/Off',  sel);
-  h += opt('14', 'Foot Motors On/Off', sel);
-  h += opt('15', 'Dome Motor On/Off',  sel);
-  h += '</optgroup>';
-  h += '<optgroup label="Special">';
-  h += opt('altbtn',     'Set as Alt Modifier', sel);
-  h += opt('mutebutton', 'Set as Mute Button',  sel);
-  h += '</optgroup>';
-  return h;
-}
-
-function actToVal(act) {
-  if (!act || act.t === 0) return '0';
-  if (act.t === 5) return '5,' + (act.x || 0);
-  if (act.t === 7) return '7,' + (act.x || 0) + ',' + (act.y || 0);
-  if (act.t === 8) return '8';
-  if (act.t === 9) return '9,' + (act.x || 0);
-  if (act.t === 10) return '10,' + (act.x || 0) + ',' + (act.y || 0);
-  if (act.t === 11) return '11,' + (act.x || 0);
-  if (act.t === 12) return '12';
-  if (act.t === 13) return '13';
-  if (act.t === 14) return '14';
-  if (act.t === 15) return '15';
-  if (act.t === 16) return '16,' + (act.x || 0);
-  if (act.t === SoundAction.TYPE) return 'snd';
-  if (CapiAction.isCapi(act) && act.b) return CapiAction.selectVal(act);
-  if (SequenceAction.isSequence(act)) return SequenceAction.SELECT_VAL;
-  return '0';
-}
-
-function getBtnValue(n, lyr) {
-  if (lyr === 'p') {
-    if (_cfg.altbtn     === n) return 'altbtn';
-    if (_cfg.mutebutton === n) return 'mutebutton';
-  }
-  var key = 'b:' + n + ':' + lyr;
-  if (_sndPending[key]) return 'snd';
-  if (_capiPending[key]) return _capiPending[key];
-  if (_seqPending[key]) return SequenceAction.SELECT_VAL;
-  return actToVal(btnAct(n, lyr));
-}
-
-function btnAct(n, lyr) {
-  var btn = (_cfg.buttons || [])[n - 1];
-  return btn ? btn[lyr] : null;
-}
-
 function apiPost(key, value, cb) {
   fetch('/api/config', {
     method: 'POST',
@@ -521,8 +165,6 @@ function apiPost(key, value, cb) {
         if (cb) cb();
       });
     } else {
-      // A refused setting (e.g. 409, it clashes with another) says why; put
-      // the control back to what's saved.
       r.text().then(function(t) {
         showToast(r.status === 409 && t ? t : 'Save failed', true);
         render();
@@ -531,241 +173,395 @@ function apiPost(key, value, cb) {
   }).catch(function() { showToast('Network error', true); });
 }
 
-function saveGlobal(key, value) { apiPost(key, value); }
-
-// Drive modes (include/drive_modes.h): drivemode1-3 = "name,max,speedup,slowdown".
-// Set up on the Foot Drive page (drive.html); named here for the Drive Mode
-// button actions.
-var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
-function driveMode(n) {
-  var parts = String(_cfg['drivemode' + n] || DRIVE_MODE_DEFAULTS[n - 1]).split(',');
-  return {name: parts[0], max: +parts[1], up: +parts[2], down: +parts[3]};
+function saveGlobal(key, value) {
+  if (key === 'controllertype') _selectedId = null;
+  apiPost(key, value);
 }
 
-function saveBtn(n, lyr, sel) {
-  var val = sel.value;
-  var key = 'b:' + n + ':' + lyr;
-  // Play a Sound, Board Command, or Run a Sequence: saved once an item is chosen in the picker below.
-  if (val === 'snd') {
-    delete _capiPending[key];
-    delete _seqPending[key];
-    _sndPending[key] = true;
-    render();
-    return;
-  }
-  if (CapiAction.isSelectVal(val)) {
-    delete _sndPending[key];
-    delete _seqPending[key];
-    _capiPending[key] = val;
-    render();
-    return;
-  }
-  if (val === SequenceAction.SELECT_VAL) {
-    delete _sndPending[key];
-    delete _capiPending[key];
-    _seqPending[key] = true;
-    render();
-    return;
-  }
-  delete _sndPending[key];
-  delete _capiPending[key];
-  delete _seqPending[key];
-  var layerName = lyr === 'p' ? 'press' : lyr === 'l' ? 'long' : lyr === 'a' ? 'alt' : 'double';
-  if (val === 'altbtn' || val === 'mutebutton') apiPost(val, String(n));
-  else apiPost('btn_' + n + '_' + layerName, val);
+function opt(v, label, sel) {
+  return '<option value="' + escAttr(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + escAttr(label) + '</option>';
 }
 
-// The Alt button for the current controller type, or 0 if none is set.
-// Guards against a stale altbtn left over from switching controllertype --
-// B[]/LB[]/AB[]/DB[] are shared storage (see params.h), so a button number
-// valid under one scheme may be out of range under the other -- and a BT
-// trigger that now sends percent commands isn't a button any more.
-function activeAltButton() {
-  var isSnips = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
-  var isBT    = Number(_cfg.controllertype) === CONTROLLER_TYPE_BLUETOOTH;
-  var all = isSnips ? SNIPS_RIGHT_BUTTONS.concat(SNIPS_LEFT_BUTTONS)
-          : isBT    ? BT_BUTTONS.filter(function(i) { return !btTriggerAnalog(i); })
-          : [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  var a = _cfg.altbtn || 0;
-  return a > 0 && all.indexOf(a) >= 0 ? a : 0;
-}
+function render() {
+  if (!_cfg) return;
+  var t = Number(_cfg.controllertype || 0);
+  document.getElementById('ctrl-type-sel').value = String(t);
 
-// The Analog tab's line about the Alt button: which one, or where to set it.
-function altButtonNote() {
-  var a = activeAltButton();
-  var text;
-  if (!a) {
-    text = 'No Alt Button is set. Set one on the Buttons tab to use alt commands and dome flicks.';
-  } else {
-    var isSnips = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
-    var name = isSnips ? (SNIPS_RIGHT_BUTTONS.indexOf(a) >= 0 ? 'Right' : 'Left') + ' — ' + SNIPS_BTN_NAMES[a] : BT_BTN_NAMES[a];
-    text = 'Alt Button = ' + name + ' (set on the Buttons tab): alt commands are sent and dome flicks work while it’s held.';
-  }
-  return '<div class="gest-note" style="font-size:.65rem;margin:0">' + text + '</div>';
-}
-
-function renderButtons() {
-  var isSnips   = Number(_cfg.controllertype) === CONTROLLER_TYPE_SNIPS;
-  var isBT      = Number(_cfg.controllertype) === CONTROLLER_TYPE_BLUETOOTH;
-  var names     = isSnips ? SNIPS_BTN_NAMES : isBT ? BT_BTN_NAMES : BTN_NAMES;
-  var rightBtns = isSnips ? SNIPS_RIGHT_BUTTONS : isBT ? BT_BUTTONS : [1, 2, 3, 4, 5];
-  var leftBtns  = isSnips ? SNIPS_LEFT_BUTTONS  : isBT ? []         : [6, 7, 8, 9];
-  // A BT trigger streaming percent commands isn't a button any more.
-  var allBtns   = rightBtns.concat(leftBtns).filter(function(i) { return !(isBT && btTriggerAnalog(i)); });
-  var rightHdr  = isSnips ? 'Right Snips Controller' : 'Right Controller';
-  var leftHdr   = isSnips ? 'Left Snips Controller'  : 'Left Controller';
-
-  var altbtn    = _cfg.altbtn     || 0;
-  var mutebutton= _cfg.mutebutton || 0;
-  var ads       = _cfg.altdomestick || 0;
-  var showAlt   = activeAltButton() !== 0;
-  var h = '<div class="ctrl-section">';
-
-  h += '<div class="sec-hdr">Controller Settings</div>';
-
-  h += '<div class="row"><div class="row-label">Alt Button</div>';
-  h += '<select name="altbtn" class="row-sel" onchange="saveGlobal(\'altbtn\',this.value)">';
-  h += opt('0', 'None', altbtn === 0 ? '0' : String(altbtn));
-  allBtns.forEach(function(i) {
-    var label = isBT ? names[i] : (rightBtns.indexOf(i) >= 0 ? 'Right' : 'Left') + ' — ' + names[i];
-    h += opt(String(i), label, String(altbtn));
+  var isSnips = t === M.CONTROLLER_TYPE_SNIPS;
+  document.querySelector('.tab[data-tab="motion"]').style.display = isSnips ? '' : 'none';
+  if (_tab === 'motion' && !isSnips) _tab = 'btn';
+  document.querySelectorAll('.tab').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.tab === _tab);
   });
-  h += '</select></div>';
 
-  h += '<div class="row"><div class="row-label">Mute Button</div>';
-  h += '<select name="mutebutton" class="row-sel" onchange="saveGlobal(\'mutebutton\',this.value)">';
-  h += opt('0', 'None', mutebutton === 0 ? '0' : String(mutebutton));
-  allBtns.forEach(function(i) {
-    var label = isBT ? names[i] : (rightBtns.indexOf(i) >= 0 ? 'Right' : 'Left') + ' — ' + names[i];
-    h += opt(String(i), label, String(mutebutton));
-  });
-  h += '</select></div>';
+  renderSettingsDrawer();
 
-  h += '<div class="row"><div class="row-label">Alt Dome Stick</div>';
-  h += '<select name="altdomestick" class="row-sel" onchange="saveGlobal(\'altdomestick\',this.value)">';
-  h += opt('0', 'Off',                           String(ads));
-  h += opt('1', 'On — joystick → dome heading', String(ads));
-  h += '</select></div>';
+  var main = document.getElementById('main');
+  if (_tab === 'btn') main.innerHTML = renderButtonsWorkspace();
+  else if (_tab === 'motion') main.innerHTML = renderMotionPanel();
+  else main.innerHTML = renderGestures();
 
-  var dbt = _cfg.dbtimeout !== undefined ? _cfg.dbtimeout : 300;
-  h += '<div class="row"><div class="row-label">Double Press Timeout</div>';
-  h += '<select name="dbtimeout" class="row-sel" onchange="saveGlobal(\'dbtimeout\',this.value)">';
-  h += opt('0',   'Disabled',  String(dbt));
-  h += opt('200', '200 ms',    String(dbt));
-  h += opt('300', '300 ms',    String(dbt));
-  h += opt('400', '400 ms',    String(dbt));
-  h += opt('500', '500 ms',    String(dbt));
-  h += '</select></div>';
+  if (_tab === 'btn') {
+    wireDiagramEvents();
+    requestAnimationFrame(updateDiagramVisuals);
+  }
+}
 
-  // Step sizes for the Volume Up/Down / Drive Throttle Up/Down actions
-  // (issue #204 phase 2) -- these ButtonAction types are usable on any
-  // button, on any controller type, not just Snips, so shown unconditionally.
+// ---- Collapsible Settings Drawer ----
+function toggleSettingsDrawer() {
+  _settingsOpen = !_settingsOpen;
+  renderSettingsDrawer();
+}
+
+function renderSettingsDrawer() {
+  var t    = Number(_cfg.controllertype || 0);
+  var alt  = M.activeAltButton(_cfg, _btPctPicked);
+  var mute = Number(_cfg.mutebutton || 0);
+  var ads  = Number(_cfg.altdomestick || 0);
+  var dbt  = _cfg.dbtimeout !== undefined ? Number(_cfg.dbtimeout) : 300;
+
+  var summary = t === M.CONTROLLER_TYPE_RC
+    ? 'RC calibration on RC Radio'
+    : 'Alt: ' + (alt ? M.btnNameByNum(_cfg, alt) : 'None') + ' · 2×: ' + (dbt ? dbt + 'ms' : 'Off');
+  document.getElementById('settings-summary').textContent = summary;
+
+  var drawer = document.getElementById('settings-drawer');
+  var tog    = document.getElementById('settings-toggle');
+  tog.setAttribute('aria-expanded', _settingsOpen ? 'true' : 'false');
+  drawer.hidden = !_settingsOpen;
+  if (!_settingsOpen) { drawer.innerHTML = ''; return; }
+
+  var btns = M.allPhysicalButtons(_cfg, _btPctPicked);
   var volStep = _cfg.snipsvolumestep   !== undefined ? _cfg.snipsvolumestep   : 5;
   var thrStep = _cfg.snipsthrottlestep !== undefined ? _cfg.snipsthrottlestep : 10;
-  h += '<div class="row"><div class="row-label">Volume Step</div>';
-  h += '<input type="number" class="row-sel" min="1" max="100" value="' + volStep + '" ';
-  h += 'onchange="saveGlobal(\'snipsvolumestep\',this.value)"> <span style="font-size:.7rem;color:var(--muted)">% per press</span></div>';
-  h += '<div class="row"><div class="row-label">Throttle Step</div>';
-  h += '<input type="number" class="row-sel" min="1" max="100" value="' + thrStep + '" ';
-  h += 'onchange="saveGlobal(\'snipsthrottlestep\',this.value)"> <span style="font-size:.7rem;color:var(--muted)">% per press</span></div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Drive speed and drive modes are on the <a href="/config/drive">Foot Drive</a> page.</div>';
 
-  h += '<div class="sec-hdr">Button Assignments</div>';
-  if (showAlt) h += '<div class="gest-note" style="font-size:.65rem;margin:0">Alt Press column active (Alt Button = ' + names[altbtn] + ').</div>';
+  var h = '<div class="settings-grid">';
+  if (t !== M.CONTROLLER_TYPE_RC) {
+    h += '<div class="sg-field"><label>Alt Button</label>' +
+         '<select name="altbtn" onchange="saveGlobal(\'altbtn\',this.value)">' + opt('0', 'None', alt);
+    btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), alt); });
+    h += '</select></div>';
 
-  if (isBT) {
-    // Single physical gamepad -- no Right/Left split, no sub-headers.
-    // A trigger streaming percent commands has no press actions.
-    rightBtns.forEach(function(i) {
-      if (btTriggerAnalog(i)) {
-        h += '<div class="btn-card"><div class="btn-title">' + names[i] + '</div>' +
-             '<div class="card-note">Sends percent commands (<code>' + escAttr(_cfg[BT_TRIGGER_KEYS[i]] || '') + '</code>): see the Analog tab.</div></div>';
-      } else {
-        h += renderBtnCard(i, showAlt, altbtn, mutebutton, names);
-      }
-    });
-  } else {
-    h += '<div class="sub-hdr">' + rightHdr + '</div>';
-    rightBtns.forEach(function(i) { h += renderBtnCard(i, showAlt, altbtn, mutebutton, names); });
-    h += '<div class="sub-hdr">' + leftHdr + '</div>';
-    leftBtns.forEach(function(i) { h += renderBtnCard(i, showAlt, altbtn, mutebutton, names); });
+    h += '<div class="sg-field"><label>Mute Button</label>' +
+         '<select name="mutebutton" onchange="saveGlobal(\'mutebutton\',this.value)">' + opt('0', 'None', mute);
+    btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), mute); });
+    h += '</select></div>';
   }
 
-  if (!isSnips && !isBT) h += '<div class="gest-note" style="font-size:.65rem;margin:0">Left Stick Press (button 10) initiates gesture sequences and is not configurable here.</div>';
-  if (isSnips) h += '<div class="gest-note" style="font-size:.65rem;margin:0">The left Snips controller’s stick click starts and ends gestures; draw them with the left stick.</div>';
-  if (isSnips) h += renderAnalogButtonCards(showAlt, altbtn, mutebutton, names);
+  h += '<div class="sg-field"><label>Double Press Timeout</label>' +
+       '<select name="dbtimeout" onchange="saveGlobal(\'dbtimeout\',this.value)">' +
+       opt('0', 'Disabled', dbt) + opt('200', '200 ms', dbt) + opt('300', '300 ms', dbt) +
+       opt('400', '400 ms', dbt) + opt('500', '500 ms', dbt) + '</select></div>';
 
+  h += '<div class="sg-field"><label>Alt Dome Stick</label>' +
+       '<select name="altdomestick" onchange="saveGlobal(\'altdomestick\',this.value)">' +
+       opt('0', 'Off', ads) + opt('1', 'On — joystick → dome heading', ads) + '</select></div>';
+
+  h += '<div class="sg-field"><label>Volume Step</label><div class="sg-inline">' +
+       '<input type="number" min="1" max="100" value="' + volStep + '" onchange="saveGlobal(\'snipsvolumestep\',this.value)">' +
+       '<span>% / press</span></div></div>';
+
+  h += '<div class="sg-field"><label>Throttle Step</label><div class="sg-inline">' +
+       '<input type="number" min="1" max="100" value="' + thrStep + '" onchange="saveGlobal(\'snipsthrottlestep\',this.value)">' +
+       '<span>% / press</span></div></div>';
   h += '</div>';
-  document.getElementById('main').innerHTML = h;
+
+  h += '<div class="settings-foot">Drive speed and drive modes are on the <a href="/config/drive">Foot Drive</a> page.' +
+       (t === M.CONTROLLER_TYPE_RC ? ' Calibration and channel count are on <a href="/config/rc-radio">RC Radio</a>.' : '') +
+       '</div>';
+  drawer.innerHTML = h;
 }
 
-// ---- Snips analog inputs (include/snips_bindings.h) -------------------------
-// Each slot maps one controller's trigger, tilt or rotation rate to a droid
-// output. Saved one slot at a time as key sbind_<i>, value
-// "side,source,target,arg,min,max,invert[,prefix[,altPrefix]]" (empty
-// removes it); altPrefix is the command while the Alt button is held. A
-// slot used as a button presses virtual button 25 + i, configured like any
-// other. "Send percent" sends prefix + 0-100 as the input moves (e.g.
-// DM:PIEPCT42 holds the dome's pie panels 42% open; analog_percent.h).
-var BIND_SOURCES = ['Trigger', 'Tilt (pitch)', 'Tilt (roll)', 'Rotation X', 'Rotation Y', 'Rotation Z (turn)'];
-var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick'];
-var BIND_TARGET_BUTTON = 5, BIND_TARGET_SERVO = 4, BIND_TARGET_DOMEPOS = 3, BIND_TARGET_PERCENT = 6;
-// Dome flick (include/dome_flick.h): a rotation source; min/max are the
-// start and full-speed rates. Top speed and friction are droid-wide
-// settings (flicktop, flickfriction), shown on the flick's row.
-var BIND_TARGET_FLICK = 7, BIND_SOURCE_RATE_Z = 5;
-var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
-
-function bindDefaultRange(src) {
-  if (src === 0) return [0, 100];
-  if (src === 1 || src === 2) return [-45, 45];
-  return [-180, 180];
+// ---- Buttons Workspace ----
+function setSide(s) {
+  _side = s;
+  _selectedId = null;
+  render();
 }
 
+function renderButtonsWorkspace() {
+  var t = Number(_cfg.controllertype || 0);
+  var items = M.itemsForController(_cfg, _side);
+  var paired = (t === M.CONTROLLER_TYPE_SNIPS || t === M.CONTROLLER_TYPE_XBEE);
+  var svgKey = t === M.CONTROLLER_TYPE_SNIPS ? 'snips'
+             : t === M.CONTROLLER_TYPE_XBEE ? 'xbee'
+             : t === M.CONTROLLER_TYPE_BLUETOOTH ? 'gamepad' : 'frsky';
+  var svgMarkup = _svgCache[svgKey] || '';
+
+  var h = '';
+  if (t === M.CONTROLLER_TYPE_SNIPS) {
+    h += '<div class="ctrl-note-bar">Right stick drives; left stick turns the dome. Click any control on the controller or list to assign actions — changes save immediately.</div>';
+  } else if (t === M.CONTROLLER_TYPE_BLUETOOTH) {
+    h += '<div class="ctrl-note-bar">Single paired Bluetooth gamepad (Xbox / PlayStation layout). R3 starts/ends gesture drawing. LT &amp; RT can act as buttons or Send Percent triggers.</div>';
+  } else if (t === M.CONTROLLER_TYPE_RC) {
+    h += '<div class="ctrl-note-bar">RC (PPM) decodes 6 analog channels automatically. See <a href="/config/rc-radio">RC Radio</a> for calibration and channel settings.</div>';
+  }
+
+  h += '<div class="split-layout">';
+
+  // Left: Visual Diagram Card
+  h += '<div class="diag-card">';
+  if (paired) {
+    h += '<div class="side-seg" role="tablist" aria-label="Controller hand">' +
+         '<button class="side-btn' + (_side === 'left' ? ' active' : '') + '" onclick="setSide(\'left\')"><span class="sb-letter">L</span> Left · Dome</button>' +
+         '<button class="side-btn' + (_side === 'right' ? ' active' : '') + '" onclick="setSide(\'right\')"><span class="sb-letter">R</span> Right · Drive</button>' +
+         '</div>';
+  }
+
+  h += '<div id="diag-stage" class="diag-stage' + (t === M.CONTROLLER_TYPE_SNIPS ? ' is-snips' : '') + '">';
+  if (paired) {
+    h += '<div class="hand-watermark" aria-hidden="true">' +
+         '<div class="hw-letter">' + (_side === 'left' ? 'L' : 'R') + '</div>' +
+         '<div class="hw-role">' + (_side === 'left' ? 'Dome' : 'Drive') + '</div></div>';
+  } else {
+    h += '<div class="diag-role-single">' + (t === M.CONTROLLER_TYPE_BLUETOOTH ? 'Gamepad' : 'FrSky PPM') + '</div>';
+  }
+
+  if (t === M.CONTROLLER_TYPE_SNIPS) {
+    var slot = M.findSnipsTriggerSlot(_cfg.snips_bindings, _side === 'left' ? 1 : 0);
+    var trigTag = '';
+    if (slot >= 0) {
+      var bt = _cfg.snips_bindings[slot];
+      trigTag = Number(bt.t) === M.BIND_TARGET_SERVO ? ('Servo ' + bt.a)
+              : Number(bt.t) === M.BIND_TARGET_PERCENT ? (bt.p || 'Send %')
+              : (M.BIND_TARGETS[Number(bt.t)] || '');
+    }
+    h += '<div class="under-trig-wrap">' +
+         '<button id="under-trig-btn" class="under-trig-btn' + (slot >= 0 ? ' mapped' : '') + (_selectedId === 'trigger' ? ' active' : '') + '" ' +
+         'onclick="selectControl(\'trigger\', true)"><span class="ut-dot"></span>Trigger (under)' +
+         (trigTag ? '<span class="ut-tag">· ' + escAttr(trigTag) + '</span>' : '') +
+         '</button></div>';
+  }
+
+  h += '<div id="svg-host" class="svg-host' + (t === M.CONTROLLER_TYPE_SNIPS ? ' snips-underglow' : '') +
+       ((t === M.CONTROLLER_TYPE_SNIPS && _selectedId === 'trigger') ? ' glow-on' : '') + '">' + svgMarkup + '</div>';
+  h += '<div id="ctl-callout" class="ctl-callout hidden"></div>';
+  h += '</div>'; // diag-stage
+
+  h += '<div class="diag-legend"><span><i class="leg-swatch mapped"></i>Mapped</span><span><i class="leg-swatch active"></i>Editing</span></div>';
+  h += '<div class="diag-hint">Click any button on the diagram or list.<br>Click off or press Esc to collapse.</div>';
+  h += '</div>'; // diag-card
+
+  // Right: Collapsed Button List
+  h += '<div>';
+  var hdrName = t === M.CONTROLLER_TYPE_SNIPS ? (_side === 'left' ? 'Left Snips (Dome)' : 'Right Snips (Drive)')
+              : t === M.CONTROLLER_TYPE_XBEE  ? (_side === 'left' ? 'Left XBee (Dome)'  : 'Right XBee (Drive)')
+              : t === M.CONTROLLER_TYPE_BLUETOOTH ? 'Gamepad Controls' : 'RC (PPM) Channels';
+  h += '<div class="btn-list-hdr"><div class="btn-list-title">' + escAttr(hdrName) + '</div>' +
+       '<div class="btn-list-sub">' + (_selectedId !== null ? 'Editing selected' : 'All collapsed · click one to edit') + '</div></div>';
+  h += '<div class="btn-list">';
+  items.forEach(function(it) { h += renderButtonRow(it); });
+  h += '</div></div>';
+
+  h += '</div>'; // split-layout
+  return h;
+}
+
+function renderButtonRow(item) {
+  var isOpen = (_selectedId === item.id);
+  var alt  = M.activeAltButton(_cfg, _btPctPicked) === item.id;
+  var mute = Number(_cfg.mutebutton || 0) === item.id;
+  var isReserved = item.kind === 'reserved' || item.kind === 'rc-soon';
+  var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+
+  var h = '<div class="btn-row' + (isOpen ? ' open' : '') + (isReserved ? ' reserved-row' : '') + '" id="row-' + escAttr(item.id) + '">';
+  h += '<button class="btn-row-hdr" onclick="toggleControlRow(\'' + escAttr(item.id) + '\')">';
+  h += '<div class="btn-row-name"><span>' + escAttr(item.name) + '</span>';
+  if (alt)  h += '<span class="btn-row-badge">ALT</span>';
+  if (mute) h += '<span class="btn-row-badge">MUTE</span>';
+  if (item.kind === 'reserved') h += '<span class="btn-row-badge muted-badge">GESTURES</span>';
+  h += '</div><div class="btn-row-summary">';
+  if (sum.chips.length) {
+    sum.chips.forEach(function(c) {
+      h += '<span class="sum-chip' + (c.analog ? ' is-analog' : '') + (c.warn ? ' warn' : '') + '">' +
+           '<b>' + escAttr(c.tag) + '</b> ' + escAttr(c.label) + '</span>';
+    });
+  } else if (item.kind === 'reserved') {
+    h += '<span class="sum-empty">Draws gestures (Gestures tab)</span>';
+  } else if (item.kind === 'rc-soon') {
+    h += '<span class="sum-empty">Pending RC switch support</span>';
+  } else {
+    h += '<span class="sum-empty">Unassigned</span>';
+  }
+  h += '</div><span class="btn-chev">&#9662;</span></button>';
+
+  if (isOpen) {
+    h += '<div class="btn-editor">';
+    h += '<div class="ed-top"><span class="ed-pos-note">' + escAttr(item.pos) + '</span>' +
+         '<button class="ed-close" onclick="selectControl(null)">Done &#10005;</button></div>';
+
+    if (item.kind === 'reserved') {
+      h += '<div class="ed-help-note">This stick click starts/ends gesture drawing. <button class="ed-link-btn" onclick="showHashTab(\'gest\')">Edit Gestures &rarr;</button></div>';
+    } else if (item.kind === 'rc-info' || item.kind === 'rc-soon') {
+      h += '<div class="ed-help-note">' + escAttr(item.note) + '</div>';
+    } else if (item.kind === 'snips-trigger') {
+      h += renderSnipsTriggerEditor(item.side);
+    } else if (item.kind === 'bt-trigger') {
+      h += renderBtTriggerEditor(item.id, item.name);
+    } else {
+      h += renderLayerEditors(item.id, item.name);
+      h += renderBtnFlags(item.id);
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function renderLayerEditors(btnNum, btnLabel) {
+  var layers = [['p', 'Press'], ['l', 'Long Press']];
+  if (_cfg.dbtimeout !== undefined && _cfg.dbtimeout > 0) layers.push(['d', 'Double Press']);
+  if (M.activeAltButton(_cfg, _btPctPicked)) layers.push(['a', 'Alt Press']);
+
+  var alt  = M.activeAltButton(_cfg, _btPctPicked);
+  var mute = Number(_cfg.mutebutton || 0);
+  var h = '';
+
+  layers.forEach(function(ly) {
+    var lyr = ly[0];
+    var isAltLock  = (lyr === 'p' && alt === btnNum);
+    var isMuteLock = (lyr === 'p' && mute === btnNum);
+    h += '<div class="lyr-block"><div class="lyr-edit-row"><div class="lyr-edit-lbl">' + ly[1] + '</div>';
+    if (isAltLock) {
+      h += '<div class="act-pick-btn is-empty" style="cursor:default"><span class="act-pick-main"><span class="act-cat-pill">ALT</span><span>Holding activates Alt Press layer</span></span></div><div></div></div></div>';
+      return;
+    }
+    if (isMuteLock) {
+      h += '<div class="act-pick-btn is-empty" style="cursor:default"><span class="act-pick-main"><span class="act-cat-pill">MUTE</span><span>Toggles droid sound mute</span></span></div><div></div></div></div>';
+      return;
+    }
+    var desc = M.describeAction(M.btnAct(_cfg, btnNum, lyr), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+    var hasAct = desc.val !== '0';
+    h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
+         'onclick="openPickerForBtn(' + btnNum + ',\'' + lyr + '\',\'' + escAttr(btnLabel + ' → ' + ly[1]) + '\')">' +
+         '<span class="act-pick-main">' +
+         (desc.cat ? '<span class="act-cat-pill">' + escAttr(desc.cat) + '</span>' : '') +
+         '<span class="act-pick-text">' + escAttr(desc.label) + '</span></span>' +
+         '<span class="act-change-lbl">' + (hasAct ? 'Change' : 'Pick') + '</span></button>';
+    h += '<button class="act-clear-btn"' + (hasAct ? '' : ' disabled') + ' title="Clear" onclick="clearBtnLayer(' + btnNum + ',\'' + lyr + '\')">&#10005;</button>';
+    h += '</div>';
+    if (desc.why) h += '<div class="snd-why">' + escAttr(desc.why) + '</div>';
+    else if (desc.note) h += '<div class="snd-note">' + escAttr(desc.note) + '</div>';
+    h += '</div>';
+  });
+  return h;
+}
+
+function renderBtnFlags(btnNum) {
+  var isAlt  = M.activeAltButton(_cfg, _btPctPicked) === btnNum;
+  var isMute = Number(_cfg.mutebutton || 0) === btnNum;
+  return '<div class="ed-flags">' +
+         '<button class="flag-btn' + (isAlt ? ' on' : '') + '" onclick="saveGlobal(\'altbtn\',\'' + (isAlt ? 0 : btnNum) + '\')">' +
+         (isAlt ? '&#10003; Alt Modifier Button' : 'Set as Alt Modifier') + '</button>' +
+         '<button class="flag-btn' + (isMute ? ' on' : '') + '" onclick="saveGlobal(\'mutebutton\',\'' + (isMute ? 0 : btnNum) + '\')">' +
+         (isMute ? '&#10003; Mute Button' : 'Set as Mute Button') + '</button>' +
+         '</div>';
+}
+
+// ---- Bluetooth L2/R2 Inline Trigger Editor ----
+function setBtTriggerUse(n, use) {
+  if (use === 'pct') {
+    _btPctPicked[n] = true;
+    render();
+    return;
+  }
+  delete _btPctPicked[n];
+  apiPost(M.BT_TRIGGER_KEYS[n], '');
+}
+
+function saveBtTriggerPrefix(n, el, alt) {
+  var v = el.value.trim();
+  if (v && !M.validPercentPrefix(v)) {
+    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
+    return;
+  }
+  if (alt) { apiPost(M.BT_TRIGGER_ALT_KEYS[n], v); return; }
+  if (!v) delete _btPctPicked[n];
+  apiPost(M.BT_TRIGGER_KEYS[n], v);
+}
+
+function renderBtTriggerEditor(n, name) {
+  var analog = M.btTriggerAnalog(_cfg, n, _btPctPicked);
+  var h = '<div class="trig-mode-seg">' +
+          '<button class="trig-mode-btn' + (!analog ? ' active' : '') + '" onclick="setBtTriggerUse(' + n + ',\'button\')">Use as Button</button>' +
+          '<button class="trig-mode-btn' + (analog ? ' active' : '') + '" onclick="setBtTriggerUse(' + n + ',\'pct\')">Send Percent</button>' +
+          '</div>';
+  if (!analog) {
+    return h + renderLayerEditors(n, name) + renderBtnFlags(n);
+  }
+  h += '<div class="inline-grid">';
+  h += '<div class="inline-field">Command <input type="text" name="btn-' + n + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' +
+       escAttr(_cfg[M.BT_TRIGGER_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,false)"></div>';
+  if (M.activeAltButton(_cfg, _btPctPicked)) {
+    h += '<div class="inline-field">Alt Command <input type="text" name="btn-' + n + '-altprefix" maxlength="15" placeholder="same as Command" value="' +
+         escAttr(_cfg[M.BT_TRIGGER_ALT_KEYS[n]] || '') + '" onchange="saveBtTriggerPrefix(' + n + ',this,true)"></div>';
+  }
+  h += '</div>';
+  if (_cfg.btpctclash) h += '<div class="card-note bind-warn">&#9888; Both triggers send ' + escAttr(_cfg.btpctclash) + ': give one of them another command.</div>';
+  h += '<div class="ed-help-note">Sends the command followed by 0–100 as the trigger moves.' + helpTip(
+       'For example <code>DM:PIEPCT</code> for the dome’s pie panels or <code>DM:WAVEPCT</code> for the wave panel. ' +
+       'Letting go, or the gamepad dropping out, sends 0.' +
+       (M.activeAltButton(_cfg, _btPctPicked) ? ' The alt command, if set, is sent instead while the Alt button is held; ' +
+                                                'pressing or letting go of Alt mid-pull closes the one it leaves.' : ''),
+       'How trigger commands work') + '</div>';
+  return h;
+}
+
+// ---- Snips Trigger Inline Editor + Motion Tab ----
 function bindings() { return _cfg.snips_bindings || []; }
-
-function bindCsv(b) {
-  var csv = [b.s, b.src, b.t, b.a, b.min, b.max, b.inv].join(',');
-  if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;
-  return b.p ? csv + ',' + b.p : csv;
-}
-
-// AnalogPercent::validPrefix(): 1-15 printable characters, no space,
-// comma, quote or backslash.
-function escAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function validPercentPrefix(p) { return /^[!#-+\--\[\]-~]{1,15}$/.test(p); }
-
-function saveBinding(i, b) { apiPost('sbind_' + i, b ? bindCsv(b) : ''); }
+function saveBinding(i, b) { apiPost('sbind_' + i, b ? M.bindCsv(b) : ''); }
 
 function editBinding(i, field, el) {
   var b = Object.assign({}, bindings()[i]);
   var v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value);
   if (field === 'p' || field === 'ap') {
     v = el.value.trim();
-    if (v && !validPercentPrefix(v)) {
+    if (v && !M.validPercentPrefix(v)) {
       showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
       return;
     }
   }
   b[field] = v;
-  if (field === 't' && v === BIND_TARGET_FLICK) {
-    if (b.src < 3) b.src = BIND_SOURCE_RATE_Z;  // a flick is a rotation
+  if (field === 't' && v === M.BIND_TARGET_FLICK) {
+    if (b.src < 3) b.src = M.BIND_SOURCE_RATE_Z;
     b.min = 120; b.max = 400; b.a = 0;
-  } else if (field === 'src' && Number(b.t) === BIND_TARGET_FLICK) {
-    // keep the flick's rates
-  } else if (field === 'src') {
-    var r = bindDefaultRange(v); b.min = r[0]; b.max = r[1];
+  } else if (field === 'src' && Number(b.t) !== M.BIND_TARGET_FLICK) {
+    var r = M.bindDefaultRange(v); b.min = r[0]; b.max = r[1];
   }
-  if (field === 't' && v === BIND_TARGET_SERVO && !b.a) b.a = 1;
-  if (field === 't' && v === BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
+  if (field === 't' && v === M.BIND_TARGET_SERVO && !b.a) b.a = 1;
+  if (field === 't' && v === M.BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
   saveBinding(i, b);
 }
 
-// Flick top speed / friction (params.flicktop, flickfriction): percent,
-// clamped like the firmware's cfg_flicktop/cfg_flickfriction.
+function saveSnipsTrigger(sideIdx, field, el) {
+  var slot = M.findSnipsTriggerSlot(bindings(), sideIdx);
+  var v = el.type === 'checkbox' ? (el.checked ? 1 : 0)
+        : (field === 'p' || field === 'ap') ? el.value.trim()
+        : Number(el.value);
+  if ((field === 'p' || field === 'ap') && v && !M.validPercentPrefix(v)) {
+    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
+    return;
+  }
+  if (field === 't' && v === 0) {
+    if (slot >= 0) saveBinding(slot, null);
+    return;
+  }
+  if (slot < 0) {
+    var list = bindings();
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].u) { slot = i; break; }
+    }
+    if (slot < 0) { showToast('All analog input slots are in use', true); render(); return; }
+    var fresh = { s: sideIdx, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0, p: '', ap: '' };
+    fresh[field] = v;
+    if (field === 't' && v === M.BIND_TARGET_SERVO) fresh.a = 1;
+    if (field === 't' && v === M.BIND_TARGET_DOMEPOS) fresh.a = 90;
+    saveBinding(slot, fresh);
+    return;
+  }
+  editBinding(slot, field, el);
+}
+
 function saveFlickSetting(key, el, min) {
   var v = Math.round(Number(el.value));
   if (!isFinite(v)) return;
@@ -775,216 +571,457 @@ function saveFlickSetting(key, el, min) {
   saveGlobal(key, String(v));
 }
 
-function addBinding() {
+function renderSnipsTriggerEditor(sideIdx) {
+  var list = bindings();
+  var slot = M.findSnipsTriggerSlot(list, sideIdx);
+  var b = slot >= 0 ? list[slot] : { s: sideIdx, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0, p: '', ap: '' };
+  var t = Number(b.t);
+  var alt = M.activeAltButton(_cfg, _btPctPicked) !== 0;
+
+  var h = '<div class="inline-grid">';
+  h += '<div class="inline-field">Action <select onchange="saveSnipsTrigger(' + sideIdx + ',\'t\',this)">';
+  M.BIND_TARGETS.forEach(function(lbl, k) {
+    if (k === M.BIND_TARGET_FLICK) return;
+    h += opt(String(k), k === M.BIND_TARGET_BUTTON ? 'Button' : lbl, String(t));
+  });
+  h += '</select></div>';
+
+  if (t === M.BIND_TARGET_SERVO) {
+    h += '<div class="inline-field">Channel <input type="number" min="1" max="8" value="' + (b.a || 1) + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'a\',this)"></div>';
+  }
+  if (t === M.BIND_TARGET_DOMEPOS) {
+    h += '<div class="inline-field">± <input type="number" min="1" max="180" value="' + (b.a || 90) + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'a\',this)">°</div>';
+  }
+  if (t === M.BIND_TARGET_PERCENT) {
+    h += '<div class="inline-field">Command <input type="text" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'p\',this)"></div>';
+    if (alt) {
+      h += '<div class="inline-field">Alt Command <input type="text" maxlength="15" placeholder="same as command" value="' + escAttr(b.ap || '') + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'ap\',this)"></div>';
+    }
+  }
+  if (t > 0) {
+    h += '<div class="inline-field">Pull <input type="number" min="0" max="100" value="' + b.min + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'min\',this)"> – ' +
+         '<input type="number" min="0" max="100" value="' + b.max + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'max\',this)">%</div>';
+    h += '<label class="inline-field"><input type="checkbox"' + (Number(b.inv) ? ' checked' : '') + ' onchange="saveSnipsTrigger(' + sideIdx + ',\'inv\',this)">Invert</label>';
+  }
+  h += '</div>';
+
+  var servoOwner = t === M.BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
+  if (servoOwner) h += '<div class="card-note bind-warn">&#9888; Servo ' + b.a + ' is the ' + escAttr(servoOwner.toLowerCase()) + '\'s output, so this input won\'t move it. Pick another channel.</div>';
+  if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
+  if (Number(b.sh) && !b.x) h += '<div class="card-note">This trigger also shares another binding: both happen together.</div>';
+
+  if (t === M.BIND_TARGET_BUTTON && slot >= 0) {
+    h += '<div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border)">' +
+         renderLayerEditors(25 + slot, (sideIdx === 0 ? 'Right' : 'Left') + ' Trigger') + '</div>';
+  }
+  h += '<div class="ed-help-note">Tilt and rotation IMU bindings live on the <button class="ed-link-btn" onclick="showHashTab(\'motion\')">Motion tab &rarr;</button></div>';
+  return h;
+}
+
+function addMotionBinding() {
   var list = bindings();
   for (var i = 0; i < list.length; i++) {
     if (!list[i].u) {
-      // No target yet: one picked by default could clash with another row.
-      saveBinding(i, {s: 0, src: 0, t: 0, a: 0, min: 0, max: 100, inv: 0});
+      saveBinding(i, {s: 1, src: 5, t: 0, a: 0, min: -180, max: 180, inv: 0});
       return;
     }
   }
   showToast('All analog input slots are in use', true);
 }
 
-function renderAnalogInputs() {
+function altButtonNote() {
+  var a = M.activeAltButton(_cfg, _btPctPicked);
+  if (!a) return 'No Alt Button is set. Set one on the Buttons tab to use alt commands and dome flicks.';
+  return 'Alt Button = ' + M.btnNameByNum(_cfg, a) + ': alt commands are sent and dome flicks work while it’s held.';
+}
+
+function renderMotionPanel() {
   var list = bindings();
-  var h = '<div class="sec-hdr">Analog Inputs' + helpTip(
-       '<b>Range</b> sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support.<br><br>' +
-       '<b>Dome position</b> needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns.<br><br>' +
-       '<b>Send percent</b> sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code> opens the dome’s pie panels as far as the trigger is pulled ' +
-       'and <code>DM:WAVEPCT</code> the wave panel; letting go, or the controller dropping out, sends 0. ' +
-       'Its alt command, if set, is sent instead while the Alt button is held.<br><br>' +
-       '<b>Dome flick:</b> hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, ' +
-       'slowing under steady friction until it stops, so a harder flick spins faster and longer. ' +
-       'Top speed is a share of the fastest the dome stick can turn the dome (full stick with full boost); ' +
-       'friction is how much of that top speed it loses each second (33% coasts a top-speed flick about 3 seconds). ' +
-       'Press Alt again to stop it, or move the dome stick to take over.', 'How analog inputs work') + '</div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0">Bind a controller’s trigger, tilt or rotation to the droid.</div>';
-  h += altButtonNote();
-  var alt = activeAltButton() !== 0;
+  var alt = M.activeAltButton(_cfg, _btPctPicked) !== 0;
+  var h = '<div class="panel-stack">';
+  h += '<div class="ctrl-note-bar">Underside triggers are edited directly on each controller (<b>Buttons</b> tab &rarr; <b>Trigger (under)</b>). Use this tab for Snips IMU tilt &amp; rotation inputs.' +
+       helpTip(
+         '<b>Range</b> sets which input values map to 0 and 100%. Tilt and rotation need controller firmware with IMU support.<br><br>' +
+         '<b>Dome position</b> needs the RoboClaw dome drive: tilt sweeps the dome ± the given degrees around front, rotation turns it as far as the controller turns.<br><br>' +
+         '<b>Send percent</b> sends the command followed by 0–100 as the input moves, e.g. <code>DM:PIEPCT</code>.<br><br>' +
+         '<b>Dome flick:</b> hold Alt and flick the controller left or right, and the dome keeps turning at a speed set by how hard you flicked, slowing under steady friction until it stops.',
+         'How analog inputs work') +
+       '<br>' + escAttr(altButtonNote()) + '</div>';
+
+  h += '<div class="card-block">';
   var any = false;
   list.forEach(function(b, i) {
-    if (!b.u) return;
+    if (!b.u || Number(b.src) === 0) return;
     any = true;
     var src = Number(b.src), t = Number(b.t);
     h += '<div class="bind-row">';
     h += '<select name="bind-' + i + '-side" onchange="editBinding(' + i + ',\'s\',this)">' +
-         opt('0', 'Right', String(b.s)) + opt('1', 'Left', String(b.s)) + '</select>';
+         opt('0', 'Right (Drive)', String(b.s)) + opt('1', 'Left (Dome)', String(b.s)) + '</select>';
     h += '<select name="bind-' + i + '-src" onchange="editBinding(' + i + ',\'src\',this)">';
-    BIND_SOURCES.forEach(function(l, k) { h += opt(String(k), l, String(src)); });
+    M.BIND_SOURCES.forEach(function(l, k) { if (k > 0) h += opt(String(k), l, String(src)); });
     h += '</select>';
     h += '<select name="bind-' + i + '-tgt" onchange="editBinding(' + i + ',\'t\',this)">';
-    BIND_TARGETS.forEach(function(l, k) {
-      h += opt(String(k), k === BIND_TARGET_BUTTON ? 'Button (Analog ' + (i + 1) + ')' : l, String(t));
+    M.BIND_TARGETS.forEach(function(l, k) {
+      h += opt(String(k), k === M.BIND_TARGET_BUTTON ? 'Button (Analog ' + (i + 1) + ')' : l, String(t));
     });
     h += '</select>';
-    if (t === BIND_TARGET_SERVO) {
+
+    if (t === M.BIND_TARGET_SERVO) {
       h += '<label>channel <input type="number" name="bind-' + i + '-arg" min="1" max="8" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)"></label>';
     }
-    var servoOwner = t === BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
-    if (t === BIND_TARGET_PERCENT) {
+    var servoOwner = t === M.BIND_TARGET_SERVO && ((_cfg.servos || [])[Number(b.a) - 1] || {}).o;
+    if (t === M.BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
-      // Hidden without an Alt button; a saved one is kept for when it's set.
-      if (alt) h += '<label>Alt command <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same as command" title="Sent instead while the Alt button is held" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
+      if (alt) h += '<label>Alt command <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same as command" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
     }
-    if (t === BIND_TARGET_DOMEPOS && src <= 2) {
+    if (t === M.BIND_TARGET_DOMEPOS && src <= 2) {
       h += '<label>± <input type="number" name="bind-' + i + '-arg" min="1" max="180" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)">°</label>';
     }
-    if (t === BIND_TARGET_FLICK) {
+    if (t === M.BIND_TARGET_FLICK) {
       h += '<span class="badge" title="Works while the Alt button is held">ALT</span>';
       h += '<label>starts at <input type="number" name="bind-' + i + '-min" min="1" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)">°/s</label>';
       h += '<label>full speed at <input type="number" name="bind-' + i + '-max" min="1" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">°/s</label>';
       h += '<label>top speed <input type="number" name="flicktop" min="10" max="100" value="' + (_cfg.flicktop || 80) + '" onchange="saveFlickSetting(\'flicktop\',this,10)">%</label>';
       h += '<label>friction <input type="number" name="flickfriction" min="5" max="100" value="' + (_cfg.flickfriction || 33) + '" onchange="saveFlickSetting(\'flickfriction\',this,5)">%/s</label>';
-    } else if (!(t === BIND_TARGET_DOMEPOS && src >= 3)) {
+    } else if (!(t === M.BIND_TARGET_DOMEPOS && src >= 3)) {
       h += '<label>from <input type="number" name="bind-' + i + '-min" value="' + b.min + '" onchange="editBinding(' + i + ',\'min\',this)"></label>';
-      h += '<label>to <input type="number" name="bind-' + i + '-max" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">' + BIND_UNITS[src] + '</label>';
+      h += '<label>to <input type="number" name="bind-' + i + '-max" value="' + b.max + '" onchange="editBinding(' + i + ',\'max\',this)">' + M.BIND_UNITS[src] + '</label>';
     }
     h += '<label><input type="checkbox" name="bind-' + i + '-inv"' + (Number(b.inv) ? ' checked' : '') + ' onchange="editBinding(' + i + ',\'inv\',this)">Invert</label>';
     h += '<button class="gest-del" onclick="saveBinding(' + i + ', null)" title="Remove">&#10005;</button>';
-    if (t === BIND_TARGET_BUTTON) h += '<div class="card-note">Its Press, Long Press and Alt actions are on the Buttons tab, as Analog ' + (i + 1) + '.</div>';
-    if (t === BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
-    if (t === BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button on the Buttons tab: a flick only counts while it’s held.</div>';
-    // Saved before the checks existed, or both sides changed since.
+
+    if (t === M.BIND_TARGET_BUTTON) {
+      h += '<div class="bind-row-btn">' + renderLayerEditors(25 + i, 'Analog ' + (i + 1)) + '</div>';
+    }
+    if (t === M.BIND_TARGET_FLICK && src < 3) h += '<div class="card-note">A dome flick needs a rotation source (Rotation Z is the left/right twist).</div>';
+    if (t === M.BIND_TARGET_FLICK && !alt) h += '<div class="card-note">Set an Alt Button in Settings: a flick only counts while it’s held.</div>';
     if (servoOwner) h += '<div class="card-note bind-warn">&#9888; Servo ' + b.a + ' is the ' + escAttr(servoOwner.toLowerCase()) + '\'s output, so this input won\'t move it. Pick another channel.</div>';
     if (b.x) h += '<div class="card-note bind-warn">&#9888; ' + escAttr(b.x) + '. Change or remove one of them.</div>';
     if (Number(b.sh) && !b.x) h += '<div class="card-note">This input also drives another row: both happen together.</div>';
     h += '</div>';
   });
-  if (!any) h += '<div class="empty-note">No analog inputs bound.</div>';
-  h += '<div class="add-form"><button class="add-btn" onclick="addBinding()">+ Add Analog Input</button></div>';
+  if (!any) h += '<div class="empty-note">No tilt or rotation inputs bound yet.</div>';
+  h += '<div class="add-form"><button class="add-btn" onclick="addMotionBinding()">+ Add Motion Input</button></div>';
+  h += '</div></div>';
   return h;
 }
 
-// On the Buttons tab: the press actions of analog inputs used as buttons.
-function renderAnalogButtonCards(showAlt, altbtn, mutebutton, names) {
-  var list = bindings();
-  var h = '';
-  var buttonSlots = [];
-  list.forEach(function(b, i) { if (b.u && Number(b.t) === BIND_TARGET_BUTTON) buttonSlots.push(25 + i); });
-  if (buttonSlots.length) {
-    h += '<div class="sub-hdr">Analog Inputs Used as Buttons</div>';
-    h += '<div class="gest-note" style="font-size:.65rem;margin:0">Set up on the Analog tab.</div>';
-    buttonSlots.forEach(function(n) { h += renderBtnCard(n, showAlt, altbtn, mutebutton, names); });
+// ---- SVG Interactions & Floating Callout ----
+function wireDiagramEvents() {
+  var host = document.getElementById('svg-host');
+  if (!host) return;
+  host.querySelectorAll('.ctl').forEach(function(g) {
+    g.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var ctlName = g.getAttribute('data-ctl');
+      var items = M.itemsForController(_cfg, _side);
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].ctl === ctlName) {
+          selectControl(items[i].id, true);
+          return;
+        }
+      }
+      if (Number(_cfg.controllertype || 0) === M.CONTROLLER_TYPE_RC) {
+        selectControl('rc-sw', true);
+      }
+    });
+  });
+}
+
+function updateDiagramVisuals() {
+  var stage = document.getElementById('diag-stage');
+  var host = document.getElementById('svg-host');
+  var callout = document.getElementById('ctl-callout');
+  if (!stage || !host || !callout) return;
+
+  var items = M.itemsForController(_cfg, _side);
+  var selectedItem = null;
+  items.forEach(function(it) { if (it.id === _selectedId) selectedItem = it; });
+
+  host.querySelectorAll('.ctl').forEach(function(g) {
+    g.classList.remove('on', 'mapped', 'reserved');
+    var ctl = g.getAttribute('data-ctl');
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.ctl === ctl) {
+        if (it.kind === 'reserved') g.classList.add('reserved');
+        var sum = M.itemSummary(it, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+        if (sum.mapped) g.classList.add('mapped');
+        if (it.id === _selectedId) g.classList.add('on');
+        break;
+      }
+    }
+  });
+
+  if (!selectedItem || selectedItem.ctl === 'trigger-under') {
+    callout.classList.add('hidden');
+    return;
   }
-  return h;
-}
 
-function renderBtnCard(n, showAlt, altbtn, mutebutton, names) {
-  var isAlt  = (altbtn    === n);
-  var isMute = (mutebutton === n);
-  var showDbl = (_cfg.dbtimeout !== undefined && _cfg.dbtimeout > 0);
-  var title  = names[n];
-  if (isAlt)  title += '<span class="badge">ALT</span>';
-  if (isMute) title += '<span class="badge">MUTE</span>';
-  var h = '<div class="btn-card">';
-  h += '<div class="btn-title">' + title + '</div>';
-  h += layerRow(n, 'p', 'Press');
-  h += layerRow(n, 'l', 'Long Press');
-  if (showDbl) h += layerRow(n, 'd', 'Double Press');
-  if (showAlt) h += layerRow(n, 'a', 'Alt Press');
-  h += '</div>';
-  return h;
-}
+  var stageRect = stage.getBoundingClientRect();
+  var gEl = host.querySelector('.ctl[data-ctl="' + selectedItem.ctl + '"]');
+  if (!gEl) { callout.classList.add('hidden'); return; }
+  var shape = gEl.querySelector('.cap') || gEl;
+  var targetRect = shape.getBoundingClientRect();
+  if (!targetRect || !targetRect.width) { callout.classList.add('hidden'); return; }
 
-// One layer's action select, and the sound or board command picker when needed.
-function layerRow(n, lyr, label) {
-  var val = getBtnValue(n, lyr);
-  var key = 'b:' + n + ':' + lyr;
-  var h = '<div class="lyr-row"><div class="lyr-label">' + label + '</div>';
-  h += '<select name="btn-' + n + '-' + LAYER_NAMES[lyr] + '" class="act-sel" onchange="saveBtn(' + n + ',\'' + lyr + '\',this)">' + actionOptions(val) + '</select></div>';
-  if (val === 'snd') h += soundRow(key, _sndPending[key] ? null : btnAct(n, lyr));
-  else if (CapiAction.isSelectVal(val)) {
-    h += capiRow(key, CapiAction.boardFromSelectVal(val), _capiPending[key] ? null : btnAct(n, lyr));
-  } else if (val === SequenceAction.SELECT_VAL) {
-    h += seqRow(key, _seqPending[key] ? null : btnAct(n, lyr));
+  var labelText = selectedItem.name;
+  var hostRect = host.getBoundingClientRect();
+  var cx = targetRect.left + targetRect.width / 2;
+  var cy = targetRect.top + targetRect.height / 2;
+  var hostCx = hostRect.left + hostRect.width / 2;
+  var hostCy = hostRect.top + hostRect.height / 2;
+
+  var ctl = selectedItem.ctl;
+  var isTopEdge = (ctl === 'bumper' || ctl === 'lt' || ctl === 'rt' || ctl === 'lb' || ctl === 'rb' ||
+                   ctl === 'trigger-left' || ctl === 'trigger-right');
+  var isSideLeft  = !isTopEdge && (cx < hostCx - 16);
+  var isSideRight = !isTopEdge && (cx > hostCx + 16);
+
+  if (isTopEdge) callout.textContent = '▼ ' + labelText;
+  else if (isSideLeft) callout.textContent = labelText + ' ▶';
+  else if (isSideRight) callout.textContent = '◀ ' + labelText;
+  else callout.textContent = (cy > hostCy ? '▲ ' : '▼ ') + labelText;
+
+  callout.classList.remove('hidden');
+  var cRect = callout.getBoundingClientRect();
+  var left, top;
+
+  if (isSideLeft) {
+    var roomLeft = targetRect.left - stageRect.left;
+    left = roomLeft >= cRect.width + 6
+      ? (targetRect.left - stageRect.left) - cRect.width - 6
+      : (roomLeft >= cRect.width * 0.7 ? 6 : (targetRect.right - stageRect.left) + 6);
+    top = cy - stageRect.top - cRect.height / 2;
+  } else if (isSideRight) {
+    var roomRight = stageRect.right - targetRect.right;
+    left = roomRight >= cRect.width + 6
+      ? (targetRect.right - stageRect.left) + 6
+      : (roomRight >= cRect.width * 0.7 ? stageRect.width - cRect.width - 6 : (targetRect.left - stageRect.left) - cRect.width - 6);
+    top = cy - stageRect.top - cRect.height / 2;
+  } else {
+    left = (cx - stageRect.left) - cRect.width / 2;
+    var roomAbove = targetRect.top - stageRect.top;
+    if (ctl === 'bumper' && Number(_cfg.controllertype || 0) === M.CONTROLLER_TYPE_SNIPS) {
+      var trigEl = document.getElementById('under-trig-btn');
+      var trigBottom = trigEl ? (trigEl.getBoundingClientRect().bottom - stageRect.top) : 0;
+      if ((targetRect.top - stageRect.top) - trigBottom >= cRect.height + 6) {
+        top = (targetRect.top - stageRect.top) - cRect.height - 4;
+      } else {
+        left = (targetRect.right - stageRect.left) + 6;
+        top = cy - stageRect.top - cRect.height / 2;
+        callout.textContent = '◀ ' + labelText;
+        cRect = callout.getBoundingClientRect();
+      }
+    } else {
+      top = roomAbove >= cRect.height + 10
+        ? (targetRect.top - stageRect.top) - cRect.height - 7
+        : (targetRect.bottom - stageRect.top) + 7;
+    }
   }
-  return h;
+
+  left = Math.max(8, Math.min(stageRect.width - cRect.width - 8, left));
+  top  = Math.max(6, Math.min(stageRect.height - cRect.height - 6, top));
+  callout.style.left = Math.round(left) + 'px';
+  callout.style.top  = Math.round(top)  + 'px';
 }
 
-function gestToVal(g) { return actToVal(g); }
+function selectControl(id, scrollIntoView) {
+  _selectedId = id;
+  render();
+  if (scrollIntoView && id !== null) {
+    requestAnimationFrame(function() {
+      var row = document.getElementById('row-' + id);
+      if (row) {
+        var r = row.getBoundingClientRect();
+        if (r.top < 12 || r.bottom > window.innerHeight - 12) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    });
+  }
+}
 
-function saveGest(i, seq, sel) {
-  var val = sel.value;
-  var key = 'g:' + i;
-  if (val === 'snd') { delete _capiPending[key]; delete _seqPending[key]; _sndPending[key] = true; render(); return; }
-  if (CapiAction.isSelectVal(val)) { delete _sndPending[key]; delete _seqPending[key]; _capiPending[key] = val; render(); return; }
-  if (val === SequenceAction.SELECT_VAL) { delete _sndPending[key]; delete _capiPending[key]; _seqPending[key] = true; render(); return; }
-  if (_sndPending[key] || _capiPending[key] || _seqPending[key]) {
-    delete _sndPending[key];
-    delete _capiPending[key];
-    delete _seqPending[key];
+function toggleControlRow(rawId) {
+  var id = /^-?\d+$/.test(rawId) ? Number(rawId) : rawId;
+  selectControl(_selectedId === id ? null : id, false);
+}
+
+// Click outside active row or empty stage area collapses the expanded editor.
+document.addEventListener('click', function(ev) {
+  if (_tab !== 'btn' || _selectedId === null || _pickerTarget) return;
+  if (ev.target.closest('.btn-row, .under-trig-btn, .picker-modal, .settings-drawer, .settings-toggle, .help')) return;
+  if (ev.target.closest('.diag-card') && ev.target.closest('.side-seg, .ctl')) return;
+  selectControl(null, false);
+});
+
+// ---- Searchable Tabbed Action Picker Modal ----
+function openPickerForBtn(btnNum, lyr, titleText) {
+  _pickerTarget = { mode: 'btn', btnNum: btnNum, lyr: lyr };
+  _pickerCat = 'All';
+  var curAct = M.btnAct(_cfg, btnNum, lyr);
+  if (SoundAction.isSound(curAct) && SoundAction.source(curAct) === SoundAction.HCR_B) _hcrChannel = 'B';
+  else if (SoundAction.isSound(curAct) && SoundAction.source(curAct) === SoundAction.HCR_A) _hcrChannel = 'A';
+  openPickerModal(titleText);
+}
+
+function openPickerForGest(idx, seq) {
+  _pickerTarget = { mode: 'gest', gestIdx: idx, seq: seq };
+  _pickerCat = 'All';
+  openPickerModal('Gesture ' + seq);
+}
+
+function openPickerForNewGest() {
+  var seqEl = document.getElementById('new-seq');
+  if (seqEl) _newGestSeq = seqEl.value;
+  _pickerTarget = { mode: 'new-gest' };
+  _pickerCat = 'All';
+  openPickerModal('New Gesture Action');
+}
+
+function openPickerModal(titleText) {
+  document.getElementById('pk-title').innerHTML = '<span>' + escAttr(titleText) + '</span>';
+  var s = document.getElementById('pk-search');
+  s.value = '';
+  document.getElementById('picker-backdrop').classList.remove('hidden');
+  renderPickerBody();
+  setTimeout(function() { s.focus(); }, 20);
+}
+
+function closePicker() {
+  _pickerTarget = null;
+  document.getElementById('picker-backdrop').classList.add('hidden');
+}
+
+function currentPickerVal() {
+  if (!_pickerTarget) return '0';
+  if (_pickerTarget.mode === 'btn') return M.actToVal(M.btnAct(_cfg, _pickerTarget.btnNum, _pickerTarget.lyr));
+  if (_pickerTarget.mode === 'gest') return M.actToVal((_cfg.gestures || [])[_pickerTarget.gestIdx]);
+  return M.actToVal(_newGestAct);
+}
+
+function setHcrChannel(ch) {
+  _hcrChannel = ch === 'B' ? 'B' : 'A';
+  renderPickerBody();
+}
+
+function setPickerCat(c) {
+  _pickerCat = c;
+  renderPickerBody();
+}
+
+function renderPickerBody() {
+  var catalog = M.buildActionCatalog(_cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _hcrChannel);
+  var q = document.getElementById('pk-search').value || '';
+  var filtered = M.filterActionCatalog(catalog, q, _pickerCat);
+
+  var hcrBar = document.getElementById('pk-hcr-bar');
+  var showHcr = _cfg.audiohw === 'hcr' && (_pickerCat === 'All' || _pickerCat === 'Sounds');
+  hcrBar.hidden = !showHcr;
+  if (showHcr) {
+    hcrBar.innerHTML = '<span>HCR WAV playback channel</span>' +
+      '<div class="trig-mode-seg">' +
+      '<button class="trig-mode-btn' + (_hcrChannel === 'A' ? ' active' : '') + '" onclick="setHcrChannel(\'A\')">Channel A</button>' +
+      '<button class="trig-mode-btn' + (_hcrChannel === 'B' ? ' active' : '') + '" onclick="setHcrChannel(\'B\')">Channel B</button>' +
+      '</div>';
+  }
+
+  var tabsHtml = '';
+  filtered.cats.forEach(function(c) {
+    tabsHtml += '<button class="pk-tab' + (_pickerCat === c ? ' active' : '') + '" onclick="setPickerCat(\'' + c + '\')">' +
+                escAttr(c) + '<span class="cnt">' + filtered.counts[c] + '</span></button>';
+  });
+  document.getElementById('pk-tabs').innerHTML = tabsHtml;
+
+  var body = document.getElementById('pk-body');
+  if (!filtered.items.length) {
+    body.innerHTML = '<div class="pk-empty">No matching actions' + (q ? ' for “' + escAttr(q.trim()) + '”' : '') + '.</div>';
+    return;
+  }
+
+  var groups = {}, order = [];
+  filtered.items.forEach(function(it) {
+    if (!groups[it.group]) { groups[it.group] = []; order.push(it.group); }
+    groups[it.group].push(it);
+  });
+
+  var curVal = currentPickerVal();
+  var html = '';
+  order.forEach(function(gname) {
+    html += '<div><div class="pk-group-hdr">' + escAttr(gname) + '</div><div class="pk-grid">';
+    groups[gname].forEach(function(it) {
+      var sel = it.val === curVal ? ' selected' : '';
+      html += '<button class="pk-item' + sel + '" data-val="' + escAttr(it.val) + '" onclick="selectActionValue(this.dataset.val)">' +
+              '<span class="pk-item-name">' + escAttr(it.label) + '</span>' +
+              '<span class="pk-item-meta">' + escAttr(it.meta || '') + '</span></button>';
+    });
+    html += '</div></div>';
+  });
+  body.innerHTML = html;
+}
+
+function parseValToTempAct(val) {
+  if (!val || val === '0') return {t: 0};
+  if (val.indexOf('17,') === 0) {
+    var sp = val.split(',');
+    return sp[1] === '0' ? {t: 17, x: 0, r: val.slice(5)} : {t: 17, x: Number(sp[1]), y: Number(sp[2])};
+  }
+  if (val.indexOf('18,') === 0) {
+    var first = val.indexOf(','), second = val.indexOf(',', first + 1), third = val.indexOf(',', second + 1);
+    return {t: 18, x: 0, b: val.slice(second + 1, third), c: val.slice(third + 1)};
+  }
+  if (val.indexOf('19,') === 0) {
+    return {t: 19, x: 0, n: val.slice(val.indexOf(',', 3) + 1)};
+  }
+  var nums = val.split(',').map(Number);
+  var act = {t: nums[0] || 0};
+  if (nums.length > 1) act.x = nums[1];
+  if (nums.length > 2) act.y = nums[2];
+  return act;
+}
+
+function selectActionValue(val) {
+  if (!_pickerTarget) return;
+  var target = _pickerTarget;
+  closePicker();
+  if (target.mode === 'btn') {
+    apiPost('btn_' + target.btnNum + '_' + M.LAYER_NAMES[target.lyr], val);
+  } else if (target.mode === 'gest') {
+    apiPost('gesture_' + target.gestIdx, target.seq + ',' + val);
+  } else {
+    var seqEl = document.getElementById('new-seq');
+    if (seqEl) _newGestSeq = seqEl.value;
+    _newGestAct = parseValToTempAct(val);
     render();
   }
-  var body = seq + (val !== '0' ? ',' + val : ',0');
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=gesture_' + i + '&value=' + encodeURIComponent(body)
-  }).then(function(r) { showToast(r.ok ? 'Saved' : 'Failed', !r.ok); })
-    .catch(function() { showToast('Network error', true); });
 }
 
-function delGest(i) { _sndPending = {}; _capiPending = {}; _seqPending = {}; apiPost('gesture_del_' + i, ''); }
-
-// The add form's action: its sub-picker shows while selected.
-function newActChanged(sel) {
-  _newSound = '';
-  _newCapi = '';
-  _newSeq = '';
-  var v = sel.value;
-  var box = document.getElementById('new-snd');
-  if (v === 'snd') {
-    box.innerHTML = soundRow('new', null);
-    box.style.display = '';
-  } else if (CapiAction.isSelectVal(v)) {
-    box.innerHTML = capiRow('new', CapiAction.boardFromSelectVal(v), null);
-    box.style.display = '';
-  } else if (v === SequenceAction.SELECT_VAL) {
-    box.innerHTML = seqRow('new', null);
-    box.style.display = '';
-  } else {
-    box.innerHTML = '';
-    box.style.display = 'none';
-  }
+function clearBtnLayer(btnNum, lyr) {
+  apiPost('btn_' + btnNum + '_' + M.LAYER_NAMES[lyr], '0');
 }
 
-function addGest() {
-  var seqEl = document.getElementById('new-seq');
-  var actEl = document.getElementById('new-act');
-  var seq   = seqEl.value.trim().toUpperCase();
-  var val   = actEl.value;
-  if (val === 'snd') {
-    if (!_newSound) { showToast('Choose a sound first', true); return; }
-    val = _newSound;
-  } else if (CapiAction.isSelectVal(val)) {
-    if (!_newCapi) { showToast('Choose a command first', true); return; }
-    val = _newCapi;
-  } else if (val === SequenceAction.SELECT_VAL) {
-    if (!_newSeq) { showToast('Choose a sequence first', true); return; }
-    val = _newSeq;
-  }
-  // Digits 1-9 are joystick grid positions; A-D are triangle/circle/cross/
-  // square taps mixed into the stroke (see Gesture::matches() in core.h) —
-  // a captured gesture can legitimately end in a button tap.
-  if (!seq || !/^[1-9A-D]+$/.test(seq)) { showToast('Enter a valid sequence (digits 1–9, A–D)', true); return; }
-  var body  = seq + (val !== '0' ? ',' + val : ',0');
-  apiPost('gesture_add', body, function() { seqEl.value = ''; actEl.value = '0'; _newSound = ''; _newCapi = ''; _newSeq = ''; });
-}
-
-// ---- Gesture capture (issue #138) -------------------------------------------
-// Reuses the dome stick's existing gesture-collection state machine via
-// /api/gesture/capture/{start,status,stop}: start begins collection (which
-// already suppresses normal button/gesture dispatch on the droid for the
-// duration), status is polled while the user draws so the in-progress
-// sequence can be shown live, and stop lets the "Done"/"Cancel" buttons end
-// collection without requiring the physical L3 press (L3 still works too).
-
+// ---- Gestures Tab & Capture ----
 var _capturePoll = null;
 var _capturePollCount = 0;
 var CAPTURE_POLL_MS = 500;
-var CAPTURE_MAX_POLLS = 16; // ~8s — belt-and-suspenders on the backend's own 2s idle timeout
+var CAPTURE_MAX_POLLS = 16;
+
+function delGest(i) { apiPost('gesture_del_' + i, ''); }
+
+function addGest() {
+  var seqEl = document.getElementById('new-seq');
+  var seq = (seqEl ? seqEl.value : _newGestSeq).trim().toUpperCase();
+  if (!seq || !/^[1-9A-D]+$/.test(seq)) {
+    showToast('Enter a valid sequence (digits 1–9, A–D)', true);
+    return;
+  }
+  var val = M.actToVal(_newGestAct);
+  apiPost('gesture_add', seq + ',' + (val || '0'), function() {
+    _newGestSeq = '';
+    _newGestAct = {t: 0};
+    render();
+  });
+}
 
 function startCapture() {
   fetch('/api/gesture/capture/start', {method: 'POST'})
@@ -1018,30 +1055,23 @@ function pollCapture() {
     .then(function(d) {
       var seqEl = document.getElementById('capture-seq');
       if (seqEl) seqEl.textContent = d.seq || '';
-      if (d.done) {
-        finishCapture(d.seq);
-      } else if (_capturePollCount > CAPTURE_MAX_POLLS) {
-        finishCapture('');
-        showToast('Capture timed out', true);
-      }
-    })
-    .catch(function() {});
+      if (d.done) finishCapture(d.seq);
+      else if (_capturePollCount > CAPTURE_MAX_POLLS) { finishCapture(''); showToast('Capture timed out', true); }
+    }).catch(function() {});
 }
 
 function stopCapture(keep) {
   fetch('/api/gesture/capture/stop', {method: 'POST'})
-    .then(function() {
-      // If discarding, reset now rather than waiting on the next poll tick
-      // to notice done:true — there's no result to show either way.
-      if (!keep) exitCaptureMode();
-    })
+    .then(function() { if (!keep) exitCaptureMode(); })
     .catch(function() { exitCaptureMode(); });
 }
 
 function finishCapture(seq) {
   exitCaptureMode();
   if (seq) {
-    document.getElementById('new-seq').value = seq;
+    _newGestSeq = seq;
+    var el = document.getElementById('new-seq');
+    if (el) el.value = seq;
   } else {
     showToast('No gesture captured — try again', true);
   }
@@ -1049,10 +1079,10 @@ function finishCapture(seq) {
 
 function exitCaptureMode() {
   if (_capturePoll) { clearInterval(_capturePoll); _capturePoll = null; }
-  var seqInput = document.getElementById('new-seq');
+  var seqInput   = document.getElementById('new-seq');
   var captureBtn = document.getElementById('capture-btn');
-  var addBtn = document.getElementById('add-btn-main');
-  var status = document.getElementById('capture-status');
+  var addBtn     = document.getElementById('add-btn-main');
+  var status     = document.getElementById('capture-status');
   if (seqInput)   seqInput.disabled = false;
   if (captureBtn) captureBtn.style.display = '';
   if (addBtn)     addBtn.style.display = '';
@@ -1062,50 +1092,67 @@ function exitCaptureMode() {
 function renderGestures() {
   var gestures = _cfg.gestures || [];
   var gt = _cfg.gesturetimeout !== undefined ? _cfg.gesturetimeout : 1000;
-  var h = '';
-  h += '<div class="row"><div class="row-label">Gesture Idle Timeout</div>';
-  h += '<select name="gesturetimeout" class="row-sel" onchange="saveGlobal(\'gesturetimeout\',this.value)">';
-  h += opt('500',  '500 ms',  String(gt));
-  h += opt('750',  '750 ms',  String(gt));
-  h += opt('1000', '1000 ms', String(gt));
-  h += opt('1500', '1500 ms', String(gt));
-  h += opt('2000', '2000 ms', String(gt));
-  h += '</select></div>';
-  h += '<div class="gest-note" style="font-size:.65rem;margin:0 auto 8px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div>';
-  h += '<div class="gest-note">A gesture is the grid positions the stick passes through.' + helpTip(
-       '<b>Joystick grid positions</b><br>' +
-       '<code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
-       '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
-       '<code>7 8 9</code> &nbsp;down-left, down-center, down-right', 'Joystick grid positions') + '</div>';
-  if (gestures.length === 0) {
+  var h = '<div class="panel-stack">';
+
+  h += '<div class="card-block"><div class="inline-grid" style="justify-content:space-between">' +
+       '<div class="inline-field">Gesture Idle Timeout <select name="gesturetimeout" onchange="saveGlobal(\'gesturetimeout\',this.value)">' +
+       opt('500', '500 ms', gt) + opt('750', '750 ms', gt) + opt('1000', '1000 ms', gt) +
+       opt('1500', '1500 ms', gt) + opt('2000', '2000 ms', gt) + '</select></div>' +
+       '<span class="ed-help-note">A gesture is the grid positions the stick passes through.' +
+       helpTip('<b>Joystick grid positions</b><br><code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
+               '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
+               '<code>7 8 9</code> &nbsp;down-left, down-center, down-right', 'Joystick grid positions') + '</span>' +
+       '</div><div class="ed-help-note" style="margin-top:6px">Max pause between strokes while drawing before the gesture is discarded — not a wait between gestures.</div></div>';
+
+  h += '<div class="card-block">';
+  if (!gestures.length) {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      var key  = 'g:' + i;
-      var gval = _sndPending[key] ? 'snd' : _capiPending[key] ? _capiPending[key] : _seqPending[key] ? SequenceAction.SELECT_VAL : gestToVal(g);
-      var snd  = gval === 'snd';
-      var capi = CapiAction.isSelectVal(gval);
-      var seqAct = gval === SequenceAction.SELECT_VAL;
-      h += '<div class="gest-row"' + ((snd || capi || seqAct) ? ' style="border-bottom:none"' : '') + '>';
-      h += '<div class="gest-seq">' + g.seq + '</div>';
-      h += '<select name="gest-' + i + '-action" class="act-sel" style="flex:1" onchange="saveGest(' + i + ',\'' + g.seq + '\',this)">' + actionOptions(gval) + '</select>';
+      var desc = M.describeAction(g, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+      var hasAct = desc.val !== '0';
+      h += '<div class="gest-item">';
+      h += '<div class="gest-code">' + escAttr(g.seq) + '</div>';
+      h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" style="flex:1;min-width:180px" ' +
+           'onclick="openPickerForGest(' + i + ',\'' + escAttr(g.seq) + '\')">' +
+           '<span class="act-pick-main">' +
+           (desc.cat ? '<span class="act-cat-pill">' + escAttr(desc.cat) + '</span>' : '') +
+           '<span class="act-pick-text">' + escAttr(desc.label) + '</span></span>' +
+           '<span class="act-change-lbl">' + (hasAct ? 'Change' : 'Pick') + '</span></button>';
       h += '<button class="gest-del" onclick="delGest(' + i + ')" title="Delete gesture">&#10005;</button>';
+      if (desc.why) h += '<div class="snd-why">' + escAttr(desc.why) + '</div>';
+      else if (desc.note) h += '<div class="snd-note">' + escAttr(desc.note) + '</div>';
       h += '</div>';
-      if (snd) h += '<div class="gest-snd">' + soundRow(key, _sndPending[key] ? null : g) + '</div>';
-      else if (capi) h += '<div class="gest-snd">' + capiRow(key, CapiAction.boardFromSelectVal(gval), _capiPending[key] ? null : g) + '</div>';
-      else if (seqAct) h += '<div class="gest-snd">' + seqRow(key, _seqPending[key] ? null : g) + '</div>';
     });
   }
-  h += '<div class="add-form">';
-  h += '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8">';
-  h += '<button class="add-btn" id="capture-btn" onclick="startCapture()">Capture Gesture</button>';
-  h += '<select id="new-act" class="act-sel" style="flex:1 1 180px" onchange="newActChanged(this)">' + actionOptions('0') + '</select>';
-  h += '<button class="add-btn" id="add-btn-main" onclick="addGest()">Add</button>';
-  h += '<div id="new-snd" style="display:none;flex-basis:100%"></div>';
-  h += '</div>';
+
+  var newDesc = M.describeAction(_newGestAct, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+  var newHasAct = newDesc.val !== '0';
+  h += '<div class="add-form">' +
+       '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8" value="' + escAttr(_newGestSeq) + '" oninput="_newGestSeq=this.value">' +
+       '<button class="add-btn" id="capture-btn" onclick="startCapture()">Capture Gesture</button>' +
+       '<button class="act-pick-btn' + (newHasAct ? '' : ' is-empty') + '" style="flex:1 1 200px" onclick="openPickerForNewGest()">' +
+       '<span class="act-pick-main">' + (newDesc.cat ? '<span class="act-cat-pill">' + escAttr(newDesc.cat) + '</span>' : '') +
+       '<span class="act-pick-text">' + escAttr(newDesc.label) + '</span></span>' +
+       '<span class="act-change-lbl">' + (newHasAct ? 'Change' : 'Pick') + '</span></button>' +
+       '<button class="add-btn" id="add-btn-main" onclick="addGest()">Add</button>' +
+       '</div>';
   h += '<div class="capture-status" id="capture-status" style="display:none"></div>';
-  document.getElementById('main').innerHTML = h;
+  h += '</div></div>';
+  return h;
 }
+
+// ---- Keyboard & Resize ----
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    if (_pickerTarget) closePicker();
+    else if (_selectedId !== null) selectControl(null, false);
+    else if (_settingsOpen) { _settingsOpen = false; renderSettingsDrawer(); }
+  }
+});
+window.addEventListener('resize', function() {
+  if (_tab === 'btn') updateDiagramVisuals();
+});
 
 load();
 </script>
