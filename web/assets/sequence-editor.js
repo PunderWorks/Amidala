@@ -17,7 +17,7 @@
     deckCollapsed: false,
     binCategory: 'audio',
     binFilter: '',
-    gapStepSec: 0.5,
+    tool: 'select',
     liveOnDroid: false,
     playing: false,
     stoppedBySafety: false,
@@ -37,6 +37,10 @@
   var _triggeredAudioIds = {};
   var _pendingUnsavedCb = null;
   var _dlgResolve = null;
+  var _spaceHandled = false;
+
+  var ICON_PLAY = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5"/></svg>';
+  var ICON_PAUSE = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3.2" height="11" rx="0.7"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="0.7"/></svg>';
 
   function $(id) { return document.getElementById(id); }
 
@@ -336,33 +340,45 @@
     renderTimelineAndViews();
   }
 
-  function applyRipple(sign) {
-    var seq = currentSeq();
-    if (!seq) return;
-    var rawSec = parseFloat($('gap-step').value);
-    if (!isFinite(rawSec) || rawSec <= 0) rawSec = 0.5;
-    rawSec = Math.max(0.1, Math.min(30, rawSec));
-    _state.gapStepSec = rawSec;
-    $('gap-step').value = String(rawSec);
+  function scrollPlayheadIntoView() {
+    var scroller = $('tl-scroller');
+    if (!scroller) return;
+    var px = (_state.playheadMs / 1000) * _state.zoomPxPerSec;
+    if (px < scroller.scrollLeft + 24 || px > scroller.scrollLeft + scroller.clientWidth - 24) {
+      scroller.scrollLeft = Math.max(0, px - scroller.clientWidth * 0.5);
+    }
+  }
 
-    var deltaMs = Math.round(rawSec * 1000) * sign;
-    var res = SM.rippleShift(seq.events, _state.playheadMs, deltaMs);
-    if (!res.movedCount) {
-      showToast('No clips at or after playhead to shift');
-      return;
+  function jumpToStart() {
+    stopPlayback(true);
+    var scroller = $('tl-scroller');
+    if (scroller) scroller.scrollLeft = 0;
+  }
+
+  function jumpToEnd() {
+    stopPlayback(false);
+    var seq = currentSeq();
+    _state.playheadMs = seq ? SM.totalDurationMs(seq) : 0;
+    updateTransportUI();
+    updatePlayheadVisuals();
+    scrollPlayheadIntoView();
+  }
+
+  function setTool(tool) {
+    _state.tool = (tool === 'forward') ? 'forward' : 'select';
+    highlightForwardFrom(null);
+    updateTransportUI();
+  }
+
+  function highlightForwardFrom(ms) {
+    var seq = currentSeq();
+    var map = {};
+    if (seq && ms !== null && ms !== undefined) {
+      SM.forwardGroupIds(seq.events, ms).forEach(function (id) { map[id] = true; });
     }
-    if (res.appliedDeltaMs === 0) {
-      showToast('Cannot shrink gap further without overlap');
-      return;
-    }
-    pushUndo();
-    seq.events = res.events;
-    _state.playheadMs = Math.max(0, _state.playheadMs + res.appliedDeltaMs);
-    setDirty(true);
-    renderTimelineAndViews();
-    if (res.clamped) {
-      showToast('Shifted ' + (res.appliedDeltaMs / 1000).toFixed(2) + 's (clamped to keep audio/start clean)');
-    }
+    document.querySelectorAll('.tl-clip[data-ev-id]').forEach(function (el) {
+      el.classList.toggle('forward-group', !!map[el.dataset.evId]);
+    });
   }
 
   function deleteSelectedClip() {
@@ -618,8 +634,19 @@
     $('timecode').textContent = SM.formatTime(_state.playheadMs) + ' / ' + SM.formatTime(total);
     var playBtn = $('btn-play');
     if (playBtn) {
-      playBtn.innerHTML = (_state.playing ? '&#10074;&#10074; Pause' : '&#9654; Play') +
-        ' <span class="kbd-hint" style="color:inherit;border-color:rgba(255,255,255,.35)">Space</span>';
+      playBtn.innerHTML = _state.playing ? ICON_PAUSE : ICON_PLAY;
+      playBtn.setAttribute('aria-label', _state.playing ? 'Pause' : 'Play');
+    }
+    var card = $('timeline-card');
+    if (card) card.dataset.tool = _state.tool;
+    var ts = $('tool-select'), tf = $('tool-forward');
+    if (ts) {
+      ts.classList.toggle('active', _state.tool === 'select');
+      ts.setAttribute('aria-checked', _state.tool === 'select' ? 'true' : 'false');
+    }
+    if (tf) {
+      tf.classList.toggle('active', _state.tool === 'forward');
+      tf.setAttribute('aria-checked', _state.tool === 'forward' ? 'true' : 'false');
     }
     var liveSw = $('live-toggle');
     if (liveSw) {
@@ -803,9 +830,86 @@
     });
   }
 
+  function startForwardDrag(anchorMs, startX, seq, lanesEl) {
+    var origEvents = seq.events.map(function (item) { return Object.assign({}, item); });
+    var groupIds = SM.forwardGroupIds(origEvents, anchorMs);
+    if (!groupIds.length) return;
+    highlightForwardFrom(anchorMs);
+
+    var moved = false;
+    var lastResult = null;
+    var pill = $('tl-drag-delta');
+
+    function onMove(mv) {
+      var dx = mv.clientX - startX;
+      if (!moved && Math.abs(dx) < 3) return;
+      if (!moved) { pushUndo(); moved = true; }
+
+      var rawDelta = Math.round((dx / _state.zoomPxPerSec) * 1000);
+      var snappedDelta = Math.round(rawDelta / 50) * 50;
+      if (_state.snapEnabled) {
+        var sn = SM.snapTime(Math.max(0, anchorMs + rawDelta), _state.playheadMs, 50, 120);
+        if (sn.snappedToPlayhead) snappedDelta = sn.ms - anchorMs;
+        var sl = $('tl-snap-line');
+        sl.hidden = !sn.snappedToPlayhead;
+        if (sn.snappedToPlayhead) sl.style.left = ((_state.playheadMs / 1000) * _state.zoomPxPerSec) + 'px';
+      }
+
+      lastResult = SM.rippleShift(origEvents, anchorMs, snappedDelta);
+      var byId = {};
+      lastResult.events.forEach(function (ev) { byId[ev._id] = ev; });
+      lanesEl.querySelectorAll('.tl-clip[data-ev-id]').forEach(function (clipEl) {
+        var updated = byId[clipEl.dataset.evId];
+        if (updated) clipEl.style.left = ((updated.start_ms / 1000) * _state.zoomPxPerSec) + 'px';
+      });
+      if (pill) {
+        var dSec = lastResult.appliedDeltaMs / 1000;
+        pill.textContent = (dSec >= 0 ? '+' : '') + dSec.toFixed(2) + 's';
+        pill.style.left = (Math.max(0, anchorMs + lastResult.appliedDeltaMs) / 1000 * _state.zoomPxPerSec) + 'px';
+        pill.hidden = false;
+      }
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      $('tl-snap-line').hidden = true;
+      if (pill) pill.hidden = true;
+      highlightForwardFrom(null);
+      if (moved && lastResult) {
+        seq.events = lastResult.events;
+        setDirty(true);
+        renderTimelineAndViews();
+        if (lastResult.clamped) {
+          showToast('Clamped at ' + (lastResult.appliedDeltaMs / 1000).toFixed(2) + 's to keep audio/start clean');
+        }
+      }
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
   function wireClipInteractions(lanesEl, seq) {
+    lanesEl.onpointerdown = function (e) {
+      if (_state.tool !== 'forward') return;
+      if (e.target && e.target.closest && e.target.closest('.tl-clip')) return;
+      var rect = $('tl-canvas').getBoundingClientRect();
+      var clickMs = Math.max(0, Math.round(((e.clientX - rect.left) / _state.zoomPxPerSec) * 1000));
+      startForwardDrag(clickMs, e.clientX, seq, lanesEl);
+    };
+
     lanesEl.querySelectorAll('.tl-clip').forEach(function (el) {
       var id = el.dataset.evId;
+      el.addEventListener('mouseenter', function () {
+        if (_state.tool !== 'forward') return;
+        for (var i = 0; i < seq.events.length; i++) {
+          if (seq.events[i]._id === id) { highlightForwardFrom(seq.events[i].start_ms); break; }
+        }
+      });
+      el.addEventListener('mouseleave', function () {
+        if (_state.tool === 'forward') highlightForwardFrom(null);
+      });
       el.addEventListener('pointerdown', function (e) {
         e.stopPropagation();
         _state.selectedId = id;
@@ -818,6 +922,11 @@
         if (!ev) return;
 
         var isResize = e.target && e.target.dataset && e.target.dataset.resizeId === id;
+        if (_state.tool === 'forward' && !isResize) {
+          startForwardDrag(ev.start_ms, e.clientX, seq, lanesEl);
+          return;
+        }
+
         var startX = e.clientX;
         var startY = e.clientY;
         var origStartMs = ev.start_ms;
@@ -1222,7 +1331,10 @@
     };
 
     $('btn-play').onclick = togglePlayPause;
-    $('btn-stop').onclick = function () { stopPlayback(true); };
+    $('btn-jump-start').onclick = jumpToStart;
+    $('btn-jump-end').onclick = jumpToEnd;
+    $('tool-select').onclick = function () { setTool('select'); };
+    $('tool-forward').onclick = function () { setTool('forward'); };
     $('btn-save').onclick = saveAllSequences;
     $('btn-undo').onclick = applyUndo;
     $('btn-redo').onclick = applyRedo;
@@ -1234,9 +1346,6 @@
       updateTransportUI();
       showToast(next ? 'Live on Droid ON — Play will run on hardware' : 'Live on Droid OFF — Browser preview');
     };
-
-    $('btn-gap-add').onclick = function () { applyRipple(1); };
-    $('btn-gap-remove').onclick = function () { applyRipple(-1); };
 
     $('snap-toggle').onchange = function () { _state.snapEnabled = this.checked; };
     $('zoom-range').oninput = function () {
@@ -1386,27 +1495,37 @@
       e.returnValue = '';
     });
 
-    // Global keyboard shortcuts: Space play/pause, B deck toggle, Ctrl/Cmd+Z undo, Delete clip
+    // Global keyboard shortcuts: Space play/pause (even after clicking toolbar buttons/sliders),
+    // Home/End jump, V/A cursor tools, B deck toggle, Ctrl/Cmd+Z undo, Delete clip
     document.addEventListener('keydown', function (e) {
       if (document.querySelector('dialog[open]')) return;
-      var active = document.activeElement;
-      var tag = active ? active.tagName : '';
-      var inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (active && active.isContentEditable);
+      var inText = SM.isTextEntryElement(document.activeElement);
 
       if (e.code === 'Space') {
-        if (!inField && tag !== 'BUTTON') {
+        if (!inText) {
           e.preventDefault();
-          togglePlayPause();
+          _spaceHandled = true;
+          if (!e.repeat) togglePlayPause();
         }
         return;
       }
-      if (inField) return;
+      if (inText) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) applyRedo(); else applyUndo();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         saveAllSequences();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        jumpToStart();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        jumpToEnd();
+      } else if (e.key.toLowerCase() === 'v' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        setTool('select');
+      } else if (e.key.toLowerCase() === 'a' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        setTool('forward');
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (_state.selectedId) {
           e.preventDefault();
@@ -1414,6 +1533,13 @@
         }
       } else if (e.key.toLowerCase() === 'b' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         setDeckCollapsed(!_state.deckCollapsed);
+      }
+    });
+
+    document.addEventListener('keyup', function (e) {
+      if (e.code === 'Space' && _spaceHandled) {
+        e.preventDefault();
+        _spaceHandled = false;
       }
     });
   }
@@ -1426,6 +1552,8 @@
       guardUnsaved(function () {});
     },
     setDeckCollapsed: setDeckCollapsed,
+    setTool: setTool,
+    highlightForwardFrom: highlightForwardFrom,
     setPhoneView: function (v) {
       $('seq-shell').dataset.phoneView = v;
       $('vp-cues').classList.toggle('active', v === 'cues');

@@ -432,6 +432,31 @@ var SequenceModel = (function () {
     };
   }
 
+  function forwardGroupIds(events, fromMs) {
+    var pivot = Math.max(0, Math.round(fromMs || 0));
+    var ids = [];
+    (events || []).forEach(function (ev) {
+      if (ev && ev.start_ms >= pivot && ev._id !== undefined && ev._id !== null) {
+        ids.push(ev._id);
+      }
+    });
+    return ids;
+  }
+
+  function isTextEntryElement(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    var tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (tag === 'INPUT') {
+      var tp = String(el.type || 'text').toLowerCase();
+      return tp !== 'button' && tp !== 'submit' && tp !== 'reset' &&
+        tp !== 'checkbox' && tp !== 'radio' && tp !== 'range' &&
+        tp !== 'file' && tp !== 'color' && tp !== 'image' && tp !== 'hidden';
+    }
+    return false;
+  }
+
   function serializeSequence(seq) {
     var s = normalizeSequence(seq);
     var lines = ['seq=' + s.name];
@@ -857,6 +882,8 @@ var SequenceModel = (function () {
     resolveAudioStart: resolveAudioStart,
     snapTime: snapTime,
     rippleShift: rippleShift,
+    forwardGroupIds: forwardGroupIds,
+    isTextEntryElement: isTextEntryElement,
     serializeSequence: serializeSequence,
     serializeAll: serializeAll,
     parseText: parseText,

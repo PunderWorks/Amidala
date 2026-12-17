@@ -161,3 +161,31 @@ test('asset bin builders transform firmware payloads safely', () => {
   assert.equal(ser.some((a) => a.label === 'DriveHack'), false);
   assert.equal(ser.some((a) => a.label === 'Wave'), true);
 });
+
+test('forwardGroupIds selects all events across tracks at or after anchor', () => {
+  const events = [
+    {_id: 'a0', track: 0, start_ms: 0},
+    {_id: 's1', track: 1, start_ms: 500},
+    {_id: 's2', track: 2, start_ms: 500},
+    {_id: 'd1', track: 3, start_ms: 1200},
+    {_id: 'a1', track: 0, start_ms: 2800},
+  ];
+  assert.deepEqual(Array.from(SM.forwardGroupIds(events, 500)), ['s1', 's2', 'd1', 'a1']);
+  assert.deepEqual(Array.from(SM.forwardGroupIds(events, 600)), ['d1', 'a1']);
+  assert.deepEqual(Array.from(SM.forwardGroupIds(events, 5000)), []);
+});
+
+test('isTextEntryElement allows spacebar after clicking buttons, checkboxes, or sliders', () => {
+  assert.equal(SM.isTextEntryElement(null), false);
+  assert.equal(SM.isTextEntryElement({tagName: 'BUTTON'}), false);
+  assert.equal(SM.isTextEntryElement({tagName: 'INPUT', type: 'checkbox'}), false);
+  assert.equal(SM.isTextEntryElement({tagName: 'INPUT', type: 'range'}), false);
+  assert.equal(SM.isTextEntryElement({tagName: 'DIV'}), false);
+
+  assert.equal(SM.isTextEntryElement({tagName: 'INPUT', type: 'text'}), true);
+  assert.equal(SM.isTextEntryElement({tagName: 'INPUT', type: 'search'}), true);
+  assert.equal(SM.isTextEntryElement({tagName: 'INPUT', type: 'number'}), true);
+  assert.equal(SM.isTextEntryElement({tagName: 'TEXTAREA'}), true);
+  assert.equal(SM.isTextEntryElement({tagName: 'SELECT'}), true);
+  assert.equal(SM.isTextEntryElement({tagName: 'DIV', isContentEditable: true}), true);
+});
