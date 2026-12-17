@@ -40,6 +40,7 @@ constexpr size_t kMaxArgLen = 80;
 constexpr size_t kMaxBoardLen = 16;
 constexpr size_t kMaxLineLen = 220;
 constexpr uint32_t kDefaultUnknownDurationMs = 3000;
+constexpr uint32_t kDefaultEmoteDurationMs = 1000;
 
 enum class TrackKind : uint8_t { kAudio = 0, kAnim = 1 };
 
@@ -416,7 +417,7 @@ inline bool parseEventLine(const char *line, Event &out) {
     out.type = EventType::kAudioHcrEmote;
     out.subKind = (uint8_t)emo;
     out.subArg = (uint8_t)lvl;
-    if (out.durationMs == 0) out.durationMs = kDefaultUnknownDurationMs;
+    if (out.durationMs == 0) out.durationMs = kDefaultEmoteDurationMs;
     detail::copyStr(out.label, sizeof(out.label), f[6]);
     return true;
   }

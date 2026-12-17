@@ -43,7 +43,7 @@ test('serializeAll and parseText round-trip all 7 event kinds identically', () =
   const txt = SM.serializeAll([seq]);
   assert.match(txt, /^# Amidala sequences/m);
   assert.match(txt, /^seq=Show One$/m);
-  assert.match(txt, /^ev=0\|4200\|3000\|audio_emote\|2\|1\|Mad Strong$/m);
+  assert.match(txt, /^ev=0\|4200\|1000\|audio_emote\|2\|1\|Mad Strong$/m);
 
   const parsed = SM.parseText(txt);
   assert.equal(parsed.length, 1);
@@ -52,7 +52,7 @@ test('serializeAll and parseText round-trip all 7 event kinds identically', () =
   assert.equal(parsed[0].events[0].ref, 'happy/whistle');
   assert.equal(parsed[0].events[1].easing, 'bounce');
   assert.equal(parsed[0].events[3].board, 'ASTRO');
-  assert.equal(parsed[0].events[6].duration_ms, 3000);
+  assert.equal(parsed[0].events[6].duration_ms, 1000);
 });
 
 test('track management guards audio track and adjusts higher indices', () => {
@@ -146,7 +146,7 @@ test('asset bin builders transform firmware payloads safely', () => {
   assert.equal(aud[0].event.type, 'audio_native');
   assert.equal(aud[0].event.ref, 'happy/whistle');
   assert.equal(aud.some((a) => a.event.type === 'audio_hcr' && a.event.wav === 3), true);
-  assert.equal(aud.some((a) => a.event.type === 'audio_emote' && a.event.duration_ms === 3000), true);
+  assert.equal(aud.some((a) => a.event.type === 'audio_emote' && a.event.duration_ms === 1000), true);
 
   const srv = SM.buildServoAssets({
     amidala: [{index: 0, channel: 'Servo 1', owner: 'Drive right'}, {index: 3, channel: 'Servo 4', label: 'Periscope'}],

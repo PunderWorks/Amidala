@@ -47,8 +47,8 @@ void test_round_trip_all_event_types_and_parallel_tracks() {
   TEST_ASSERT_EQUAL_UINT32(100, s.events[1].startMs);
   TEST_ASSERT_EQUAL_UINT32(200, s.events[2].startMs);
   TEST_ASSERT_EQUAL_UINT32(500, s.events[3].startMs);
-  // audio_emote duration 0 defaults to 3000 ms
-  TEST_ASSERT_EQUAL_UINT32(3000, s.events[7].durationMs);
+  // audio_emote duration 0 defaults to 1000 ms
+  TEST_ASSERT_EQUAL_UINT32(1000, s.events[7].durationMs);
   TEST_ASSERT_EQUAL_UINT32(8300, s.totalDurationMs());  // 6500 + 1800
 
   String serialized = store->serialize();
