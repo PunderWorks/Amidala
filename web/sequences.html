@@ -69,11 +69,20 @@
     </div>
   </section>
 
-  <!-- Transport, Playhead, Ripple Gap, Live Toggle & Zoom -->
+  <!-- Transport, Playhead, Cursor Tools, Live Toggle & Zoom -->
   <section class="seq-card transport-bar" aria-label="Playback and timeline tools">
     <div class="transport-group">
-      <button type="button" class="sb-btn primary" id="btn-play" title="Play / Pause (Space)">&#9654; Play <span class="kbd-hint" style="color:inherit;border-color:rgba(255,255,255,.35)">Space</span></button>
-      <button type="button" class="sb-btn" id="btn-stop" title="Stop and return to 0:00">&#9632; 0:00</button>
+      <div class="transport-cluster" role="group" aria-label="Playback transport">
+        <button type="button" class="sb-btn transport-icon" id="btn-jump-start" aria-label="Jump to start" title="Jump to start (Home)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2.5" width="2" height="11" rx="0.5"/><polygon points="13,2.5 5.5,8 13,13.5"/></svg>
+        </button>
+        <button type="button" class="sb-btn primary transport-icon" id="btn-play" aria-label="Play" title="Play / Pause (Space)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5"/></svg>
+        </button>
+        <button type="button" class="sb-btn transport-icon" id="btn-jump-end" aria-label="Jump to end" title="Jump to end (End)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="3,2.5 10.5,8 3,13.5"/><rect x="11.5" y="2.5" width="2" height="11" rx="0.5"/></svg>
+        </button>
+      </div>
       <div id="timecode" class="timecode">0.0s / 0.0s</div>
       <button type="button" class="live-switch" id="live-toggle" role="switch" aria-checked="false" title="Toggle live hardware preview on droid">
         <span class="live-dot"></span>
@@ -82,12 +91,13 @@
     </div>
 
     <div class="transport-group">
-      <div class="gap-group" title="Ripple shift clips at or after the playhead">
-        <span class="gap-label">Gap</span>
-        <input type="number" id="gap-step" class="sb-input gap-step" value="0.5" min="0.1" max="30" step="0.1" aria-label="Ripple gap seconds">
-        <span class="gap-unit">s</span>
-        <button type="button" class="sb-btn icon" id="btn-gap-remove" title="Remove gap from playhead">- Gap</button>
-        <button type="button" class="sb-btn icon" id="btn-gap-add" title="Insert gap at playhead">+ Gap</button>
+      <div class="tool-switch" role="radiogroup" aria-label="Timeline cursor tool">
+        <button type="button" class="tool-btn active" id="tool-select" data-tool="select" role="radio" aria-checked="true" aria-label="Select and Move tool" title="Select / Move Tool (V)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="3.5,2 12.5,9 8,9.5 10,14 8.2,14.7 6.2,10.2 3.5,12.5"/></svg>
+        </button>
+        <button type="button" class="tool-btn" id="tool-forward" data-tool="forward" role="radio" aria-checked="false" aria-label="Track Select Forward tool" title="Track Select Forward Tool (A) — drag all clips from here forward across tracks">
+          <svg width="16" height="15" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2.5" y1="3" x2="2.5" y2="13"/><polyline points="6.5,3.5 11,8 6.5,12.5"/><polyline points="11.5,3.5 16,8 11.5,12.5"/></svg>
+        </button>
       </div>
 
       <label class="snap-pill" title="Snap dragged clips near playhead">
@@ -120,7 +130,7 @@
   </section>
 
   <!-- Multi-track Timeline -->
-  <section class="seq-card timeline-card" id="timeline-card" aria-label="Sequence timeline">
+  <section class="seq-card timeline-card" id="timeline-card" data-tool="select" aria-label="Sequence timeline">
     <div class="tl-wrap">
       <div class="tl-headers">
         <div class="tl-corner">
@@ -138,6 +148,7 @@
           <div class="tl-lanes" id="tl-lanes"></div>
           <div class="tl-playhead" id="tl-playhead" style="left:0px"><div class="tl-playhead-cap" id="tl-playhead-cap"></div></div>
           <div class="tl-snap-line" id="tl-snap-line" hidden></div>
+          <div class="tl-drag-delta" id="tl-drag-delta" hidden></div>
         </div>
       </div>
     </div>

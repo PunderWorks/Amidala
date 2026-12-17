@@ -2137,9 +2137,15 @@ void test_sequences_page_has_editor_deck_ripple_and_unsaved_guard() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"unsaved-dialog\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-deck-toggle\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "data-deck-mode=\"bin\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-gap-remove\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-gap-add\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"gap-step\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-jump-start\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-play\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-jump-end\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"tool-select\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"tool-forward\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "isTextEntryElement"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-gap-remove\""));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_SEQUENCES, "id=\"btn-gap-add\""));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_SEQUENCES, "id=\"gap-step\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"live-toggle\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "e.code === 'Space'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sequences/preview"));

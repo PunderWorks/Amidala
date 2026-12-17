@@ -25189,33 +25189,43 @@ footer a:hover { opacity: 1; }
 }
 .live-switch:not(.on) .live-dot { opacity: .4; }
 
-/* Adjustable ripple gap group */
-.gap-group {
+.transport-cluster {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+.sb-btn.transport-icon {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+}
+
+/* Timeline cursor tool switcher */
+.tool-switch {
+  display: inline-flex;
+  align-items: center;
   background: var(--surface2);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 2px 4px;
+  padding: 2px;
+  gap: 2px;
 }
-.gap-label {
-  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
   color: var(--muted);
-  padding: 0 3px;
+  transition: background .12s, color .12s;
 }
-.gap-step {
-  width: 54px;
-  padding: 3px 4px;
-  text-align: center;
-  font-size: 11px;
-}
-.gap-unit {
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  color: var(--muted);
-  margin-right: 2px;
+.tool-btn:hover { color: var(--text); }
+.tool-btn.active {
+  background: var(--accent);
+  color: #fff;
 }
 
 .snap-pill {
@@ -25445,6 +25455,28 @@ footer a:hover { opacity: 1; }
   border-left: 1px dashed var(--seq-live-border);
   z-index: 19;
   pointer-events: none;
+}
+.tl-drag-delta {
+  position: absolute;
+  top: 34px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #fff;
+  font: 600 11px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 25;
+  white-space: nowrap;
+}
+.timeline-card[data-tool="forward"] .tl-lanes,
+.timeline-card[data-tool="forward"] .tl-clip {
+  cursor: ew-resize;
+}
+.tl-clip.forward-group {
+  box-shadow: 0 0 0 2px var(--seq-live-border);
+  filter: brightness(1.12);
 }
 
 .tl-clip {
@@ -25758,11 +25790,20 @@ dialog h1, dialog h2 {
     </div>
   </section>
 
-  <!-- Transport, Playhead, Ripple Gap, Live Toggle & Zoom -->
+  <!-- Transport, Playhead, Cursor Tools, Live Toggle & Zoom -->
   <section class="seq-card transport-bar" aria-label="Playback and timeline tools">
     <div class="transport-group">
-      <button type="button" class="sb-btn primary" id="btn-play" title="Play / Pause (Space)">&#9654; Play <span class="kbd-hint" style="color:inherit;border-color:rgba(255,255,255,.35)">Space</span></button>
-      <button type="button" class="sb-btn" id="btn-stop" title="Stop and return to 0:00">&#9632; 0:00</button>
+      <div class="transport-cluster" role="group" aria-label="Playback transport">
+        <button type="button" class="sb-btn transport-icon" id="btn-jump-start" aria-label="Jump to start" title="Jump to start (Home)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2.5" width="2" height="11" rx="0.5"/><polygon points="13,2.5 5.5,8 13,13.5"/></svg>
+        </button>
+        <button type="button" class="sb-btn primary transport-icon" id="btn-play" aria-label="Play" title="Play / Pause (Space)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5"/></svg>
+        </button>
+        <button type="button" class="sb-btn transport-icon" id="btn-jump-end" aria-label="Jump to end" title="Jump to end (End)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="3,2.5 10.5,8 3,13.5"/><rect x="11.5" y="2.5" width="2" height="11" rx="0.5"/></svg>
+        </button>
+      </div>
       <div id="timecode" class="timecode">0.0s / 0.0s</div>
       <button type="button" class="live-switch" id="live-toggle" role="switch" aria-checked="false" title="Toggle live hardware preview on droid">
         <span class="live-dot"></span>
@@ -25771,12 +25812,13 @@ dialog h1, dialog h2 {
     </div>
 
     <div class="transport-group">
-      <div class="gap-group" title="Ripple shift clips at or after the playhead">
-        <span class="gap-label">Gap</span>
-        <input type="number" id="gap-step" class="sb-input gap-step" value="0.5" min="0.1" max="30" step="0.1" aria-label="Ripple gap seconds">
-        <span class="gap-unit">s</span>
-        <button type="button" class="sb-btn icon" id="btn-gap-remove" title="Remove gap from playhead">- Gap</button>
-        <button type="button" class="sb-btn icon" id="btn-gap-add" title="Insert gap at playhead">+ Gap</button>
+      <div class="tool-switch" role="radiogroup" aria-label="Timeline cursor tool">
+        <button type="button" class="tool-btn active" id="tool-select" data-tool="select" role="radio" aria-checked="true" aria-label="Select and Move tool" title="Select / Move Tool (V)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="3.5,2 12.5,9 8,9.5 10,14 8.2,14.7 6.2,10.2 3.5,12.5"/></svg>
+        </button>
+        <button type="button" class="tool-btn" id="tool-forward" data-tool="forward" role="radio" aria-checked="false" aria-label="Track Select Forward tool" title="Track Select Forward Tool (A) — drag all clips from here forward across tracks">
+          <svg width="16" height="15" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2.5" y1="3" x2="2.5" y2="13"/><polyline points="6.5,3.5 11,8 6.5,12.5"/><polyline points="11.5,3.5 16,8 11.5,12.5"/></svg>
+        </button>
       </div>
 
       <label class="snap-pill" title="Snap dragged clips near playhead">
@@ -25809,7 +25851,7 @@ dialog h1, dialog h2 {
   </section>
 
   <!-- Multi-track Timeline -->
-  <section class="seq-card timeline-card" id="timeline-card" aria-label="Sequence timeline">
+  <section class="seq-card timeline-card" id="timeline-card" data-tool="select" aria-label="Sequence timeline">
     <div class="tl-wrap">
       <div class="tl-headers">
         <div class="tl-corner">
@@ -25827,6 +25869,7 @@ dialog h1, dialog h2 {
           <div class="tl-lanes" id="tl-lanes"></div>
           <div class="tl-playhead" id="tl-playhead" style="left:0px"><div class="tl-playhead-cap" id="tl-playhead-cap"></div></div>
           <div class="tl-snap-line" id="tl-snap-line" hidden></div>
+          <div class="tl-drag-delta" id="tl-drag-delta" hidden></div>
         </div>
       </div>
     </div>
@@ -26844,6 +26887,31 @@ var SequenceModel = (function () {
     };
   }
 
+  function forwardGroupIds(events, fromMs) {
+    var pivot = Math.max(0, Math.round(fromMs || 0));
+    var ids = [];
+    (events || []).forEach(function (ev) {
+      if (ev && ev.start_ms >= pivot && ev._id !== undefined && ev._id !== null) {
+        ids.push(ev._id);
+      }
+    });
+    return ids;
+  }
+
+  function isTextEntryElement(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    var tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (tag === 'INPUT') {
+      var tp = String(el.type || 'text').toLowerCase();
+      return tp !== 'button' && tp !== 'submit' && tp !== 'reset' &&
+        tp !== 'checkbox' && tp !== 'radio' && tp !== 'range' &&
+        tp !== 'file' && tp !== 'color' && tp !== 'image' && tp !== 'hidden';
+    }
+    return false;
+  }
+
   function serializeSequence(seq) {
     var s = normalizeSequence(seq);
     var lines = ['seq=' + s.name];
@@ -27269,6 +27337,8 @@ var SequenceModel = (function () {
     resolveAudioStart: resolveAudioStart,
     snapTime: snapTime,
     rippleShift: rippleShift,
+    forwardGroupIds: forwardGroupIds,
+    isTextEntryElement: isTextEntryElement,
     serializeSequence: serializeSequence,
     serializeAll: serializeAll,
     parseText: parseText,
@@ -27302,7 +27372,7 @@ var SequenceModel = (function () {
     deckCollapsed: false,
     binCategory: 'audio',
     binFilter: '',
-    gapStepSec: 0.5,
+    tool: 'select',
     liveOnDroid: false,
     playing: false,
     stoppedBySafety: false,
@@ -27322,6 +27392,10 @@ var SequenceModel = (function () {
   var _triggeredAudioIds = {};
   var _pendingUnsavedCb = null;
   var _dlgResolve = null;
+  var _spaceHandled = false;
+
+  var ICON_PLAY = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5"/></svg>';
+  var ICON_PAUSE = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3.2" height="11" rx="0.7"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="0.7"/></svg>';
 
   function $(id) { return document.getElementById(id); }
 
@@ -27621,33 +27695,45 @@ var SequenceModel = (function () {
     renderTimelineAndViews();
   }
 
-  function applyRipple(sign) {
-    var seq = currentSeq();
-    if (!seq) return;
-    var rawSec = parseFloat($('gap-step').value);
-    if (!isFinite(rawSec) || rawSec <= 0) rawSec = 0.5;
-    rawSec = Math.max(0.1, Math.min(30, rawSec));
-    _state.gapStepSec = rawSec;
-    $('gap-step').value = String(rawSec);
+  function scrollPlayheadIntoView() {
+    var scroller = $('tl-scroller');
+    if (!scroller) return;
+    var px = (_state.playheadMs / 1000) * _state.zoomPxPerSec;
+    if (px < scroller.scrollLeft + 24 || px > scroller.scrollLeft + scroller.clientWidth - 24) {
+      scroller.scrollLeft = Math.max(0, px - scroller.clientWidth * 0.5);
+    }
+  }
 
-    var deltaMs = Math.round(rawSec * 1000) * sign;
-    var res = SM.rippleShift(seq.events, _state.playheadMs, deltaMs);
-    if (!res.movedCount) {
-      showToast('No clips at or after playhead to shift');
-      return;
+  function jumpToStart() {
+    stopPlayback(true);
+    var scroller = $('tl-scroller');
+    if (scroller) scroller.scrollLeft = 0;
+  }
+
+  function jumpToEnd() {
+    stopPlayback(false);
+    var seq = currentSeq();
+    _state.playheadMs = seq ? SM.totalDurationMs(seq) : 0;
+    updateTransportUI();
+    updatePlayheadVisuals();
+    scrollPlayheadIntoView();
+  }
+
+  function setTool(tool) {
+    _state.tool = (tool === 'forward') ? 'forward' : 'select';
+    highlightForwardFrom(null);
+    updateTransportUI();
+  }
+
+  function highlightForwardFrom(ms) {
+    var seq = currentSeq();
+    var map = {};
+    if (seq && ms !== null && ms !== undefined) {
+      SM.forwardGroupIds(seq.events, ms).forEach(function (id) { map[id] = true; });
     }
-    if (res.appliedDeltaMs === 0) {
-      showToast('Cannot shrink gap further without overlap');
-      return;
-    }
-    pushUndo();
-    seq.events = res.events;
-    _state.playheadMs = Math.max(0, _state.playheadMs + res.appliedDeltaMs);
-    setDirty(true);
-    renderTimelineAndViews();
-    if (res.clamped) {
-      showToast('Shifted ' + (res.appliedDeltaMs / 1000).toFixed(2) + 's (clamped to keep audio/start clean)');
-    }
+    document.querySelectorAll('.tl-clip[data-ev-id]').forEach(function (el) {
+      el.classList.toggle('forward-group', !!map[el.dataset.evId]);
+    });
   }
 
   function deleteSelectedClip() {
@@ -27903,8 +27989,19 @@ var SequenceModel = (function () {
     $('timecode').textContent = SM.formatTime(_state.playheadMs) + ' / ' + SM.formatTime(total);
     var playBtn = $('btn-play');
     if (playBtn) {
-      playBtn.innerHTML = (_state.playing ? '&#10074;&#10074; Pause' : '&#9654; Play') +
-        ' <span class="kbd-hint" style="color:inherit;border-color:rgba(255,255,255,.35)">Space</span>';
+      playBtn.innerHTML = _state.playing ? ICON_PAUSE : ICON_PLAY;
+      playBtn.setAttribute('aria-label', _state.playing ? 'Pause' : 'Play');
+    }
+    var card = $('timeline-card');
+    if (card) card.dataset.tool = _state.tool;
+    var ts = $('tool-select'), tf = $('tool-forward');
+    if (ts) {
+      ts.classList.toggle('active', _state.tool === 'select');
+      ts.setAttribute('aria-checked', _state.tool === 'select' ? 'true' : 'false');
+    }
+    if (tf) {
+      tf.classList.toggle('active', _state.tool === 'forward');
+      tf.setAttribute('aria-checked', _state.tool === 'forward' ? 'true' : 'false');
     }
     var liveSw = $('live-toggle');
     if (liveSw) {
@@ -28088,9 +28185,86 @@ var SequenceModel = (function () {
     });
   }
 
+  function startForwardDrag(anchorMs, startX, seq, lanesEl) {
+    var origEvents = seq.events.map(function (item) { return Object.assign({}, item); });
+    var groupIds = SM.forwardGroupIds(origEvents, anchorMs);
+    if (!groupIds.length) return;
+    highlightForwardFrom(anchorMs);
+
+    var moved = false;
+    var lastResult = null;
+    var pill = $('tl-drag-delta');
+
+    function onMove(mv) {
+      var dx = mv.clientX - startX;
+      if (!moved && Math.abs(dx) < 3) return;
+      if (!moved) { pushUndo(); moved = true; }
+
+      var rawDelta = Math.round((dx / _state.zoomPxPerSec) * 1000);
+      var snappedDelta = Math.round(rawDelta / 50) * 50;
+      if (_state.snapEnabled) {
+        var sn = SM.snapTime(Math.max(0, anchorMs + rawDelta), _state.playheadMs, 50, 120);
+        if (sn.snappedToPlayhead) snappedDelta = sn.ms - anchorMs;
+        var sl = $('tl-snap-line');
+        sl.hidden = !sn.snappedToPlayhead;
+        if (sn.snappedToPlayhead) sl.style.left = ((_state.playheadMs / 1000) * _state.zoomPxPerSec) + 'px';
+      }
+
+      lastResult = SM.rippleShift(origEvents, anchorMs, snappedDelta);
+      var byId = {};
+      lastResult.events.forEach(function (ev) { byId[ev._id] = ev; });
+      lanesEl.querySelectorAll('.tl-clip[data-ev-id]').forEach(function (clipEl) {
+        var updated = byId[clipEl.dataset.evId];
+        if (updated) clipEl.style.left = ((updated.start_ms / 1000) * _state.zoomPxPerSec) + 'px';
+      });
+      if (pill) {
+        var dSec = lastResult.appliedDeltaMs / 1000;
+        pill.textContent = (dSec >= 0 ? '+' : '') + dSec.toFixed(2) + 's';
+        pill.style.left = (Math.max(0, anchorMs + lastResult.appliedDeltaMs) / 1000 * _state.zoomPxPerSec) + 'px';
+        pill.hidden = false;
+      }
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      $('tl-snap-line').hidden = true;
+      if (pill) pill.hidden = true;
+      highlightForwardFrom(null);
+      if (moved && lastResult) {
+        seq.events = lastResult.events;
+        setDirty(true);
+        renderTimelineAndViews();
+        if (lastResult.clamped) {
+          showToast('Clamped at ' + (lastResult.appliedDeltaMs / 1000).toFixed(2) + 's to keep audio/start clean');
+        }
+      }
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
   function wireClipInteractions(lanesEl, seq) {
+    lanesEl.onpointerdown = function (e) {
+      if (_state.tool !== 'forward') return;
+      if (e.target && e.target.closest && e.target.closest('.tl-clip')) return;
+      var rect = $('tl-canvas').getBoundingClientRect();
+      var clickMs = Math.max(0, Math.round(((e.clientX - rect.left) / _state.zoomPxPerSec) * 1000));
+      startForwardDrag(clickMs, e.clientX, seq, lanesEl);
+    };
+
     lanesEl.querySelectorAll('.tl-clip').forEach(function (el) {
       var id = el.dataset.evId;
+      el.addEventListener('mouseenter', function () {
+        if (_state.tool !== 'forward') return;
+        for (var i = 0; i < seq.events.length; i++) {
+          if (seq.events[i]._id === id) { highlightForwardFrom(seq.events[i].start_ms); break; }
+        }
+      });
+      el.addEventListener('mouseleave', function () {
+        if (_state.tool === 'forward') highlightForwardFrom(null);
+      });
       el.addEventListener('pointerdown', function (e) {
         e.stopPropagation();
         _state.selectedId = id;
@@ -28103,6 +28277,11 @@ var SequenceModel = (function () {
         if (!ev) return;
 
         var isResize = e.target && e.target.dataset && e.target.dataset.resizeId === id;
+        if (_state.tool === 'forward' && !isResize) {
+          startForwardDrag(ev.start_ms, e.clientX, seq, lanesEl);
+          return;
+        }
+
         var startX = e.clientX;
         var startY = e.clientY;
         var origStartMs = ev.start_ms;
@@ -28507,7 +28686,10 @@ var SequenceModel = (function () {
     };
 
     $('btn-play').onclick = togglePlayPause;
-    $('btn-stop').onclick = function () { stopPlayback(true); };
+    $('btn-jump-start').onclick = jumpToStart;
+    $('btn-jump-end').onclick = jumpToEnd;
+    $('tool-select').onclick = function () { setTool('select'); };
+    $('tool-forward').onclick = function () { setTool('forward'); };
     $('btn-save').onclick = saveAllSequences;
     $('btn-undo').onclick = applyUndo;
     $('btn-redo').onclick = applyRedo;
@@ -28519,9 +28701,6 @@ var SequenceModel = (function () {
       updateTransportUI();
       showToast(next ? 'Live on Droid ON — Play will run on hardware' : 'Live on Droid OFF — Browser preview');
     };
-
-    $('btn-gap-add').onclick = function () { applyRipple(1); };
-    $('btn-gap-remove').onclick = function () { applyRipple(-1); };
 
     $('snap-toggle').onchange = function () { _state.snapEnabled = this.checked; };
     $('zoom-range').oninput = function () {
@@ -28671,27 +28850,37 @@ var SequenceModel = (function () {
       e.returnValue = '';
     });
 
-    // Global keyboard shortcuts: Space play/pause, B deck toggle, Ctrl/Cmd+Z undo, Delete clip
+    // Global keyboard shortcuts: Space play/pause (even after clicking toolbar buttons/sliders),
+    // Home/End jump, V/A cursor tools, B deck toggle, Ctrl/Cmd+Z undo, Delete clip
     document.addEventListener('keydown', function (e) {
       if (document.querySelector('dialog[open]')) return;
-      var active = document.activeElement;
-      var tag = active ? active.tagName : '';
-      var inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (active && active.isContentEditable);
+      var inText = SM.isTextEntryElement(document.activeElement);
 
       if (e.code === 'Space') {
-        if (!inField && tag !== 'BUTTON') {
+        if (!inText) {
           e.preventDefault();
-          togglePlayPause();
+          _spaceHandled = true;
+          if (!e.repeat) togglePlayPause();
         }
         return;
       }
-      if (inField) return;
+      if (inText) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) applyRedo(); else applyUndo();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         saveAllSequences();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        jumpToStart();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        jumpToEnd();
+      } else if (e.key.toLowerCase() === 'v' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        setTool('select');
+      } else if (e.key.toLowerCase() === 'a' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        setTool('forward');
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (_state.selectedId) {
           e.preventDefault();
@@ -28699,6 +28888,13 @@ var SequenceModel = (function () {
         }
       } else if (e.key.toLowerCase() === 'b' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         setDeckCollapsed(!_state.deckCollapsed);
+      }
+    });
+
+    document.addEventListener('keyup', function (e) {
+      if (e.code === 'Space' && _spaceHandled) {
+        e.preventDefault();
+        _spaceHandled = false;
       }
     });
   }
@@ -28711,6 +28907,8 @@ var SequenceModel = (function () {
       guardUnsaved(function () {});
     },
     setDeckCollapsed: setDeckCollapsed,
+    setTool: setTool,
+    highlightForwardFrom: highlightForwardFrom,
     setPhoneView: function (v) {
       $('seq-shell').dataset.phoneView = v;
       $('vp-cues').classList.toggle('active', v === 'cues');
