@@ -1001,6 +1001,85 @@ def _capi_json():
     return {"rollcall": running, "boards": boards, "clashes": clashes}
 
 
+# GET /api/servos (servos_json.h): Amidala's own servo outputs + registered
+# CAPI boards that declare SERVO.
+def _mk_sv(idx, ch, grp, lbl, closed, op, spd, accel=None, panel=True, managed=False, ro=None):
+    return {"index": idx, "channel": ch, "group": grp, "label": lbl,
+            "closed": closed, "open": op, "speed": spd, "accel": accel,
+            "panel": panel, "managed": managed, "state": "idle", "readonly": list(ro or [])}
+
+_CAPI_SERVOS = {
+    "ASTRO": [
+        _mk_sv(0, "P1", "Dome/Panels", "Door 4 (P4)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(1, "P2", "Dome/Panels", "Door 3 (P3)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(2, "P3", "Dome/Panels", "Door 2 (P2)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(3, "P4", "Dome/Panels", "Door 1 (P1)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(4, "P5", "Dome/Panels", "Door 5 (P7)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(5, "P6", "Dome/Panels", "Door 9 (P10)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(6, "P7", "Dome/Panels", "Mini Door 2 (P11)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(7, "P8", "Dome/Panels", "Mini PSI Door (P13)", 1100, 1900, 150, ro=["ACCEL"]),
+        _mk_sv(8, "P9", "Dome/Pie Panels", "Pie Panel 1 (PP1)", 1050, 1850, 150, ro=["ACCEL"]),
+        _mk_sv(9, "P10", "Dome/Pie Panels", "Pie Panel 2 (PP2)", 1050, 1850, 150, ro=["ACCEL"]),
+        _mk_sv(10, "P11", "Dome/Pie Panels", "Pie Panel 3 (PP5)", 1050, 1850, 150, ro=["ACCEL"]),
+        _mk_sv(11, "P12", "Dome/Pie Panels", "Pie Panel 4 (PP6)", 1050, 1850, 150, ro=["ACCEL"]),
+        _mk_sv(12, "P13", "Dome/Pie Panels", "Dome Top Panel", 1080, 1880, 150, ro=["ACCEL"]),
+        _mk_sv(13, "P17", "Dome/Holos", "Front Holo Horizontal", 1200, 1800, 150, panel=False, managed=True, ro=["ACCEL"]),
+        _mk_sv(14, "P18", "Dome/Holos", "Front Holo Vertical", 1200, 1800, 150, panel=False, managed=True, ro=["ACCEL"]),
+        _mk_sv(15, "P19", "Dome/Holos", "Top Holo Horizontal", 1200, 1800, 150, panel=False, managed=True, ro=["ACCEL"]),
+        _mk_sv(16, "P20", "Dome/Holos", "Top Holo Vertical", 1200, 1800, 150, panel=False, managed=True, ro=["ACCEL"]),
+        _mk_sv(17, "P21", "Dome/Holos", "Rear Holo Vertical", 1200, 1800, 150, panel=False, managed=True, ro=["ACCEL"]),
+        _mk_sv(18, "P22", "Dome/Holos", "Rear Holo Horizontal", 1200, 1800, 150, panel=False, managed=True, ro=["ACCEL"]),
+    ],
+    "BODY": [
+        _mk_sv(0, "M0", "Body/Doors", "Left door", 1000, 1950, 420, accel=12),
+        _mk_sv(1, "M1", "Body/Doors", "Right door", 1000, 1950, 420, accel=12),
+        _mk_sv(2, "M2", "Body/Doors", "CBI door", 1050, 1850, 380, accel=10),
+        _mk_sv(3, "M3", "Body/Doors", "Data panel door", 1100, 1880, 380, accel=10),
+        _mk_sv(4, "M4", "Body/Arms", "Bottom utility arm", 1050, 1980, 500, accel=None),
+        _mk_sv(5, "M5", "Body/Arms", "Top utility arm", 1050, 1980, 500, accel=None),
+    ],
+}
+_capi_servo_seq = {"n": 1}
+_capi_servo_op = {}
+
+
+def _servos_json():
+    stopped = bool(_can_safety["estop"] or _dps["powerstop"]["active"])
+    why = "Emergency stop is active" if _can_safety["estop"] else ("A power stop is active" if _dps["powerstop"]["active"] else "")
+    owners = {0: "Drive right", 1: "Drive left", 2: "Drive throttle"}
+    amidala = []
+    sv_src = _config["servos"] or [{"min": 0, "max": 180, "n": 90, "d": 4, "t": 0, "sp": 50, "r": 0} for _ in range(4)]
+    for i, sv in enumerate(sv_src):
+        amidala.append({
+            "index": i,
+            "channel": "Servo %d" % (i + 1),
+            "owner": owners.get(i, ""),
+            "min": sv["min"], "max": sv["max"], "n": sv["n"], "d": sv["d"],
+            "t": sv["t"], "sp": sv["sp"], "r": bool(sv["r"]),
+        })
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "SERVO" for c in b["caps"]):
+            continue
+        last_op = _capi_servo_op.get(b["id"], {"seq": 0, "ok": True, "error": ""})
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "link": b["link"], "node": b["node"], "unsaved": b["unsaved"],
+            "loaded": True, "loading": False, "lastOp": last_op,
+            "servos": _CAPI_SERVOS.get(b["id"], []),
+        })
+    return {
+        "stopped": stopped, "stop_reason": why,
+        "minpulse": int(_config.get("minpulse", 1000)),
+        "maxpulse": int(_config.get("maxpulse", 2000)),
+        "amidala": amidala, "boards": boards,
+    }
+
+
 # GET /api/network (network_json.h): V2 boards only. Two sample boards on
 # the bus while CAN is on.
 # Firmware updates over CAN (can_update.h): a staged image and a simulated
@@ -1179,6 +1258,9 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/capi":
             self._json(_capi_json())
+            return
+        if path == "/api/servos":
+            self._json(_servos_json())
             return
 
         if path == "/api/config":
@@ -1496,6 +1578,63 @@ class _Handler(SimpleHTTPRequestHandler):
             elif op == "forget":
                 _capi["registered"].discard(bid)
             self._text("OK")
+            return
+        if path.startswith("/api/servos/"):
+            op = path.rsplit("/", 1)[1]
+            form = parse_qs(body) if body else {}
+            def arg(k, d=""):
+                return form.get(k, parse_qs(urlparse(self.path).query).get(k, [d]))[0]
+            if op in ("move", "home") and (_can_safety["estop"] or _dps["powerstop"]["active"]):
+                self._text("Emergency stop is active", 409)
+                return
+            if op == "move" and arg("source") == "amidala":
+                idx = int(arg("index", "-1"))
+                if idx in (0, 1, 2):
+                    self._text("channel is reserved by drive or dome", 409)
+                    return
+                self._json({"ok": True})
+                return
+            bid = arg("board")
+            b = next((x for x in _CAPI_BOARDS if x["id"] == bid and bid in _capi["registered"]), None)
+            if not b:
+                self._text("board isn't ready", 409)
+                return
+            if op == "refresh":
+                self._json({"ok": True})
+                return
+            seq = _capi_servo_seq["n"]
+            _capi_servo_seq["n"] += 1
+            if op == "move":
+                idx = int(arg("index", "-1"))
+                sv = next((s for s in _CAPI_SERVOS.get(bid, []) if s["index"] == idx), None)
+                if sv and sv["managed"]:
+                    self._text("managed servos can't be moved from here", 409)
+                    return
+                _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+            elif op == "set":
+                idx = int(arg("index", "-1"))
+                field = arg("field").upper()
+                val = arg("value")
+                sv = next((s for s in _CAPI_SERVOS.get(bid, []) if s["index"] == idx), None)
+                if not sv:
+                    _capi_servo_op[bid] = {"seq": seq, "ok": False, "error": "invalid servo index"}
+                elif field in sv.get("readonly", []):
+                    _capi_servo_op[bid] = {"seq": seq, "ok": False, "error": "read-only on this board"}
+                else:
+                    if field == "CLOSED": sv["closed"] = int(val)
+                    elif field == "OPEN": sv["open"] = int(val)
+                    elif field == "SPEED": sv["speed"] = int(val)
+                    elif field == "ACCEL": sv["accel"] = int(val) if val != "" else None
+                    elif field == "LABEL": sv["label"] = val
+                    elif field == "GROUP": sv["group"] = val
+                    b["unsaved"] = True
+                    _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+            elif op == "save":
+                b["unsaved"] = False
+                _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+            else:
+                _capi_servo_op[bid] = {"seq": seq, "ok": True, "error": ""}
+            self._json({"ok": True, "seq": seq})
             return
         if path == "/api/network/clear":
             if _can_update_json()["busy"]:

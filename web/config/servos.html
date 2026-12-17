@@ -8,39 +8,66 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/common.css">
+<link rel="stylesheet" href="/assets/power.css">
 <style>
-.tbl-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.8rem}
-th{font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);padding:.5rem;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap}
-th:first-child{text-align:right;width:2rem}
-td{padding:.45rem .5rem;text-align:center;border-bottom:1px solid var(--border);color:var(--text)}
-td:first-child{color:var(--muted);font-size:.7rem;text-align:right}
-td input[type=number]{width:4.2rem;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.25rem .3rem;text-align:center;font-family:inherit;font-size:.8rem;box-sizing:border-box;border-radius:3px}
-td input[type=number]:focus{outline:none;border-color:var(--accent)}
-td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor:pointer;vertical-align:middle}
-.act{white-space:nowrap}
-.be,.bs,.bc{background:none;border:none;color:var(--muted);font-size:1rem;padding:.2rem .4rem;opacity:.7;cursor:pointer}
-.be:hover,.bs:hover,.bc:hover{opacity:1;color:var(--accent)}
-.rev-yes{color:var(--accent)}
-.rev-no{color:var(--muted)}
-.owner{display:block;font-size:.65rem;color:var(--muted);letter-spacing:.04em;white-space:nowrap}
-/* A phone can't fit eight columns: show each channel as a card, its number as
-   the heading, the edit buttons beside it, and the values in a grid of
-   labelled cells. */
-@media (max-width:560px){
-  .tbl-wrap{overflow:visible}
-  thead{display:none}
-  table,tbody{display:block}
-  tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;padding:.8rem 0;border-bottom:1px solid var(--border);position:relative}
-  td{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;text-align:left;font-size:.85rem}
-  td::before{content:attr(data-l);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-  td:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:6px;text-align:left;font-size:.9rem;color:var(--text)}
-  td:first-child::before{font-size:.9rem;letter-spacing:.04em;text-transform:none;color:var(--text)}
-  td.act{position:absolute;top:.55rem;right:0;flex-direction:row;gap:4px}
-  td.act::before{content:none}
-  td input[type=number]{width:100%}
-  td input[type=checkbox]{width:1.3rem;height:1.3rem}
-  .be,.bs,.bc{font-size:1.15rem;padding:.3rem .55rem}
+main{max-width:920px;margin:0 auto}
+.sv-boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px;margin:.6rem 0}
+.sv-board{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.6rem .75rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.sv-board.dirty{border-color:#b7791f}
+.sv-board.off{opacity:.65}
+.sv-b-info{flex:1 1 180px;min-width:0}
+.sv-b-title{font-size:.8rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sv-b-sub{font-size:.68rem;color:var(--muted);margin-top:.15rem}
+.sv-b-acts{display:flex;gap:5px;flex-wrap:wrap}
+.sv-muted{color:var(--muted)}
+.sv-note{font-size:.74rem;color:var(--muted);padding:.5rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;margin:.6rem 0}
+.sv-note a{color:var(--accent);text-decoration:underline}
+.sv-bar{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.65rem .75rem;margin:.6rem 0;display:flex;flex-direction:column;gap:.55rem}
+.sv-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sv-chip{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.28rem .65rem;border-radius:999px;font-size:.72rem;letter-spacing:.03em}
+.sv-chip span{opacity:.7;font-size:.66rem}
+.sv-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sv-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sv-filters input[type=search]{flex:1;min-width:180px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.35rem .55rem;border-radius:4px;font-size:.78rem}
+.sv-filters label{display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--muted);cursor:pointer;white-space:nowrap}
+.sv-area{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.35rem .8rem .6rem;margin:.7rem 0}
+.sv-area-hd{display:flex;align-items:center;justify-content:space-between;padding:.45rem 0;cursor:pointer;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text);font-weight:600}
+.sv-area-cnt{font-size:.68rem;font-weight:normal;letter-spacing:.04em;text-transform:none;color:var(--muted)}
+.sv-sub{margin-top:.55rem}
+.sv-sub-hd{display:flex;justify-content:space-between;font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:.35rem 0 .25rem;border-bottom:1px solid var(--border)}
+.sv-row{padding:.55rem 0;border-bottom:1px solid var(--border)}
+.sv-row:last-child{border-bottom:none}
+.sv-row.locked .sv-name{color:var(--muted)}
+.sv-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sv-id{min-width:0;flex:1}
+.sv-title-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sv-name{font-size:.84rem;font-weight:500}
+.sv-meta{font-size:.68rem;color:var(--muted);margin-top:.12rem}
+.sv-ch{font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.sv-ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.sv-slider{display:flex;align-items:center;gap:6px}
+.sv-slider input[type=range]{width:96px;accent-color:var(--accent);cursor:pointer}
+.sv-pct{width:2.3rem;text-align:right;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.7rem;color:var(--muted)}
+.sv-locked{font-size:.7rem;color:var(--muted);font-style:italic;padding-right:.3rem}
+.sv-mv,.sv-ed-btn{padding:.26rem .55rem;font-size:.66rem}
+.sv-ed-btn.on{border-color:var(--accent);color:var(--accent)}
+.sv-edit{margin-top:.6rem;padding-top:.6rem;border-top:1px dashed var(--border)}
+.sv-edit-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sv-edit-grid label{display:flex;flex-direction:column;gap:3px;font-size:.66rem;color:var(--muted)}
+.sv-edit-grid label.sv-wide{grid-column:span 2}
+.sv-edit-grid label.ro{opacity:.55}
+.sv-edit-grid input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;border-radius:4px;font-size:.76rem;min-width:0}
+.sv-edit-grid label.sv-chk{flex-direction:row;align-items:center;gap:6px;padding-top:1.1rem;color:var(--text);cursor:pointer}
+.sv-edit-acts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:.6rem}
+.sv-edit-right{display:flex;gap:6px}
+#pulse-sec{margin-top:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.2rem .8rem .5rem}
+@media (max-width:600px){
+  .sv-main{flex-direction:column;align-items:stretch;gap:8px}
+  .sv-ctrl{justify-content:space-between}
+  .sv-slider{flex:1;min-width:120px}
+  .sv-slider input[type=range]{flex:1;width:auto}
+  .sv-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-edit-grid label.sv-wide{grid-column:span 2}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -51,103 +78,258 @@ td input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor
   <div class="page-title"><span class="dot"></span><span class="label">Servos</span><span class="dot"></span></div>
 </div>
 <main>
-  <div id="tbl-area"><div id="status">LOADING&#8230;</div></div>
-  <div id="pulse-area"></div>
+  <div id="stop-banner" class="alert danger" hidden></div>
+  <div id="boards-strip"></div>
+  <div class="sv-bar">
+    <div id="area-tabs" class="sv-chips"></div>
+    <div class="sv-filters">
+      <input id="sv-search" type="search" oninput="setSearch(this.value)" placeholder="Filter by label, board, or channel&#8230;">
+      <label><input id="sv-hide-locked" type="checkbox" onchange="setHideLocked(this.checked)"> Hide managed / motor-owned</label>
+    </div>
+  </div>
+  <div id="groups-host"><div id="status">LOADING&#8230;</div></div>
+  <details id="pulse-sec">
+    <summary>Global Pulse Limits (Amidala)</summary>
+    <div id="pulse-area"></div>
+  </details>
 </main>
 <script src="/assets/edit.js"></script>
+<script src="/assets/servos.js"></script>
 <script>
-var _d = [];
-var _ed = -1;
+var _data = null;
+var _items = [];
+var _area = 'All';
+var _search = '';
+var _hideLocked = false;
+var _editingId = null;
+var _collapsed = {};
+var _pctById = {};
+var _lastSliderSent = {};
+var _dragging = false;
+var _pulseBuilt = false;
 
-function load() {
-  fetch('/api/config').then(function(r){return r.json();}).then(function(d){
-    _d = d.servos || [];
-    render();
-    var pa = document.getElementById('pulse-area');
-    var minpulse = d.minpulse !== undefined ? String(d.minpulse) : '1000';
-    var maxpulse = d.maxpulse !== undefined ? String(d.maxpulse) : '2000';
-    pa.innerHTML =
-      '<div class="section-label" style="margin-top:.8rem">Global Pulse Limits</div>' +
-      buildRow({key:'minpulse', label:'Min Pulse Width', type:'number', min:500, max:1500, note:'µs', restart:true}, minpulse) +
-      buildRow({key:'maxpulse', label:'Max Pulse Width', type:'number', min:1500, max:2500, note:'µs', restart:true}, maxpulse);
-  }).catch(function(){
-    document.getElementById('tbl-area').innerHTML='<div id="status">Failed to load</div>';
+function renderAll(forceGroups) {
+  if (!_data) return;
+  var sb = document.getElementById('stop-banner');
+  if (_data.stopped) {
+    sb.textContent = (_data.stop_reason || 'Motors stopped') + ' — move controls are disabled.';
+    sb.hidden = false;
+  } else {
+    sb.hidden = true;
+  }
+  document.getElementById('boards-strip').innerHTML = ServosUI.boardStripHtml(_data);
+
+  _items = ServosUI.normalize(_data);
+  var areaList = ServosUI.areas(_items);
+  if (!areaList.some(function (a) { return a.name === _area; })) _area = 'All';
+  document.getElementById('area-tabs').innerHTML = ServosUI.areaTabsHtml(areaList, _area);
+
+  if (forceGroups || (!_editingId && !_dragging)) {
+    var filtered = ServosUI.filterItems(_items, {area: _area, search: _search, hideLocked: _hideLocked});
+    var groups = ServosUI.groupItems(filtered);
+    document.getElementById('groups-host').innerHTML = ServosUI.groupsHtml(groups, {
+      stopped: !!_data.stopped,
+      editingId: _editingId,
+      collapsedAreas: _collapsed,
+      pctById: _pctById
+    });
+  }
+
+  if (!_pulseBuilt) {
+    _pulseBuilt = true;
+    var minpulse = _data.minpulse !== undefined ? String(_data.minpulse) : '1000';
+    var maxpulse = _data.maxpulse !== undefined ? String(_data.maxpulse) : '2000';
+    document.getElementById('pulse-area').innerHTML =
+      buildRow({key:'minpulse', label:'Min Pulse Width', type:'number', min:500, max:1500, note:'\u00b5s', restart:true}, minpulse) +
+      buildRow({key:'maxpulse', label:'Max Pulse Width', type:'number', min:1500, max:2500, note:'\u00b5s', restart:true}, maxpulse);
+  }
+}
+
+function load(forceGroups) {
+  return fetch('/api/servos', {cache: 'no-store'}).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (d) {
+    _data = d;
+    renderAll(forceGroups);
+    return d;
+  }).catch(function () {
+    if (!_data) document.getElementById('groups-host').innerHTML = '<div class="empty">Failed to load servos.</div>';
   });
 }
 
-function render() {
-  var h = '<div class="section-label">Servo Channels</div><div class="tbl-wrap"><table><thead><tr>' +
-    '<th>#</th><th>Min</th><th>Max</th><th>Neutral</th><th>Deadzone</th><th>Trim</th><th>Speed</th><th>Reversed</th><th></th>' +
-    '</tr></thead><tbody>';
-  // data-l names each cell, for the phone layout, where the header row is
-  // hidden and each channel is a small card of labelled values.
-  function td(label, body, cls) {
-    return '<td data-l="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + body + '</td>';
-  }
-  // The drive or dome's channels in this build: still calibrated here, but
-  // nothing else (analog inputs, sequences) moves them.
-  function owner(s) {
-    return s.o ? '<span class="owner" title="The ' + s.o.toLowerCase() + ' uses this output">' + s.o + '</span>' : '';
-  }
-  function num(id, v, min, max) {
-    return '<input type="number" id="' + id + '" value="' + v + '" min="' + min + '" max="' + max + '">';
-  }
-  for (var i = 0; i < _d.length; i++) {
-    var s = _d[i];
-    if (i === _ed) {
-      h += '<tr>' + td('Servo', (i+1) + owner(s)) +
-        td('Min', num('emin', s.min, 0, 180)) + td('Max', num('emax', s.max, 0, 180)) +
-        td('Neutral', num('en', s.n, 0, 180)) + td('Deadzone', num('ed', s.d, 0, 180)) +
-        td('Trim', num('et', s.t, -180, 180)) + td('Speed', num('esp', s.sp, 1, 100)) +
-        td('Reversed', '<input type="checkbox" id="er"' + (s.r ? ' checked' : '') + '>') +
-        td('', '<button class="bs" onclick="saveRow(' + i + ')" title="Save">&#10003;</button>' +
-               '<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>', 'act') +
-        '</tr>';
-    } else {
-      h += '<tr>' + td('Servo', (i+1) + owner(s)) +
-        td('Min', s.min) + td('Max', s.max) + td('Neutral', s.n) + td('Deadzone', s.d) +
-        td('Trim', s.t) + td('Speed', s.sp) +
-        td('Reversed', s.r ? 'Yes' : 'No', s.r ? 'rev-yes' : 'rev-no') +
-        td('', '<button class="be" onclick="editRow(' + i + ')" title="Edit">&#9998;</button>', 'act') +
-        '</tr>';
-    }
-  }
-  h += '</tbody></table></div>';
-  document.getElementById('tbl-area').innerHTML = h;
-  if (_ed >= 0) {
-    var el = document.getElementById('emin');
-    if (el) el.focus();
-  }
+function setArea(a) { _area = a; _editingId = null; renderAll(true); }
+function setSearch(v) { _search = v; renderAll(true); }
+function setHideLocked(c) { _hideLocked = c; renderAll(true); }
+function toggleEdit(id) { _editingId = (_editingId === id) ? null : id; renderAll(true); }
+function onAreaToggle(el) {
+  if (el.open) delete _collapsed[el.dataset.area];
+  else _collapsed[el.dataset.area] = true;
 }
 
-function editRow(i)  { _ed = i; render(); }
-function cancelEdit(){ _ed = -1; render(); }
+function findItem(id) {
+  for (var i = 0; i < _items.length; i++) if (_items[i].id === id) return _items[i];
+  return null;
+}
 
-function saveRow(i) {
-  var min = parseInt(document.getElementById('emin').value,10);
-  var max = parseInt(document.getElementById('emax').value,10);
-  var n   = parseInt(document.getElementById('en').value,10);
-  var d   = parseInt(document.getElementById('ed').value,10);
-  var t   = parseInt(document.getElementById('et').value,10);
-  var sp  = parseInt(document.getElementById('esp').value,10);
-  var r   = document.getElementById('er').checked ? 1 : 0;
-  if (isNaN(min)||isNaN(max)||isNaN(n)||isNaN(d)||isNaN(t)||isNaN(sp)) {
-    showToast('All fields must be numbers', true); return;
-  }
-  fetch('/api/config', {
+function postForm(url, params) {
+  var body = Object.keys(params).map(function (k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+  }).join('&');
+  return fetch(url, {
     method: 'POST',
     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=s&value='+(i+1)+','+min+','+max+','+n+','+d+','+t+','+sp+','+r
-  }).then(function(resp){
-    if (!resp.ok) throw new Error(resp.status);
-    _d[i] = {min:min, max:max, n:n, d:d, t:t, sp:sp, r:r};
-    _ed = -1;
-    render();
-    showToast('Saved');
-  }).catch(function(){ showToast('Save failed', true); });
+    body: body
+  });
 }
 
-load();
+function waitBoardOp(boardId, seq, tries) {
+  return load(false).then(function (d) {
+    if (!d || !d.boards) return;
+    var b = d.boards.filter(function (x) { return x.id === boardId; })[0];
+    if (!b || !b.lastOp) return;
+    if (b.lastOp.seq >= seq) {
+      if (!b.lastOp.ok && b.lastOp.error) showToast(boardId + ': ' + b.lastOp.error, true);
+      renderAll(true);
+      return;
+    }
+    if (tries > 0) {
+      return new Promise(function (res) { setTimeout(res, 150); }).then(function () {
+        return waitBoardOp(boardId, seq, tries - 1);
+      });
+    }
+  });
+}
+
+function moveServo(id, pct, isLive) {
+  var s = findItem(id);
+  if (!s) return;
+  pct = parseInt(pct, 10);
+  _pctById[id] = pct;
+  var lbl = document.getElementById('pct-' + id);
+  if (lbl) lbl.textContent = pct + '%';
+  var rng = document.getElementById('rng-' + id);
+  if (rng && parseInt(rng.value, 10) !== pct) rng.value = pct;
+
+  var p = s.source === 'amidala'
+    ? {source: 'amidala', index: s.index, pct: pct}
+    : {source: 'capi', board: s.board, index: s.index, pct: pct};
+  postForm('/api/servos/move', p).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { showToast(t || 'Move failed', true); });
+    return r.json().then(function (j) {
+      if (!isLive && j && j.seq) waitBoardOp(s.board, j.seq, 6);
+    });
+  }).catch(function () { showToast('Couldn\u2019t reach Amidala', true); });
+}
+
+function sliderPreview(id, val) {
+  _dragging = true;
+  var lbl = document.getElementById('pct-' + id);
+  if (lbl) lbl.textContent = val + '%';
+  var now = Date.now();
+  if (!_lastSliderSent[id] || now - _lastSliderSent[id] >= 120) {
+    _lastSliderSent[id] = now;
+    moveServo(id, val, true);
+  }
+}
+
+function sliderCommit(id, val) {
+  _dragging = false;
+  _lastSliderSent[id] = Date.now();
+  moveServo(id, val, false);
+}
+
+function applyCapiEdit(ev, id) {
+  ev.preventDefault();
+  var s = findItem(id);
+  if (!s) return;
+  var form = ev.target;
+  var pairs = [
+    ['LABEL', form.label.value.trim()],
+    ['GROUP', form.group.value.trim()],
+    ['CLOSED', form.closed.value],
+    ['OPEN', form.open.value],
+    ['SPEED', form.speed.value],
+    ['ACCEL', form.accel.value]
+  ];
+  var orig = {
+    LABEL: s.label,
+    GROUP: s.group,
+    CLOSED: String(s.closed),
+    OPEN: String(s.open),
+    SPEED: String(s.speed),
+    ACCEL: s.accel == null ? '' : String(s.accel)
+  };
+  var changed = pairs.filter(function (kv) {
+    var inp = form[kv[0].toLowerCase()];
+    return inp && !inp.disabled && kv[1] !== orig[kv[0]];
+  });
+  if (!changed.length) { _editingId = null; renderAll(true); return; }
+
+  var lastSeq = 0;
+  var chain = Promise.resolve();
+  changed.forEach(function (kv) {
+    chain = chain.then(function () {
+      return postForm('/api/servos/set', {board: s.board, index: s.index, field: kv[0], value: kv[1]})
+        .then(function (r) {
+          if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Set failed'); });
+          return r.json().then(function (j) { if (j && j.seq) lastSeq = j.seq; });
+        });
+    });
+  });
+
+  chain.then(function () {
+    _editingId = null;
+    showToast('Updated ' + s.label);
+    if (lastSeq) return waitBoardOp(s.board, lastSeq, 10);
+    return load(true);
+  }).catch(function (err) {
+    showToast(err.message || 'Set failed', true);
+    load(true);
+  });
+}
+
+function applyAmidalaEdit(ev, index) {
+  ev.preventDefault();
+  var f = ev.target;
+  var vals = [f.min.value, f.max.value, f.n.value, f.d.value, f.t.value, f.sp.value].map(function (v) {
+    return parseInt(v, 10);
+  });
+  if (vals.some(isNaN)) { showToast('All fields must be numbers', true); return; }
+  var rev = f.r.checked ? 1 : 0;
+  postForm('/api/config', {key: 's', value: (index + 1) + ',' + vals.join(',') + ',' + rev})
+    .then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Save failed'); });
+      _editingId = null;
+      showToast('Saved');
+      load(true);
+    }).catch(function (err) { showToast(err.message || 'Save failed', true); });
+}
+
+function boardOp(url, params, okMsg) {
+  postForm(url, params).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { showToast(t || 'Failed', true); });
+    showToast(okMsg);
+    return r.json().then(function (j) {
+      if (j && j.seq && params.board) return waitBoardOp(params.board, j.seq, 10);
+      load(true);
+    });
+  }).catch(function () { showToast('Couldn\u2019t reach Amidala', true); });
+}
+
+function saveBoard(id) { boardOp('/api/servos/save', {board: id}, 'Saved to ' + id); }
+function homeBoard(id) { boardOp('/api/servos/home', {board: id}, 'Homing ' + id); }
+function refreshBoard(id) { boardOp('/api/servos/refresh', {board: id}, 'Refreshing ' + id); }
+function resetBoard(id) {
+  if (!confirm('Reset every servo on ' + id + ' to its firmware defaults?')) return;
+  boardOp('/api/servos/reset', {board: id, index: '*'}, 'Resetting ' + id);
+}
+function resetSingleServo(boardId, idx) {
+  boardOp('/api/servos/reset', {board: boardId, index: idx}, 'Resetting servo');
+}
+
+load(true);
+setInterval(function () { load(false); }, 2500);
 </script>
 </body>
 </html>

@@ -331,6 +331,13 @@ public:
   // dome (see animatePower()). Cleared by resume().
   bool isPowerStopActive() const { return fMotorLock.powerStopActive(); }
 
+  const MotorLock &motorLock() const { return fMotorLock; }
+
+  // Moves one of Amidala's own free servo channels (0-based, pct 0..100).
+  // False while MotorLock holds motion or when the channel is motor-owned.
+  // Defined in src/controller.cpp.
+  bool moveLocalServo(uint8_t index, uint8_t pct);
+
   // DroidPowerSense boards: what's known about each power circuit. The
   // links feed it; the web API reads it and starts operations through it.
   dps::PowerSystem &power() { return fPower; }

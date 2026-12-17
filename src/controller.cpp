@@ -1514,7 +1514,9 @@ capi_hub::Hub &AmidalaController::capi() {
   static capi_hub::Hub *hub = nullptr;
   if (!hub) {
     sCapiTransport.ctrl = this;
-    hub = new capi_hub::Hub(sCapiTransport, esp_random());
+    void *mem = heap_caps_malloc(sizeof(capi_hub::Hub), MALLOC_CAP_SPIRAM);
+    if (!mem) mem = malloc(sizeof(capi_hub::Hub));
+    hub = new (mem) capi_hub::Hub(sCapiTransport, esp_random());
 #if AMIDALA_HAS_CAN
     // Answers arrive while the CAN node runs (pollCan()), straight to the
     // hub's client on its CAN port.
@@ -1523,6 +1525,14 @@ capi_hub::Hub &AmidalaController::capi() {
 #endif
   }
   return *hub;
+}
+
+bool AmidalaController::moveLocalServo(uint8_t index, uint8_t pct) {
+  if (pct > 100 || index >= params.getServoCount()) return false;
+  if (isEstopActive() || isPowerStopActive()) return false;
+  if (!servo_channels::isFree(servo_channels::build(), index)) return false;
+  servoDispatch.moveTo(index, (float)pct / 100.0f);
+  return true;
 }
 
 void AmidalaController::tickCapi(uint32_t nowMs) {
