@@ -173,6 +173,7 @@ private:
   bool cfg_rcchn(const char *cmd);
   bool cfg_rcd(const char *cmd);
   bool cfg_rcj(const char *cmd);
+  bool cfg_i2cenable(const char *cmd);
   bool cfg_myi2c(const char *cmd);
   bool cfg_serialbaud(const char *cmd);
   bool cfg_serialdelim(const char *cmd);

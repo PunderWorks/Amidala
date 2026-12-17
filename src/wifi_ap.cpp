@@ -1708,6 +1708,10 @@ static void handleApiConfigPost() {
         sServer.send(500, "text/plain", "SD write failed — change applied in memory only");
         return;
     }
+    // Apply I2C enable/disable immediately — no reboot required.
+    if (key == "i2cenable") {
+        sCtrl->applyI2CEnabled();
+    }
     // Apply BT controller enable/disable immediately — no reboot required.
     if (key == "btcontrolleron") {
         if (sCtrl->params.btcontrolleron) {

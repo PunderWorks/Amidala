@@ -448,6 +448,7 @@ function attachPicker(s) {
   _autoName = '';
   CommandPicker.attach('pk-host', {
     mine: mine,
+    hidden: _cfg.i2cenable === 'y' ? [] : ['i2c'],
     delim: _cfg.serialdelim ? String.fromCharCode(_cfg.serialdelim) : '',
     onString: pickerString
   }, s);

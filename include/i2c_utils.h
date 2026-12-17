@@ -16,6 +16,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <string.h>
 
 inline void recoverI2CBus() {
   Wire.end();
@@ -61,8 +62,9 @@ inline uint8_t sendI2CCmd(uint8_t addr, uint8_t cmd) {
 }
 
 inline uint8_t sendI2CStr(uint8_t addr, const char *str) {
+  if (!str) return 4;  // match Wire's "other error" instead of dereferencing nullptr
   Wire.beginTransmission(addr);
-  Wire.write(str);
+  Wire.write((const uint8_t *)str, strlen(str));
   uint8_t err = Wire.endTransmission();
   if (err != 0) {
     Serial.print(F("I2C err "));

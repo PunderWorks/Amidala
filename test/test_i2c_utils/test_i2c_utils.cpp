@@ -10,6 +10,7 @@
 #include <unity.h>
 
 void setUp(void) {
+    Wire.reset();
     Wire.endTransmissionResult = 0;  // default: success
 }
 void tearDown(void) {}
@@ -81,6 +82,35 @@ void test_send_i2c_str_long_string_succeeds() {
     TEST_ASSERT_EQUAL(0, result);
 }
 
+// Regression: ESP32 TwoWire has no write(const char*) overload; calling
+// Wire.write(str) previously narrowed the pointer to 1 byte instead of
+// transmitting the string's bytes.
+void test_send_i2c_str_writes_exact_bytes_to_address() {
+    byte result = sendI2CStr(0x10, "HELLO");
+    TEST_ASSERT_EQUAL(0, result);
+    TEST_ASSERT_EQUAL_UINT8(0x10, Wire.lastAddr);
+    TEST_ASSERT_EQUAL(5, (int)Wire.written.size());
+    TEST_ASSERT_EQUAL_UINT8('H', Wire.written[0]);
+    TEST_ASSERT_EQUAL_UINT8('E', Wire.written[1]);
+    TEST_ASSERT_EQUAL_UINT8('L', Wire.written[2]);
+    TEST_ASSERT_EQUAL_UINT8('L', Wire.written[3]);
+    TEST_ASSERT_EQUAL_UINT8('O', Wire.written[4]);
+}
+
+void test_send_i2c_str_null_returns_error_without_crash() {
+    byte result = sendI2CStr(0x10, nullptr);
+    TEST_ASSERT_NOT_EQUAL(0, result);
+    TEST_ASSERT_EQUAL(0, (int)Wire.written.size());
+}
+
+void test_send_i2c_cmd_writes_single_byte_to_address() {
+    byte result = sendI2CCmd(0x12, 0x2A);
+    TEST_ASSERT_EQUAL(0, result);
+    TEST_ASSERT_EQUAL_UINT8(0x12, Wire.lastAddr);
+    TEST_ASSERT_EQUAL(1, (int)Wire.written.size());
+    TEST_ASSERT_EQUAL_UINT8(0x2A, Wire.written[0]);
+}
+
 // ---- main -------------------------------------------------------------------
 
 int main(int argc, char **argv) {
@@ -99,6 +129,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_send_i2c_str_returns_error_code_on_failure);
     RUN_TEST(test_send_i2c_str_empty_string_succeeds);
     RUN_TEST(test_send_i2c_str_long_string_succeeds);
+    RUN_TEST(test_send_i2c_str_writes_exact_bytes_to_address);
+    RUN_TEST(test_send_i2c_str_null_returns_error_without_crash);
+    RUN_TEST(test_send_i2c_cmd_writes_single_byte_to_address);
 
     return UNITY_END();
 }
