@@ -15,8 +15,9 @@ void tearDown(void) {}
 namespace cap = capabilities;
 
 struct FakeTransport : capi_hub::Transport {
-  bool main = true, mesh = true, can = false;
+  bool main = true, mesh = true, can = false, stopped = false;
   uint8_t canNode = 0;
+  bool motionStopped() override { return stopped; }
   std::vector<std::string> mainLines;
   std::vector<std::pair<uint8_t, std::string>> meshSends;
   std::vector<std::string> canLines;
@@ -180,6 +181,50 @@ void test_config_rev_change_reloads_servo_list() {
 }
 
 // ---- Queued move / set / save / reset / readonly ----
+
+// Regression: a move queued behind a busy link went out after an e-stop,
+// and a board on serial or the mesh never hears the CAN motion permit.
+void test_estop_drops_queued_moves_and_refuses_new_ones() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findRegisterAndCaps(hub, t, "BODY", true, now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,BODY,SERVO,REC,0,M0,Body/Doors,0,P,1000,1950,420,,idle,Left door"), now + 10);
+  feedMainLine(hub, signed_("CAPI,BODY,SERVO,REC,1,M1,Body/Doors,0,P,1000,1950,420,,idle,Right door"), now + 20);
+  feedMainLine(hub, signed_("CAPI,BODY,SERVO,END"), now + 30);
+  now += 40;
+  t.clear();
+
+  // Move 0 goes out at once; move 1 and a SET wait behind it.
+  TEST_ASSERT_TRUE(hub.queueServoMove("BODY", 0, true, 25, false, 0, now) > 0);
+  uint32_t queuedMove = hub.queueServoMove("BODY", 1, true, 80, false, 0, now + 1);
+  TEST_ASSERT_TRUE(queuedMove > 0);
+  TEST_ASSERT_TRUE(hub.queueServoSet("BODY", 1, cap::ServoField::kOpen, true, 2010, "", now + 2) > 0);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+
+  t.stopped = true;
+  TEST_ASSERT_EQUAL(0, (int)hub.queueServoMove("BODY", 0, true, 100, false, 0, now + 3));
+  hub.tick(now + 4);
+  TEST_ASSERT_EQUAL_UINT32(queuedMove, hub.servos(0).lastOp().seq);
+  TEST_ASSERT_FALSE(hub.servos(0).lastOp().ok);
+  TEST_ASSERT_TRUE(hub.servos(0).lastOp().reason == cap::ErrorReason::kStopped);
+  bool logged = false;
+  while (const char *l = hub.takeLog()) logged = logged || contains(l, "dropped");
+  TEST_ASSERT_TRUE(logged);
+
+  // The in-flight move ends; only the SET follows, never move 1.
+  feedMainLine(hub, signed_("CAPI,BODY,SERVO,OK,MOVE,0"), now + 10);
+  hub.tick(now + 20);
+  for (const std::string &l : t.mainLines) TEST_ASSERT_FALSE(contains(l, "MOVE,1"));
+  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,SERVO,SET,1,OPEN,2010", t.mainLines.back().c_str());
+
+  // Once motion is allowed again, moves are accepted.
+  feedMainLine(hub, signed_("CAPI,BODY,SERVO,OK,SET,1"), now + 30);
+  t.stopped = false;
+  TEST_ASSERT_TRUE(hub.queueServoMove("BODY", 1, true, 80, false, 0, now + 40) > 0);
+  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,SERVO,MOVE,1,80%", t.mainLines.back().c_str());
+}
 
 void test_move_coalescing_and_set_save_reset_lifecycle() {
   FakeTransport t;
@@ -477,5 +522,6 @@ int main(int, char **) {
   RUN_TEST(test_arbitrary_boards_and_amidala_silkscreen_labels_in_json);
   RUN_TEST(test_forget_clears_servo_cache);
   RUN_TEST(test_end_to_end_with_capi_board_servo_handler);
+  RUN_TEST(test_estop_drops_queued_moves_and_refuses_new_ones);
   return UNITY_END();
 }

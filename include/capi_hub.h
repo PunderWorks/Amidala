@@ -60,6 +60,10 @@ public:
   virtual bool meshSend(uint8_t node, const char *line) = 0;
   // CAN, on boards that have it: Amidala's node is on the bus.
   virtual bool canReady() { return false; }
+  // True while an e-stop or power stop holds motion (MotorLock): queued
+  // servo moves are dropped and new ones refused, since a board on serial
+  // or the mesh never hears the CAN motion permit.
+  virtual bool motionStopped() { return false; }
   // One request line to the CAN client port, which calls the node(s).
   virtual bool canSend(const char *line, size_t size) { (void)line, (void)size; return false; }
   // The CAN node a board answered from, or 0.
@@ -133,6 +137,7 @@ public:
   // registered boards when they're due, and reads capabilities.
   void tick(uint32_t nowMs) {
     fClient.tick(nowMs);
+    if (fTransport.motionStopped()) dropServoMoves();
     if (fClient.rollCallRunning()) return;  // its traffic first
     for (uint8_t i = 0; i < fClient.boardCount(); i++) {
       BoardExtra &x = fExtra[i];
@@ -374,6 +379,7 @@ public:
 
   uint32_t queueServoMove(const char *boardId, uint8_t index, bool percent, uint16_t value,
                           bool hasMs, uint16_t ms, uint32_t nowMs) {
+    if (fTransport.motionStopped()) return 0;
     int i = servoTarget(boardId);
     if (i < 0 || index > cap::kMaxIndex) return 0;
     if (percent && value > 100) return 0;
@@ -732,7 +738,15 @@ private:
     }
   }
 
+  void dropServoMoves() {
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      uint8_t n = fServos[i].dropMoves();
+      if (n) log("%s: queued servo moves dropped (%s)", fClient.board(i).id, "motion is stopped");
+    }
+  }
+
   void sendNextServoOp(uint8_t i, uint32_t nowMs) {
+    if (fTransport.motionStopped()) dropServoMoves();
     cap::Request r;
     if (!fServos[i].startNext(r)) return;
     BoardExtra &x = fExtra[i];

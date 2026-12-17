@@ -1470,6 +1470,7 @@ void AmidalaController::processDomeCmd(uint8_t subcmd, uint8_t arg) {
 // ---- Capabilities API (capi_hub.h, #361) ----
 
 #include "esp_random.h"
+#include "servos_json.h"
 #if AMIDALA_HAS_CAN
 #include <capabilities/pundercan/exchange.h>
 #endif
@@ -1479,6 +1480,7 @@ namespace {
 // the WCB Client mesh.
 struct CapiTransport : capi_hub::Transport {
   AmidalaController *ctrl = nullptr;
+  bool motionStopped() override { return *servos_json::stopReason(ctrl->motorLock()) != '\0'; }
   bool mainReady() override { return !ctrl->maestroOnMainPort(); }
   void writeMain(const char *line) override {
     SERIAL.print(line);
