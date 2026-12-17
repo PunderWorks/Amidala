@@ -305,6 +305,15 @@ void AmidalaConfig::showCurrentConfiguration() {
       fOutput->println();
     }
     fOutput->println();
+    for (uint8_t i = 0; i < rcaux::kMaxSlots; i++) {
+      if (params.rcAux[i].mode == 0) continue;
+      char abuf[32];
+      rcaux::format(params.rcAux[i], abuf, sizeof(abuf));
+      fOutput->print(F("RC Aux "));
+      fOutput->print(i + 7);
+      fOutput->print(F(": "));
+      fOutput->println(abuf);
+    }
     fOutput->print(F("I2C Enabled: "));
     fOutput->println(params.i2cenable ? F("On") : F("Off"));
     fOutput->print(F("My i2c Address: "));
@@ -950,7 +959,16 @@ bool AmidalaConfig::cfg_maxpulse(const char *cmd) {
   return intparam(cmd, "maxpulse=", P().maxpulse, 0, 2500);
 }
 bool AmidalaConfig::cfg_rcchn(const char *cmd) {
-  return intparam(cmd, "rcchn=", P().rcchn, 6, 8);
+  return intparam(cmd, "rcchn=", P().rcchn, 6, 12);
+}
+bool AmidalaConfig::cfg_rcaux(const char *cmd) {
+  if (!startswith(cmd, "rcaux")) return false;
+  if (cmd[0] < '1' || cmd[0] > '0' + rcaux::kMaxSlots || cmd[1] != '=') return false;
+  uint8_t slot = (uint8_t)(cmd[0] - '1');
+  rcaux::SlotConfig cfg;
+  if (!rcaux::parse(cmd + 2, cfg)) return false;
+  P().rcAux[slot] = cfg;
+  return true;
 }
 bool AmidalaConfig::cfg_rcd(const char *cmd) {
   return intparam(cmd, "rcd=", P().rcd, 1, 50);
@@ -1643,6 +1661,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_minpulse,
     &AmidalaConfig::cfg_maxpulse,
     &AmidalaConfig::cfg_rcchn,
+    &AmidalaConfig::cfg_rcaux,
     &AmidalaConfig::cfg_rcd,
     &AmidalaConfig::cfg_rcj,
     &AmidalaConfig::cfg_i2cenable,

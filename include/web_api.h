@@ -314,6 +314,18 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"rvlmax\":"  + String(p.rvlmax) + ",";
     json += "\"j1adjv\":"  + String(p.j1adjv) + ",";
     json += "\"j1adjh\":"  + String(p.j1adjh) + ",";
+    json += "\"rc_aux\":[";
+    for (uint8_t i = 0; i < rcaux::kMaxSlots; i++) {
+        const rcaux::SlotConfig &a = p.rcAux[i];
+        if (i > 0) json += ",";
+        json += "{\"m\":";   json += String(a.mode);
+        json += ",\"sw\":";  json += String(a.sw);
+        json += ",\"inv\":"; json += a.invert ? "1" : "0";
+        json += ",\"t1\":";  json += String(a.thresh1);
+        json += ",\"t2\":";  json += String(a.thresh2);
+        json += "}";
+    }
+    json += "],";
 
     // Dome
     json += "\"domespeed\":"     + String(p.domespeed)     + ",";

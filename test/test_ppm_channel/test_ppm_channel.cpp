@@ -81,6 +81,19 @@ void test_decoder_init_resets_state() {
   TEST_ASSERT_EQUAL_UINT16(0, dec.channel(0, 0, 1024, 0));
 }
 
+void test_decoder_set_channel_count_resizes_and_clamps() {
+  PPMDecoder dec(PPMIN_PIN, 6);
+  TEST_ASSERT_EQUAL_UINT(6, dec.channelCount());
+  TEST_ASSERT_EQUAL_UINT16(0, dec.rawChannel(0));
+  dec.setChannelCount(12);
+  TEST_ASSERT_EQUAL_UINT(12, dec.channelCount());
+  TEST_ASSERT_EQUAL_UINT16(500, dec.channel(11, 0, 1000, 500));
+  dec.setChannelCount(99);
+  TEST_ASSERT_EQUAL_UINT(16, dec.channelCount());
+  dec.setChannelCount(0);
+  TEST_ASSERT_EQUAL_UINT(1, dec.channelCount());
+}
+
 // ---- Zero pulse → neutral --------------------------------------------------
 
 void test_ppm_zero_pulse_returns_neutral() {
@@ -174,6 +187,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_decoder_all_channels_zero_after_init);
   RUN_TEST(test_decoder_channel_out_of_range_returns_neutral);
   RUN_TEST(test_decoder_init_resets_state);
+  RUN_TEST(test_decoder_set_channel_count_resizes_and_clamps);
 
   RUN_TEST(test_ppm_zero_pulse_returns_neutral);
   RUN_TEST(test_ppm_zero_pulse_neutral_at_center);

@@ -87,6 +87,29 @@ def _assign_sstr_ids(sstrs):
             nxt += 1
 
 
+def _parse_rc_aux(val):
+    parts = [p.strip() for p in val.split(",")]
+    if not 1 <= len(parts) <= 5:
+        return None
+    try:
+        nums = [int(p) for p in parts]
+    except ValueError:
+        return None
+    while len(nums) < 5:
+        nums.append(0)
+    m, sw, inv, t1, t2 = nums
+    if not (0 <= m <= 3 and 0 <= sw <= 8 and inv in (0, 1)):
+        return None
+    if (t1 != 0 and not (50 <= t1 <= 950)) or (t2 != 0 and not (50 <= t2 <= 950)):
+        return None
+    if m == 3:
+        lo = t1 if t1 else 333
+        hi = t2 if t2 else 667
+        if hi < lo + 80:
+            return None
+    return {"m": m, "sw": sw, "inv": inv, "t1": t1, "t2": t2}
+
+
 # Mock config parser (test/fixtures/dev_config.txt)
 # Mirrors the firmware's processConfig() so the dev server shows real data.
 # ---------------------------------------------------------------------------
@@ -322,6 +345,7 @@ def parse_dev_config(path):
         "rcchn":         6,
         "rcd":           30,
         "rcj":           5,
+        "rc_aux":        [{"m": 0, "sw": 0, "inv": 0, "t1": 0, "t2": 0} for _ in range(6)],
         "fst":           1000,
         "rvrmin":        0,
         "rvrmax":        1023,
@@ -474,6 +498,12 @@ def parse_dev_config(path):
         key, _, val = line.partition("=")
         key = key.strip()
         val = val.strip()
+
+        if key.startswith("rcaux") and len(key) == 6 and key[5] in "123456":
+            parsed = _parse_rc_aux(val)
+            if parsed is not None:
+                cfg["rc_aux"][int(key[5]) - 1] = parsed
+            continue
 
         if key in _int_keys:
             try:
@@ -1792,6 +1822,15 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/sequences/status":
             self._json(_sequences_status_json())
             return
+        if path == "/api/rc/channels":
+            cnt = max(6, min(12, int(_config.get("rcchn", 6))))
+            active = int(_config.get("controllertype", 0)) == 3
+            presets = [500, 500, 500, 500, 720, 640, 120, 500, 880, 140, 500, 840]
+            chs = [{"ch": i + 1, "val": presets[i] if i < len(presets) else 500,
+                    "us": 600 + (presets[i] if i < len(presets) else 500)}
+                   for i in range(cnt)]
+            self._json({"active": active, "signal": active, "count": cnt, "channels": chs})
+            return
         if path == "/api/sequencesfile":
             if _sequences_files["current"] is None:
                 self._text("sequences.txt not found", status=404)
@@ -2895,6 +2934,29 @@ class _Handler(SimpleHTTPRequestHandler):
             idx = int(key[10:])
             if 0 <= idx < len(_config["resume_cmds"]) and value:
                 _config["resume_cmds"][idx] = value
+        elif key.startswith("rcaux"):
+            if len(key) != 6 or key[5] not in "123456":
+                self._text("invalid RC aux index", 400)
+                return
+            parsed = _parse_rc_aux(value)
+            if parsed is None:
+                self._text("invalid RC aux switch config", 400)
+                return
+            _config["rc_aux"][int(key[5]) - 1] = parsed
+            self._text("OK")
+            return
+        elif key == "rcchn":
+            try:
+                cnt = int(value)
+            except ValueError:
+                self._text("rcchn must be 6-12", 400)
+                return
+            if not (6 <= cnt <= 12):
+                self._text("rcchn must be 6-12", 400)
+                return
+            _config["rcchn"] = cnt
+            self._text("OK")
+            return
         elif key in _config:
             if key in _HEX_KEYS:
                 _config[key] = value

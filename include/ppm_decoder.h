@@ -41,6 +41,24 @@ public:
 
   void setPin(uint8_t pin) { fPin = pin; }
 
+  unsigned channelCount() const { return fChannelCount; }
+
+  uint16_t rawChannel(unsigned ch) const {
+    return (ch < fChannelCount) ? fChannel[ch] : 0;
+  }
+
+  void setChannelCount(unsigned n) {
+    if (n < 1) n = 1;
+    if (n > 16) n = 16;
+    if (n == fChannelCount) return;
+    delete[] fChannel;
+    delete[] fLastChannel;
+    fChannelCount = n;
+    fChannel = new uint16_t[fChannelCount];
+    fLastChannel = new uint16_t[fChannelCount];
+    init();
+  }
+
   bool decode() {
     uint32_t pulse = readPulse(fPin);
     if (!pulse)

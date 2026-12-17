@@ -622,7 +622,7 @@ void test_eeprom_sc23_corrupted_fields_clamped_to_valid_ranges() {
     // xbr/xbl (base+5..base+12): opaque hardware addresses, no valid range
     // to clamp -- left as 0xFF fill deliberately, not under test here.
     for (int i = 5; i <= 12; i++) EEPROM.data[base + i] = 0xFF;
-    EEPROM.data[base + 13] = 0xFF;               // rcchn      (valid: 6-8)
+    EEPROM.data[base + 13] = 0xFF;               // rcchn      (valid: 6-12)
     EEPROM.data[base + 14] = 0xFF;               // unknown
     EEPROM.data[base + 15] = 0xFF; EEPROM.data[base + 16] = 0xFF;  // minpulse (valid: 0-2500)
     EEPROM.data[base + 17] = 0xFF; EEPROM.data[base + 18] = 0xFF;  // maxpulse (valid: 0-2500)
@@ -637,7 +637,7 @@ void test_eeprom_sc23_corrupted_fields_clamped_to_valid_ranges() {
     memset(&p, 0, sizeof(p));
     p.init(true);
 
-    TEST_ASSERT_EQUAL(8, p.rcchn);
+    TEST_ASSERT_EQUAL(12, p.rcchn);
     TEST_ASSERT_EQUAL(2500, p.minpulse);
     TEST_ASSERT_EQUAL(2500, p.maxpulse);
     TEST_ASSERT_EQUAL(100, p.rvrmin);

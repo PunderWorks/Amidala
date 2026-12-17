@@ -138,3 +138,24 @@ test('meta mutation helpers rename, merge, update flags/cats, and shift on delet
     [['Music', [1]], ['Periscope', [3]]]
   );
 });
+
+test('buildUsageMap includes RC aux switch slots when active', () => {
+  const buttons = Array.from({length: 30}, () => ({p: {t: 0}, l: {t: 0}, a: {t: 0}, d: {t: 0}}));
+  buttons[0].p = {t: 5, x: 2}; // Ch 7 Momentary Press
+  buttons[4].p = {t: 5, x: 2}; // Ch 8 3-Pos Mid
+  const cfg = {
+    controllertype: 3,
+    rcchn: 8,
+    rc_aux: [
+      {m: 1, sw: 8, inv: 0, t1: 0, t2: 0},
+      {m: 3, sw: 1, inv: 0, t1: 0, t2: 0},
+    ],
+    buttons,
+    gestures: [],
+  };
+  const used = M.buildUsageMap(cfg);
+  assert.deepEqual(Array.from(used[2]), [
+    'SH (Ch 7) (Press)',
+    'SA (Ch 8) · Mid',
+  ]);
+});

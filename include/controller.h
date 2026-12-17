@@ -920,6 +920,13 @@ public:
     if (fSerialTxLog) fSerialTxLog(str, wentToMesh);
   }
 
+  void setRcChannelCount(unsigned n) { fPPMDecoder.setChannelCount(n); }
+  void resetRcAuxSlot(uint8_t slot) { fRcAux.resetSlot(slot); }
+  unsigned rcChannelCount() const { return fPPMDecoder.channelCount(); }
+  bool rcSignalLive() const { return fRcSignalLive; }
+  uint16_t rcLiveNorm(unsigned ch) const { return ch < 16 ? fRcLiveNorm[ch] : 500; }
+  uint16_t rcLiveRaw(unsigned ch) const { return ch < 16 ? fRcLiveRaw[ch] : 0; }
+
   // Defined in src/controller.cpp — references servoDispatch, panservo,
   // and tiltservo (extern declared in that translation unit).
   virtual void setup() override;
@@ -943,6 +950,10 @@ private:
   // Records each PWM motor output's pin and stop duty for the freeze timer.
   void captureStopOutputs();
   PPMDecoder fPPMDecoder;
+  rcaux::SwitchProcessor fRcAux;
+  uint16_t fRcLiveNorm[16] = {};
+  uint16_t fRcLiveRaw[16] = {};
+  bool fRcSignalLive = false;
   bool fMinimal = true;
   bool fI2CBegun = false;
   AltHold fAltHold;

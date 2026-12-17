@@ -171,6 +171,7 @@ private:
   bool cfg_minpulse(const char *cmd);
   bool cfg_maxpulse(const char *cmd);
   bool cfg_rcchn(const char *cmd);
+  bool cfg_rcaux(const char *cmd);
   bool cfg_rcd(const char *cmd);
   bool cfg_rcj(const char *cmd);
   bool cfg_i2cenable(const char *cmd);

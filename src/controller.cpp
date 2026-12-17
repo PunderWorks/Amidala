@@ -1113,6 +1113,8 @@ void AmidalaController::animate() {
     // (no reboot) resumes decode() against stale channel history from the
     // earlier session instead of a clean start.
     fPPMDecoder.init();
+    fRcAux.reset();
+    fRcSignalLive = false;
   }
   sLastControllerType = params.controllertype;
 
@@ -1163,16 +1165,38 @@ void AmidalaController::animate() {
     // entirely and never detecting the loss at all.
     remote[0]->type = remote[0]->kRC;
     remote[1]->type = remote[1]->kRC;
+    const uint32_t rcNow = millis();
     if (fPPMDecoder.decode()) {
-      remote[0]->lastPacket = millis();
+      remote[0]->lastPacket = rcNow;
       remote[0]->x = fPPMDecoder.channel(0, 0, 1024, 512);
       remote[0]->y = fPPMDecoder.channel(1, 0, 1024, 512);
       remote[0]->w1 = fPPMDecoder.channel(4, 0, 1024, 0);
 
-      remote[1]->lastPacket = millis();
+      remote[1]->lastPacket = rcNow;
       remote[1]->x = fPPMDecoder.channel(2, 0, 1024, 512);
       remote[1]->y = fPPMDecoder.channel(3, 0, 1024, 512);
       remote[1]->w1 = fPPMDecoder.channel(5, 0, 1024, 0);
+
+      fRcSignalLive = true;
+      unsigned nCh = fPPMDecoder.channelCount();
+      if (nCh > 16) nCh = 16;
+      for (unsigned c = 0; c < nCh; c++) {
+        fRcLiveNorm[c] = fPPMDecoder.channel(c, 0, 1000, 500);
+        fRcLiveRaw[c] = fPPMDecoder.rawChannel(c);
+      }
+      for (uint8_t i = 0; i < rcaux::kMaxSlots; i++) {
+        unsigned ch = rcaux::kFirstChannel + i;
+        if (ch < nCh) {
+          fRcAux.update(i, params.rcAux[i], fRcLiveNorm[ch], rcNow, DEFAULT_LONG_PRESS_MS, *this, params.mutebutton);
+        }
+      }
+    } else if (remote[0]->isPacketTimedOut(rcNow, params.fst)) {
+      if (fRcSignalLive) {
+        fRcSignalLive = false;
+        fRcAux.onFailsafe();
+      }
+    } else if (fRcSignalLive) {
+      fRcAux.tickTimers(rcNow, DEFAULT_LONG_PRESS_MS, *this, params.mutebutton);
     }
     remote[0]->update();
     remote[1]->update();
