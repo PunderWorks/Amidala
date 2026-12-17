@@ -1767,6 +1767,17 @@ static void handleApiCapi() {
     sServer.send(200, "application/json", json);
 }
 
+// GET /api/capi/commands: commands declared by registered CAPI boards (#368).
+static void handleApiCapiCommands() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{\"boards\":[]}"); return; }
+    String json;
+    json.reserve(2048);
+    json += "{\"boards\":";
+    sCtrl->capi().appendCommandsBoardsJson(json);
+    json += '}';
+    sServer.send(200, "application/json", json);
+}
+
 // POST /api/capi/find: starts a roll call on the main port and the mesh.
 static void handleApiCapiFind() {
     if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
@@ -3429,6 +3440,7 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/api/dome",   HTTP_POST, handleApiDome);
     sServer.on("/api/network", HTTP_GET, handleApiNetwork);
     sServer.on("/api/capi", HTTP_GET, handleApiCapi);
+    sServer.on("/api/capi/commands", HTTP_GET, handleApiCapiCommands);
     sServer.on("/api/capi/find", HTTP_POST, handleApiCapiFind);
     sServer.on("/api/capi/register", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kRegister); });
     sServer.on("/api/capi/forget", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kForget); });

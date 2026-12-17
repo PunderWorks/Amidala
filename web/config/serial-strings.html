@@ -100,7 +100,12 @@ var _cfg = {};         // /api/config, for the picker: maestroport, wcbenable, s
 var _autoName = '';    // the name the picker last filled in, so it can follow along
 
 function load() {
-  fetch('/api/config').then(function(r){return r.json();}).then(function(d){
+  Promise.all([
+    fetch('/api/config').then(function(r){return r.json();}),
+    fetch('/api/capi/commands', {cache:'no-store'}).then(function(r){return r.ok ? r.json() : {boards:[]};}).catch(function(){return {boards:[]};})
+  ]).then(function(res){
+    var d = res[0], capi = res[1] || {};
+    CommandPicker.setCapiBoards(capi.boards || []);
     _cfg = d;
     var allSstr = d.sstr || [];
     var userCnt = (d.sstr_user_cnt !== undefined) ? d.sstr_user_cnt : allSstr.length;
@@ -225,7 +230,10 @@ function render() {
 // The library picker in the edit row. "This droid's" devices: the ones its
 // settings point at, and the ones its saved commands already use.
 function attachPicker(s) {
-  var mine = CommandPicker.configured(_cfg);
+  var mine = CommandPicker.capiDeviceIds().slice();
+  CommandPicker.configured(_cfg).forEach(function(id){
+    if (mine.indexOf(id) < 0) mine.push(id);
+  });
   CommandPicker.inUse(_d.map(function(r){return r.s;})).forEach(function(id){
     if (mine.indexOf(id) < 0) mine.push(id);
   });

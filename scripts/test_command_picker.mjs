@@ -159,3 +159,66 @@ test('devices in use are found from saved commands', () => {
   assert.deepEqual(plain(CP.inUse([':OP00', 'DM:ALARM', ';S2F001|10', ':CL00'])), ['astropixels', 'flthyhp']);
   assert.deepEqual(plain(CP.inUse([])), []);
 });
+
+test('merges CAPI boards from CMD,LIST?, matches their commands, and replaces cleanly', () => {
+  assert.equal(CP.formatDuration(450), '450 ms');
+  assert.equal(CP.formatDuration(5000), '5 s');
+  assert.equal(CP.formatDuration(1500), '1.5 s');
+
+  const ids = plain(CP.setCapiBoards([
+    {
+      id: 'ASTRO',
+      name: 'AstroPixels Plus',
+      link: 'main',
+      node: null,
+      commands: [
+        {index: 0, cmd: 'DM:ALARM', desc: 'Alarm: flash panels. Fast!', duration_ms: 5000},
+        {index: 1, cmd: 'LIT:{BRACE}', desc: '', duration_ms: null},
+      ],
+    },
+    {
+      id: 'BODY',
+      name: 'Body Controller',
+      link: 'mesh',
+      node: 4,
+      commands: [
+        {index: 0, cmd: 'BD:LEIA', desc: 'Leia clip', duration_ms: 12500},
+      ],
+    },
+    {
+      id: 'EMPTY',
+      name: 'No Commands',
+      link: 'can',
+      node: 30,
+      commands: [],
+    },
+  ]));
+  assert.deepEqual(ids, ['capi:ASTRO', 'capi:BODY']);
+  assert.deepEqual(plain(CP.capiDeviceIds()), ['capi:ASTRO', 'capi:BODY']);
+
+  const astro = CP.device('capi:ASTRO');
+  assert.ok(astro);
+  assert.equal(astro.name, 'ASTRO \u2014 AstroPixels Plus');
+  assert.equal(CP.routable(astro), false);
+  assert.equal(astro.cmds[0].name, 'Alarm');
+  assert.match(astro.cmds[0].desc, /\(5 s\)$/);
+  assert.match(astro.note, /main serial port/);
+
+  // Exact match & build work even when literal command text contains {braces}.
+  const m1 = plain(CP.parse('DM:ALARM'));
+  assert.deepEqual(m1, {dev: 'capi:ASTRO', cmd: 'cmd-0', vals: {}, via: null});
+  assert.equal(CP.build(m1), 'DM:ALARM');
+
+  const m2 = plain(CP.parse('LIT:{BRACE}'));
+  assert.deepEqual(m2, {dev: 'capi:ASTRO', cmd: 'cmd-1', vals: {}, via: null});
+  assert.equal(CP.build(m2), 'LIT:{BRACE}');
+
+  const m3 = plain(CP.parse('BD:LEIA'));
+  assert.deepEqual(m3, {dev: 'capi:BODY', cmd: 'cmd-0', vals: {}, via: null});
+  assert.match(CP.device('capi:BODY').note, /WCB mesh, node 4/);
+
+  // Built-in library devices are untouched and re-calling replaces prior CAPI boards.
+  assert.deepEqual(plain(CP.setCapiBoards([])), []);
+  assert.equal(CP.device('capi:ASTRO'), null);
+  assert.ok(CP.device('astropixels'));
+});

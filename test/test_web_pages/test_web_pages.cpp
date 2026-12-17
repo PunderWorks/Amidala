@@ -411,6 +411,8 @@ void test_serial_strings_page_has_library_picker() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "var COMMAND_LIBRARY ="));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "var CommandPicker ="));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "id=\"pk-host\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "/api/capi/commands"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "CommandPicker.setCapiBoards"));
     // Editing the text by hand lets the picker follow it or let go of it.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "CommandPicker.rawEdited(this.value)"));
     // Save and Send refuse a command the picker says is wrong.

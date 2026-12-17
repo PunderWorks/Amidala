@@ -17,14 +17,73 @@ var CommandPicker = (function () {
 
   var LIB = (typeof COMMAND_LIBRARY !== 'undefined') ? COMMAND_LIBRARY : {devices: []};
   var MAX_LEN = 99;  // SerialString.str is char[100]
+  var capiDevices = [];
 
   // ---- the library -------------------------------------------------------
 
-  function devices() { return LIB.devices; }
+  function devices() { return capiDevices.concat(LIB.devices); }
 
   function device(id) {
-    for (var i = 0; i < LIB.devices.length; i++) if (LIB.devices[i].id === id) return LIB.devices[i];
+    var all = devices();
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
+  }
+
+  function formatDuration(ms) {
+    if (ms < 1000) return ms + ' ms';
+    return (ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(1)) + ' s';
+  }
+
+  function shortLabel(desc, cmd) {
+    var d = String(desc || '').trim();
+    if (!d) return cmd;
+    var sep = d.search(/[:.]/);
+    var head = (sep > 0 ? d.slice(0, sep) : d).trim();
+    if (!head) return cmd;
+    return head.length > 32 ? head.slice(0, 31) + '\u2026' : head;
+  }
+
+  function boardLinkText(b) {
+    if (b.link === 'mesh') return b.node != null ? 'WCB mesh, node ' + b.node : 'WCB mesh';
+    if (b.link === 'main') return 'main serial port';
+    if (b.link === 'can') return b.node != null ? 'CAN node ' + b.node : 'CAN bus';
+    return '';
+  }
+
+  function setCapiBoards(boards) {
+    capiDevices = [];
+    (boards || []).forEach(function (b) {
+      var list = b.commands || [];
+      if (!list.length) return;
+      var linkStr = boardLinkText(b);
+      var title = (b.name && b.name !== b.id) ? (b.id + ' \u2014 ' + b.name) : b.id;
+      var cmds = list.map(function (c) {
+        var d = String(c.desc || '').trim();
+        var opt = d ? (c.cmd + ' \u2014 ' + (d.length > 44 ? d.slice(0, 43) + '\u2026' : d)) : c.cmd;
+        var fullDesc = (d || c.cmd) +
+          (c.duration_ms != null && c.duration_ms > 0 ? ' (' + formatDuration(c.duration_ms) + ')' : '');
+        return {
+          id: 'cmd-' + c.index,
+          name: shortLabel(d, c.cmd),
+          option: opt,
+          desc: fullDesc,
+          t: c.cmd,
+          p: []
+        };
+      });
+      capiDevices.push({
+        id: 'capi:' + b.id,
+        name: title,
+        capi: true,
+        note: 'Declared by ' + b.id + (linkStr ? ' (' + linkStr + ')' : '') + '. Amidala routes its commands automatically.',
+        cmds: cmds
+      });
+    });
+    return capiDeviceIds();
+  }
+
+  function capiDeviceIds() {
+    return capiDevices.map(function (d) { return d.id; });
   }
 
   function command(dev, id) {
@@ -109,6 +168,7 @@ var CommandPicker = (function () {
 
   // The command text for these values (not checked: see problems()).
   function fill(dev, cmd, vals) {
+    if (!cmd.p || !cmd.p.length) return cmd.t;
     var byKey = {};
     params(dev, cmd).forEach(function (p) { byKey[p.k] = p; });
     return tokens(cmd.t).map(function (tk, i) {
@@ -152,6 +212,7 @@ var CommandPicker = (function () {
 
   // The values that make `cmd` produce exactly s, or null.
   function match(dev, cmd, s) {
+    if (!cmd.p || !cmd.p.length) return s === cmd.t ? {} : null;
     var tk = tokens(cmd.t), byKey = {}, vals = {};
     params(dev, cmd).forEach(function (p) { byKey[p.k] = p; });
     function go(i, pos) {
@@ -181,9 +242,10 @@ var CommandPicker = (function () {
   }
 
   // Whether a device's commands can be sent through a WCB serial port.
-  // Not Amidala's own (they run on Amidala) or the WCB's.
+  // Not Amidala's own (they run on Amidala), the WCB's, or CAPI boards
+  // (which Amidala routes automatically by declared prefix).
   function routable(dev) {
-    return !!viaCommand() && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'self';
+    return !!viaCommand() && !dev.capi && dev.id !== 'wcb' && dev.id !== 'amidala' && dev.id !== 'self';
   }
 
   // sel: {dev, cmd, vals, via} (dev/cmd as ids; via null or {w, port}).
@@ -222,7 +284,7 @@ var CommandPicker = (function () {
   // in order of preference (a few templates are the same on two devices).
   // A command inside a WCB serial port command counts as that device's.
   function parse(s, ids) {
-    ids = ids || LIB.devices.map(function (d) { return d.id; });
+    ids = ids || devices().map(function (d) { return d.id; });
     var v = viaCommand(), outer = v ? match(v.dev, v.cmd, s) : null;
     if (outer) {
       var inner = find(outer.s, ids, true);
@@ -282,9 +344,9 @@ var CommandPicker = (function () {
 
   // Devices in the order the form offers them: this droid's first.
   function order() {
-    var mine = ui.ctx.mine || [], ids = [];
-    LIB.devices.forEach(function (d) { if (mine.indexOf(d.id) >= 0) ids.push(d.id); });
-    LIB.devices.forEach(function (d) { if (mine.indexOf(d.id) < 0) ids.push(d.id); });
+    var mine = ui.ctx.mine || [], ids = [], all = devices();
+    all.forEach(function (d) { if (mine.indexOf(d.id) >= 0) ids.push(d.id); });
+    all.forEach(function (d) { if (mine.indexOf(d.id) < 0) ids.push(d.id); });
     return ids;
   }
 
@@ -414,12 +476,12 @@ var CommandPicker = (function () {
       h += '<option value="' + id + '"' + (id === dev.id ? ' selected' : '') + '>' + esc(device(id).name) + '</option>';
     });
     h += '</select></label>';
-    if (mine.length && mine.length < LIB.devices.length)
+    if (mine.length && mine.length < devices().length)
       h += '<div class="pk-row"><span></span><label class="pk-all"><input type="checkbox"' + (ui.showAll ? ' checked' : '') +
         ' onchange="CommandPicker.setShowAll(this.checked)">Show all devices</label></div>';
     h += '<label class="pk-row" for="pk-cmd"><span class="pk-lbl">Action</span><select id="pk-cmd" onchange="CommandPicker.setCommand(this.value)">';
     dev.cmds.forEach(function (c) {
-      h += '<option value="' + c.id + '"' + (c.id === cmd.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      h += '<option value="' + c.id + '"' + (c.id === cmd.id ? ' selected' : '') + '>' + esc(c.option || c.name) + '</option>';
     });
     h += '</select></label>';
     h += '<div class="pk-desc">' + esc(cmd.desc) + '</div>';
@@ -465,6 +527,7 @@ var CommandPicker = (function () {
     defaults: defaults, check: check, fill: fill, match: match, build: build,
     problems: problems, parse: parse, routable: routable, configured: configured,
     inUse: inUse, delimiterSplit: delimiterSplit, MAX_LEN: MAX_LEN,
+    formatDuration: formatDuration, setCapiBoards: setCapiBoards, capiDeviceIds: capiDeviceIds,
     // form
     attach: attach, open: open, close: close, rawEdited: rawEdited, problem: problem,
     setShowAll: setShowAll, setDevice: setDevice, setCommand: setCommand, setVia: setVia,
