@@ -26469,6 +26469,7 @@ var SequenceModel = (function () {
   var MAX_ARG = 80;
   var MAX_BOARD = 16;
   var DEFAULT_UNKNOWN_DUR_MS = 3000;
+  var DEFAULT_EMOTE_DUR_MS = 1000;
   var DEFAULT_MIN_CLIP_MS = 100;
 
   var EASING_OPTIONS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'bounce'];
@@ -26551,7 +26552,7 @@ var SequenceModel = (function () {
   function effectiveDurationMs(ev) {
     if (!ev) return 0;
     var d = clampInt(ev.duration_ms, 0, 86400000, 0);
-    if (ev.type === 'audio_emote' && d === 0) return DEFAULT_UNKNOWN_DUR_MS;
+    if (ev.type === 'audio_emote' && d === 0) return DEFAULT_EMOTE_DUR_MS;
     return d;
   }
 
@@ -26559,6 +26560,7 @@ var SequenceModel = (function () {
     if (!ev) return 800;
     var d = effectiveDurationMs(ev);
     if (d > 0) return d;
+    if (ev.type === 'audio_emote') return DEFAULT_EMOTE_DUR_MS;
     if (isAudioEvent(ev)) return DEFAULT_UNKNOWN_DUR_MS;
     return 800;
   }
@@ -26608,7 +26610,7 @@ var SequenceModel = (function () {
     ev.start_ms = clampInt(ev.start_ms, 0, 86400000, 0);
     ev.duration_ms = clampInt(ev.duration_ms, 0, 86400000, 0);
     if (ev.type === 'audio_emote' && ev.duration_ms === 0) {
-      ev.duration_ms = DEFAULT_UNKNOWN_DUR_MS;
+      ev.duration_ms = DEFAULT_EMOTE_DUR_MS;
     }
     ev.label = sanitizeText(ev.label, MAX_LABEL) || defaultLabel(ev);
 
@@ -26752,7 +26754,8 @@ var SequenceModel = (function () {
   function audioSpanMs(ev) {
     if (!ev) return DEFAULT_UNKNOWN_DUR_MS;
     var d = clampInt(ev.duration_ms, 0, 86400000, 0);
-    return d > 0 ? d : DEFAULT_UNKNOWN_DUR_MS;
+    if (d > 0) return d;
+    return ev.type === 'audio_emote' ? DEFAULT_EMOTE_DUR_MS : DEFAULT_UNKNOWN_DUR_MS;
   }
 
   function audioIntervals(events, excludeId) {
@@ -27098,10 +27101,10 @@ var SequenceModel = (function () {
             category: 'audio',
             kindLabel: 'HCR Emote',
             label: emo + ' (' + lvl + ')',
-            badge: '~3.0s',
+            badge: '~1.0s',
             event: {
               track: 0,
-              duration_ms: DEFAULT_UNKNOWN_DUR_MS,
+              duration_ms: DEFAULT_EMOTE_DUR_MS,
               type: 'audio_emote',
               emotion: ei,
               level: li,
@@ -27309,6 +27312,7 @@ var SequenceModel = (function () {
     MAX_ARG: MAX_ARG,
     MAX_BOARD: MAX_BOARD,
     DEFAULT_UNKNOWN_DUR_MS: DEFAULT_UNKNOWN_DUR_MS,
+    DEFAULT_EMOTE_DUR_MS: DEFAULT_EMOTE_DUR_MS,
     DEFAULT_MIN_CLIP_MS: DEFAULT_MIN_CLIP_MS,
     EASING_OPTIONS: EASING_OPTIONS,
     DOME_OPS: DOME_OPS,
