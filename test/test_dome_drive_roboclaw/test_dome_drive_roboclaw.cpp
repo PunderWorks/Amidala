@@ -793,17 +793,32 @@ static DomeDriveRoboClaw make_drive() {
 }
 
 void test_stop_clears_kStateHoming() {
+    // Stopping before homing has ever succeeded returns to kStateManual, not kStateHomed.
     auto drive = make_drive();
     drive.setStateForTest(DomeDriveRoboClaw::kStateHoming);
     drive.stop();
-    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateHomed, drive.getStateForTest());
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateManual, drive.getStateForTest());
+    TEST_ASSERT_FALSE(drive.isHomed());
 }
 
 void test_stop_clears_kStateCalibrating() {
+    // Without prior homing, stopping calibration returns to kStateManual.
     auto drive = make_drive();
     drive.setStateForTest(DomeDriveRoboClaw::kStateCalibrating);
     drive.stop();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateManual, drive.getStateForTest());
+    TEST_ASSERT_FALSE(drive.isHomed());
+}
+
+void test_stop_during_rehoming_returns_to_homed() {
+    auto drive = make_drive();
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    TEST_ASSERT_TRUE(drive.isHomed());
+    drive.startHoming();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateHoming, drive.getStateForTest());
+    drive.stop();
     TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateHomed, drive.getStateForTest());
+    TEST_ASSERT_TRUE(drive.isHomed());
 }
 
 void test_stop_clears_kStateAbsoluteStick() {
@@ -1340,6 +1355,292 @@ void test_stick_speed_no_boost_from_a_percent_trigger() {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, dome_stick_speed(0, 255, false, 0.5f, false));
 }
 
+// ---- Random wander math & regression tests (issue #231) ---------------------
+
+static long test_rand_range(long minVal, long maxVal) {
+    return (maxVal > minVal) ? (minVal + (long)(::rand() % (unsigned long)(maxVal - minVal))) : minVal;
+}
+
+static int sMockRandFixed = 0;
+static long test_rand_fixed(long minVal, long maxVal) {
+    if (sMockRandFixed < minVal) return (int)minVal;
+    if (sMockRandFixed >= maxVal) return (int)(maxVal - 1);
+    return sMockRandFixed;
+}
+
+void test_signed_from_home_and_arc_checks() {
+    TEST_ASSERT_EQUAL(0, dome_signed_from_home(0));
+    TEST_ASSERT_EQUAL(90, dome_signed_from_home(90));
+    TEST_ASSERT_EQUAL(-90, dome_signed_from_home(270));
+    TEST_ASSERT_EQUAL(180, dome_signed_from_home(180));
+    TEST_ASSERT_EQUAL(-175, dome_signed_from_home(185));
+
+    // Bounded arc checks around home 0°.
+    TEST_ASSERT_TRUE(dome_random_in_arc(0, 80, 80));
+    TEST_ASSERT_TRUE(dome_random_in_arc(280, 80, 80));   // -80°
+    TEST_ASSERT_TRUE(dome_random_in_arc(80, 80, 80));
+    TEST_ASSERT_FALSE(dome_random_in_arc(90, 80, 80));
+    TEST_ASSERT_FALSE(dome_random_in_arc(180, 179, 179));
+    TEST_ASSERT_FALSE(dome_random_in_arc(180, 180, 80)); // 180+80 < 360 caps side to 179
+    TEST_ASSERT_TRUE(dome_random_in_arc(180, 180, 180)); // full circle includes back
+}
+
+void test_random_arc_error_never_crosses_back_on_wide_front_arc() {
+    // Regression (#231): with seekLeft=100, seekRight=100, shortest-path error
+    // from +95° to -95° (265°) was +170° CW through 180° (the back!).
+    // Front-arc error must be -190° (CCW across 0° front), never positive.
+    TEST_ASSERT_EQUAL(-190, dome_random_arc_error(-95, 95, 100, 100));
+    TEST_ASSERT_EQUAL(190, dome_random_arc_error(95, 265, 100, 100));
+
+    // Normal narrow arc 80/80 matches direct signed difference.
+    TEST_ASSERT_EQUAL(-100, dome_random_arc_error(-40, 60, 80, 80));
+
+    // Asymmetric arc 30/120: +115° -> -25° routes across front (-140° CCW).
+    TEST_ASSERT_EQUAL(-140, dome_random_arc_error(-25, 115, 30, 120));
+
+    // Out-of-arc return to 0° from behind pushes monotonically away from 180°.
+    TEST_ASSERT_EQUAL(-175, dome_random_arc_error(0, 175, 80, 80));
+    TEST_ASSERT_EQUAL(175, dome_random_arc_error(0, 185, 80, 80));
+    TEST_ASSERT_EQUAL(-110, dome_random_arc_error(0, 110, 80, 80));
+    TEST_ASSERT_EQUAL(110, dome_random_arc_error(0, 250, 80, 80));
+
+    // Full 360° wander uses shortest path as expected.
+    TEST_ASSERT_EQUAL(170, dome_random_arc_error(-95, 95, 180, 180));
+    TEST_ASSERT_EQUAL(-170, dome_random_arc_error(95, 265, 180, 180));
+}
+
+void test_pick_random_target_no_drift_over_1000_moves() {
+    ::srand(12345);
+    int cur = 0;
+    bool sawZeroOrNearCenter = false;
+    for (int i = 0; i < 1000; i++) {
+        int tgtSigned = dome_pick_random_target(cur, 80, 80, 10, 5, test_rand_range);
+        TEST_ASSERT_TRUE(tgtSigned >= -80 && tgtSigned <= 80);
+        if (tgtSigned >= -5 && tgtSigned <= 5) sawZeroOrNearCenter = true;
+        cur = dome_normalize_degrees(tgtSigned);
+    }
+    TEST_ASSERT_TRUE(sawZeroOrNearCenter);
+
+    // Asymmetric arc (30° left, 120° right): never drifts outside [-30, +120].
+    cur = 30;
+    for (int i = 0; i < 1000; i++) {
+        int tgtSigned = dome_pick_random_target(cur, 30, 120, 10, 5, test_rand_range);
+        TEST_ASSERT_TRUE(tgtSigned >= -30 && tgtSigned <= 120);
+        cur = dome_normalize_degrees(tgtSigned);
+    }
+}
+
+void test_pick_random_target_edge_cases() {
+    // Out-of-arc always returns 0 (front/home) regardless of RNG.
+    sMockRandFixed = 60;
+    TEST_ASSERT_EQUAL(0, dome_pick_random_target(175, 80, 80, 10, 5, test_rand_fixed));
+    TEST_ASSERT_EQUAL(0, dome_pick_random_target(185, 80, 80, 10, 5, test_rand_fixed));
+
+    // Small seek bounds (< 5°) never exceed configured limits even though
+    // DOME_RANDOM_MOVE_MIN_DEGREES is 5.
+    for (int deg = -3; deg <= 3; deg++) {
+        sMockRandFixed = 2;
+        int tgt = dome_pick_random_target(dome_normalize_degrees(deg), 3, 3, 1, 5, test_rand_fixed);
+        TEST_ASSERT_TRUE(tgt >= -3 && tgt <= 3);
+    }
+
+    // Zero bounds return 0.
+    TEST_ASSERT_EQUAL(0, dome_pick_random_target(0, 0, 0, 10, 5, test_rand_range));
+
+    // Fallback when RNG keeps landing inside fudge zone of current=0° picks an endpoint.
+    sMockRandFixed = 2;
+    TEST_ASSERT_EQUAL(-80, dome_pick_random_target(0, 80, 80, 10, 5, test_rand_fixed));
+
+    // When fudge spans entire tiny arc, falls back cleanly to 0.
+    sMockRandFixed = 0;
+    TEST_ASSERT_EQUAL(0, dome_pick_random_target(0, 5, 5, 10, 5, test_rand_fixed));
+}
+
+void test_random_delay_ms_guards_inverted_bounds() {
+    TEST_ASSERT_EQUAL_UINT32(4000u, dome_random_delay_ms(4, 4, test_rand_range));
+    TEST_ASSERT_EQUAL_UINT32(6000u, dome_random_delay_ms(6, 3, test_rand_range)); // max < min clamped
+    sMockRandFixed = 7000;
+    TEST_ASSERT_EQUAL_UINT32(7000u, dome_random_delay_ms(5, 8, test_rand_fixed));
+}
+
+void test_random_mode_refuses_unhomed_obstructed_and_calibrating() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(1200);
+
+    // Boot homing interrupted before hall sensor triggered: must NOT allow random.
+    drive.startHoming();
+    drive.stop();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateManual, drive.getStateForTest());
+    drive.enableRandomMode();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateManual, drive.getStateForTest());
+
+    // Calibrating and Obstructed must refuse enableRandomMode().
+    drive.setStateForTest(DomeDriveRoboClaw::kStateCalibrating);
+    drive.enableRandomMode();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateCalibrating, drive.getStateForTest());
+
+    drive.setStateForTest(DomeDriveRoboClaw::kStateObstructed);
+    drive.enableRandomMode();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateObstructed, drive.getStateForTest());
+}
+
+void test_random_mode_out_of_arc_returns_across_front_not_back() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    // Suppose dome was manually parked behind at 175° when random mode enabled.
+    drive.setMockEncoderPosition(1750);
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.applyDomePositionParams(6, 8, 80, 80, 10, 100, 5, 30, 60);
+
+    mock_millis_value = 1000;
+    drive.enableRandomMode();
+    TEST_ASSERT_EQUAL_INT(DomeDriveRoboClaw::kStateRandom, drive.getStateForTest());
+    drive.animate();
+
+    // Must target 0° (front/home) and drive CCW (negative speed) back across front,
+    // NOT CW through 180°.
+    TEST_ASSERT_EQUAL(0, drive.getRandomTargetSignedForTest());
+    TEST_ASSERT_EQUAL(0, drive.getRandomTargetDegreesForTest());
+    TEST_ASSERT_TRUE(drive.getLastCommandedSpeed() < 0.0f);
+    // Speed uses seek speed (60%), not target speed (100%).
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -0.60f, drive.getLastCommandedSpeed());
+}
+
+void test_random_mode_wide_arc_routes_across_front_and_uses_seek_speed() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    drive.setMockEncoderPosition(950); // +95° right
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.applyDomePositionParams(6, 8, 100, 100, 10, 100, 5, 30, 45);
+    TEST_ASSERT_EQUAL(45, drive.getRandomSeekSpeedForTest());
+
+    ::srand(42);
+    mock_millis_value = 1000;
+    drive.enableRandomMode();
+
+    // Run until handleRandomMode picks a negative-signed target to verify
+    // wide-arc (>90°) routing still commands CCW (-) across front 0° instead of
+    // wrapping shortest-path CW (+) past 180°.
+    bool sawLeftTarget = false;
+    for (int i = 0; i < 40; i++) {
+        mock_millis_value += 10000;
+        drive.setMockEncoderPosition(950); // +95°
+        drive.animate();
+        int tgt = drive.getRandomTargetSignedForTest();
+        if (tgt < 0) {
+            sawLeftTarget = true;
+            TEST_ASSERT_TRUE(tgt >= -100);
+            TEST_ASSERT_FLOAT_WITHIN(0.01f, -0.45f, drive.getLastCommandedSpeed());
+            break;
+        }
+        // Reset at target so next tick picks a fresh random target.
+        drive.setMockEncoderPosition(drive.getRandomTargetDegreesForTest() * 10);
+        drive.animate();
+    }
+    TEST_ASSERT_TRUE(sawLeftTarget);
+}
+
+void test_random_mode_handles_millis_wraparound() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    drive.setMockEncoderPosition(0);
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.applyDomePositionParams(5, 5, 80, 80, 10, 100, 5, 30, 60);
+
+    // Arrive right at UINT32_MAX - 1000 so next move wraps past 0.
+    mock_millis_value = 0xFFFFFC18u; // UINT32_MAX - 999
+    drive.enableRandomMode();
+    drive.animate(); // picks first target != 0°
+    drive.setMockEncoderPosition(drive.getRandomTargetDegreesForTest() * 10);
+    drive.animate(); // arrives and schedules fRandomNextMoveMs wrapped past 0
+    TEST_ASSERT_TRUE(drive.getRandomAtTargetForTest());
+
+    mock_millis_value = 1000; // 2s elapsed, still < 5s pause
+    drive.animate();
+    TEST_ASSERT_TRUE(drive.getRandomAtTargetForTest());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, drive.getLastCommandedSpeed());
+
+    mock_millis_value = 6000; // > 5s elapsed, must start moving again
+    drive.animate();
+    TEST_ASSERT_FALSE(drive.getRandomAtTargetForTest());
+    TEST_ASSERT_TRUE(drive.getLastCommandedSpeed() != 0.0f);
+}
+
+void test_failed_encoder_read_preserves_angle_and_home_tick() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    drive.setFrontOffset(90);
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.setMockEncoderValid(true);
+    drive.setMockEncoderPosition(900); // 90° encoder -> 0° front
+    drive.animate();
+    TEST_ASSERT_EQUAL(0, drive.getCurrentDegrees());
+
+    // Simulate UART read failure: current degrees must not jump to 270° (-90°),
+    // and hall trigger during failed read must not corrupt fHomeEncoderTick.
+    drive.setMockEncoderValid(false);
+    drive.setMockEncoderPosition(0);
+    mock_millis_value = 100;
+    drive.setLastCommandedSpeedForTest(0.5f);
+    drive.onHallTrigger();
+    drive.animate();
+    TEST_ASSERT_EQUAL(0, drive.getCurrentDegrees());
+    TEST_ASSERT_EQUAL_INT32(0, drive.getHomeEncoderTickForTest());
+}
+
+void test_hall_retrigger_skips_ccw_and_keeps_cw_while_homed() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    drive.setQPPS(800);
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.setMockEncoderPosition(100);
+
+    // CCW pass while already homed must NOT shift fHomeEncoderTick (hysteresis guard).
+    mock_millis_value = 100;
+    drive.setLastCommandedSpeedForTest(-0.6f);
+    drive.onHallTrigger();
+    TEST_ASSERT_TRUE(drive.testProcessHallTrigger());
+    TEST_ASSERT_EQUAL_INT32(0, drive.getHomeEncoderTickForTest());
+
+    // CW pass while homed DOES update home reference cleanly.
+    mock_millis_value = 500;
+    drive.setLastCommandedSpeedForTest(0.6f);
+    drive.setMockEncoderPosition(42);
+    drive.onHallTrigger();
+    TEST_ASSERT_TRUE(drive.testProcessHallTrigger());
+    TEST_ASSERT_EQUAL_INT32(42, drive.getHomeEncoderTickForTest());
+}
+
+void test_live_arc_shrink_retargets_random_mode_into_new_bounds() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    drive.setMockEncoderPosition(0);
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHomed);
+    drive.applyDomePositionParams(6, 8, 120, 120, 10, 100, 5, 30, 60);
+
+    mock_millis_value = 1000;
+    drive.enableRandomMode();
+    // Keep stepping until we get a target > 45° from center.
+    ::srand(99);
+    for (int i = 0; i < 30; i++) {
+        mock_millis_value += 10000;
+        drive.setMockEncoderPosition(0);
+        drive.animate();
+        if (abs(drive.getRandomTargetSignedForTest()) > 45) break;
+        drive.setMockEncoderPosition(drive.getRandomTargetDegreesForTest() * 10);
+        drive.animate();
+    }
+    TEST_ASSERT_TRUE(abs(drive.getRandomTargetSignedForTest()) > 45);
+
+    // Shrink seek arc to ±20° live: active target becomes invalid so next animate()
+    // immediately picks a target inside [-20, +20].
+    drive.applyDomePositionParams(6, 8, 20, 20, 10, 100, 5, 30, 60);
+    TEST_ASSERT_TRUE(drive.getRandomAtTargetForTest());
+    drive.animate();
+    int tgt = drive.getRandomTargetSignedForTest();
+    TEST_ASSERT_TRUE(tgt >= -20 && tgt <= 20);
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -1471,6 +1772,7 @@ int main(int argc, char **argv) {
 
     RUN_TEST(test_stop_clears_kStateHoming);
     RUN_TEST(test_stop_clears_kStateCalibrating);
+    RUN_TEST(test_stop_during_rehoming_returns_to_homed);
     RUN_TEST(test_stop_clears_kStateAbsoluteStick);
     RUN_TEST(test_stop_clears_kStateGoToAngle);
     RUN_TEST(test_stop_clears_kStateRandom);
@@ -1522,5 +1824,18 @@ int main(int argc, char **argv) {
     RUN_TEST(test_stick_speed_deadband_and_direction);
     RUN_TEST(test_stick_speed_trigger_boosts_toward_full);
     RUN_TEST(test_stick_speed_no_boost_from_a_percent_trigger);
+
+    RUN_TEST(test_signed_from_home_and_arc_checks);
+    RUN_TEST(test_random_arc_error_never_crosses_back_on_wide_front_arc);
+    RUN_TEST(test_pick_random_target_no_drift_over_1000_moves);
+    RUN_TEST(test_pick_random_target_edge_cases);
+    RUN_TEST(test_random_delay_ms_guards_inverted_bounds);
+    RUN_TEST(test_random_mode_refuses_unhomed_obstructed_and_calibrating);
+    RUN_TEST(test_random_mode_out_of_arc_returns_across_front_not_back);
+    RUN_TEST(test_random_mode_wide_arc_routes_across_front_and_uses_seek_speed);
+    RUN_TEST(test_random_mode_handles_millis_wraparound);
+    RUN_TEST(test_failed_encoder_read_preserves_angle_and_home_tick);
+    RUN_TEST(test_hall_retrigger_skips_ccw_and_keeps_cw_while_homed);
+    RUN_TEST(test_live_arc_shrink_retargets_random_mode_into_new_bounds);
     return UNITY_END();
 }

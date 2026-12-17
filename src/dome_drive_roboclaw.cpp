@@ -102,10 +102,7 @@ void DomeDriveRoboClaw::setup() {
 // ---------------------------------------------------------------------------
 
 void DomeDriveRoboClaw::animate() {
-    // 1. Refresh encoder-derived position (no-op until calibrated).
-    updatePosition();
-
-    // 1b. Polling fallback: directly read the hall pin every animate() cycle
+    // 1. Polling fallback: directly read the hall pin every animate() cycle
     // in case the ISR missed a trigger. onHallTrigger()'s debounce prevents
     // double-counting if both the ISR and the poll fire for the same pass.
 #ifndef UNIT_TEST
@@ -117,14 +114,18 @@ void DomeDriveRoboClaw::animate() {
     }
 #endif
 
-    // 1c. Poll the RoboClaw's own reported error/warning status. Runs
+    // 1b. Consume any pending hall-sensor trigger before reading encoder-derived
+    // position so fCurrentDegrees reflects any updated home tick immediately.
+    bool hallFired = processHallTrigger();
+
+    // 2. Refresh encoder-derived position (no-op until calibrated).
+    updatePosition();
+
+    // 2b. Poll the RoboClaw's own reported error/warning status. Runs
     // regardless of fState (unlike the software stall check in step 4/
     // checkObstruction(), which only applies while homed) so it also catches
     // a controller-level fault during homing or calibrating.
     checkRoboClawStatus();
-
-    // 2. Consume any pending hall-sensor trigger.
-    bool hallFired = processHallTrigger();
 
     // 3. Sequence-pause watchdog: if the expiry has passed, auto-clear so the
     //    dome resumes auto-behaviors even if dome=seqoff was never received.
@@ -216,7 +217,7 @@ void DomeDriveRoboClaw::stop() {
         case kStateAbsoluteStick:
         case kStateGoToAngle:
         case kStateRandom:
-            fState = kStateHomed;
+            fState = fHasHomed ? kStateHomed : kStateManual;
             break;
         default:
             break;  // kStateManual, kStateHomed, kStateObstructed: preserve
@@ -257,7 +258,7 @@ void DomeDriveRoboClaw::goToAngle(int degrees) {
         DEBUG_PRINTLN("DOME: Cannot seek — dome motor is stopped");
         return;
     }
-    if (!isHomed()) {
+    if (!isHomed() || fState == kStateObstructed) {
         DEBUG_PRINTLN("DOME: Cannot seek — not homed");
         return;
     }
@@ -281,7 +282,7 @@ void DomeDriveRoboClaw::enableRandomMode() {
         DEBUG_PRINTLN("DOME: Cannot enable random — dome motor is stopped");
         return;
     }
-    if (!isHomed() || !isCalibrated()) {
+    if (!isHomed() || !isCalibrated() || fState == kStateObstructed) {
         DEBUG_PRINTLN("DOME: Cannot enable random — not homed/calibrated");
         return;
     }
@@ -310,7 +311,7 @@ void DomeDriveRoboClaw::disableAutoMode() {
 }
 
 void DomeDriveRoboClaw::enableAbsoluteStickMode() {
-    if (!fEnabled || !isHomed() || !isCalibrated()) return;
+    if (!fEnabled || !isHomed() || !isCalibrated() || fState == kStateObstructed) return;
     fStateBeforeAbsStick   = fState;
     fAbsStickTargetDegrees = fCurrentDegrees;
     fState = kStateAbsoluteStick;
@@ -363,7 +364,8 @@ void DomeDriveRoboClaw::applyDomePositionParams(
         uint8_t seekLeft,     uint8_t seekRight,
         uint8_t fudge,
         uint8_t speedTarget,  uint8_t speedMin,
-        uint8_t decelZone) {
+        uint8_t decelZone,
+        uint8_t seekSpeed) {
     fAbsStickFudge       = fudge;
     fAbsStickSpeedMin    = speedMin;
     fAbsStickSpeedTarget = speedTarget;
@@ -372,6 +374,12 @@ void DomeDriveRoboClaw::applyDomePositionParams(
     fRandomSeekLeft      = seekLeft;
     fRandomSeekRight     = seekRight;
     fAbsStickDecelZone   = decelZone;
+    if (seekSpeed > 0) fRandomSeekSpeed = seekSpeed;
+    if (fState == kStateRandom && !fRandomAtTarget &&
+        !dome_random_in_arc(fRandomTargetDegrees, (int)fRandomSeekLeft, (int)fRandomSeekRight)) {
+        fRandomAtTarget   = true;
+        fRandomNextMoveMs = millis();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -416,10 +424,10 @@ void DomeDriveRoboClaw::onHallTrigger() {
 // Private helpers
 // ---------------------------------------------------------------------------
 
-int32_t DomeDriveRoboClaw::readEncoder() {
+int32_t DomeDriveRoboClaw::readEncoder(bool& valid) {
 #ifndef UNIT_TEST
     uint8_t status = 0;
-    bool    valid  = false;
+    valid  = false;
     uint32_t raw = (fChannel == 1)
                        ? fRoboClaw.ReadEncM1(fAddress, &status, &valid)
                        : fRoboClaw.ReadEncM2(fAddress, &status, &valid);
@@ -432,7 +440,8 @@ int32_t DomeDriveRoboClaw::readEncoder() {
     if (!valid) return fHomeEncoderTick;
     return (int32_t)raw;
 #else
-    return fMockEncoderPosition;
+    valid = fMockEncoderValid;
+    return valid ? fMockEncoderPosition : fHomeEncoderTick;
 #endif
 }
 
@@ -468,7 +477,9 @@ void DomeDriveRoboClaw::sendMotorCommand(float m) {
 void DomeDriveRoboClaw::updatePosition() {
     if (!isCalibrated()) return;
 
-    int32_t enc      = readEncoder();
+    bool valid = false;
+    int32_t enc = readEncoder(valid);
+    if (!valid) return;
     int32_t relTicks = enc - fHomeEncoderTick;
 
     fCurrentDegrees = dome_encoder_to_degrees(relTicks, fTicksPerDomeRev,
@@ -488,17 +499,19 @@ bool DomeDriveRoboClaw::processHallTrigger() {
     speedAtTrigger = fCommandedSpeedAtTrigger;
     interrupts();
 
-    // The encoder can only be sampled here (reading it needs a blocking
-    // RoboClaw UART round-trip, unsafe inside the ISR), which may be well
-    // after the true trigger instant -- back out however far the dome
-    // travelled in the meantime so home is registered at the position it was
-    // actually at when the sensor fired, not wherever it drifted to by the
-    // time this got around to running. Uses the commanded speed AT the
-    // trigger instant (snapshotted above), not whatever's commanded now --
-    // otherwise a speed change during a long stall (exactly when this
-    // matters most) would apply the wrong speed to the whole delay window.
-    // See dome_estimate_ticks_during_delay().
-    int32_t enc = readEncoder();
+    bool valid = false;
+    int32_t enc = readEncoder(valid);
+    if (!valid) return false;
+
+    // Once homed and in normal operation, skip re-latching home when moving CCW
+    // or stationary: hall switches shift several degrees by direction of approach
+    // (hysteresis), and stationary vibration must not move home. Initial homing
+    // and calibration always approach clockwise.
+    if (fHasHomed && fState != kStateHoming && fState != kStateCalibrating &&
+        speedAtTrigger <= 0.0f) {
+        return true;
+    }
+
     uint32_t delayMs = millis() - triggerMs;
     int32_t drift = dome_estimate_ticks_during_delay(speedAtTrigger, fQPPS, delayMs);
     fHomeEncoderTick = enc - drift;
@@ -604,8 +617,10 @@ void DomeDriveRoboClaw::handleHoming(bool hallFired) {
         hallFired, millis() - fHomingStartMs, kHomingTimeoutMs);
 
     if (action == kHomingComplete) {
+        fHasHomed = true;
         stop();
         fState = kStateHomed;
+        updatePosition();
         DEBUG_PRINTLN("DOME: Homing complete");
         checkObstruction();
         // The hall sensor rarely sits at the dome's front; after finding it,
@@ -633,8 +648,10 @@ void DomeDriveRoboClaw::handleHoming(bool hallFired) {
 
 void DomeDriveRoboClaw::handleCalibrating(bool hallFired) {
     if (hallFired) {
+        bool valid = false;
+        int32_t currentTick = readEncoder(valid);
+        if (!valid) return;
         fCalibrationTriggerCount++;
-        int32_t currentTick = readEncoder();
 
         DomeCalibrationResult result = dome_calibration_trigger(
             fCalibrationTriggerCount,
@@ -683,16 +700,20 @@ void DomeDriveRoboClaw::handleCalibrating(bool hallFired) {
     }
 }
 
-bool DomeDriveRoboClaw::driveClosedLoop(int targetDegrees) {
-    int   error = dome_angular_error(targetDegrees, fCurrentDegrees);
+bool DomeDriveRoboClaw::driveClosedLoopError(int error, uint8_t speedTarget) {
     float speed = dome_abs_stick_speed(error,
                                        fAbsStickFudge,
                                        fAbsStickSpeedMin,
-                                       fAbsStickSpeedTarget,
+                                       speedTarget,
                                        fAbsStickDecelZone);
     sendMotorCommand(speed);
     checkObstruction();
     return abs(error) <= fAbsStickFudge;
+}
+
+bool DomeDriveRoboClaw::driveClosedLoop(int targetDegrees) {
+    int error = dome_angular_error(targetDegrees, fCurrentDegrees);
+    return driveClosedLoopError(error, fAbsStickSpeedTarget);
 }
 
 void DomeDriveRoboClaw::handleAbsoluteStick() {
@@ -712,39 +733,36 @@ void DomeDriveRoboClaw::handleAbsoluteStick() {
     driveClosedLoop(fAbsStickTargetDegrees);
 }
 
+static long domeRandomRange(long minVal, long maxVal) {
+    return random(minVal, maxVal);
+}
+
 void DomeDriveRoboClaw::handleRandomMode() {
     if (fRandomAtTarget) {
-        if (millis() < fRandomNextMoveMs) {
+        if ((int32_t)(millis() - fRandomNextMoveMs) < 0) {
             // Still in the inter-move pause — hold position.
             sendMotorCommand(0.0f);
             return;
         }
-        // Pick a target angle outside the fudge zone.  Retry up to 10 times to
-        // avoid picking an angle we're already sitting at (which would cause an
-        // immediate "arrived" and a rapid series of zero-distance moves).
-        int target = fCurrentDegrees;
-        for (int i = 0; i < 10; i++) {
-            bool  goLeft   = (random(2) == 0);
-            int   maxRange = goLeft ? (int)fRandomSeekLeft : (int)fRandomSeekRight;
-            if (maxRange < DOME_RANDOM_MOVE_MIN_DEGREES)
-                maxRange = DOME_RANDOM_MOVE_MIN_DEGREES;
-            int dist = (int)random(DOME_RANDOM_MOVE_MIN_DEGREES, maxRange + 1);
-            target   = normalizeDegrees(goLeft ? -dist : dist);
-            if (abs(dome_angular_error(target, fCurrentDegrees)) > fAbsStickFudge)
-                break;
-        }
-        fRandomTargetDegrees = target;
+        fRandomTargetSigned = dome_pick_random_target(
+            fCurrentDegrees,
+            (int)fRandomSeekLeft, (int)fRandomSeekRight,
+            (int)fAbsStickFudge, DOME_RANDOM_MOVE_MIN_DEGREES,
+            domeRandomRange);
+        fRandomTargetDegrees = normalizeDegrees(fRandomTargetSigned);
         fRandomAtTarget      = false;
         DEBUG_PRINT("DOME: Random target=");
         DEBUG_PRINTLN(fRandomTargetDegrees);
     }
 
-    // Drive toward the target; arrived = within fudge zone.
-    if (driveClosedLoop(fRandomTargetDegrees)) {
+    // Drive toward the target across the front arc; arrived = within fudge zone.
+    int error = dome_random_arc_error(
+        fRandomTargetSigned, fCurrentDegrees,
+        (int)fRandomSeekLeft, (int)fRandomSeekRight);
+    if (driveClosedLoopError(error, fRandomSeekSpeed)) {
         fRandomAtTarget = true;
-        long minMs = (long)fRandomSeekMinDelay * 1000L;
-        long maxMs = (long)fRandomSeekMaxDelay * 1000L;
-        fRandomNextMoveMs = millis() + (uint32_t)random(minMs, maxMs + 1);
+        fRandomNextMoveMs = millis() + dome_random_delay_ms(
+            fRandomSeekMinDelay, fRandomSeekMaxDelay, domeRandomRange);
         DEBUG_PRINT("DOME: Random arrived, next move in ");
         DEBUG_PRINT((fRandomNextMoveMs - millis()) / 1000);
         DEBUG_PRINTLN("s");

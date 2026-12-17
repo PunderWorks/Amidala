@@ -195,7 +195,7 @@ void AmidalaConfig::applyDomePositionParams() {
         params.domeseekl,   params.domeseekr,
         params.domefudge,
         DEFAULT_DOME_SPEED_TARGET, params.domespeedmin,
-        params.domedecelzone);
+        params.domedecelzone, params.domespeedseek);
 #endif
 #endif
 }
