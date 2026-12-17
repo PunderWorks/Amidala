@@ -142,6 +142,31 @@ public:
     return true;
   }
 
+  // Drops every queued MOVE (an e-stop or power stop): other ops stay, in
+  // order. The last one dropped is reported as failed with "stopped".
+  // Returns how many were dropped.
+  uint8_t dropMoves() {
+    uint8_t kept = 0, dropped = 0;
+    for (uint8_t k = 0; k < fQCount; k++) {
+      const PendingOp &op = fQueue[(fQHead + k) % kOpQueueSize];
+      if (op.verb == cap::Verb::kMove) {
+        dropped++;
+        fLastOp = OpResult();
+        fLastOp.seq = op.seq;
+        fLastOp.ok = false;
+        fLastOp.reason = cap::ErrorReason::kStopped;
+        fLastOp.verb = op.verb;
+        fLastOp.index = op.hasIndex ? op.index : 0;
+        continue;
+      }
+      // kept <= k, so this never overwrites an op not yet looked at.
+      fQueue[(fQHead + kept) % kOpQueueSize] = op;
+      kept++;
+    }
+    fQCount = kept;
+    return dropped;
+  }
+
   bool hasPendingOp() const { return fQCount > 0; }
   bool opInFlight() const { return fOpInFlight; }
 
