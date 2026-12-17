@@ -28,6 +28,13 @@ This firmware is intended to run on many different R2 builds with varying hardwa
   `buildRow()`/`doSave()` in `web/assets/edit.js` pick this up automatically — saving that field shows the shared "restart required" banner with a "Restart Now" button (`POST /api/reboot`), on every page, no extra wiring needed. This also works for one-off `buildRow(s, val)` calls outside a `SCHEMA`/`buildPage()` page (see `servos.html`'s global pulse-limit rows).
   - If a field's "needs restart" status is *stateful* rather than a fixed property of the key (e.g. only true once a subsystem is already running — see `WCBClientController::rebootRequired()` and `connectivity.html`'s WCB panel), don't use `restart:true`; instead compute it server-side and call the shared `_flagRestartRequired()` JS function directly when it's true.
 
+**32-bit `millis()` / `micros()` rollover safety**
+- `millis()` wraps every ~49.7 days and `micros()` every ~71.6 minutes. Store timestamps as `uint32_t` (not `unsigned long`, which is 64-bit on native test hosts and hides 32-bit wraparound).
+- Never write `start + dur < now`, `now < deadline`, or `tsA > tsB`. For elapsed durations, use unsigned subtraction: `(uint32_t)(now - start) >= dur` (or `>`).
+- When a future deadline must be stored, check it with signed difference: `(int32_t)(now - deadline) >= 0` (or `>`), only for horizons well under `INT32_MAX` (~24.85 days for `millis()`). Clear or deactivate expired deadlines so they cannot silently resurface ~24.85 days later.
+- Never use `0` as an "unset / inactive" sentinel on a timestamp or deadline (`0` is a valid rollover tick, and `now + dur` can wrap to `0`). Track active/seen state with an explicit `bool` instead.
+- Any new timer, timeout, or timestamp comparison should include a native unit test that crosses `UINT32_MAX` (e.g., starting near `0xFFFFF000u` and stepping past `0`).
+
 ## Git workflow
 
 **All changes must go through pull requests — never push directly to `main`.**
