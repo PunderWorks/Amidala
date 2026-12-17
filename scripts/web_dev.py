@@ -1001,6 +1001,59 @@ def _capi_json():
     return {"rollcall": running, "boards": boards, "clashes": clashes}
 
 
+# GET /api/capi/commands (capi_commands.h, #368): commands reported by
+# registered CAPI boards that declare CMD.
+_CAPI_COMMANDS = {
+    "ASTRO": [
+        {"index": 0, "cmd": "DM:STOP", "desc": "Stop the running sequence and close the panels", "duration_ms": None},
+        {"index": 1, "cmd": "DM:RESET", "desc": "Close the panels and clear an emergency stop", "duration_ms": None},
+        {"index": 2, "cmd": "DM:ESTOP", "desc": "Emergency stop: freeze every panel until DM:RESET", "duration_ms": None},
+        {"index": 3, "cmd": "DM:PIES", "desc": "Open and close the pie panels", "duration_ms": 2500},
+        {"index": 4, "cmd": "DM:LOWER", "desc": "Open and close the lower panels", "duration_ms": 2500},
+        {"index": 5, "cmd": "DM:OPENALL", "desc": "Open and close every panel", "duration_ms": 3000},
+        {"index": 6, "cmd": "DM:LEIA", "desc": "Leia message", "duration_ms": 12000},
+        {"index": 7, "cmd": "DM:HEART", "desc": "Heart sequence", "duration_ms": 6000},
+        {"index": 8, "cmd": "DM:HELLO", "desc": "Hello There wave", "duration_ms": 4000},
+        {"index": 9, "cmd": "DM:SCREAM", "desc": "Scream", "duration_ms": 4200},
+        {"index": 10, "cmd": "DM:CANTINA", "desc": "Cantina dance", "duration_ms": 15000},
+        {"index": 11, "cmd": "DM:ALARM", "desc": "Alarm", "duration_ms": 5000},
+        {"index": 12, "cmd": "DM:DISCO", "desc": "Disco", "duration_ms": 10000},
+    ],
+    "BODY": [
+        {"index": 0, "cmd": "BD:STOP", "desc": "Stop whatever the body is doing: close every door and arm", "duration_ms": None},
+        {"index": 1, "cmd": "BD:ESTOP", "desc": "Emergency stop: every servo goes limp until BD:RESET", "duration_ms": None},
+        {"index": 2, "cmd": "BD:RESET", "desc": "Close doors and clear body emergency stop", "duration_ms": None},
+        {"index": 3, "cmd": "BD:WAVE", "desc": "Utility arm wave", "duration_ms": 3200},
+        {"index": 4, "cmd": "BD:ARMS", "desc": "Open and close both utility arms", "duration_ms": 2800},
+        {"index": 5, "cmd": "BD:LEIAFULL", "desc": "Full Leia body clip", "duration_ms": 34000},
+    ],
+    "PERI": [
+        {"index": 0, "cmd": "PS:UP", "desc": "Raise the periscope", "duration_ms": 1500},
+        {"index": 1, "cmd": "PS:DOWN", "desc": "Lower the periscope", "duration_ms": 1500},
+        {"index": 2, "cmd": "PS:SCAN", "desc": "Raise and scan left-right", "duration_ms": 4500},
+    ],
+}
+
+
+def _capi_commands_json():
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "CMD" for c in b["caps"]):
+            continue
+        cmds = _CAPI_COMMANDS.get(b["id"], [])
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False, "truncated": False,
+            "commands": cmds,
+        })
+    return {"boards": boards}
+
+
 # GET /api/servos (servos_json.h): Amidala's own servo outputs + registered
 # CAPI boards that declare SERVO.
 def _mk_sv(idx, ch, grp, lbl, closed, op, spd, accel=None, panel=True, managed=False, ro=None):
@@ -1380,6 +1433,9 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/capi":
             self._json(_capi_json())
+            return
+        if path == "/api/capi/commands":
+            self._json(_capi_commands_json())
             return
         if path == "/api/servos":
             self._json(_servos_json())

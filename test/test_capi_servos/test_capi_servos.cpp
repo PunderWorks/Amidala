@@ -140,7 +140,9 @@ void test_board_without_servo_capability_does_not_fetch_servo_list() {
   findRegisterAndCaps(hub, t, "CMDBRD", false, now);
   t.clear();
   hub.tick(now);
-  TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
+  TEST_ASSERT_FALSE(hub.servos(0).loading());
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,CMDBRD,CMD,LIST?", t.mainLines[0].c_str());
 
   AmidalaParameters p;
   memset(&p, 0, sizeof(p));

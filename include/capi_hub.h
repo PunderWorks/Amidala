@@ -28,6 +28,7 @@
 
 #include <CapabilitiesAPI.h>
 
+#include "capi_commands.h"
 #include "capi_servos.h"
 #include "json_text.h"
 
@@ -75,7 +76,7 @@ struct CapEntry {
   uint8_t count;
 };
 
-enum class InFlight : uint8_t { kNone, kCaps, kServoList, kServoOp };
+enum class InFlight : uint8_t { kNone, kCaps, kServoList, kServoOp, kCmdList };
 
 // What the hub keeps beside each of the client's boards, by the same index.
 struct BoardExtra {
@@ -84,6 +85,7 @@ struct BoardExtra {
   uint8_t meshNode;
   bool wantCaps;       // send CAPS? when the board is free
   bool wantServoList;  // send SERVO,LIST? when the board is free
+  bool wantCmdList;    // send CMD,LIST? when the board is free
   bool capsRead;       // caps[] holds the answer to the latest CAPS?
   InFlight inFlight;
   bool opOk;
@@ -148,6 +150,10 @@ public:
         sendServoList(i, nowMs);
         continue;
       }
+      if (x.wantCmdList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendCmdList(i, nowMs);
+        continue;
+      }
       if ((int32_t)(nowMs - x.nextPingMs) >= 0) {
         if (fClient.ping(i, nowMs)) x.nextPingMs = nowMs + kPingMs;
       }
@@ -187,8 +193,10 @@ public:
     fExtra[i].registered = false;
     fExtra[i].wantCaps = false;
     fExtra[i].wantServoList = false;
+    fExtra[i].wantCmdList = false;
     fExtra[i].prefixCount = 0;
     fServos[i].clear();
+    fCommands[i].clear();
     fRegistryChanged = true;
     syncClashLogs();
     return true;
@@ -470,6 +478,48 @@ public:
     }
     json += ']';
   }
+
+  const capi_commands::BoardCommands &commands(uint8_t i) const { return fCommands[i]; }
+
+  bool requestCmdList(const char *boardId, uint32_t nowMs) {
+    if (!boardId) return false;
+    int i = find(boardId);
+    if (i < 0) return false;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "CMD") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return false;
+    }
+    fExtra[i].wantCmdList = true;
+    tick(nowMs);
+    return true;
+  }
+
+  // Writes a JSON array of every registered board that has the CMD capability.
+  void appendCommandsBoardsJson(String &json) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "CMD") && fCommands[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ',';
+      fCommands[i].appendJsonFields(json);
+      json += '}';
+    }
+    json += ']';
+  }
   bool prefixClashed(const char *prefix) const {
     uint8_t n = 0;
     for (uint8_t i = 0; i < fClient.boardCount(); i++) {
@@ -530,8 +580,9 @@ private:
     if (change == cap::BoardChange::kNew || change == cap::BoardChange::kReflashed) {
       x.capsRead = false;
       if (x.registered) x.wantCaps = true;
-    } else if (change == cap::BoardChange::kSettings && x.registered && hasCapability(board, "SERVO")) {
-      x.wantServoList = true;
+    } else if (change == cap::BoardChange::kSettings && x.registered) {
+      if (hasCapability(board, "SERVO")) x.wantServoList = true;
+      if (hasCapability(board, "CMD")) x.wantCmdList = true;
     }
     if (change == cap::BoardChange::kReflashed) log("%s was reflashed (%s)", b.id, b.firmware);
     // The registry keeps the firmware and config_rev it last saw, so a
@@ -549,6 +600,8 @@ private:
       fServos[board].finishList(false);
     } else if (x.inFlight == InFlight::kServoOp) {
       fServos[board].finishOp(false, cap::ErrorReason::kUnknown, true, x.dirty, x.wantServoList);
+    } else if (x.inFlight == InFlight::kCmdList) {
+      fCommands[board].finishList(false);
     }
     x.inFlight = InFlight::kNone;
     if (x.registered) log("%s isn't answering", fClient.board(board).id);
@@ -585,6 +638,13 @@ private:
         x.opOk = false;
         x.opReason = reply.reason;
       }
+    } else if (x.inFlight == InFlight::kCmdList) {
+      if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kRecord) {
+        fCommands[board].addRecord(reply.command);
+      } else if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kDescription &&
+                 reply.hasIndex) {
+        fCommands[board].setDescription(reply.index, reply.text);
+      }
     }
   }
 
@@ -597,6 +657,8 @@ private:
       if (x.capsRead && x.registered) {
         if (hasCapability(board, "SERVO")) x.wantServoList = true;
         else fServos[board].clear();
+        if (hasCapability(board, "CMD")) x.wantCmdList = true;
+        else fCommands[board].clear();
       }
       syncClashLogs();
       // A board whose firmware or config_rev the HDR changed is saved with
@@ -607,6 +669,8 @@ private:
     } else if (done == InFlight::kServoOp) {
       fServos[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
                               outcome != cap::RequestOutcome::kComplete, x.dirty, x.wantServoList);
+    } else if (done == InFlight::kCmdList) {
+      fCommands[board].finishList(outcome == cap::RequestOutcome::kComplete);
     }
   }
 
@@ -648,6 +712,23 @@ private:
     } else {
       x.inFlight = InFlight::kNone;
       fServos[i].finishList(false);
+    }
+  }
+
+  void sendCmdList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kCmd;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kCmdList;
+    fCommands[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantCmdList = false;
+      x.nextPingMs = nowMs + kPingMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fCommands[i].finishList(false);
     }
   }
 
@@ -814,6 +895,7 @@ private:
   cap::StaticCapiClient<kMaxBoards> fClient;
   BoardExtra fExtra[kMaxBoards];
   capi_servos::BoardServos fServos[kMaxBoards];
+  capi_commands::BoardCommands fCommands[kMaxBoards];
   uint32_t fNextOpSeq = 1;
   cap::ReplyLineReader fMainLines;
   uint8_t fMeshNode = 0;
