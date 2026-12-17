@@ -118,6 +118,9 @@ jobs:
       - name: Run web UI JavaScript tests
         run: node --test scripts/test_*.mjs
 
+      - name: Run live web demo build test
+        run: python3 scripts/test_demo_build.py
+
       # PlatformIO's test runner doesn't show a test program's stderr, so a
       # sanitizer finding only shows up as an ERRORED suite (on Linux, as
       # "signal SIGHUP": the sanitizer exits with status 1). Write the
