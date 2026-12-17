@@ -1461,9 +1461,19 @@ void test_servos_page_shows_channels_as_cards_on_a_phone() {
 }
 
 void test_command_editor_keeps_checkbox_labels_whole() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS,
-        ".ss-checkrow label{display:flex;align-items:center;gap:.35rem;font-size:.78rem;"
-        "color:var(--text);cursor:pointer;white-space:nowrap}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, ".flag-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "@media (max-width: 560px) { .flag-cards { grid-template-columns: 1fr; } }"));
+}
+
+void test_commands_page_has_categories_rail_and_editor_modal() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "class=\"cat-rail\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "class=\"mobile-pills\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "id=\"cat-drawer\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "id=\"ed-backdrop\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "id=\"ed-used\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "var CommandsModel ="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "M.filterCommands"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_STRINGS, "M.buildUsageMap"));
 }
 
 // "Unavailable - check XBee wiring/power" beside each value squeezed the labels;
@@ -2411,6 +2421,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
     RUN_TEST(test_controllers_page_has_visual_svgs_settings_and_picker);
+    RUN_TEST(test_commands_page_has_categories_rail_and_editor_modal);
     RUN_TEST(test_long_help_is_behind_popovers);
     RUN_TEST(test_audio_page_offers_the_native_player);
     RUN_TEST(test_sounds_page_shows_the_audio_boards_files);

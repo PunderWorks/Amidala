@@ -8567,66 +8567,602 @@ footer a:hover { opacity: 1; }
 .help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
 </style>
 <style>
-.ss-row{display:flex;align-items:flex-start;padding:.6rem 0;border-bottom:1px solid var(--border);gap:.5rem}
-.ss-idx{font-size:.7rem;color:var(--muted);min-width:1.8rem;text-align:right;flex-shrink:0;padding-top:.25rem}
-.ss-fields{flex:1;display:flex;flex-direction:column;gap:.3rem;min-width:0}
-.ss-name{font-size:.82rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ss-name.empty{color:var(--muted);font-style:italic}
-.ss-val{font-size:.75rem;color:var(--accent);font-family:ui-monospace,'SF Mono',Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ss-meta{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-top:.1rem}
-.ss-cat{font-size:.7rem;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:.1rem .4rem}
-.ss-badge{font-size:.65rem;letter-spacing:.08em;border-radius:3px;padding:.1rem .4rem;border:1px solid}
-.ss-badge.fav{color:#c8a84b;border-color:#c8a84b;background:rgba(200,168,75,.08)}
-.ss-badge.hidden{color:var(--muted);border-color:var(--border)}
-.ss-badge.util{color:var(--muted);border-color:var(--border)}
-.ss-fields input{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;font-family:inherit;font-size:.82rem;box-sizing:border-box;border-radius:4px}
-.ss-fields input:focus{outline:none;border-color:var(--accent)}
-.ss-fields input.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.75rem}
-.ss-checkrow{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-top:.1rem}
-.ss-checkrow label{display:flex;align-items:center;gap:.35rem;font-size:.78rem;color:var(--text);cursor:pointer;white-space:nowrap}
-.ss-checkrow input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
-.ss-acts{display:flex;gap:.1rem;flex-shrink:0;padding-top:.1rem}
-.be,.bs,.bc,.bd{background:none;border:none;color:var(--muted);font-size:1rem;padding:.2rem .4rem;opacity:.7;cursor:pointer}
-.be:hover,.bs:hover{opacity:1;color:var(--accent)}
-.bc:hover,.bd:hover{opacity:1}
-.add-row{padding:.9rem 0}
-.btn-add{background:none;border:1px solid var(--border);color:var(--text);padding:.4rem 1.2rem;font-family:inherit;font-size:.8rem;letter-spacing:.12em;cursor:pointer;border-radius:4px;transition:border-color .15s,color .15s}
-.btn-add:hover{border-color:var(--accent);color:var(--accent)}
-#empty{color:var(--muted);font-size:.8rem;padding:1rem 0;letter-spacing:.1em}
-#filter-bar{max-width:820px;margin:0 auto;padding:.65rem 0 0}
-#sstr-filter{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.4rem .6rem;font-family:inherit;font-size:.83rem;box-sizing:border-box;border-radius:4px}
-#sstr-filter:focus{outline:none;border-color:var(--accent)}
-.cat-mgr{margin-top:1.4rem;padding-top:1rem;border-top:1px solid var(--border)}
-.cat-mgr-hdr{font:600 .68rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.6rem}
-.cat-row{display:flex;align-items:center;gap:.6rem;padding:.35rem 0;border-bottom:1px solid var(--border)}
-.cat-row:last-child{border-bottom:none}
-.cat-row-name{font-size:.82rem;color:var(--text);flex:1}
-.cat-row-count{font-size:.72rem;color:var(--muted)}
-.cat-del{background:none;border:none;color:var(--muted);font-size:.95rem;padding:.1rem .3rem;cursor:pointer;opacity:.6;line-height:1}
-.cat-del:hover{opacity:1;color:var(--danger,#c0392b)}
-/* Build from library (command-picker.js) */
-.pk-open{align-self:flex-start;background:none;border:1px dashed var(--border);color:var(--muted);padding:.3rem .7rem;font-family:inherit;font-size:.75rem;letter-spacing:.06em;cursor:pointer;border-radius:4px}
-.pk-open:hover{border-color:var(--accent);color:var(--accent)}
-.pk-note{font-size:.72rem;color:var(--muted);margin-top:.25rem}
-.pk{border:1px solid var(--border);border-radius:6px;background:var(--surface2);padding:.55rem .65rem;display:flex;flex-direction:column;gap:.4rem}
-.pk-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.pk-title{font:600 .66rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
-.pk-x{white-space:nowrap;background:none;border:none;color:var(--muted);font-family:inherit;font-size:.72rem;cursor:pointer;padding:.1rem .2rem;text-decoration:underline}
-.pk-x:hover{color:var(--accent)}
-.pk-row{display:grid;grid-template-columns:minmax(7rem,34%) 1fr;gap:.5rem;align-items:center}
-.pk-lbl{font-size:.78rem;color:var(--text);display:flex;flex-direction:column}
-.pk-hint{font-size:.66rem;color:var(--muted)}
-.pk select,.ss-fields .pk input[type=text],.ss-fields .pk input[type=number]{width:100%;min-width:0;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .45rem;font-family:inherit;font-size:.8rem;box-sizing:border-box;border-radius:4px}
-.pk select:focus,.ss-fields .pk input:focus{outline:none;border-color:var(--accent)}
-.pk-all{display:flex;align-items:center;gap:.35rem;font-size:.74rem;color:var(--muted);cursor:pointer;justify-self:start}
-.ss-fields .pk-all input{width:14px;height:14px;margin:0;accent-color:var(--accent)}
-.pk-desc,.pk-src{font-size:.72rem;color:var(--muted);line-height:1.35}
-.pk-src{border-top:1px solid var(--border);padding-top:.35rem}
-.pk-err{font-size:.74rem;color:var(--danger,#c0392b)}
-.pk-warn{font-size:.74rem;color:#c8a84b;line-height:1.45}
-[data-theme=light] .pk-warn{color:#7a5d12}
-.pk-warn code{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:0 .25rem;font-size:.72rem;color:var(--text)}
-@media (max-width:480px){.pk-row{grid-template-columns:1fr;gap:.2rem}.pk-row>span:empty{display:none}}
+/* Commands page layout, category rail, modal editor, and CommandPicker styles (#356). */
+
+:root {
+  --pill-bg: rgba(143, 45, 59, .10);
+  --pill-border: rgba(143, 45, 59, .28);
+  --gold-soft: rgba(200, 168, 75, .12);
+  --gold-border: rgba(180, 140, 36, .42);
+  --gold-text: #8b6a12;
+  --chip-bg: #eef2f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pill-bg: rgba(207, 100, 112, .14);
+    --pill-border: rgba(207, 100, 112, .34);
+    --gold-soft: rgba(200, 168, 75, .12);
+    --gold-border: rgba(200, 168, 75, .42);
+    --gold-text: #d6b65c;
+    --chip-bg: #1e262e;
+  }
+}
+:root[data-theme="dark"] {
+  --pill-bg: rgba(207, 100, 112, .14);
+  --pill-border: rgba(207, 100, 112, .34);
+  --gold-soft: rgba(200, 168, 75, .12);
+  --gold-border: rgba(200, 168, 75, .42);
+  --gold-text: #d6b65c;
+  --chip-bg: #1e262e;
+}
+
+.page-header, .cmd-toolbar, .cat-drawer, .cmd-workspace, footer {
+  max-width: 1020px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ---- Top Action Toolbar ---- */
+.cmd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cmd-search-wrap {
+  flex: 1 1 240px;
+  min-width: 0;
+  position: relative;
+}
+.cmd-search {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 30px 8px 12px;
+  border-radius: 7px;
+  font-size: .86rem;
+}
+.cmd-search:focus { outline: none; border-color: var(--accent); }
+.cmd-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 2px 5px;
+}
+.cmd-search-clear.hidden { display: none; }
+
+.tb-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.btn-sec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 8px 12px;
+  font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  transition: border-color .15s, color .15s;
+}
+.btn-sec:hover, .btn-sec[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+
+.btn-pri {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #fff;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transition: opacity .15s;
+}
+.btn-pri:hover { opacity: .88; }
+
+/* ---- Manage Categories Drawer ---- */
+.cat-drawer {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px;
+}
+.cd-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cd-title {
+  font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 640px) { .cd-grid { grid-template-columns: 1fr; } }
+.cd-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 9px;
+}
+.cd-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font-size: .82rem;
+  font-weight: 500;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.cd-input:hover { border-color: var(--border); }
+.cd-input:focus { outline: none; border-color: var(--accent); background: var(--surface2); }
+.cd-cnt { font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); white-space: nowrap; }
+.cd-del {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+.cd-del:hover { border-color: var(--danger); color: var(--danger); }
+
+/* ---- Two-Column Desktop / Pill-Bar Mobile Workspace ---- */
+.cmd-workspace {
+  padding-top: 18px;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.cmd-workspace > * { min-width: 0; }
+.cmd-workspace.is-loading { display: block; }
+@media (max-width: 820px) {
+  .cmd-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-top: 12px;
+  }
+}
+
+.cat-rail {
+  position: sticky;
+  top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rail-sec-lbl {
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 8px 8px 4px;
+}
+.rail-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text);
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: .82rem;
+  text-align: left;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.rail-btn:hover { background: var(--surface2); }
+.rail-btn.active { background: var(--pill-bg); border-color: var(--pill-border); color: var(--accent); font-weight: 600; }
+.rail-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+.rail-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-cnt { font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); flex-shrink: 0; }
+.rail-btn.active .rail-cnt { color: var(--accent); }
+.rail-div { height: 1px; background: var(--border); margin: 4px 2px; }
+
+.mobile-pills { display: none; }
+@media (max-width: 820px) {
+  .cat-rail { display: none; }
+  .mobile-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+  .mobile-pills::-webkit-scrollbar { display: none; }
+  .m-pill {
+    flex: 0 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: .76rem;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .m-pill .mp-cnt { font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); }
+  .m-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .m-pill.active .mp-cnt { color: rgba(255,255,255,.85); }
+}
+
+/* ---- List Header, Collapsible Category Cards, and Rows ---- */
+.list-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.list-hdr-left { display: flex; align-items: baseline; gap: 8px; }
+.list-title { font: 600 12px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--text); }
+.list-count { font-size: .74rem; color: var(--muted); }
+.hdr-link-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 4px 9px;
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.hdr-link-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.grp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.grp-hdr {
+  width: 100%;
+  background: var(--surface2);
+  border: none;
+  color: inherit;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.grp-hdr-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.grp-chev { color: var(--muted); font-size: 11px; transition: transform .15s; }
+.grp-card.collapsed .grp-chev { transform: rotate(-90deg); }
+.grp-name { font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+.grp-cnt {
+  font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.grp-add {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 3px 8px;
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+}
+.grp-add:hover { border-color: var(--accent); color: var(--accent); }
+.grp-body { border-top: 1px solid var(--border); }
+.grp-card.collapsed .grp-body { display: none; }
+
+.cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  transition: background .12s;
+  cursor: pointer;
+}
+.cmd-row:last-child { border-bottom: none; }
+.cmd-row:hover { background: var(--surface2); }
+
+.star-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 3px 4px;
+  opacity: .55;
+  flex-shrink: 0;
+  transition: color .12s, opacity .12s, transform .12s;
+}
+.star-btn:hover { opacity: 1; transform: scale(1.1); }
+.star-btn.on { color: #d6b65c; opacity: 1; }
+:root[data-theme="light"] .star-btn.on { color: #b78516; }
+
+.cmd-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.cmd-name { font-size: .88rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-name.empty { color: var(--muted); font-style: italic; }
+.cmd-str {
+  font: 500 .75rem/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.cmd-badges { display: flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto; }
+@media (max-width: 620px) {
+  .cmd-row { padding: 9px 10px; gap: 8px; }
+  .cmd-main { flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; }
+  .cmd-name, .cmd-str { max-width: 100%; width: 100%; }
+  .cmd-badges { margin-left: 0; flex-wrap: wrap; }
+}
+.c-badge {
+  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--chip-bg);
+  color: var(--muted);
+}
+.c-badge.mapped { background: var(--pill-bg); border-color: var(--pill-border); color: var(--accent); }
+.c-badge.cat { color: var(--text); }
+
+.cmd-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.fire-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  color: var(--accent);
+  border-radius: 6px;
+  font-size: 11px;
+  transition: background .12s, color .12s;
+}
+.fire-btn:hover { background: var(--accent); color: #fff; }
+.edit-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font: 600 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  text-transform: uppercase;
+}
+.edit-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.empty-state {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: .84rem;
+}
+
+/* ---- Focused Editor Modal / Mobile Bottom Sheet ---- */
+.ed-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 13, 17, .68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.ed-backdrop.hidden { display: none; }
+@media (max-width: 560px) { .ed-backdrop { align-items: flex-end; padding: 0; } }
+.ed-modal {
+  width: min(600px, 100%);
+  max-height: min(88vh, 780px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 54px rgba(0,0,0,.48);
+}
+@media (max-width: 560px) {
+  .ed-modal {
+    width: 100%;
+    max-width: 100vw;
+    max-height: 90vh;
+    border-radius: 14px 14px 0 0;
+    border-bottom: none;
+  }
+}
+.ed-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--border); }
+.ed-title-wrap { display: flex; align-items: center; gap: 8px; }
+.ed-title { font: 600 13px/1.2 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--text); }
+.ed-id {
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.ed-x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 5px; width: 28px; height: 28px; font-size: 13px; }
+.ed-x:hover { border-color: var(--accent); color: var(--accent); }
+
+.ed-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.ed-field { display: flex; flex-direction: column; gap: 6px; }
+.ed-lbl {
+  font: 600 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ed-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: .86rem;
+}
+.ed-input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.ed-input.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .82rem; }
+
+.ed-str-row { display: flex; gap: 8px; align-items: stretch; }
+.ed-str-row .ed-input { flex: 1; min-width: 0; }
+.ed-test-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 0 12px;
+  font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ed-test-btn:hover { background: var(--accent); color: #fff; }
+
+.cat-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 2px; }
+.cat-chip { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: .74rem; }
+.cat-chip:hover { border-color: var(--accent); color: var(--text); }
+.cat-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+/* ---- Rehoused CommandPicker (command-picker.js) ---- */
+.pk-open {
+  align-self: flex-start;
+  background: var(--surface2);
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  padding: .45rem .8rem;
+  font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.pk-open:hover { border-color: var(--accent); color: var(--accent); }
+.pk-note { font-size: .72rem; color: var(--muted); margin-top: .3rem; }
+.pk { border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); padding: .65rem .75rem; display: flex; flex-direction: column; gap: .45rem; }
+.pk-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.pk-title { font: 600 .66rem/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.pk-x { white-space: nowrap; background: none; border: none; color: var(--muted); font-family: inherit; font-size: .72rem; cursor: pointer; padding: .1rem .2rem; text-decoration: underline; }
+.pk-x:hover { color: var(--accent); }
+.pk-row { display: grid; grid-template-columns: minmax(7rem, 34%) 1fr; gap: .5rem; align-items: center; }
+.pk-lbl { font-size: .78rem; color: var(--text); display: flex; flex-direction: column; }
+.pk-hint { font-size: .66rem; color: var(--muted); }
+.pk select, .pk input[type=text], .pk input[type=number] {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: .35rem .5rem;
+  font-family: inherit;
+  font-size: .8rem;
+  border-radius: 5px;
+}
+.pk select:focus, .pk input:focus { outline: none; border-color: var(--accent); }
+.pk-all { display: flex; align-items: center; gap: .35rem; font-size: .74rem; color: var(--muted); cursor: pointer; justify-self: start; }
+.pk-all input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.pk-desc, .pk-src { font-size: .72rem; color: var(--muted); line-height: 1.35; }
+.pk-src { border-top: 1px solid var(--border); padding-top: .35rem; }
+.pk-err { font-size: .74rem; color: var(--danger, #c0392b); }
+.pk-warn { font-size: .74rem; color: #c8a84b; line-height: 1.45; }
+[data-theme=light] .pk-warn { color: #7a5d12; }
+.pk-warn code { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 0 .25rem; font-size: .72rem; color: var(--text); }
+@media (max-width: 480px) { .pk-row { grid-template-columns: 1fr; gap: .2rem; } .pk-row > span:empty { display: none; } }
+
+/* ---- Behavior Toggle Cards & Used-On Readout ---- */
+.flag-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .flag-cards { grid-template-columns: 1fr; } }
+.flag-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color .12s, background .12s;
+}
+.flag-card:hover { border-color: var(--muted); }
+.flag-card.on { background: var(--pill-bg); border-color: var(--accent); }
+.flag-card.fav.on { background: var(--gold-soft); border-color: var(--gold-border); }
+.fc-top { font-size: .78rem; font-weight: 600; color: var(--text); }
+.flag-card.on .fc-top { color: var(--accent); }
+.flag-card.fav.on .fc-top { color: var(--gold-text); }
+.fc-sub { font-size: .68rem; color: var(--muted); line-height: 1.3; }
+
+.used-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.used-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.used-chip {
+  font: 500 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.ed-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface2); }
+.ed-del {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--danger);
+  border-radius: 6px;
+  padding: 7px 11px;
+  font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  text-transform: uppercase;
+}
+.ed-del:hover { background: var(--danger-soft); border-color: var(--danger); }
+.ed-del.hidden { visibility: hidden; }
+.ed-foot-right { display: flex; gap: 8px; }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -8635,12 +9171,81 @@ footer a:hover { opacity: 1; }
   <a class="back" href="/">&#9664; BACK</a>
   <div class="page-title"><span class="dot"></span><span class="label">Commands</span><span class="dot"></span></div>
 </div>
-<div id="filter-bar" hidden>
-  <input type="search" id="sstr-filter" placeholder="Filter commands…" oninput="render()">
+
+<div id="filter-bar" class="cmd-toolbar" hidden>
+  <div class="cmd-search-wrap">
+    <input type="search" id="sstr-filter" class="cmd-search" placeholder="Filter commands by name, string, or category…" oninput="render()">
+    <button id="search-clear" class="cmd-search-clear hidden" onclick="clearSearch()" title="Clear search">&#10005;</button>
+  </div>
+  <div class="tb-actions">
+    <button id="cat-mgr-btn" class="btn-sec" aria-expanded="false" onclick="toggleCatDrawer()">Categories</button>
+    <button class="btn-pri" onclick="addStr()">+ Add Command</button>
+  </div>
 </div>
-<main id="main">
+
+<div id="cat-drawer" class="cat-drawer" hidden></div>
+
+<main id="main" class="cmd-workspace is-loading">
   <div id="status">LOADING&#8230;</div>
 </main>
+
+<!-- Focused Command Editor Modal / Mobile Bottom Sheet -->
+<div id="ed-backdrop" class="ed-backdrop hidden" onclick="if(event.target===this)cancelEdit()">
+  <div class="ed-modal" role="dialog" aria-modal="true" aria-labelledby="ed-title">
+    <div class="ed-hdr">
+      <div class="ed-title-wrap">
+        <div id="ed-title" class="ed-title">Edit Command</div>
+        <span id="ed-id" class="ed-id"></span>
+      </div>
+      <button class="ed-x" onclick="cancelEdit()" aria-label="Close">&#10005;</button>
+    </div>
+    <div class="ed-body">
+      <div class="ed-field">
+        <div class="ed-lbl"><span>Name</span></div>
+        <input type="text" id="ed-name" class="ed-input" placeholder="e.g. Pie panels" autocomplete="off">
+      </div>
+      <div class="ed-field">
+        <div class="ed-lbl"><span>Command String</span></div>
+        <div class="ed-str-row">
+          <input type="text" id="ed-val" class="ed-input mono" placeholder="Command string" autocomplete="off" spellcheck="false" oninput="CommandPicker.rawEdited(this.value)">
+          <button type="button" class="ed-test-btn" onclick="sendCurrent()" title="Send to droid">&#9654; Test</button>
+        </div>
+      </div>
+      <div id="pk-host"></div>
+      <div class="ed-field">
+        <div class="ed-lbl"><span>Category (optional)</span></div>
+        <div id="ed-cat-chips" class="cat-chips"></div>
+        <input type="text" id="ed-cat" class="ed-input" placeholder="Or type a new category name…" list="cat-list" autocomplete="off" oninput="syncCatChipHighlight()">
+      </div>
+      <div class="ed-field">
+        <div class="ed-lbl"><span>Visibility &amp; Behavior</span></div>
+        <div id="ed-flags" class="flag-cards">
+          <button type="button" id="ed-fav-card" class="flag-card fav" onclick="toggleEdFlag('fav')">
+            <span class="fc-top">&#9733; Favorite</span>
+            <span class="fc-sub">Pinned to top of Droid Control</span>
+          </button>
+          <button type="button" id="ed-hid-card" class="flag-card" onclick="toggleEdFlag('hid')">
+            <span class="fc-top">Hidden</span>
+            <span class="fc-sub">Hide from Droid Control grid</span>
+          </button>
+          <button type="button" id="ed-util-card" class="flag-card" onclick="toggleEdFlag('util')">
+            <span class="fc-top">Utility</span>
+            <span class="fc-sub">Skip on Snips controller OLED</span>
+          </button>
+        </div>
+      </div>
+      <div id="ed-used" class="used-box" hidden></div>
+    </div>
+    <div class="ed-foot">
+      <button type="button" id="ed-del" class="ed-del" onclick="delFromModal()">Delete</button>
+      <div class="ed-foot-right">
+        <button type="button" class="btn-sec" onclick="cancelEdit()">Cancel</button>
+        <button type="button" id="ed-save-btn" class="btn-pri" onclick="saveModal()">Save Command</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <datalist id="cat-list"></datalist>
 <script>
 /* Amidala web UI — edit-in-place widget + shared config page helpers.
@@ -9765,153 +10370,624 @@ var CommandPicker = (function () {
 })();
 </script>
 <script>
-var _d = [];           // [{n, s}, ...] — user-defined sstr entries only
+// commands-model.js -- pure state, filtering, category, and usage-map helpers
+// for the revamped Commands page (#356).
+//
+// Zero DOM dependencies so scripts/test_commands_model.mjs runs cleanly under
+// Node. Preserves exact 1-based sstr_favs / sstr_hidden / sstr_util /
+// sstr_cat_* storage conventions used by web_api.h and config.cpp.
+var CommandsModel = (function () {
+  'use strict';
+
+  var LAYER_LABELS = [
+    ['p', 'Press'],
+    ['l', 'Long'],
+    ['d', 'Double'],
+    ['a', 'Alt']
+  ];
+
+  var SNIPS_NAMES = {
+    1: 'Macro 1', 2: 'Macro 2', 3: 'Macro 3', 4: 'Macro 4', 5: 'Macro 5', 6: 'Macro 6',
+    7: 'Bumper', 8: 'Stick Click',
+    9: 'Macro 1', 10: 'Macro 2', 11: 'Macro 3', 12: 'Macro 4', 13: 'Macro 5', 14: 'Macro 6',
+    15: 'Bumper',
+    17: 'Left Up', 18: 'Left Down', 19: 'Right Up', 20: 'Right Down',
+    21: 'Left Up', 22: 'Left Down', 23: 'Right Up', 24: 'Right Down'
+  };
+  var BT_NAMES = {
+    1: 'A / Cross', 2: 'B / Circle', 3: 'X / Square', 4: 'Y / Triangle',
+    5: 'L3', 10: 'LB', 11: 'LT', 12: 'RB', 13: 'RT'
+  };
+  var XBEE_NAMES = {
+    1: 'Trigger Right', 2: 'Trigger Left', 3: 'Top', 4: 'Bottom', 5: 'Stick Press',
+    6: 'Trigger Right', 7: 'Trigger Left', 8: 'Top', 9: 'Bottom'
+  };
+
+  function cloneCats(cats) {
+    return (cats || []).map(function (c) {
+      return { name: String(c.name || ''), idx: (c.idx || []).slice() };
+    });
+  }
+
+  function catForIdx(cats, ob) {
+    var list = cats || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].idx && list[i].idx.indexOf(ob) >= 0) return list[i].name;
+    }
+    return '';
+  }
+
+  function allCategories(cats) {
+    return (cats || []).map(function (c) {
+      return { name: c.name, count: (c.idx || []).length, idx: (c.idx || []).slice() };
+    });
+  }
+
+  function uncategorizedCount(cats, totalCount) {
+    var tagged = {};
+    (cats || []).forEach(function (c) {
+      (c.idx || []).forEach(function (ob) { tagged[ob] = true; });
+    });
+    var cnt = 0;
+    for (var ob = 1; ob <= totalCount; ob++) {
+      if (!tagged[ob]) cnt++;
+    }
+    return cnt;
+  }
+
+  function activeButtonList(cfg) {
+    var t = Number((cfg && cfg.controllertype) || 0);
+    if (t === 1) {
+      var list = [1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20];
+      var sb = (cfg && cfg.snips_bindings) || [];
+      sb.forEach(function (b, i) {
+        if (b && b.u && Number(b.t) === 5) list.push(25 + i);
+      });
+      return list;
+    }
+    if (t === 2) {
+      var bt = [10, 12, 1, 2, 3, 4, 5];
+      if (!cfg.btl2pct) bt.push(11);
+      if (!cfg.btr2pct) bt.push(13);
+      return bt;
+    }
+    if (t === 3) return [];
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  }
+
+  function buttonLabel(cfg, n) {
+    var t = Number((cfg && cfg.controllertype) || 0);
+    if (t === 1) {
+      if (n >= 25 && n <= 30) {
+        var b = (cfg.snips_bindings || [])[n - 25];
+        var side = (b && Number(b.s) === 1) ? 'Left' : 'Right';
+        return side + ' Snips · Trigger (Analog ' + (n - 24) + ')';
+      }
+      var s = ((n >= 1 && n <= 8) || (n >= 21 && n <= 24)) ? 'Right Snips' : 'Left Snips';
+      return s + ' · ' + (SNIPS_NAMES[n] || ('Btn ' + n));
+    }
+    if (t === 2) return 'Gamepad · ' + (BT_NAMES[n] || ('Btn ' + n));
+    var xs = n <= 5 ? 'Right XBee' : 'Left XBee';
+    return xs + ' · ' + (XBEE_NAMES[n] || ('Btn ' + n));
+  }
+
+  // Maps command ID -> ['Right Snips · Macro 1 (Press)', 'Gesture 456', ...].
+  function buildUsageMap(cfg) {
+    var map = {};
+    if (!cfg) return map;
+    function add(id, text) {
+      if (!id) return;
+      if (!map[id]) map[id] = [];
+      if (map[id].indexOf(text) < 0) map[id].push(text);
+    }
+
+    var buttons = cfg.buttons || [];
+    var alt = Number(cfg.altbtn || 0);
+    var mute = Number(cfg.mutebutton || 0);
+    activeButtonList(cfg).forEach(function (n) {
+      var b = buttons[n - 1];
+      if (!b) return;
+      LAYER_LABELS.forEach(function (ly) {
+        if (ly[0] === 'p' && (n === alt || n === mute)) return;
+        var act = b[ly[0]];
+        if (act && act.t === 5 && act.x > 0) {
+          add(act.x, buttonLabel(cfg, n) + ' (' + ly[1] + ')');
+        }
+      });
+    });
+
+    (cfg.gestures || []).forEach(function (g) {
+      if (g && g.t === 5 && g.x > 0) {
+        add(g.x, 'Gesture ' + g.seq);
+      }
+    });
+    return map;
+  }
+
+  function filterCommands(rows, meta, query, view, usedMap) {
+    var list   = rows || [];
+    var cats   = (meta && meta.cats)   || [];
+    var favs   = (meta && meta.favs)   || [];
+    var hidden = (meta && meta.hidden) || [];
+    var util   = (meta && meta.util)   || [];
+    var uMap   = usedMap || {};
+    var q      = String(query || '').trim().toLowerCase();
+    var counts = { all: 0, fav: 0, mapped: 0, hid: 0, util: 0, uncat: 0 };
+    var items  = [];
+
+    list.forEach(function (row, idx) {
+      var ob  = idx + 1;
+      var cat = catForIdx(cats, ob);
+      var fav = favs.indexOf(ob) >= 0;
+      var hid = hidden.indexOf(ob) >= 0;
+      var u   = util.indexOf(ob) >= 0;
+      var used = (row && row.id && uMap[row.id]) ? uMap[row.id] : [];
+
+      if (q) {
+        var nameHit = String(row.n || '').toLowerCase().indexOf(q) >= 0;
+        var strHit  = String(row.s || '').toLowerCase().indexOf(q) >= 0;
+        var catHit  = cat.toLowerCase().indexOf(q) >= 0;
+        if (!nameHit && !strHit && !catHit) return;
+      }
+
+      counts.all++;
+      if (fav) counts.fav++;
+      if (used.length) counts.mapped++;
+      if (hid) counts.hid++;
+      if (u) counts.util++;
+      if (!cat) counts.uncat++;
+
+      if (view === 'fav' && !fav) return;
+      if (view === 'mapped' && !used.length) return;
+      if (view === 'hid' && !hid) return;
+      if (view === 'util' && !u) return;
+      if (view === 'uncat' && cat) return;
+      if (view && view.indexOf('cat:') === 0 && cat !== view.slice(4)) return;
+
+      items.push({ row: row, idx: idx, ob: ob, cat: cat, fav: fav, hid: hid, util: u, used: used });
+    });
+
+    return { items: items, counts: counts };
+  }
+
+  function groupByCategory(items) {
+    var map = {}, order = [];
+    (items || []).forEach(function (it) {
+      var key = it.cat || 'Uncategorized';
+      if (!map[key]) { map[key] = []; order.push(key); }
+      map[key].push(it);
+    });
+    // Put Uncategorized last if both named categories and uncategorized rows exist.
+    var uPos = order.indexOf('Uncategorized');
+    if (uPos >= 0 && order.length > 1) {
+      order.splice(uPos, 1);
+      order.push('Uncategorized');
+    }
+    return order.map(function (name) { return { name: name, items: map[name] }; });
+  }
+
+  function applyFlag(arr, ob, enabled) {
+    var out = (arr || []).filter(function (x) { return x !== ob; });
+    if (enabled) out.push(ob);
+    return out;
+  }
+
+  function applyCat(cats, ob, newName) {
+    var next = cloneCats(cats);
+    next.forEach(function (cat) {
+      var p = cat.idx.indexOf(ob);
+      if (p >= 0) cat.idx.splice(p, 1);
+    });
+    next = next.filter(function (cat) { return cat.idx.length > 0; });
+    var trimmed = String(newName || '').trim();
+    if (trimmed) {
+      var ex = null;
+      next.forEach(function (c) { if (c.name === trimmed) ex = c; });
+      if (ex) ex.idx.push(ob);
+      else next.push({ name: trimmed, idx: [ob] });
+    }
+    return next;
+  }
+
+  function renameCategory(cats, oldName, newName) {
+    var nextName = String(newName || '').trim();
+    if (!nextName || nextName.indexOf('|') >= 0) return { ok: false, cats: cloneCats(cats), reason: !nextName ? 'Category name required' : 'Name cannot contain |' };
+    var next = cloneCats(cats);
+    var srcIdx = -1, dstIdx = -1;
+    for (var i = 0; i < next.length; i++) {
+      if (next[i].name === oldName) srcIdx = i;
+      if (next[i].name === nextName && next[i].name !== oldName) dstIdx = i;
+    }
+    if (srcIdx < 0) return { ok: false, cats: next, reason: 'Category not found' };
+    if (dstIdx >= 0) {
+      next[srcIdx].idx.forEach(function (ob) {
+        if (next[dstIdx].idx.indexOf(ob) < 0) next[dstIdx].idx.push(ob);
+      });
+      next.splice(srcIdx, 1);
+    } else {
+      next[srcIdx].name = nextName;
+    }
+    return { ok: true, cats: next };
+  }
+
+  function shiftMetaAfterDelete(meta, deletedOb) {
+    function shift(arr) {
+      return (arr || []).filter(function (x) { return x !== deletedOb; })
+                        .map(function (x) { return x > deletedOb ? x - 1 : x; });
+    }
+    var cats = cloneCats(meta && meta.cats).map(function (cat) {
+      cat.idx = shift(cat.idx);
+      return cat;
+    }).filter(function (cat) { return cat.idx.length > 0; });
+    return {
+      favs:   shift(meta && meta.favs),
+      hidden: shift(meta && meta.hidden),
+      util:   shift(meta && meta.util),
+      cats:   cats
+    };
+  }
+
+  return {
+    catForIdx: catForIdx,
+    allCategories: allCategories,
+    uncategorizedCount: uncategorizedCount,
+    buildUsageMap: buildUsageMap,
+    filterCommands: filterCommands,
+    groupByCategory: groupByCategory,
+    applyFlag: applyFlag,
+    applyCat: applyCat,
+    renameCategory: renameCategory,
+    shiftMetaAfterDelete: shiftMetaAfterDelete
+  };
+})();
+</script>
+<script>
+var M = CommandsModel;
+var _d = [];           // [{id, n, s}, ...] -- user-defined sstr entries only
 var _favs = [];        // 1-based sstr indices that are favorites
 var _hidden = [];      // 1-based sstr indices hidden from Droid Control
 var _util = [];        // 1-based sstr indices never shown on Snips controllers
-var _cats = [];        // [{name, idx:[...]}, ...] — categories
+var _cats = [];        // [{name, idx:[...]}, ...] -- categories
 var _serverCatCount = 0;
-var _ed = -1;          // 0-based index of row being edited, -1 = none
+var _ed = -1;          // 0-based index being edited, -1 = none
 var _isNew = false;
-var _cfg = {};         // /api/config, for the picker: maestroport, wcbenable, serialdelim
-var _autoName = '';    // the name the picker last filled in, so it can follow along
+var _edFlags = { fav: false, hid: false, util: false };
+var _cfg = {};         // /api/config
+var _usedMap = {};     // command id -> ['Right Snips · Macro 1 (Press)', ...]
+var _autoName = '';
+var _view = 'all';     // 'all' | 'fav' | 'mapped' | 'hid' | 'util' | 'uncat' | 'cat:<name>'
+var _collapsed = {};
+var _catDrawerOpen = false;
+var _loaded = false;
 
 function load() {
   Promise.all([
-    fetch('/api/config').then(function(r){return r.json();}),
-    fetch('/api/capi/commands', {cache:'no-store'}).then(function(r){return r.ok ? r.json() : {boards:[]};}).catch(function(){return {boards:[]};})
+    fetch('/api/config').then(function(r){ return r.json(); }),
+    fetch('/api/capi/commands', {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : {boards: []}; }).catch(function(){ return {boards: []}; })
   ]).then(function(res){
     var d = res[0], capi = res[1] || {};
     CommandPicker.setCapiBoards(capi.boards || []);
     _cfg = d;
     var allSstr = d.sstr || [];
     var userCnt = (d.sstr_user_cnt !== undefined) ? d.sstr_user_cnt : allSstr.length;
-    _d = allSstr.slice(0, userCnt).map(function(x){return {id:x.id, n:x.n, s:x.s};});
+    _d = allSstr.slice(0, userCnt).map(function(x){ return {id: x.id, n: x.n, s: x.s}; });
     _favs   = (d.sstr_favs   || []).slice();
     _hidden = (d.sstr_hidden || []).slice();
     _util   = (d.sstr_util   || []).slice();
-    _cats   = (d.sstr_cats   || []).map(function(c){
-      return {name:c.name, idx:(c.idx||[]).slice()};
-    });
+    _cats   = (d.sstr_cats   || []).map(function(c){ return {name: c.name, idx: (c.idx || []).slice()}; });
     _serverCatCount = _cats.length;
+    _usedMap = M.buildUsageMap(_cfg);
+    _loaded = true;
     renderCatList();
     render();
   }).catch(function(){
-    document.getElementById('main').innerHTML='<div id="status">Failed to load</div>';
+    document.getElementById('main').innerHTML = '<div id="status">Failed to load</div>';
   });
+}
+
+function esc(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function renderCatList() {
   document.getElementById('cat-list').innerHTML = _cats.map(function(c){
-    return '<option value="'+esc(c.name)+'">';
+    return '<option value="' + esc(c.name) + '">';
   }).join('');
 }
 
-function esc(s){
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function setView(v) { _view = v; render(); }
+function clearSearch() {
+  var el = document.getElementById('sstr-filter');
+  if (el) el.value = '';
+  render();
+}
+function toggleGroup(name) { _collapsed[name] = !_collapsed[name]; render(); }
+function setAllCollapsed(flag) {
+  M.allCategories(_cats).forEach(function(c){ _collapsed[c.name] = flag; });
+  _collapsed['Uncategorized'] = flag;
+  render();
 }
 
-function catForIdx(ob) {
-  for (var i=0; i<_cats.length; i++) {
-    if (_cats[i].idx.indexOf(ob) >= 0) return _cats[i].name;
-  }
-  return '';
+// ---- Category Management Drawer ----
+function toggleCatDrawer() {
+  _catDrawerOpen = !_catDrawerOpen;
+  renderCatDrawer();
 }
 
-function editRow(i, name, s, cat, fav, hid, util, id) {
-  var ob = (i >= 0) ? (i+1) : (_d.length+1);
-  var onSave = (i >= 0) ? 'saveEdit('+i+')' : 'saveNew()';
-  var idLabel = (id !== undefined && id > 0) ? '<span style="font-size:.6rem;color:var(--muted)">#'+id+'</span>' : '';
-  return '<div class="ss-row">'
-    +'<div class="ss-idx">'+ob+'<br>'+idLabel+'</div>'
-    +'<div class="ss-fields">'
-    +'<input type="text" id="ed-name" value="'+esc(name)+'" placeholder="Name" autocomplete="off">'
-    +'<input type="text" id="ed-val" value="'+esc(s)+'" placeholder="Command string" class="mono" autocomplete="off" spellcheck="false" oninput="CommandPicker.rawEdited(this.value)">'
-    +'<div id="pk-host"></div>'
-    +'<input type="text" id="ed-cat" value="'+esc(cat)+'" placeholder="Category (optional)" list="cat-list" autocomplete="off">'
-    +'<div class="ss-checkrow">'
-    +'<label><input type="checkbox" id="ed-fav"'+(fav?' checked':'')+'>&#9733; Favorite</label>'
-    +'<label><input type="checkbox" id="ed-hid"'+(hid?' checked':'')+'>Hide from Droid Control</label>'
-    +'<label title="A utility command never shows on Snips controllers as the running sequence"><input type="checkbox" id="ed-util"'+(util?' checked':'')+'>Utility</label>'
-    +'</div>'
-    +'</div>'
-    +'<div class="ss-acts">'
-    +'<button class="be" onclick="sendCurrent()" title="Send to droid">&#9654;</button>'
-    +'<button class="bs" onclick="'+onSave+'" title="Save">&#10003;</button>'
-    +'<button class="bc" onclick="cancelEdit()" title="Cancel">&#10005;</button>'
-    +'</div>'
-    +'</div>';
-}
+function renderCatDrawer() {
+  var btn = document.getElementById('cat-mgr-btn');
+  var box = document.getElementById('cat-drawer');
+  if (!btn || !box) return;
+  btn.setAttribute('aria-expanded', _catDrawerOpen ? 'true' : 'false');
+  box.hidden = !_catDrawerOpen;
+  if (!_catDrawerOpen) { box.innerHTML = ''; return; }
 
-function render() {
-  var filterBar = document.getElementById('filter-bar');
-  if (filterBar) filterBar.hidden = (_d.length === 0 && !_isNew);
-  var filterEl = document.getElementById('sstr-filter');
-  var q = filterEl ? filterEl.value.trim().toLowerCase() : '';
-
-  var h = '';
-  if (_d.length === 0 && !_isNew) {
-    h += '<div id="empty">No commands yet.</div>';
+  var cats = M.allCategories(_cats);
+  var h = '<div class="cd-hdr"><span class="cd-title">Manage Categories (rename inline or remove)</span>' +
+          '<button type="button" class="hdr-link-btn" onclick="toggleCatDrawer()">Close</button></div>';
+  if (!cats.length) {
+    h += '<div class="empty-note">No categories yet — assign one when adding or editing a command.</div>';
   } else {
-    var anyVisible = false;
-    _d.forEach(function(row, i) {
-      if (q && i !== _ed &&
-          row.n.toLowerCase().indexOf(q) < 0 &&
-          row.s.toLowerCase().indexOf(q) < 0) return;
-      anyVisible = true;
-      var ob  = i+1;
-      var cat = catForIdx(ob);
-      var fav = _favs.indexOf(ob) >= 0;
-      var hid = _hidden.indexOf(ob) >= 0;
-      var util = _util.indexOf(ob) >= 0;
-      if (i === _ed && !_isNew) {
-        h += editRow(i, row.n, row.s, cat, fav, hid, util, row.id);
-      } else {
-        var idBadge = (row.id > 0) ? '<br><span style="font-size:.6rem;color:var(--muted)">#'+row.id+'</span>' : '';
-        h += '<div class="ss-row">'
-          +'<div class="ss-idx">'+ob+idBadge+'</div>'
-          +'<div class="ss-fields">'
-          +'<div class="ss-name'+(row.n?'':' empty')+'">'+esc(row.n||'(unnamed)')+'</div>'
-          +'<div class="ss-val">'+esc(row.s)+'</div>'
-          +'<div class="ss-meta">';
-        if (cat) h += '<span class="ss-cat">'+esc(cat)+'</span>';
-        if (fav) h += '<span class="ss-badge fav">&#9733; Favorite</span>';
-        if (hid) h += '<span class="ss-badge hidden">Hidden</span>';
-        if (util) h += '<span class="ss-badge util">Utility</span>';
-        h += '</div>'
-          +'</div>'
-          +'<div class="ss-acts">'
-          +'<button class="be" onclick="sendStr(_d['+i+'].s)" title="Send to droid">&#9654;</button>'
-          +'<button class="be" onclick="startRowEdit('+i+')" title="Edit">&#9998;</button>'
-          +'<button class="bd" onclick="delStr('+i+')" title="Delete">&#10005;</button>'
-          +'</div>'
-          +'</div>';
-      }
+    h += '<div class="cd-grid">';
+    cats.forEach(function(c, i) {
+      h += '<div class="cd-card">' +
+           '<input class="cd-input" type="text" value="' + esc(c.name) + '" aria-label="Category name" onchange="renameCategory(' + i + ', this.value)">' +
+           '<span class="cd-cnt">' + c.count + '</span>' +
+           '<button type="button" class="cd-del" onclick="deleteCategory(' + i + ')" title="Remove category">&#10005;</button>' +
+           '</div>';
     });
-    if (q && !anyVisible) h += '<div id="empty">No commands match &ldquo;'+esc(q)+'&rdquo;.</div>';
+    h += '</div>';
   }
-  if (_isNew) h += editRow(-1,'','','',false,false,false);
-  h += '<div class="add-row"><button class="btn-add" onclick="addStr()">+ Add Command</button></div>';
-  h += renderCategories();
-  document.getElementById('main').innerHTML = h;
-  if (_isNew) {
-    var ev = document.getElementById('ed-val'); if (ev) ev.value = '';
-    var en = document.getElementById('ed-name'); if (en) { en.value = ''; en.focus(); }
-    attachPicker('');
-  } else if (_ed >= 0) {
-    var el = document.getElementById('ed-name'); if (el) el.focus();
-    attachPicker(_d[_ed].s);
-  }
+  box.innerHTML = h;
 }
 
-// The library picker in the edit row. "This droid's" devices: the ones its
-// settings point at, and the ones its saved commands already use.
+function renameCategory(i, newName) {
+  var oldName = (_cats[i] && _cats[i].name) || '';
+  var res = M.renameCategory(_cats, oldName, newName);
+  if (!res.ok) {
+    if (res.reason && String(newName || '').trim()) showToast(res.reason, true);
+    renderCatDrawer();
+    return;
+  }
+  _cats = res.cats;
+  var nextTrimmed = String(newName).trim();
+  if (_view === 'cat:' + oldName) _view = 'cat:' + nextTrimmed;
+  saveMeta().then(function(){
+    render();
+    showToast('Category renamed');
+  }).catch(function(){ showToast('Save failed', true); });
+}
+
+function deleteCategory(i) {
+  var cat = _cats[i];
+  if (!cat || !confirm('Remove category "' + cat.name + '"?\n\nIts commands will become uncategorized.')) return;
+  if (_view === 'cat:' + cat.name) _view = 'all';
+  _cats.splice(i, 1);
+  saveMeta().then(function() {
+    render();
+    showToast('Category removed');
+  }).catch(function() { showToast('Save failed', true); });
+}
+
+// ---- Main Workspace Render ----
+function render() {
+  if (!_loaded) return;
+  var filterBar = document.getElementById('filter-bar');
+  if (filterBar) filterBar.hidden = false;
+
+  var filterEl = document.getElementById('sstr-filter');
+  var q = filterEl ? filterEl.value.trim() : '';
+  var clr = document.getElementById('search-clear');
+  if (clr) clr.classList.toggle('hidden', !q);
+
+  renderCatDrawer();
+
+  var meta = { favs: _favs, hidden: _hidden, util: _util, cats: _cats };
+  var cats = M.allCategories(_cats);
+  if (_view.indexOf('cat:') === 0 && !cats.some(function(c){ return c.name === _view.slice(4); })) {
+    _view = 'all';
+  }
+  if (_view === 'uncat' && M.uncategorizedCount(_cats, _d.length) === 0) _view = 'all';
+
+  var filtered = M.filterCommands(_d, meta, q, _view, _usedMap);
+  var counts = filtered.counts;
+
+  var navItems = [
+    { v: 'all',    label: 'All Commands',    cnt: counts.all },
+    { v: 'fav',    label: '★ Favorites',     cnt: counts.fav },
+    { v: 'mapped', label: 'Used on Buttons', cnt: counts.mapped },
+    { v: 'hid',    label: 'Hidden',          cnt: counts.hid },
+    { v: 'util',   label: 'Utility',         cnt: counts.util }
+  ];
+
+  // Desktop left sidebar rail
+  var rail = '<aside class="cat-rail">';
+  rail += '<div class="rail-sec-lbl">Views</div>';
+  navItems.forEach(function(n) {
+    rail += '<button type="button" class="rail-btn' + (_view === n.v ? ' active' : '') + '" onclick="setView(\'' + n.v + '\')">' +
+            '<span class="rail-left"><span class="rail-name">' + esc(n.label) + '</span></span>' +
+            '<span class="rail-cnt">' + n.cnt + '</span></button>';
+  });
+  rail += '<div class="rail-div"></div><div class="rail-sec-lbl">Categories</div>';
+  if (!cats.length && !counts.uncat) {
+    rail += '<div class="empty-note" style="padding:4px 8px;font-size:.74rem">No categories</div>';
+  } else {
+    cats.forEach(function(c) {
+      var key = 'cat:' + c.name;
+      rail += '<button type="button" class="rail-btn' + (_view === key ? ' active' : '') + '" onclick="setView(\'' + esc(key) + '\')">' +
+              '<span class="rail-left"><span class="rail-name">' + esc(c.name) + '</span></span>' +
+              '<span class="rail-cnt">' + c.count + '</span></button>';
+    });
+    if (counts.uncat) {
+      rail += '<button type="button" class="rail-btn' + (_view === 'uncat' ? ' active' : '') + '" onclick="setView(\'uncat\')">' +
+              '<span class="rail-left"><span class="rail-name">Uncategorized</span></span>' +
+              '<span class="rail-cnt">' + counts.uncat + '</span></button>';
+    }
+  }
+  rail += '</aside>';
+
+  // Phone horizontal pill bar
+  var pills = '<div class="mobile-pills">';
+  navItems.slice(0, 3).forEach(function(n) {
+    pills += '<button type="button" class="m-pill' + (_view === n.v ? ' active' : '') + '" onclick="setView(\'' + n.v + '\')">' +
+             esc(n.label) + ' <span class="mp-cnt">' + n.cnt + '</span></button>';
+  });
+  cats.forEach(function(c) {
+    var key = 'cat:' + c.name;
+    pills += '<button type="button" class="m-pill' + (_view === key ? ' active' : '') + '" onclick="setView(\'' + esc(key) + '\')">' +
+             esc(c.name) + ' <span class="mp-cnt">' + c.count + '</span></button>';
+  });
+  if (counts.uncat) {
+    pills += '<button type="button" class="m-pill' + (_view === 'uncat' ? ' active' : '') + '" onclick="setView(\'uncat\')">' +
+             'Uncategorized <span class="mp-cnt">' + counts.uncat + '</span></button>';
+  }
+  pills += '</div>';
+
+  var viewTitle = _view === 'all' ? 'All Commands'
+                : _view === 'fav' ? 'Favorites'
+                : _view === 'mapped' ? 'Used on Buttons & Gestures'
+                : _view === 'hid' ? 'Hidden from Droid Control'
+                : _view === 'util' ? 'Utility Commands'
+                : _view === 'uncat' ? 'Uncategorized'
+                : _view.slice(4);
+
+  var grouped = (_view === 'all' && !q && cats.length > 0);
+  var groups = grouped ? M.groupByCategory(filtered.items) : [];
+  var anyExpanded = groups.some(function(g){ return !_collapsed[g.name]; });
+
+  var body = '<div>' + pills;
+  body += '<div class="list-hdr"><div class="list-hdr-left"><span class="list-title">' + esc(viewTitle) + '</span>' +
+          '<span class="list-count">' + filtered.items.length + ' ' + (filtered.items.length === 1 ? 'command' : 'commands') + '</span></div>';
+  if (grouped) {
+    body += '<button type="button" class="hdr-link-btn" onclick="setAllCollapsed(' + (anyExpanded ? 'true' : 'false') + ')">' +
+            (anyExpanded ? 'Collapse All' : 'Expand All') + '</button>';
+  } else if (_view.indexOf('cat:') === 0) {
+    body += '<button type="button" class="hdr-link-btn" onclick="addStr(\'' + esc(_view.slice(4)) + '\')">+ Add to ' + esc(_view.slice(4)) + '</button>';
+  }
+  body += '</div>';
+
+  if (!_d.length) {
+    body += '<div id="empty" class="empty-state">No commands yet — click <b>+ Add Command</b> above to create one.</div>';
+  } else if (!filtered.items.length) {
+    body += '<div id="empty" class="empty-state">No commands match' + (q ? ' &ldquo;' + esc(q) + '&rdquo;' : '') + '.</div>';
+  } else if (grouped) {
+    groups.forEach(function(g) {
+      var isCol = !!_collapsed[g.name];
+      body += '<div class="grp-card' + (isCol ? ' collapsed' : '') + '">';
+      body += '<button type="button" class="grp-hdr" onclick="toggleGroup(\'' + esc(g.name) + '\')">' +
+              '<span class="grp-hdr-left"><span class="grp-chev">&#9662;</span><span class="grp-name">' + esc(g.name) + '</span>' +
+              '<span class="grp-cnt">' + g.items.length + '</span></span>' +
+              '<span class="grp-add" onclick="event.stopPropagation();addStr(\'' + esc(g.name === 'Uncategorized' ? '' : g.name) + '\')">+ Add</span></button>';
+      body += '<div class="grp-body">';
+      g.items.forEach(function(it){ body += renderRow(it, false); });
+      body += '</div></div>';
+    });
+  } else {
+    body += '<div class="grp-card"><div class="grp-body">';
+    filtered.items.forEach(function(it){ body += renderRow(it, true); });
+    body += '</div></div>';
+  }
+  body += '</div>';
+
+  var mainEl = document.getElementById('main');
+  mainEl.classList.remove('is-loading');
+  mainEl.innerHTML = rail + body;
+}
+
+function renderRow(it, showCat) {
+  var row = it.row;
+  var h = '<div class="cmd-row" onclick="startRowEdit(' + it.idx + ')">';
+  h += '<button type="button" class="star-btn' + (it.fav ? ' on' : '') + '" onclick="toggleStar(' + it.idx + ',event)" title="Toggle Favorite">' +
+       (it.fav ? '&#9733;' : '&#9734;') + '</button>';
+  h += '<div class="cmd-main">';
+  h += '<div class="cmd-name' + (row.n ? '' : ' empty') + '">' + esc(row.n || '(unnamed)') + '</div>';
+  h += '<div class="cmd-str">' + esc(row.s) + '</div>';
+  h += '<div class="cmd-badges">';
+  if (showCat && it.cat) h += '<span class="c-badge cat">' + esc(it.cat) + '</span>';
+  if (it.hid) h += '<span class="c-badge">Hidden</span>';
+  if (it.util) h += '<span class="c-badge">Utility</span>';
+  if (it.used.length) h += '<span class="c-badge mapped">Used · ' + it.used.length + '</span>';
+  h += '</div></div>';
+  h += '<div class="cmd-actions">' +
+       '<button type="button" class="fire-btn" onclick="event.stopPropagation();sendStr(_d[' + it.idx + '].s)" title="Send to droid">&#9654;</button>' +
+       '<button type="button" class="edit-btn" onclick="event.stopPropagation();startRowEdit(' + it.idx + ')" title="Edit">Edit</button>' +
+       '</div></div>';
+  return h;
+}
+
+// ---- Focused Editor Modal & Rehoused CommandPicker ----
+function renderEdCatChips(selectedCat) {
+  var cats = M.allCategories(_cats).map(function(c){ return c.name; });
+  var h = '<button type="button" class="cat-chip' + (!selectedCat ? ' active' : '') + '" onclick="pickEdCat(\'\')">None</button>';
+  cats.forEach(function(cn) {
+    h += '<button type="button" class="cat-chip' + (selectedCat === cn ? ' active' : '') + '" onclick="pickEdCat(\'' + esc(cn) + '\')">' + esc(cn) + '</button>';
+  });
+  document.getElementById('ed-cat-chips').innerHTML = h;
+}
+
+function pickEdCat(name) {
+  document.getElementById('ed-cat').value = name;
+  renderEdCatChips(name);
+}
+
+function syncCatChipHighlight() {
+  renderEdCatChips(document.getElementById('ed-cat').value.trim());
+}
+
+function syncEdFlagCards() {
+  document.getElementById('ed-fav-card').classList.toggle('on', _edFlags.fav);
+  document.getElementById('ed-hid-card').classList.toggle('on', _edFlags.hid);
+  document.getElementById('ed-util-card').classList.toggle('on', _edFlags.util);
+}
+
+function toggleEdFlag(key) {
+  _edFlags[key] = !_edFlags[key];
+  syncEdFlagCards();
+}
+
+function openModalEditor(idx, defaultCat) {
+  var isNew = idx < 0;
+  var row = isNew ? { id: 0, n: '', s: '' } : _d[idx];
+  var ob  = isNew ? (_d.length + 1) : (idx + 1);
+  var cat = isNew ? (defaultCat || '') : M.catForIdx(_cats, ob);
+  _edFlags = {
+    fav:  !isNew && _favs.indexOf(ob) >= 0,
+    hid:  !isNew && _hidden.indexOf(ob) >= 0,
+    util: !isNew && _util.indexOf(ob) >= 0
+  };
+
+  document.getElementById('ed-title').textContent = isNew ? 'New Command' : 'Edit Command';
+  document.getElementById('ed-id').textContent = (!isNew && row.id > 0) ? '#' + row.id : 'New';
+  document.getElementById('ed-del').classList.toggle('hidden', isNew);
+  document.getElementById('ed-name').value = row.n || '';
+  document.getElementById('ed-val').value = row.s || '';
+  document.getElementById('ed-cat').value = cat;
+  renderEdCatChips(cat);
+  syncEdFlagCards();
+
+  var used = (!isNew && row.id) ? (_usedMap[row.id] || []) : [];
+  var usedBox = document.getElementById('ed-used');
+  usedBox.hidden = !used.length;
+  usedBox.innerHTML = used.length
+    ? '<div class="ed-lbl"><span>Used On (' + used.length + ')</span></div><div class="used-chips">' +
+      used.map(function(u){ return '<span class="used-chip">' + esc(u) + '</span>'; }).join('') + '</div>'
+    : '';
+
+  document.getElementById('ed-backdrop').classList.remove('hidden');
+  attachPicker(row.s || '');
+  setTimeout(function(){
+    var en = document.getElementById('ed-name');
+    if (en) en.focus();
+  }, 20);
+}
+
 function attachPicker(s) {
   var mine = CommandPicker.capiDeviceIds().slice();
   CommandPicker.configured(_cfg).forEach(function(id){
     if (mine.indexOf(id) < 0) mine.push(id);
   });
-  CommandPicker.inUse(_d.map(function(r){return r.s;})).forEach(function(id){
+  CommandPicker.inUse(_d.map(function(r){ return r.s; })).forEach(function(id){
     if (mine.indexOf(id) < 0) mine.push(id);
   });
   _autoName = '';
@@ -9922,14 +10998,31 @@ function attachPicker(s) {
   }, s);
 }
 
-// The picker built a command: put it in the string field, and name the
-// command after the action unless a name of the user's own is there.
 function pickerString(s, name) {
   var ev = document.getElementById('ed-val'); if (ev) ev.value = s;
   var en = document.getElementById('ed-name');
   if (en && (!en.value.trim() || en.value === _autoName)) { en.value = name; _autoName = name; }
 }
 
+function startRowEdit(i) { _ed = i; _isNew = false; openModalEditor(i); }
+function addStr(defaultCat) { _ed = -1; _isNew = true; openModalEditor(-1, defaultCat); }
+function cancelEdit() {
+  _ed = -1; _isNew = false;
+  document.getElementById('ed-backdrop').classList.add('hidden');
+}
+
+function readForm() {
+  return {
+    n:    (document.getElementById('ed-name').value || '').trim(),
+    s:    (document.getElementById('ed-val').value  || '').trim(),
+    cat:  (document.getElementById('ed-cat').value  || '').trim(),
+    fav:  _edFlags.fav,
+    hid:  _edFlags.hid,
+    util: _edFlags.util
+  };
+}
+
+// ---- Actions & Config Persistence ----
 function sendStr(s) {
   fetch('/api/gadget-cmd', {
     method: 'POST',
@@ -9948,181 +11041,135 @@ function sendCurrent() {
   sendStr(s);
 }
 
-function startRowEdit(i){ _ed=i; _isNew=false; render(); }
-function cancelEdit()   { _ed=-1; _isNew=false; render(); }
-function addStr()       { if(_isNew) return; _ed=-1; _isNew=true; render(); }
-
-function readForm() {
-  return {
-    n:   (document.getElementById('ed-name').value||'').trim(),
-    s:   (document.getElementById('ed-val').value||'').trim(),
-    cat: (document.getElementById('ed-cat').value||'').trim(),
-    fav: document.getElementById('ed-fav').checked,
-    hid: document.getElementById('ed-hid').checked,
-    util: document.getElementById('ed-util').checked,
-  };
-}
-
 function postConfig(key, value) {
-  var body = 'key='+encodeURIComponent(key);
-  if (value !== undefined && value !== '') body += '&value='+encodeURIComponent(value);
-  return fetch('/api/config',{
-    method:'POST',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body:body
-  }).then(function(r){ if(!r.ok) throw new Error('POST '+key+' failed'); });
-}
-
-function applyFav(ob, isFav) {
-  _favs = _favs.filter(function(x){return x!==ob;});
-  if (isFav) _favs.push(ob);
-}
-
-function applyHidden(ob, isHid) {
-  _hidden = _hidden.filter(function(x){return x!==ob;});
-  if (isHid) _hidden.push(ob);
-}
-
-function applyUtil(ob, isUtil) {
-  _util = _util.filter(function(x){return x!==ob;});
-  if (isUtil) _util.push(ob);
-}
-
-function applyCat(ob, newName) {
-  _cats.forEach(function(cat){
-    var p = cat.idx.indexOf(ob);
-    if (p >= 0) cat.idx.splice(p, 1);
-  });
-  _cats = _cats.filter(function(cat){return cat.idx.length > 0;});
-  if (newName) {
-    var ex = null;
-    _cats.forEach(function(c){if(c.name===newName) ex=c;});
-    if (ex) ex.idx.push(ob);
-    else _cats.push({name:newName, idx:[ob]});
-  }
+  var body = 'key=' + encodeURIComponent(key);
+  if (value !== undefined && value !== '') body += '&value=' + encodeURIComponent(value);
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: body
+  }).then(function(r){ if (!r.ok) throw new Error('POST ' + key + ' failed'); });
 }
 
 function saveMeta() {
   var jobs = [];
-  jobs.push(function(){return postConfig('sstr_favs', _favs.join(','));});
-  jobs.push(function(){return postConfig('sstr_hidden', _hidden.join(','));});
-  jobs.push(function(){return postConfig('sstr_util', _util.join(','));});
+  jobs.push(function(){ return postConfig('sstr_favs', _favs.join(',')); });
+  jobs.push(function(){ return postConfig('sstr_hidden', _hidden.join(',')); });
+  jobs.push(function(){ return postConfig('sstr_util', _util.join(',')); });
 
   var localLen = _cats.length, serverLen = _serverCatCount;
-  for (var i=0; i<localLen; i++) {
+  for (var i = 0; i < localLen; i++) {
     (function(idx){
       jobs.push(function(){
-        var v = _cats[idx].name+'|'+_cats[idx].idx.join(',');
-        return postConfig(idx < serverLen ? 'sstr_cat_'+idx : 'sstr_cat_add', v);
+        var v = _cats[idx].name + '|' + _cats[idx].idx.join(',');
+        return postConfig(idx < serverLen ? 'sstr_cat_' + idx : 'sstr_cat_add', v);
       });
     })(i);
   }
-  for (var i=serverLen-1; i>=localLen; i--) {
+  for (var j = serverLen - 1; j >= localLen; j--) {
     (function(idx){
-      jobs.push(function(){return postConfig('sstr_cat_del_'+idx);});
-    })(i);
+      jobs.push(function(){ return postConfig('sstr_cat_del_' + idx); });
+    })(j);
   }
 
   var chain = Promise.resolve();
-  jobs.forEach(function(job){chain=chain.then(job);});
+  jobs.forEach(function(job){ chain = chain.then(job); });
   return chain.then(function(){
     _serverCatCount = localLen;
     renderCatList();
   });
 }
 
-function shiftMetaAfterDelete(deletedOb) {
-  var shift = function(arr) {
-    return arr.filter(function(x){return x!==deletedOb;})
-              .map(function(x){return x>deletedOb ? x-1 : x;});
-  };
-  _favs   = shift(_favs);
-  _hidden = shift(_hidden);
-  _util   = shift(_util);
-  _cats.forEach(function(cat){cat.idx=shift(cat.idx);});
-  _cats = _cats.filter(function(cat){return cat.idx.length>0;});
+function toggleStar(i, ev) {
+  if (ev) ev.stopPropagation();
+  var ob = i + 1;
+  var next = _favs.indexOf(ob) < 0;
+  _favs = M.applyFlag(_favs, ob, next);
+  render();
+  postConfig('sstr_favs', _favs.join(','))
+    .then(function(){ showToast(next ? 'Added to Favorites' : 'Removed from Favorites'); })
+    .catch(function(){ showToast('Save failed', true); });
+}
+
+function saveModal() {
+  if (_isNew) saveNew();
+  else if (_ed >= 0) saveEdit(_ed);
 }
 
 function saveEdit(i) {
   var form = readForm();
   var pe = CommandPicker.problem();
   if (pe) { showToast(pe, true); return; }
-  if (!form.n||!form.s){showToast('Name and string required',true);return;}
-  if (form.n.indexOf('|')>=0){showToast('Name cannot contain |',true);return;}
-  var ob = i+1;
-  postConfig('sstr_'+i, form.n+'|'+form.s).then(function(){
-    _d[i] = {id:_d[i].id, n:form.n, s:form.s};
-    applyFav(ob, form.fav);
-    applyHidden(ob, form.hid);
-    applyUtil(ob, form.util);
-    applyCat(ob, form.cat);
+  if (!form.n || !form.s) { showToast('Name and string required', true); return; }
+  if (form.n.indexOf('|') >= 0) { showToast('Name cannot contain |', true); return; }
+  if (form.cat.indexOf('|') >= 0) { showToast('Category cannot contain |', true); return; }
+  var ob = i + 1;
+  postConfig('sstr_' + i, form.n + '|' + form.s).then(function(){
+    _d[i] = {id: _d[i].id, n: form.n, s: form.s};
+    _favs   = M.applyFlag(_favs, ob, form.fav);
+    _hidden = M.applyFlag(_hidden, ob, form.hid);
+    _util   = M.applyFlag(_util, ob, form.util);
+    _cats   = M.applyCat(_cats, ob, form.cat);
     return saveMeta();
   }).then(function(){
-    _ed=-1; render(); showToast('Saved');
-  }).catch(function(){showToast('Save failed',true);});
+    cancelEdit();
+    render();
+    showToast('Saved');
+  }).catch(function(){ showToast('Save failed', true); });
 }
 
 function saveNew() {
   var form = readForm();
   var pe = CommandPicker.problem();
   if (pe) { showToast(pe, true); return; }
-  if (!form.n||!form.s){showToast('Name and string required',true);return;}
-  if (form.n.indexOf('|')>=0){showToast('Name cannot contain |',true);return;}
-  postConfig('sstr_add', form.n+'|'+form.s).then(function(){
-    // Push a placeholder so applyFav/Hidden/Cat compute the right 1-based ob
-    _d.push({id:0, n:form.n, s:form.s});
+  if (!form.n || !form.s) { showToast('Name and string required', true); return; }
+  if (form.n.indexOf('|') >= 0) { showToast('Name cannot contain |', true); return; }
+  if (form.cat.indexOf('|') >= 0) { showToast('Category cannot contain |', true); return; }
+  postConfig('sstr_add', form.n + '|' + form.s).then(function(){
+    _d.push({id: 0, n: form.n, s: form.s});
     var ob = _d.length;
-    applyFav(ob, form.fav);
-    applyHidden(ob, form.hid);
-    applyUtil(ob, form.util);
-    applyCat(ob, form.cat);
+    _favs   = M.applyFlag(_favs, ob, form.fav);
+    _hidden = M.applyFlag(_hidden, ob, form.hid);
+    _util   = M.applyFlag(_util, ob, form.util);
+    _cats   = M.applyCat(_cats, ob, form.cat);
     return saveMeta();
   }).then(function(){
-    _isNew=false;
-    // Reload to pick up the server-assigned stable ID
-    load(); showToast('Added');
-  }).catch(function(){showToast('Save failed',true);});
+    cancelEdit();
+    load();
+    showToast('Added');
+  }).catch(function(){ showToast('Save failed', true); });
+}
+
+function delFromModal() {
+  if (_ed >= 0) delStr(_ed);
 }
 
 function delStr(i) {
-  if (!confirm('Delete "'+_d[i].n+'"?')) return;
-  var ob = i+1;
-  postConfig('sstr_del_'+i).then(function(){
-    _d.splice(i,1);
-    if (_ed>=i) _ed=-1;
-    shiftMetaAfterDelete(ob);
+  var row = _d[i];
+  if (!row) return;
+  var used = row.id ? (_usedMap[row.id] || []) : [];
+  var msg = 'Delete "' + row.n + '"?';
+  if (used.length) msg += '\n\nWarning — still mapped on:\n• ' + used.join('\n• ');
+  if (!confirm(msg)) return;
+  var ob = i + 1;
+  postConfig('sstr_del_' + i).then(function(){
+    _d.splice(i, 1);
+    if (_ed === i || _ed > i) cancelEdit();
+    var shifted = M.shiftMetaAfterDelete({ favs: _favs, hidden: _hidden, util: _util, cats: _cats }, ob);
+    _favs = shifted.favs; _hidden = shifted.hidden; _util = shifted.util; _cats = shifted.cats;
     return saveMeta();
   }).then(function(){
-    render(); showToast('Deleted');
-  }).catch(function(){showToast('Delete failed',true);});
-}
-
-function renderCategories() {
-  if (_cats.length === 0) return '';
-  var h = '<div class="cat-mgr">';
-  h += '<div class="cat-mgr-hdr">Categories</div>';
-  _cats.forEach(function(cat, i) {
-    var n = cat.idx.length;
-    var label = n === 1 ? '1 command' : n + ' commands';
-    h += '<div class="cat-row">'
-      +'<span class="cat-row-name">'+esc(cat.name)+'</span>'
-      +'<span class="cat-row-count">'+label+'</span>'
-      +'<button class="cat-del" onclick="deleteCategory('+i+')" title="Remove category">&#10005;</button>'
-      +'</div>';
-  });
-  h += '</div>';
-  return h;
-}
-
-function deleteCategory(i) {
-  var cat = _cats[i];
-  if (!confirm('Remove category "'+cat.name+'"?\n\nIts commands will become uncategorized.')) return;
-  _cats.splice(i, 1);
-  saveMeta().then(function() {
     render();
-    showToast('Category removed');
-  }).catch(function() { showToast('Save failed', true); });
+    showToast('Deleted');
+  }).catch(function(){ showToast('Delete failed', true); });
 }
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    if (_isNew || _ed >= 0) cancelEdit();
+    else if (_catDrawerOpen) { _catDrawerOpen = false; renderCatDrawer(); }
+  }
+});
 
 load();
 </script>
