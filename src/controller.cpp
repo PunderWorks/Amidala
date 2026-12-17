@@ -618,6 +618,7 @@ void AmidalaController::animatePower() {
   fConsole.println(policy.lastTrigger() == dps::PolicyTrigger::kCutoff ? F(" cutoff") : F(" battery critical"));
   if (a.stopDrive) {
     fMotorLock.setPowerStopDrive(true);
+    stopSequence(sequence_runner::StopReason::kEstop);
     emergencyStop();
     fConsole.println(F("POWER STOP: drive stopped"));
   }
@@ -629,6 +630,7 @@ void AmidalaController::animatePower() {
   }
   if (a.stopDome) {
     fMotorLock.setPowerStopDome(true);
+    stopSequence(sequence_runner::StopReason::kEstop);
     domeEmergencyStop();
     fConsole.println(F("POWER STOP: dome stopped"));
   }
@@ -1045,6 +1047,7 @@ void AmidalaController::animate() {
   fXBeeAT.checkTimeout(millis());
   fWCB.poll(params);
   tickCapi(millis());
+  tickSequences(millis());
   if (params.wifion)
     fWiFiAP.handle();
   checkDoublePressPending();
@@ -1354,6 +1357,18 @@ amcmd::Outcome AmidalaController::runAmidalaCommand(const char *line, const char
   amcmd::Outcome o = amcmd::parse(line, &c);
   if (o.result == amcmd::Result::kOk && amcmd::isAudio(c.op)) {
     o = runAudioCommand(c);
+  } else if (o.result == amcmd::Result::kOk && amcmd::isSequence(c.op)) {
+    amcmd::SeqState ss;
+    ss.stopped = isEstopActive() || isPowerStopActive();
+    ss.exists = (c.op == amcmd::Op::kSeqRun) && (sequenceStore().findByName(c.ref) != nullptr);
+    o = amcmd::checkSeq(c, ss);
+    if (o.result == amcmd::Result::kOk) {
+      if (c.op == amcmd::Op::kSeqStop) {
+        stopSequence(sequence_runner::StopReason::kUser);
+      } else if (!startSequence(c.ref)) {
+        o = {amcmd::Result::kRefused, "sequence couldn't start"};
+      }
+    }
   } else if (o.result == amcmd::Result::kOk) {
     amcmd::DomeState s;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
@@ -1590,4 +1605,203 @@ void AmidalaController::tickCapi(uint32_t nowMs) {
     fConsole.println(line);
   }
   if (fCapiSave && hub.takeRegistryChanged()) fCapiSave();
+}
+
+namespace {
+class ControllerSequenceExecutor : public sequence_runner::Executor {
+public:
+  explicit ControllerSequenceExecutor(AmidalaController &c) : ctrl(c) {}
+
+  bool isMotionStopped() override {
+    return ctrl.isEstopActive() || ctrl.isPowerStopActive();
+  }
+
+  bool isDomeStopped() override {
+    if (amcmd::domeStoppedReason(ctrl.motorLock()) != nullptr) return true;
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    return !ctrl.fDomeDrive || !ctrl.fDomeDrive->getEnable();
+#else
+    return true;
+#endif
+  }
+
+  bool isAmidalaServoFree(uint8_t idx) override {
+    return idx < ctrl.params.getServoCount() &&
+           servo_channels::isFree(servo_channels::build(), idx);
+  }
+
+  bool isCapiServoSlowLink(const char *board) override {
+    capi_hub::Hub &hub = ctrl.capi();
+    int bi = hub.find(board);
+    if (bi < 0) return true;
+    const capabilities::KnownBoard &b = hub.client().board((uint8_t)bi);
+    return !(b.portKnown && b.port == capi_hub::kCanPort);
+  }
+
+  bool isManualServoSlowLink(uint16_t id) override {
+    const servo_store::ManualServo *m = ctrl.servoStore().findManual(id);
+    return m && m->kind == servo_store::ManualKind::kWcbMaestro;
+  }
+
+  void playNativeAudio(const char *ref) override {
+#if AMIDALA_HAS_NATIVE_AUDIO
+    if (NativeAudio *n = ctrl.fAudio.native()) {
+      n->play(ref, true);
+    }
+#else
+    (void)ref;
+#endif
+  }
+
+  void playHcrWav(uint8_t channel, uint16_t wavNum) override {
+    if (HcrAudio *h = ctrl.fAudio.hcr()) {
+      h->playWav(channel == 2 ? HcrAudio::kChannelB : HcrAudio::kChannelA, (int)wavNum);
+    }
+  }
+
+  void playHcrEmote(uint8_t emotion, uint8_t level) override {
+    ctrl.fAudio.playEmote(emotion, level);
+  }
+
+  void moveAmidalaServo(uint8_t idx, int8_t startPct, uint8_t endPct,
+                        uint32_t durationMs, sequence_store::EasingKind easing) override {
+    ctrl.moveLocalServoTimed(idx, startPct, endPct, durationMs, easing);
+  }
+
+  void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms) override {
+    capi_hub::Hub &hub = ctrl.capi();
+    int bi = hub.find(board);
+    if (bi >= 0) {
+      const capi_servos::ServoItem *item = hub.servos((uint8_t)bi).findByIndex(idx);
+      if (item && item->isManaged) return;
+    }
+    hub.queueServoMove(board, idx, true, pct, hasMs, ms, millis());
+  }
+
+  void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) override {
+    const servo_store::ManualServo *m = ctrl.servoStore().findManual(id);
+    if (!m) return;
+    uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, pct);
+    uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs,
+                                                 durationMs ? (uint16_t)durationMs : m->speedMs);
+    if (m->kind == servo_store::ManualKind::kMaestro) {
+      ctrl.moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd);
+    } else if (m->kind == servo_store::ManualKind::kWcbMaestro) {
+      ctrl.moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd);
+    }
+  }
+
+  void runDomeOp(sequence_store::DomeOp op, int16_t arg) override {
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    switch (op) {
+      case sequence_store::DomeOp::kGoTo:
+        ctrl.fDomeDrive->goToAngle(arg);
+        break;
+      case sequence_store::DomeOp::kTurn:
+        ctrl.fDomeDrive->goToRelative(arg);
+        break;
+      case sequence_store::DomeOp::kFront:
+        ctrl.fDomeDrive->goToAngle(0);
+        break;
+      case sequence_store::DomeOp::kStop:
+        ctrl.fDomeDrive->stop();
+        break;
+      case sequence_store::DomeOp::kPause:
+        ctrl.fDomeDrive->startSequencePause((uint32_t)(arg > 0 ? arg : 30) * 1000u);
+        break;
+      case sequence_store::DomeOp::kResume:
+        ctrl.fDomeDrive->endSequencePause();
+        break;
+    }
+#else
+    (void)op;
+    (void)arg;
+#endif
+  }
+
+  void sendCapiCmd(const char *board, const char *cmd) override {
+    (void)board;
+    ctrl.sendSerialString(cmd);
+  }
+
+  void sendSerialCmd(const char *cmd) override {
+    ctrl.sendSerialString(cmd);
+  }
+
+  void log(const char *msg) override {
+    ctrl.fConsole.println(msg);
+  }
+
+private:
+  AmidalaController &ctrl;
+};
+}  // namespace
+
+sequence_store::SequenceStore &AmidalaController::sequenceStore() {
+  static sequence_store::SequenceStore *store = nullptr;
+  if (!store) {
+    void *mem = heap_caps_malloc(sizeof(sequence_store::SequenceStore), MALLOC_CAP_SPIRAM);
+    if (!mem) mem = malloc(sizeof(sequence_store::SequenceStore));
+    store = new (mem) sequence_store::SequenceStore();
+  }
+  return *store;
+}
+
+sequence_runner::Runner &AmidalaController::sequenceRunner() {
+  if (!fSeqRunner) {
+    void *mem = heap_caps_malloc(sizeof(sequence_runner::Runner), MALLOC_CAP_SPIRAM);
+    if (!mem) mem = malloc(sizeof(sequence_runner::Runner));
+    fSeqRunner = new (mem) sequence_runner::Runner();
+  }
+  return *fSeqRunner;
+}
+
+bool AmidalaController::moveLocalServoTimed(uint8_t index, int8_t startPct, uint8_t endPct,
+                                            uint32_t durationMs, sequence_store::EasingKind easing) {
+  if (endPct > 100 || startPct > 100 || index >= params.getServoCount()) return false;
+  if (isEstopActive() || isPowerStopActive()) return false;
+  if (!servo_channels::isFree(servo_channels::build(), index)) return false;
+  float (*fn)(float) = Easing::LinearInterpolation;
+  switch (easing) {
+    case sequence_store::EasingKind::kLinear: fn = Easing::LinearInterpolation; break;
+    case sequence_store::EasingKind::kEaseIn: fn = Easing::QuadraticEaseIn; break;
+    case sequence_store::EasingKind::kEaseOut: fn = Easing::QuadraticEaseOut; break;
+    case sequence_store::EasingKind::kEaseInOut: fn = Easing::QuadraticEaseInOut; break;
+    case sequence_store::EasingKind::kBounceOut: fn = Easing::BounceEaseOut; break;
+  }
+  servoDispatch.setServoEasingMethod(index, fn);
+  if (startPct >= 0) {
+    servoDispatch.moveTo(index, 0, durationMs, (float)startPct / 100.0f, (float)endPct / 100.0f);
+  } else {
+    servoDispatch.moveTo(index, 0, durationMs, (float)endPct / 100.0f);
+  }
+  return true;
+}
+
+bool AmidalaController::startSequence(const char *name) {
+  const sequence_store::Sequence *seq = sequenceStore().findByName(name);
+  if (!seq) return false;
+  return startPreviewSequence(*seq);
+}
+
+bool AmidalaController::startPreviewSequence(const sequence_store::Sequence &seq) {
+  ControllerSequenceExecutor exec(*this);
+  bool ok = sequenceRunner().start(seq, millis(), exec);
+  if (ok) {
+    fSequences.start(seq.name, millis());
+    noteCommandSent(seq.name);
+  }
+  return ok;
+}
+
+void AmidalaController::stopSequence(sequence_runner::StopReason reason) {
+  if (fSeqRunner && fSeqRunner->running()) {
+    fSeqRunner->stop(reason);
+  }
+}
+
+void AmidalaController::tickSequences(uint32_t nowMs) {
+  if (!fSeqRunner || !fSeqRunner->running()) return;
+  ControllerSequenceExecutor exec(*this);
+  fSeqRunner->tick(nowMs, exec);
 }

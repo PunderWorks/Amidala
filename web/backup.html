@@ -13,9 +13,9 @@
 .warn-box{border:1px solid #c59000;background:#fffbeb;color:#7c5e00;padding:.9rem 1.1rem;font-size:.78rem;line-height:1.7;margin:.8rem 0;border-radius:4px}
 .warn-box strong{color:#5a4300;letter-spacing:.05em}
 .file-row{padding:.9rem 0;border-bottom:1px solid var(--border)}
-#restore-file,#sv-restore-file{font-size:.8rem;color:var(--muted);width:100%}
-#restore-file::file-selector-button,#sv-restore-file::file-selector-button{background:var(--surface);color:var(--text);border:1px solid var(--border);padding:.3rem .8rem;cursor:pointer;font-size:.75rem;letter-spacing:.08em;margin-right:.7rem;border-radius:4px}
-#restore-file::file-selector-button:hover,#sv-restore-file::file-selector-button:hover{border-color:var(--accent);color:var(--accent)}
+#restore-file,#sv-restore-file,#sq-restore-file{font-size:.8rem;color:var(--muted);width:100%}
+#restore-file::file-selector-button,#sv-restore-file::file-selector-button,#sq-restore-file::file-selector-button{background:var(--surface);color:var(--text);border:1px solid var(--border);padding:.3rem .8rem;cursor:pointer;font-size:.75rem;letter-spacing:.08em;margin-right:.7rem;border-radius:4px}
+#restore-file::file-selector-button:hover,#sv-restore-file::file-selector-button:hover,#sq-restore-file::file-selector-button:hover{border-color:var(--accent);color:var(--accent)}
 .danger-btn{margin-top:1rem;background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger);padding:.5rem 1.6rem;font-size:.78rem;letter-spacing:.15em;text-transform:uppercase;border-radius:4px;cursor:pointer}
 .danger-btn:disabled{opacity:.35;cursor:default}
 .danger-btn:not(:disabled):hover{background:var(--danger);color:#fff}
@@ -95,6 +95,29 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
     <div class="row-label">servos.txt from before the last restore</div>
     <button class="be-action" id="sv-previous-btn" onclick="restorePreviousServos()" disabled>Restore Previous</button>
     <div class="edit-note" id="sv-previous-note">Checking&hellip;</div>
+  </div>
+
+  <div class="section-label" style="margin-top:2.4rem">Sequences (sequences.txt)</div>
+  <div class="note">Timeline sequences live in <code>sequences.txt</code> on the SD card.</div>
+  <div class="row">
+    <div class="row-label">sequences.txt</div>
+    <button class="be-action" id="sq-download-btn" onclick="downloadSequencesBackup()">Download</button>
+  </div>
+  <div id="sq-restore-form">
+    <div class="file-row"><input type="file" id="sq-restore-file" accept=".txt,text/plain"></div>
+    <button class="danger-btn" id="sq-restore-btn" disabled>Restore Sequences</button>
+  </div>
+  <div id="sq-restore-prog" hidden>
+    <div class="prog-wrap">
+      <div class="prog-label" id="sq-prog-label">Uploading&hellip;</div>
+      <progress id="sq-prog" value="0" max="100"></progress>
+    </div>
+  </div>
+  <div id="sq-problems" class="problems" hidden></div>
+  <div class="row has-note" style="margin-top:1rem">
+    <div class="row-label">sequences.txt from before the last restore</div>
+    <button class="be-action" id="sq-previous-btn" onclick="restorePreviousSequences()" disabled>Restore Previous</button>
+    <div class="edit-note" id="sq-previous-note">Checking&hellip;</div>
   </div>
 </main>
 <script src="/assets/edit.js"></script>
@@ -314,148 +337,166 @@ function restorePrevious() {
 
 loadInfo();
 
-// ---- servos.txt backup & restore (#359 part 2) ----
+// ---- servos.txt & sequences.txt backup & restore (#359 part 2, #351) ----
 
-var svLastText = null;
-var svFileInput = document.getElementById('sv-restore-file');
-var svRestoreBtn = document.getElementById('sv-restore-btn');
-var svProg = document.getElementById('sv-prog');
-var svProgLabel = document.getElementById('sv-prog-label');
+function setupTxtBackup(opts) {
+  var p = opts.prefix;
+  var lastText = null;
+  var fileInput = document.getElementById(p + '-restore-file');
+  var restoreBtn = document.getElementById(p + '-restore-btn');
+  var prog = document.getElementById(p + '-prog');
+  var progLabel = document.getElementById(p + '-prog-label');
 
-function loadServosInfo() {
-  fetch('/api/servosfile/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
-    document.getElementById('sv-download-btn').disabled = !d.current;
-    document.getElementById('sv-previous-btn').disabled = !d.previous;
-    document.getElementById('sv-previous-note').textContent = d.previous
-      ? 'Swaps the two back and reloads immediately without restarting.'
-      : 'Nothing to restore yet: there\u2019s a previous servos.txt only after a restore.';
-  }).catch(function() {
-    document.getElementById('sv-previous-note').textContent = 'Couldn\u2019t check the SD card.';
-  });
-}
+  function loadTxtInfo() {
+    fetch(opts.endpoint + '/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
+      document.getElementById(p + '-download-btn').disabled = !d.current;
+      document.getElementById(p + '-previous-btn').disabled = !d.previous;
+      document.getElementById(p + '-previous-note').textContent = d.previous
+        ? 'Swaps the two back and reloads immediately without restarting.'
+        : 'Nothing to restore yet: there\u2019s a previous ' + opts.filename + ' only after a restore.';
+    }).catch(function() {
+      document.getElementById(p + '-previous-note').textContent = 'Couldn\u2019t check the SD card.';
+    });
+  }
 
-function servosBackupFileName() {
-  var name = droidName.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'amidala';
-  var d = new Date();
-  var pad = function(n) { return (n < 10 ? '0' : '') + n; };
-  return name + '-servos-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.txt';
-}
+  function backupFileName() {
+    var name = droidName.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'amidala';
+    var d = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    return name + '-' + opts.slug + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.txt';
+  }
 
-function downloadServosBackup() {
-  fetch('/api/servosfile', { cache: 'no-store' }).then(function(r) {
-    if (!r.ok) throw new Error('There\u2019s no servos.txt on the SD card yet.');
-    return r.blob();
-  }).then(function(blob) {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = servosBackupFileName();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
-  }).catch(function(e) {
-    showToast(e.message || 'Download failed', true);
-  });
-}
+  function downloadBackup() {
+    fetch(opts.endpoint, { cache: 'no-store' }).then(function(r) {
+      if (!r.ok) throw new Error('There\u2019s no ' + opts.filename + ' on the SD card yet.');
+      return r.blob();
+    }).then(function(blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = backupFileName();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+    }).catch(function(e) {
+      showToast(e.message || 'Download failed', true);
+    });
+  }
 
-svFileInput.onchange = function() {
-  svRestoreBtn.disabled = !svFileInput.files.length;
-  document.getElementById('sv-problems').hidden = true;
-};
-
-function showServosProblems(rep) {
-  var box = document.getElementById('sv-problems');
-  var html;
-  if (rep.tooBig) {
-    html = '<strong>Not restored:</strong> that file is too big to be a servos.txt.';
-  } else if (!rep.settings) {
-    html = '<strong>Not restored:</strong> that file has no servo entries in it.';
-  } else {
-    var n = rep.problemCount;
-    html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
-      + (n === 1 ? ' wasn\u2019t' : ' weren\u2019t') + ' accepted, so nothing was changed.<ul>'
-      + rep.problems.map(function(p) {
-          var why = p.why === 'tooLong' ? ' (too long)' : '';
-          return '<li>Line ' + p.line + why + ': <code>' + esc(p.text) + '</code></li>';
-        }).join('')
-      + (n > rep.problems.length ? '<li>\u2026and ' + (n - rep.problems.length) + ' more</li>' : '')
-      + '</ul>';
-    if (rep.canForce) {
-      html += '<div class="note">Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.</div>'
-        + '<button class="danger-btn" onclick="restoreServosAnyway()">Restore Anyway</button>';
+  function showProblems(rep) {
+    var box = document.getElementById(p + '-problems');
+    var html;
+    if (rep.tooBig) {
+      html = '<strong>Not restored:</strong> that file is too big to be a ' + opts.filename + '.';
+    } else if (!rep.settings) {
+      html = '<strong>Not restored:</strong> that file has no ' + opts.noun + ' entries in it.';
+    } else {
+      var n = rep.problemCount;
+      html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
+        + (n === 1 ? ' wasn\u2019t' : ' weren\u2019t') + ' accepted, so nothing was changed.<ul>'
+        + rep.problems.map(function(pr) {
+            var why = pr.why === 'tooLong' ? ' (too long)' : '';
+            return '<li>Line ' + pr.line + why + ': <code>' + esc(pr.text) + '</code></li>';
+          }).join('')
+        + (n > rep.problems.length ? '<li>\u2026and ' + (n - rep.problems.length) + ' more</li>' : '')
+        + '</ul>';
+      if (rep.canForce) {
+        html += '<div class="note">Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.</div>'
+          + '<button class="danger-btn" id="' + p + '-force-btn">Restore Anyway</button>';
+      }
     }
+    box.innerHTML = html;
+    box.hidden = false;
+    var fbtn = document.getElementById(p + '-force-btn');
+    if (fbtn) fbtn.onclick = function() {
+      if (lastText !== null && confirm('Restore ' + opts.filename + ' without the invalid lines?')) {
+        startRestore(lastText, true);
+      }
+    };
   }
-  box.innerHTML = html;
-  box.hidden = false;
-}
 
-svRestoreBtn.onclick = function() {
-  var file = svFileInput.files[0];
-  if (!file) return;
-  if (file.size > MAX_BYTES) {
-    showServosProblems({tooBig: true});
-    return;
+  function startRestore(text, force) {
+    lastText = text;
+    document.getElementById(p + '-problems').hidden = true;
+    document.getElementById(p + '-restore-form').hidden = true;
+    document.getElementById(p + '-restore-prog').hidden = false;
+    progLabel.textContent = 'Uploading\u2026';
+    prog.value = 30;
+    prog.classList.add('busy');
+
+    var xhr = new XMLHttpRequest();
+    xhr.onload = function() {
+      prog.classList.remove('busy');
+      document.getElementById(p + '-restore-form').hidden = false;
+      document.getElementById(p + '-restore-prog').hidden = true;
+      var rep = null;
+      try { rep = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200) {
+        showToast(opts.restoredMsg);
+        loadTxtInfo();
+        return;
+      }
+      if (rep) showProblems(rep);
+      else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
+    };
+    xhr.onerror = function() {
+      prog.classList.remove('busy');
+      document.getElementById(p + '-restore-form').hidden = false;
+      document.getElementById(p + '-restore-prog').hidden = true;
+      showToast('Upload failed \u2014 check the connection and try again.', true);
+    };
+    xhr.open('POST', opts.endpoint + (force ? '?force=1' : ''));
+    xhr.setRequestHeader('Content-Type', 'text/plain');
+    xhr.send(text);
   }
-  file.text().then(function(text) {
-    if (!confirm('Replace servos.txt with this backup?')) return;
-    startServosRestore(text);
-  });
-};
 
-function restoreServosAnyway() {
-  if (svLastText === null) return;
-  if (!confirm('Restore servos.txt without the invalid lines?')) return;
-  startServosRestore(svLastText, true);
-}
+  fileInput.onchange = function() {
+    restoreBtn.disabled = !fileInput.files.length;
+    document.getElementById(p + '-problems').hidden = true;
+  };
 
-function startServosRestore(text, force) {
-  svLastText = text;
-  document.getElementById('sv-problems').hidden = true;
-  document.getElementById('sv-restore-form').hidden = true;
-  document.getElementById('sv-restore-prog').hidden = false;
-  svProgLabel.textContent = 'Uploading\u2026';
-  svProg.value = 30;
-  svProg.classList.add('busy');
-
-  var xhr = new XMLHttpRequest();
-  xhr.onload = function() {
-    svProg.classList.remove('busy');
-    document.getElementById('sv-restore-form').hidden = false;
-    document.getElementById('sv-restore-prog').hidden = true;
-    var rep = null;
-    try { rep = JSON.parse(xhr.responseText); } catch (e) {}
-    if (xhr.status === 200) {
-      showToast('Servos restored');
-      loadServosInfo();
+  restoreBtn.onclick = function() {
+    var file = fileInput.files[0];
+    if (!file) return;
+    if (file.size > MAX_BYTES) {
+      showProblems({tooBig: true});
       return;
     }
-    if (rep) showServosProblems(rep);
-    else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
+    file.text().then(function(text) {
+      if (!confirm('Replace ' + opts.filename + ' with this backup?')) return;
+      startRestore(text);
+    });
   };
-  xhr.onerror = function() {
-    svProg.classList.remove('busy');
-    document.getElementById('sv-restore-form').hidden = false;
-    document.getElementById('sv-restore-prog').hidden = true;
-    showToast('Upload failed \u2014 check the connection and try again.', true);
-  };
-  xhr.open('POST', '/api/servosfile' + (force ? '?force=1' : ''));
-  xhr.setRequestHeader('Content-Type', 'text/plain');
-  xhr.send(text);
+
+  function restorePrevious() {
+    if (!confirm('Put back the previous ' + opts.filename + '?')) return;
+    fetch(opts.endpoint + '/previous', { method: 'POST' }).then(function(r) {
+      if (r.ok) {
+        showToast(opts.prevMsg);
+        loadTxtInfo();
+        return;
+      }
+      return r.text().then(function(t) { showToast(t || 'Restore failed', true); });
+    }).catch(function() { showToast('Couldn\u2019t reach the droid', true); });
+  }
+
+  loadTxtInfo();
+  return { download: downloadBackup, restorePrevious: restorePrevious };
 }
 
-function restorePreviousServos() {
-  if (!confirm('Put back the previous servos.txt?')) return;
-  fetch('/api/servosfile/previous', { method: 'POST' }).then(function(r) {
-    if (r.ok) {
-      showToast('Previous servos restored');
-      loadServosInfo();
-      return;
-    }
-    return r.text().then(function(t) { showToast(t || 'Restore failed', true); });
-  }).catch(function() { showToast('Couldn\u2019t reach the droid', true); });
-}
+var _svBackup = setupTxtBackup({
+  prefix: 'sv', endpoint: '/api/servosfile', filename: 'servos.txt',
+  slug: 'servos', noun: 'servo', restoredMsg: 'Servos restored', prevMsg: 'Previous servos restored'
+});
+var _sqBackup = setupTxtBackup({
+  prefix: 'sq', endpoint: '/api/sequencesfile', filename: 'sequences.txt',
+  slug: 'sequences', noun: 'sequence', restoredMsg: 'Sequences restored', prevMsg: 'Previous sequences restored'
+});
 
-loadServosInfo();
+function downloadServosBackup() { _svBackup.download(); }
+function restorePreviousServos() { _svBackup.restorePrevious(); }
+function downloadSequencesBackup() { _sqBackup.download(); }
+function restorePreviousSequences() { _sqBackup.restorePrevious(); }
 </script>
 </body>
 </html>

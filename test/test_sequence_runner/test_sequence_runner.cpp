@@ -1,0 +1,263 @@
+// test_sequence_runner.cpp
+// Fake-clock unit tests for include/sequence_runner.h (#351/#353).
+
+#include <memory>
+#include <string>
+#include <vector>
+#include <unity.h>
+
+#include "arduino_mock.h"
+#include "sequence_runner.h"
+
+using namespace sequence_store;
+using namespace sequence_runner;
+
+struct RecordedCall {
+  uint32_t atMs;
+  std::string kind;
+  std::string detail;
+};
+
+class FakeExecutor : public Executor {
+public:
+  bool motionStopped = false;
+  bool domeStopped = false;
+  uint8_t blockedServoIdx = 255;
+  bool slowLink = false;
+  uint32_t nowMs = 0;
+  std::vector<RecordedCall> calls;
+
+  bool isMotionStopped() override { return motionStopped; }
+  bool isDomeStopped() override { return domeStopped; }
+  bool isAmidalaServoFree(uint8_t idx) override { return idx != blockedServoIdx; }
+  bool isCapiServoSlowLink(const char *board) override {
+    (void)board;
+    return slowLink;
+  }
+
+  void playNativeAudio(const char *ref) override {
+    calls.push_back({nowMs, "audio_native", ref});
+  }
+  void playHcrWav(uint8_t channel, uint16_t wavNum) override {
+    calls.push_back({nowMs, "audio_hcr", std::string(channel == 2 ? "B:" : "A:") + std::to_string(wavNum)});
+  }
+  void playHcrEmote(uint8_t emotion, uint8_t level) override {
+    calls.push_back({nowMs, "audio_emote", std::to_string(emotion) + ":" + std::to_string(level)});
+  }
+  void moveAmidalaServo(uint8_t idx, int8_t startPct, uint8_t endPct,
+                        uint32_t durationMs, EasingKind easing) override {
+    calls.push_back({nowMs, "servo_amidala",
+                     std::to_string(idx) + ":" + std::to_string(startPct) + "->" +
+                         std::to_string(endPct) + "@" + std::to_string(durationMs) + ":" +
+                         easingName(easing)});
+  }
+  void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms) override {
+    calls.push_back({nowMs, "servo_capi",
+                     std::string(board) + ":" + std::to_string(idx) + "=" + std::to_string(pct) +
+                         (hasMs ? ("@" + std::to_string(ms)) : "")});
+  }
+  void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) override {
+    calls.push_back({nowMs, "servo_manual",
+                     std::to_string(id) + "=" + std::to_string(pct) + "@" + std::to_string(durationMs)});
+  }
+  void runDomeOp(DomeOp op, int16_t arg) override {
+    calls.push_back({nowMs, "dome", std::string(domeOpName(op)) + ":" + std::to_string(arg)});
+  }
+  void sendCapiCmd(const char *board, const char *cmd) override {
+    calls.push_back({nowMs, "capi", std::string(board) + ":" + cmd});
+  }
+  void sendSerialCmd(const char *cmd) override {
+    calls.push_back({nowMs, "serial", cmd});
+  }
+};
+
+void setUp(void) {}
+void tearDown(void) {}
+
+static Sequence makeParallelSeq() {
+  const char *txt =
+      "seq=ParallelShow\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Panels\n"
+      "track=2|anim|Lights\n"
+      "ev=0|0|1000|audio_native|scream|Scream\n"
+      "ev=1|0|400|servo|amidala|AMIDALA|2|0|100|ease-in-out|Open2\n"
+      "ev=2|250|200|capi|ASTRO|DM:ALARM|Alarm\n"
+      "ev=2|500|300|dome|goto|90|Dome90\n"
+      "ev=1|800|200|serial|@0T1|Reset\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+  return seq;
+}
+
+void test_parallel_events_fire_on_time_and_complete() {
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  Sequence seq = makeParallelSeq();
+
+  exec.nowMs = 1000;
+  TEST_ASSERT_TRUE(runner->start(seq, exec.nowMs, exec));
+  TEST_ASSERT_TRUE(runner->running());
+  TEST_ASSERT_EQUAL_STRING("ParallelShow", runner->activeName());
+  TEST_ASSERT_EQUAL_UINT32(1000, runner->totalMs());
+  // Both t=0 events fired together on start.
+  TEST_ASSERT_EQUAL(2, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("audio_native", exec.calls[0].kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("servo_amidala", exec.calls[1].kind.c_str());
+
+  exec.nowMs = 1250;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(3, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("capi", exec.calls[2].kind.c_str());
+
+  exec.nowMs = 1500;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(4, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("dome", exec.calls[3].kind.c_str());
+  TEST_ASSERT_EQUAL(50, runner->progressPercent(exec.nowMs));
+
+  exec.nowMs = 1800;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(5, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("serial", exec.calls[4].kind.c_str());
+  TEST_ASSERT_TRUE(runner->running());
+
+  exec.nowMs = 2000;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
+}
+
+void test_starting_second_sequence_cancels_first() {
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  Sequence seq1 = makeParallelSeq();
+
+  const char *txt2 =
+      "seq=Quick\n"
+      "track=1|anim|A\n"
+      "ev=1|0|100|serial|:SE01|S1\n";
+  Sequence seq2;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt2, strlen(txt2), seq2));
+
+  exec.nowMs = 100;
+  TEST_ASSERT_TRUE(runner->start(seq1, exec.nowMs, exec));
+  uint8_t id1 = runner->runId();
+
+  exec.nowMs = 200;
+  TEST_ASSERT_TRUE(runner->start(seq2, exec.nowMs, exec));
+  TEST_ASSERT_NOT_EQUAL(id1, runner->runId());
+  TEST_ASSERT_EQUAL_STRING("Quick", runner->activeName());
+
+  // Advancing past seq1's events does NOT fire seq1's remaining events.
+  size_t countAfterStart2 = exec.calls.size();
+  exec.nowMs = 1000;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(countAfterStart2, exec.calls.size());
+}
+
+void test_estop_and_motor_locks_halt_without_firing_due_events() {
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  exec.blockedServoIdx = 2;  // channel 2 owned by motor
+  exec.domeStopped = true;
+  Sequence seq = makeParallelSeq();
+
+  exec.nowMs = 100;
+  TEST_ASSERT_TRUE(runner->start(seq, exec.nowMs, exec));
+  // servo_amidala(2) was refused; only audio_native fired.
+  TEST_ASSERT_EQUAL(1, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("audio_native", exec.calls[0].kind.c_str());
+
+  // Dome event at t=500 skipped because dome is locked.
+  exec.nowMs = 600;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(2, exec.calls.size());  // only capi at 250 fired
+
+  // E-stop active before t=800 event: stops runner immediately without firing @0T1.
+  exec.motionStopped = true;
+  exec.nowMs = 900;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kEstop, runner->lastStopReason());
+  TEST_ASSERT_EQUAL(2, exec.calls.size());
+}
+
+void test_remote_servo_linear_vs_eased_stepped_interpolation() {
+  const char *txt =
+      "seq=ServoEase\n"
+      "track=1|anim|Panels\n"
+      "ev=1|0|400|servo|capi|DOME|0|-1|100|linear|Lin\n"
+      "ev=1|500|400|servo|capi|DOME|1|20|80|ease-in-out|Eased\n"
+      "ev=1|1000|200|servo|manual||5|0|100|ease-out|Man\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  exec.nowMs = 0;
+  TEST_ASSERT_TRUE(runner->start(seq, 0, exec));
+  // Linear with startPct=-1 sends single native move with ms=400.
+  TEST_ASSERT_EQUAL(1, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("DOME:0=100@400", exec.calls[0].detail.c_str());
+
+  // Advance to 500ms: Eased move starts at 20% immediately.
+  exec.nowMs = 500;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(2, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("DOME:1=20", exec.calls[1].detail.c_str());
+
+  // Step through 550..900ms in 50ms steps; final position must be exactly 80.
+  for (uint32_t t = 550; t <= 900; t += 50) {
+    exec.nowMs = t;
+    runner->tick(t, exec);
+  }
+  TEST_ASSERT_TRUE(exec.calls.size() > 4);
+  TEST_ASSERT_EQUAL_STRING("DOME:1=80", exec.calls.back().detail.c_str());
+
+  // Advance to 1200ms: Manual servo ends at 100.
+  for (uint32_t t = 1000; t <= 1250; t += 50) {
+    exec.nowMs = t;
+    runner->tick(t, exec);
+  }
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL_STRING("5=100@0", exec.calls.back().detail.c_str());
+}
+
+void test_millis_32bit_rollover_across_uint32_max() {
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  Sequence seq = makeParallelSeq();  // totalMs = 1000
+
+  uint32_t t0 = 0xFFFFFC18u;  // -1000 ms before rollover (wrap happens right at end!)
+  exec.nowMs = t0;
+  TEST_ASSERT_TRUE(runner->start(seq, t0, exec));
+  TEST_ASSERT_TRUE(runner->running());
+
+  exec.nowMs = t0 + 300u;  // 0xFFFFFD44u
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(3, exec.calls.size());
+
+  exec.nowMs = t0 + 850u;  // 0xFFFFFF6Au
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(5, exec.calls.size());
+  TEST_ASSERT_TRUE(runner->running());
+
+  // Cross UINT32_MAX into small positive values!
+  exec.nowMs = t0 + 1000u;  // 0x00000000u
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
+}
+
+int main(int argc, char **argv) {
+  (void)argc; (void)argv;
+  UNITY_BEGIN();
+  RUN_TEST(test_parallel_events_fire_on_time_and_complete);
+  RUN_TEST(test_starting_second_sequence_cancels_first);
+  RUN_TEST(test_estop_and_motor_locks_halt_without_firing_due_events);
+  RUN_TEST(test_remote_servo_linear_vs_eased_stepped_interpolation);
+  RUN_TEST(test_millis_32bit_rollover_across_uint32_max);
+  return UNITY_END();
+}

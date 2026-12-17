@@ -13,7 +13,16 @@
 
 #include <SD.h>
 #include "sound_library.h"
+#include "wav_duration.h"
 #include "loop_watchdog.h"
+
+inline uint32_t probeWavDurationMs(File &f, const char *fileName) {
+  const char *dot = fileName ? strrchr(fileName, '.') : nullptr;
+  if (!dot || strcasecmp(dot, ".wav") != 0) return 0;
+  uint8_t hdr[256];
+  size_t n = f.read(hdr, sizeof(hdr));
+  return wav_duration::parseHeaderMs(hdr, n);
+}
 
 inline void scanSoundLibrary(SoundLibrary &lib) {
   lib.clear();
@@ -22,13 +31,17 @@ inline void scanSoundLibrary(SoundLibrary &lib) {
     for (File f = root.openNextFile(); f; f = root.openNextFile()) {
       loop_watchdog::feed();  // a big card takes a while (a rescan runs in loop())
       if (!f.isDirectory()) {
-        lib.add("", f.name(), (uint32_t)f.size());
+        uint32_t dur = probeWavDurationMs(f, f.name());
+        lib.add("", f.name(), (uint32_t)f.size(), dur);
       } else if (f.name()[0] != '.') {
         lib.addFolder(f.name());  // listed even while it's empty
         for (File g = f.openNextFile(); g; g = f.openNextFile()) {
           loop_watchdog::feed();
           if (g.isDirectory()) lib.noteSkipped();   // deeper than one folder
-          else lib.add(f.name(), g.name(), (uint32_t)g.size());
+          else {
+            uint32_t dur = probeWavDurationMs(g, g.name());
+            lib.add(f.name(), g.name(), (uint32_t)g.size(), dur);
+          }
           g.close();
         }
       }

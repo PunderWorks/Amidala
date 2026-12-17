@@ -127,9 +127,10 @@ void AmidalaAudio::process() {
     n->setMuse(params.rndon);
     n->muse().setRange(params.mindelay, params.maxdelay);
     n->muse().setFolder(params.musefolder);
-    // Quiet while e-stopped, or just after a sequence starts (the Snips
-    // screen's sequence name: there's no sequence player to ask yet).
-    bool hold = fController->isEstopActive() || fController->fSequences.nameAt(now)[0] != '\0';
+    // Quiet while e-stopped, while a timeline sequence runs, or just after
+    // a standalone sequence trigger (SequenceTracker).
+    bool hold = fController->isEstopActive() || fController->isSequenceRunning() ||
+                fController->fSequences.nameAt(now)[0] != '\0';
     n->museTick(now, hold);
   }
 #endif

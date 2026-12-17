@@ -12,8 +12,10 @@ Then open http://localhost:8080 in your browser.
 """
 
 import json
+import math
 import os
 import re
+import struct
 import sys
 import time
 from http.server import HTTPServer, SimpleHTTPRequestHandler
@@ -117,12 +119,27 @@ def _capi_action(text):
     return None
 
 
+def _seq_action(text):
+    """A Run Sequence action (include/button_sequence.h) from what follows "19,":
+    "<serialid>,<name>". None if it's not valid."""
+    p = text.split(",", 1)
+    try:
+        int(p[0])
+        if len(p) == 2 and p[1].strip():
+            return {"t": 19, "x": 0, "n": p[1].strip()}
+    except ValueError:
+        pass
+    return None
+
+
 def _web_action(value):
     """A button or gesture action from the web API's value ("type[,arg1[,arg2]]")."""
     if value.startswith("17,"):
         return _sound_action(value[3:])
     if value.startswith("18,"):
         return _capi_action(value[3:])
+    if value.startswith("19,"):
+        return _seq_action(value[3:])
     nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
     t = nums[0] if nums else 0
     act = {"t": t}
@@ -141,6 +158,8 @@ def _parse_action(parts, offset=0):
         return _sound_action(",".join(parts[offset + 1:])) or {"t": 0}
     if offset < len(parts) and parts[offset] == "18":
         return _capi_action(",".join(parts[offset + 1:])) or {"t": 0}
+    if offset < len(parts) and parts[offset] == "19":
+        return _seq_action(",".join(parts[offset + 1:])) or {"t": 0}
     t = int(parts[offset]) if offset < len(parts) else 0
     x = int(parts[offset + 1]) if offset + 1 < len(parts) else 0
     y = int(parts[offset + 2]) if offset + 2 < len(parts) else 0
@@ -966,6 +985,170 @@ _MOCK_SOUNDS = [
 ]
 # Folders in /sounds, empty ones too (sound_library.h's folder list).
 _MOCK_FOLDERS = ["happy", "mad", "sad"]
+_MOCK_SOUND_DUR_MS = {"ack": 800, "happy/whistle": 2000}
+
+
+def _mock_wav_bytes(dur_ms=1200, freq=520.0):
+    sr = 22050
+    count = max(1, int(sr * dur_ms / 1000))
+    samples = bytearray()
+    for i in range(count):
+        env = min(1.0, i / 400.0, (count - i) / 600.0)
+        v = int(14000 * env * math.sin(2.0 * math.pi * (freq + 140.0 * math.sin(i / 900.0)) * i / sr))
+        samples += struct.pack("<h", max(-32767, min(32767, v)))
+    data_sz = len(samples)
+    hdr = struct.pack("<4sI4s4sIHHIIHH4sI",
+                      b"RIFF", 36 + data_sz, b"WAVE", b"fmt ", 16,
+                      1, 1, sr, sr * 2, 2, 16, b"data", data_sz)
+    return hdr + bytes(samples)
+
+
+_INITIAL_SEQUENCES_TXT = """# Amidala sequences (/sequences.txt)
+seq=Scream & Panels
+track=0|audio|Audio
+track=1|anim|Dome Panels
+track=2|anim|Lights & Periscope
+track=3|anim|Dome Motion
+ev=0|0|2000|audio_native|happy/whistle|whistle.wav
+ev=0|2800|3000|audio_emote|0|1|HCR Happy Strong
+ev=1|200|800|servo|capi|ASTRO|0|0|100|ease-in-out|Top Panel 1
+ev=1|1800|900|servo|capi|ASTRO|0|100|0|ease-out|Top Panel 1 Close
+ev=2|100|2500|capi|ASTRO|DM:LEIA|ASTRO Leia
+ev=3|500|1400|dome|goto|90|Dome to 90°
+seq=New Blank Show
+track=0|audio|Audio
+track=1|anim|Animation 1
+"""
+
+
+_sequences_store = []
+_seq_run = {"running": False, "active": "", "start_ts": 0.0, "total_ms": 0, "run_id": 0, "last_stop": ""}
+
+
+def _parse_sequences_text(text):
+    seqs = []
+    cur = None
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.startswith("seq="):
+            name = s[4:]
+            cur = {"name": name, "tracks": [{"index": 0, "kind": "audio", "name": "Audio"},
+                                              {"index": 1, "kind": "anim", "name": "Animation 1"}],
+                   "events": [], "duration_ms": 0}
+            seqs.append(cur)
+        elif cur and s.startswith("track="):
+            p = s[6:].split("|")
+            if len(p) == 3:
+                idx = int(p[0])
+                while len(cur["tracks"]) <= idx:
+                    ni = len(cur["tracks"])
+                    cur["tracks"].append({"index": ni, "kind": "audio" if ni == 0 else "anim",
+                                          "name": "Audio" if ni == 0 else f"Animation {ni}"})
+                cur["tracks"][idx] = {"index": idx, "kind": p[1], "name": p[2]}
+        elif cur and s.startswith("ev="):
+            p = s[3:].split("|")
+            if len(p) >= 6:
+                tr, st, dur, kind = int(p[0]), int(p[1]), int(p[2]), p[3]
+                ev = {"track": tr, "start_ms": st, "duration_ms": dur, "type": kind, "label": p[-1]}
+                if kind == "audio_native":
+                    ev["ref"] = p[4]
+                elif kind == "audio_hcr":
+                    ev["ch"] = p[4]; ev["wav"] = int(p[5])
+                elif kind == "audio_emote":
+                    ev["emotion"] = int(p[4]); ev["level"] = int(p[5])
+                    if ev["duration_ms"] == 0:
+                        ev["duration_ms"] = 3000
+                elif kind == "servo" and len(p) >= 11:
+                    ev["servo_kind"] = p[4]; ev["board"] = p[5]; ev["id"] = int(p[6])
+                    ev["start_pct"] = int(p[7]); ev["end_pct"] = int(p[8]); ev["easing"] = p[9]
+                elif kind == "dome" and len(p) >= 7:
+                    ev["op"] = p[4]; ev["arg"] = int(p[5])
+                elif kind == "capi" and len(p) >= 7:
+                    ev["board"] = p[4]; ev["cmd"] = p[5]
+                elif kind == "serial":
+                    ev["cmd"] = p[4]
+                cur["events"].append(ev)
+                cur["duration_ms"] = max(cur["duration_ms"], ev["start_ms"] + ev["duration_ms"])
+    return seqs
+
+
+def _check_sequences_txt(text):
+    if len(text.encode("utf-8", "replace")) > 64 * 1024:
+        return {"ok": False, "canForce": False, "tooBig": True, "outOfMemory": False,
+                "settings": 0, "accepted": 0, "problemCount": 0, "problems": []}
+    settings = accepted = problem_count = 0
+    problems = []
+    seen_seq = False
+    for line_no, raw in enumerate(text.splitlines(), 1):
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        settings += 1
+        good = False
+        if s.startswith("seq=") and len(s) > 4:
+            seen_seq = True
+            good = True
+        elif seen_seq and s.startswith("track=") and len(s[6:].split("|")) == 3:
+            good = True
+        elif seen_seq and s.startswith("ev=") and len(s[3:].split("|")) >= 6:
+            p = s[3:].split("|")
+            if "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
+                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "dome", "capi", "serial")
+        if good:
+            accepted += 1
+        else:
+            problem_count += 1
+            if len(problems) < 20:
+                problems.append({"line": line_no, "why": "rejected", "text": raw[:47]})
+    return {"ok": settings > 0 and problem_count == 0, "canForce": accepted > 0,
+            "tooBig": False, "outOfMemory": False, "settings": settings,
+            "accepted": accepted, "problemCount": problem_count, "problems": problems}
+
+
+def _load_sequences_txt(text):
+    _sequences_store[:] = _parse_sequences_text(text)
+
+
+_load_sequences_txt(_INITIAL_SEQUENCES_TXT)
+_sequences_files = {"current": _INITIAL_SEQUENCES_TXT, "previous": None}
+
+
+def _seq_tick():
+    if not _seq_run["running"]:
+        return 0
+    elapsed = int((time.time() - _seq_run["start_ts"]) * 1000)
+    if elapsed >= _seq_run["total_ms"]:
+        _seq_run["running"] = False
+        _seq_run["last_stop"] = "completed"
+        return 0
+    return elapsed
+
+
+def _sequences_status_json():
+    elapsed = _seq_tick()
+    stopped = bool(_can_safety["estop"] or _dps["powerstop"]["active"])
+    why = "Emergency stop is active" if _can_safety["estop"] else ("A power stop is active" if _dps["powerstop"]["active"] else "")
+    if stopped and _seq_run["running"]:
+        _seq_run["running"] = False
+        _seq_run["last_stop"] = "estop"
+        elapsed = 0
+    running = _seq_run["running"]
+    total = _seq_run["total_ms"] if running else 0
+    pct = min(100, int((elapsed * 100) / total)) if running and total > 0 else (-1 if not running else 100)
+    return {"running": running, "active": _seq_run["active"] if running else "",
+            "run_id": _seq_run["run_id"], "elapsed_ms": elapsed, "total_ms": total,
+            "progress_pct": pct, "last_stop": _seq_run["last_stop"],
+            "stopped": stopped, "stop_reason": why}
+
+
+def _sequences_json():
+    st = _sequences_status_json()
+    return {"running": st["running"], "active": st["active"],
+            "elapsed_ms": st["elapsed_ms"], "total_ms": st["total_ms"],
+            "stopped": st["stopped"], "stop_reason": st["stop_reason"],
+            "sequences": list(_sequences_store)}
 
 
 # GET /api/capi (capi_hub.h): daughter boards that speak the Capabilities
@@ -1420,7 +1603,8 @@ def _sounds_json():
     _MOCK_FOLDERS.sort(key=str.lower)
     return {"available": True, "root": "/sounds", "count": len(_MOCK_SOUNDS), "skipped": 0,
             "folders": list(_MOCK_FOLDERS),
-            "sounds": [{"folder": f, "name": n, "format": fmt, "bytes": b}
+            "sounds": [{"folder": f, "name": n, "format": fmt, "bytes": b,
+                        "duration_ms": _MOCK_SOUND_DUR_MS.get((f + "/" if f else "") + n)}
                        for f, n, fmt, b in _MOCK_SOUNDS]}
 
 class _Handler(SimpleHTTPRequestHandler):
@@ -1441,6 +1625,21 @@ class _Handler(SimpleHTTPRequestHandler):
 
         if path == "/api/sounds":
             self._json(_sounds_json())
+            return
+        if path == "/api/sounds/file":
+            ref = parse_qs(urlparse(self.path).query).get("ref", [""])[0]
+            folder, _, name = ref.rpartition("/")
+            hit = next((s for s in _MOCK_SOUNDS if s[0].lower() == folder.lower() and s[1].lower() == name.lower()), None)
+            if not hit:
+                self._text("sound not found", status=404)
+                return
+            dur = _MOCK_SOUND_DUR_MS.get((hit[0] + "/" if hit[0] else "") + hit[1], 1200)
+            wav = _mock_wav_bytes(dur)
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(len(wav)))
+            self.end_headers()
+            self.wfile.write(wav)
             return
         if path == "/api/hcr/wavs":
             self._json(_hcr_wavs_json())
@@ -1586,6 +1785,22 @@ class _Handler(SimpleHTTPRequestHandler):
             self._json({"current": _servos_files["current"] is not None,
                         "previous": _servos_files["previous"] is not None})
             return
+        if path == "/api/sequences":
+            self._json(_sequences_json())
+            return
+        if path == "/api/sequences/status":
+            self._json(_sequences_status_json())
+            return
+        if path == "/api/sequencesfile":
+            if _sequences_files["current"] is None:
+                self._text("sequences.txt not found", status=404)
+            else:
+                self._text(_sequences_files["current"])
+            return
+        if path == "/api/sequencesfile/info":
+            self._json({"current": _sequences_files["current"] is not None,
+                        "previous": _sequences_files["previous"] is not None})
+            return
         if path == "/api/monitor":
             self._json(_monitor)
             return
@@ -1716,10 +1931,63 @@ class _Handler(SimpleHTTPRequestHandler):
         if path in ("/api/servosfile", "/api/servosfile/previous"):
             self._servos_file_post(path, body)
             return
+        if path in ("/api/sequencesfile", "/api/sequencesfile/previous"):
+            self._sequences_file_post(path, body)
+            return
+        if path == "/api/sequences":
+            rep = _check_sequences_txt(body)
+            if rep["tooBig"] or rep["problemCount"] > 0:
+                self._json(rep, 413 if rep["tooBig"] else 400)
+                return
+            if rep["settings"] == 0:
+                _sequences_files["current"] = None
+                _sequences_store.clear()
+            else:
+                _sequences_files["previous"] = _sequences_files["current"]
+                _sequences_files["current"] = body
+                _load_sequences_txt(body)
+            print("  SEQUENCES saved")
+            self._json({"ok": True})
+            return
+        if path == "/api/sequences/preview":
+            if _can_safety["estop"] or _dps["powerstop"]["active"]:
+                self._text("Emergency stop is active", 409)
+                return
+            seqs = _parse_sequences_text(body)
+            if len(seqs) != 1 or not seqs[0]["events"]:
+                self._text("invalid or empty preview sequence", 400)
+                return
+            _seq_run.update({"running": True, "active": seqs[0]["name"],
+                             "start_ts": time.time(), "total_ms": seqs[0]["duration_ms"] or 1000,
+                             "run_id": (_seq_run["run_id"] + 1) & 0xFF or 1, "last_stop": ""})
+            print(f"  SEQUENCE PREVIEW {seqs[0]['name']} ({seqs[0]['duration_ms']}ms)")
+            self._json({"ok": True})
+            return
+        if path == "/api/sequences/stop":
+            _seq_run["running"] = False
+            _seq_run["last_stop"] = "stopped"
+            print("  SEQUENCE STOP")
+            self._json({"ok": True})
+            return
         params = {k: v[0] for k, v in parse_qs(body).items()}
         key    = params.get("key", "")
         value  = params.get("value", "")
 
+        if path == "/api/sequences/run":
+            if _can_safety["estop"] or _dps["powerstop"]["active"]:
+                self._text("Emergency stop is active", 409)
+                return
+            name = params.get("name") or parse_qs(urlparse(self.path).query).get("name", [""])[0]
+            seq = next((s for s in _sequences_store if s["name"].lower() == name.lower()), None)
+            if not seq:
+                self._text("sequence not found", 404)
+                return
+            _seq_run.update({"running": True, "active": seq["name"],
+                             "start_ts": time.time(), "total_ms": seq["duration_ms"] or 1000,
+                             "run_id": (_seq_run["run_id"] + 1) & 0xFF or 1, "last_stop": ""})
+            print(f"  SEQUENCE RUN {seq['name']} ({seq['duration_ms']}ms)")
+            self._json({"ok": True})
+            return
         if path == "/api/sounds":   # rescan
             self._json(_sounds_json())
             return
@@ -2685,6 +2953,27 @@ class _Handler(SimpleHTTPRequestHandler):
         _servos_files["previous"] = _servos_files["current"]
         _servos_files["current"] = body
         _load_servos_txt(body)
+        self._json(rep)
+
+    def _sequences_file_post(self, path, body):
+        """POST /api/sequencesfile (restore) and /api/sequencesfile/previous."""
+        if path == "/api/sequencesfile/previous":
+            if _sequences_files["previous"] is None:
+                self._text("there's no previous sequences.txt to restore", 404)
+                return
+            _sequences_files["current"], _sequences_files["previous"] = (
+                _sequences_files["previous"], _sequences_files["current"])
+            _load_sequences_txt(_sequences_files["current"])
+            self._text("OK")
+            return
+        rep = _check_sequences_txt(body)
+        force = parse_qs(urlparse(self.path).query).get("force", [""])[0] == "1"
+        if not (rep["ok"] or (force and rep["canForce"])):
+            self._json(rep, 413 if rep["tooBig"] else 400)
+            return
+        _sequences_files["previous"] = _sequences_files["current"]
+        _sequences_files["current"] = body
+        _load_sequences_txt(body)
         self._json(rep)
 
     def _json(self, data: dict, status: int = 200) -> None:
