@@ -235,10 +235,6 @@ footer a:hover{opacity:1;}
 
   <div class="sh"><span class="sh-dot"></span><span class="sh-label">CONFIGURATION</span><span class="sh-dot"></span></div>
   <nav class="grid">
-    <a class="card" href="/config/general">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.1" fill="var(--surface)"/><circle cx="15" cy="12" r="2.1" fill="var(--surface)"/><circle cx="8" cy="17" r="2.1" fill="var(--surface)"/></svg>
-      <div><div class="name">General</div><div class="sub">Drive · serial · I&#178;C</div></div>
-    </a>
     <a class="card" href="/config/audio">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="19" y1="10" x2="19" y2="14"/></svg>
       <div><div class="name">Audio</div><div class="sub">HCR · volume · emotes</div></div>
@@ -265,7 +261,7 @@ footer a:hover{opacity:1;}
     </a>
     <a class="card" href="/config/serial-ports">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="6" rx="1.5"/><rect x="3" y="14" width="8" height="6" rx="1.5"/><path d="M11 7 h4 a3 3 0 0 1 3 3 v4 a3 3 0 0 0 3 3 h1"/></svg>
-      <div><div class="name">Serial Ports</div><div class="sub">Dome · drive assignment</div></div>
+      <div><div class="name">Serial &amp; I&#178;C</div><div class="sub">Ports &#183; baud &#183; I&#178;C</div></div>
     </a>
     <a class="card" href="/config/connectivity">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10.5 a10 10 0 0 1 14 0"/><path d="M8 13.5 a6 6 0 0 1 8 0"/><circle cx="12" cy="16.8" r="1.2" fill="var(--accent)" stroke="none"/><line x1="12" y1="16.8" x2="7" y2="5"/><line x1="12" y1="16.8" x2="17" y2="5"/></svg>
@@ -427,1001 +423,6 @@ function dismissWhatsNew() {
   document.getElementById('whats-new').hidden = true;
   fetch('/api/whatsnew/seen', {method:'POST'}).catch(function(){});
 }
-</script>
-</body>
-</html>
-)html";
-
-static const char WEB_PAGE_GENERAL[] = R"html(<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
-<script>
-(function(){
-  function show(){
-    if(document.getElementById('debugmode-badge'))return;
-    var b=document.createElement('div');
-    b.id='debugmode-badge';
-    b.style.cssText='position:fixed;bottom:14px;right:14px;z-index:9999;'
-      +'background:#8f2d3b;color:#fff;padding:.5rem .9rem;border-radius:6px;'
-      +'font:600 10px/1.3 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;'
-      +'box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none';
-    b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
-    document.body.appendChild(b);
-  }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
-    var a=d.poweralert,b=document.getElementById('power-banner');
-    if(!a&&!d.powerstop){if(b)b.remove();return;}
-    if(!b){
-      b=document.createElement('a');
-      b.id='power-banner';
-      b.href='/power';
-      document.body.insertBefore(b,document.body.firstChild);
-    }
-    var danger=d.powerstop||(a&&a.level==='danger');
-    b.style.cssText='display:block;position:sticky;top:0;z-index:9998;margin:-24px -22px 16px;'
-      +'padding:.6rem 1rem;font:600 12px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;'
-      +'letter-spacing:.03em;text-decoration:none;color:#fff;'
-      +'background:'+(danger?'#a8323a':'#b7791f')+';box-shadow:0 2px 8px rgba(0,0,0,.25)';
-    var t=(a?a.text:'Power');
-    if(d.powerstop)t+=' — motors stopped until you resume';
-    b.textContent='⚡ '+t+'  › Power';
-  }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
-      }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>General Settings — AMIDALA</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
-<style>
-/* Amidala web UI — shared styles.
-   Embed script inlines this into every page's <style> block.
-   In dev mode (scripts/web_dev.py) it's served as a real file from /assets/common.css. */
-
-*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
-
-:root {
-  --accent:      #8f2d3b;
-  --bg:          #e9edf1;
-  --surface:     #ffffff;
-  --surface2:    #f4f7f9;
-  --border:      #dce3e9;
-  --text:        #2b333b;
-  --muted:       #707b85;
-  --danger:      #a8323a;
-  --danger-soft: rgba(168,50,58,.08);
-  --tex:         rgba(43,51,59,.07);
-  --glow:        rgba(143,45,59,.10);
-  /* legacy aliases — pages referencing --gold / --dim / --fg still work */
-  --gold: var(--accent);
-  --dim:  var(--muted);
-  --fg:   var(--text);
-}
-
-body {
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(120% 62% at 50% -12%, var(--glow), transparent 58%),
-    radial-gradient(var(--tex) .9px, transparent 1.2px),
-    radial-gradient(var(--tex) .9px, transparent 1.2px);
-  background-size: auto, 14px 14px, 23px 23px;
-  background-position: center top, 0 0, 7px 11px;
-  color: var(--text);
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  min-height: 100vh;
-  padding: 24px 22px 80px;
-}
-
-a { color: inherit; text-decoration: none; }
-button { cursor: pointer; font-family: inherit; }
-.hidden { display: none !important; }
-[hidden] { display: none !important; }
-
-/* ---- page shell ---- */
-
-.page-header {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; padding: 4px 0 18px; border-bottom: 1px solid var(--border);
-  max-width: 820px; margin: 0 auto;
-}
-
-.back {
-  display: inline-flex; align-items: center; gap: 8px;
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .18em; color: var(--muted); transition: color .15s;
-  flex-shrink: 0; white-space: nowrap;
-}
-.back:hover { color: var(--accent); }
-
-.page-title {
-  display: flex; align-items: center; gap: 13px;
-}
-.page-title .dot {
-  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
-  display: inline-block; flex-shrink: 0;
-}
-.page-title .label {
-  font: 600 20px/1 'Cormorant Garamond', Georgia, serif;
-  letter-spacing: .16em; color: var(--text); text-transform: uppercase;
-}
-
-/* On a phone, BACK, the title and the theme/E-Stop group don't fit on one
-   row (even "Monitor" pushed E-Stop off-screen at 390px). Put BACK and the
-   controls on the first row, so E-Stop is always fully on screen, and the
-   title centred on its own row below. */
-@media (max-width: 560px) {
-  .page-header { flex-wrap: wrap; row-gap: 14px; }
-  .page-title { order: 3; flex: 1 0 100%; justify-content: center; min-width: 0; }
-  .page-title .label { font-size: 18px; letter-spacing: .12em; text-align: center; }
-}
-
-main {
-  max-width: 820px; margin: 0 auto; padding-top: 28px;
-}
-
-#status {
-  text-align: center; padding: 2rem; color: var(--muted);
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .2em;
-}
-
-/* ---- section labels ---- */
-
-.section-label {
-  margin: 26px 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
-}
-
-/* ---- settings rows ---- */
-
-.row {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--border);
-}
-.row-label {
-  font: 400 15px/1.3 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  color: var(--text); flex: 1;
-}
-.rv {
-  font: 500 14px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  color: var(--accent);
-}
-.ri { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
-/* Helper text for a setting (SCHEMA `note:`), shown under the row while it's
-   being edited. It's its own full-width line rather than part of .ri: inline
-   next to the input, a long note made .ri (flex-shrink:0) as wide as the
-   text and squeezed the label down to a sliver. */
-.row.has-note { flex-wrap: wrap; row-gap: 6px; }
-.edit-note {
-  flex: 0 0 100%; font-size: .72rem; line-height: 1.4; color: var(--muted);
-  text-align: right;
-}
-.ri input, .ri select {
-  background: var(--surface); border: 1px solid var(--border);
-  color: var(--text); padding: .3rem .5rem; border-radius: 4px;
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .82rem;
-  min-width: 80px;
-}
-.ri input:focus, .ri select:focus { outline: none; border-color: var(--accent); }
-
-/* On a phone, the input, SAVE and cancel don't fit beside the label: SAVE was
-   cut off at the edge, or cancel dropped under a label squeezed to a few
-   words a line. While a row is being edited, the label takes its own line
-   and the input fills the one under it. */
-@media (max-width: 560px) {
-  .row.editing { flex-wrap: wrap; row-gap: 10px; }
-  .row.editing .row-label { flex: 1 0 100%; }
-  .row.editing .ri { flex: 1 1 0; min-width: 0; }
-  .row.editing .ri > div { flex: 1; min-width: 0; }
-  .row.editing .ri input:not([type=checkbox]), .row.editing .ri select {
-    flex: 1; width: 100%; min-width: 0; padding: .45rem .55rem; font-size: 16px;
-  }
-  .row.editing .bs { padding: 10px 14px; }
-  .row.editing .bc { padding: 9px 12px; }
-}
-
-/* A value that's a sentence ("Open for only 254 s after the XBee starts...")
-   gets its own line on a phone, instead of a column a few words wide. */
-@media (max-width: 560px) {
-  .row.long-val { flex-wrap: wrap; row-gap: 8px; }
-  .row.long-val .row-label { flex: 1 0 100%; }
-  .row.long-val .rv { flex: 1; line-height: 1.4; }
-}
-
-/* edit / save / cancel */
-.be {
-  background: none; border: none; padding: 4px; color: var(--muted);
-  cursor: pointer; display: flex; align-items: center;
-  opacity: .7; transition: opacity .15s, color .15s; flex-shrink: 0;
-}
-.be:hover { opacity: 1; color: var(--accent); }
-.bs {
-  background: var(--accent); border: none; border-radius: 4px;
-  padding: 5px 12px; font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .1em; color: #fff; cursor: pointer;
-  flex-shrink: 0; transition: opacity .15s;
-}
-.bs:hover { opacity: .85; }
-.bc {
-  background: none; border: 1px solid var(--border); border-radius: 4px;
-  padding: 4px 10px; font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  color: var(--muted); cursor: pointer; flex-shrink: 0; transition: border-color .15s;
-}
-.bc:hover { border-color: var(--muted); }
-
-/* action-type row button */
-.be-action {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
-  padding: 6px 16px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .1em; color: var(--text); cursor: pointer;
-  transition: border-color .15s, color .15s;
-}
-.be-action:hover { border-color: var(--accent); color: var(--accent); }
-
-/* ---- tabs (used on controllers + droid-control) ---- */
-
-.tabs {
-  display: flex; border-bottom: 1px solid var(--border);
-  max-width: 820px; margin: 0 auto;
-}
-.tab {
-  flex: 1; background: none; border: none; border-bottom: 2px solid transparent;
-  color: var(--muted); font-family: inherit; font-size: .72rem;
-  letter-spacing: .1em; text-transform: uppercase; padding: .85rem 1rem; cursor: pointer;
-  transition: color .15s, border-color .15s;
-}
-.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
-
-/* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
-   sight, the page scrolling sideways) until they could shrink. */
-@media (max-width: 560px) {
-  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
-}
-
-/* ---- toast ---- */
-
-.toast {
-  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
-  background: var(--surface); border: 1px solid var(--border);
-  color: var(--text); padding: .55rem 1.4rem;
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .08em;
-  pointer-events: none; white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(30,45,55,.12);
-  animation: _tfi .15s ease, _tfo .3s 1.9s ease forwards; z-index: 9999;
-}
-.toast-err { border-color: var(--danger); color: var(--danger); }
-@keyframes _tfi {
-  from { opacity:0; transform:translateX(-50%) translateY(6px) }
-  to   { opacity:1; transform:translateX(-50%) translateY(0) }
-}
-@keyframes _tfo { from{opacity:1} to{opacity:0} }
-
-/* ---- E-Stop (injected into page-header by edit.js) ---- */
-
-#estop {
-  display: inline-flex; align-items: center; gap: 9px;
-  background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 6px;
-  padding: 8px 14px; font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .2em; color: var(--danger); cursor: pointer;
-  transition: background .15s, color .15s; flex-shrink: 0;
-}
-#estop:hover { background: var(--danger); color: #fff; }
-#estop .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
-
-/* ---- shared page utilities ---- */
-
-.info-banner {
-  border: 1px solid var(--border); background: var(--surface2);
-  color: var(--muted); padding: .7rem 1rem; font-size: .75rem;
-  line-height: 1.6; margin-bottom: .8rem; border-radius: 4px;
-}
-.info-banner a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-
-.restart-banner {
-  max-width: 820px; margin: 18px auto 0; border: 1px solid var(--accent);
-  background: var(--glow); color: var(--text); padding: .7rem 1rem;
-  font-size: .78rem; line-height: 1.5; border-radius: 4px;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px;
-}
-.restart-banner button {
-  background: var(--accent); color: #fff; border: none; border-radius: 4px;
-  padding: .4rem .8rem; font-size: .72rem; font-weight: 600;
-  letter-spacing: .04em; white-space: nowrap; flex-shrink: 0;
-  transition: opacity .15s;
-}
-.restart-banner button:hover { opacity: .85; }
-.restart-banner button:disabled { opacity: .5; cursor: default; }
-
-/* sub-section heading used in droid-control + controllers */
-.sec-hdr {
-  font-size: .58rem; letter-spacing: .22em; text-transform: uppercase;
-  color: var(--muted); padding: .55rem 0 .35rem;
-  border-bottom: 1px solid var(--border); margin: .6rem 0 0;
-}
-.sub-hdr {
-  font-size: .65rem; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--accent); padding: .4rem 0 .25rem;
-  border-bottom: 1px solid var(--border); margin: .6rem 0 0;
-}
-
-/* touch-control buttons */
-.dc-btn, .angle-btn, .grid-btn {
-  background: var(--surface); border: 1px solid var(--border);
-  color: var(--text); padding: .85rem .5rem; border-radius: 4px;
-  cursor: pointer; font-size: .88rem; text-align: center;
-  -webkit-tap-highlight-color: transparent;
-  transition: background .12s, border-color .12s;
-}
-.dc-btn:hover, .dc-btn:active,
-.angle-btn:hover, .angle-btn:active,
-.grid-btn:hover, .grid-btn:active { background: var(--surface2); border-color: var(--accent); }
-.grid-btn { line-height: 1.3; min-height: 3.5rem; }
-.grid-btn.full { grid-column: 1/-1; }
-
-/* ---- footer (injected by edit.js on sub-pages) ---- */
-
-footer {
-  max-width: 820px; margin: 48px auto 0; padding-bottom: 32px;
-  text-align: center;
-  font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .24em; color: var(--muted); opacity: .7;
-}
-footer a {
-  color: inherit; text-decoration: none;
-  border-bottom: 1px solid currentColor; padding-bottom: 1px;
-  transition: opacity .15s;
-}
-footer a:hover { opacity: 1; }
-
-/* ---- dark mode (colors from design system renderVals()) ---- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --accent:      #cf6470;
-    --bg:          #0f1216;
-    --surface:     #161b21;
-    --surface2:    #1c232a;
-    --border:      #283139;
-    --text:        #e7ecf0;
-    --muted:       #828e98;
-    --danger:      #d05b63;
-    --danger-soft: rgba(208,91,99,.14);
-    --tex:         rgba(231,236,240,.06);
-    --glow:        rgba(207,100,112,.17);
-  }
-}
-:root[data-theme="dark"] {
-  --accent:      #cf6470;
-  --bg:          #0f1216;
-  --surface:     #161b21;
-  --surface2:    #1c232a;
-  --border:      #283139;
-  --text:        #e7ecf0;
-  --muted:       #828e98;
-  --danger:      #d05b63;
-  --danger-soft: rgba(208,91,99,.14);
-  --tex:         rgba(231,236,240,.06);
-  --glow:        rgba(207,100,112,.17);
-}
-
-/* ---- right header group (theme toggle + e-stop, injected by edit.js) ---- */
-.hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
-/* ---- theme toggle button ---- */
-#theme-toggle {
-  background: none; border: 1px solid var(--border); border-radius: 4px;
-  padding: 5px 9px; color: var(--muted); cursor: pointer; flex-shrink: 0;
-  font-size: .85rem; line-height: 1; transition: border-color .15s, color .15s;
-}
-#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-
-/* "?" help popovers (helpTip() in edit.js): the how-to text behind a button, so long explanations don't fill the page. */
-.help { display: inline-block; position: relative; vertical-align: middle; margin-left: .4em; text-transform: none; letter-spacing: normal; font-weight: 400; }
-.help-btn { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); font: 600 .72rem/1 ui-monospace, 'SF Mono', Menlo, monospace; cursor: pointer; padding: 0; }
-.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-.help-pop { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; position: fixed; z-index: 50; width: min(24rem, calc(100vw - 16px)); box-sizing: border-box; padding: .7rem .85rem; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .8rem; line-height: 1.5; text-align: left; white-space: normal; max-height: calc(100vh - 16px); overflow-y: auto; }
-.help-pop[hidden] { display: none; }
-.help-pop code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: .75rem; }
-</style>
-<script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
-</head>
-<body>
-<div class="page-header">
-  <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">General Settings</span><span class="dot"></span></div>
-</div>
-<main>
-  <div id="status">LOADING&#8230;</div>
-</main>
-<script>
-/* Amidala web UI — edit-in-place widget + shared config page helpers.
-   Embed script inlines this into every config sub-page.
-   In dev mode (scripts/web_dev.py) it's served as /assets/edit.js. */
-
-// ----------------------------------------------------------------- theme ----
-
-function _toggleTheme() {
-  var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = t;
-  localStorage.setItem('amidala-theme', t);
-  var btn = document.getElementById('theme-toggle');
-  if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
-}
-
-// ----------------------------------------------------------------- help ---
-
-// A "?" button that shows `html` (how something works) in a popover, so long
-// explanations don't fill the page. Put it after a heading or label:
-//   h += '<div class="sec-hdr">Drive Modes' + helpTip('Top speed is ...') + '</div>';
-// One is open at a time; a click elsewhere, Esc, scrolling or resizing closes it.
-function helpTip(html, label) {
-  // Inside a <label>, a click on the text would focus the field: don't.
-  return '<span class="help" onclick="if (!event.target.closest(\'a\')) event.preventDefault()"><button type="button" class="help-btn" aria-expanded="false" aria-label="' +
-    (label || 'How this works') + '" title="' + (label || 'How this works') +
-    '" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>' + html + '</span></span>';
-}
-
-function closeHelp() {
-  document.querySelectorAll('.help-btn[aria-expanded="true"]').forEach(function (b) {
-    b.setAttribute('aria-expanded', 'false');
-    b.nextElementSibling.hidden = true;
-  });
-}
-
-function toggleHelp(btn, ev) {
-  if (ev) ev.stopPropagation();
-  var open = btn.getAttribute('aria-expanded') === 'true';
-  closeHelp();
-  if (open) return;
-  var pop = btn.nextElementSibling;
-  pop.hidden = false;
-  btn.setAttribute('aria-expanded', 'true');
-  // Below the button, kept on screen; above it when there's no room below.
-  var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-  var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
-  var top = r.bottom + 6;
-  if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
-  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
-  pop.style.left = left + 'px';
-  pop.style.top = top + 'px';
-}
-
-document.addEventListener('click', function (e) {
-  if (!e.target.closest || !e.target.closest('.help-pop')) closeHelp();
-});
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
-window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
-}, true);
-window.addEventListener('resize', closeHelp);
-
-// ------------------------------------------------------------------ toast ---
-
-function showToast(msg, isErr) {
-  var t = document.createElement('div');
-  t.className = 'toast' + (isErr ? ' toast-err' : '');
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
-}
-
-// ------------------------------------------------------- board pin labels ----
-
-// What's printed on the board next to each reassignable header. The firmware
-// sends these with /api/config (pinLabels, in assignablePins order), since
-// they differ between boards (V1: "Analog A1", "Digital D1", ...; V2:
-// "Servo 1", "GP 1", "Hall", ...). The pins themselves are the firmware's
-// internal pin ids, which mean nothing to someone holding the board -- so
-// never show those to the user; always go through pinLabel(), after
-// setPinLabels() has loaded the config.
-var _pinLabels = {};
-
-function setPinLabels(cfg) {
-  _pinLabels = {};
-  var pins = (cfg && cfg.assignablePins) || [];
-  var labels = (cfg && cfg.pinLabels) || [];
-  pins.forEach(function(pin, i) { if (labels[i]) _pinLabels[pin] = labels[i]; });
-}
-
-function pinLabel(pin) {
-  return _pinLabels[pin] || 'Unlabeled pin';
-}
-
-// -------------------------------------------------------- edit-in-place -----
-
-function startEdit(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input,select');
-  inp.dataset.orig = inp.value;
-  row.classList.add('editing');
-  row.querySelector('.rv').hidden = true;
-  row.querySelector('.ri').hidden = false;
-  var note = row.querySelector('.edit-note');
-  if (note) note.hidden = false;
-  btn.hidden = true;
-  row.querySelector('.bs').hidden = false;
-  row.querySelector('.bc').hidden = false;
-}
-
-// Hides the edit controls and shows the read-only display again. Does NOT
-// touch the input's value -- callers decide separately whether to revert it
-// (doCancel) or leave it as-is (doSave, after a successful save).
-function _closeEditUI(row) {
-  row.classList.remove('editing');
-  row.querySelector('.rv').hidden = false;
-  row.querySelector('.ri').hidden = true;
-  var note = row.querySelector('.edit-note');
-  if (note) note.hidden = true;
-  row.querySelector('.be').hidden = false;
-  row.querySelector('.bs').hidden = true;
-  row.querySelector('.bc').hidden = true;
-}
-
-function doCancel(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input,select');
-  if (inp && inp.dataset.orig !== undefined) inp.value = inp.dataset.orig;
-  _closeEditUI(row);
-}
-
-async function doSave(btn) {
-  var row = btn.closest('.row');
-  var key = row.dataset.key;
-  var rt  = row.dataset.type;
-  var inp = row.querySelector('input,select');
-  var val = inp.value;
-  var prev = btn.textContent;
-  btn.textContent = '…';
-  btn.disabled = true;
-  if (rt === 'ascii-char') {
-    val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
-  }
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      var dv = row.querySelector('.rv');
-      if (rt === 'bool' || rt === 'select') {
-        var sel = row.querySelector('select');
-        dv.textContent = sel.options[sel.selectedIndex].text;
-      } else if (rt === 'ascii-char') {
-        dv.textContent = _asciiDisp(val);
-      } else if (rt === 'password') {
-        dv.textContent = '••••••••';
-      } else {
-        var fmtFn = row.dataset.fmt;
-        dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
-      }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      // The saved value must stick: update dataset.orig to it (so a future
-      // Cancel reverts to this, not the pre-edit value) and close the edit
-      // UI directly -- NOT via doCancel(), which would revert inp.value
-      // back to the old dataset.orig and silently desync the control from
-      // what was actually just saved.
-      inp.dataset.orig = val;
-      _closeEditUI(row);
-      showToast('Saved');
-    } else {
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    showToast('Network error', true);
-  }
-  btn.textContent = prev;
-  btn.disabled = false;
-}
-
-// ------------------------------------------------ schema-driven row builder --
-
-// Display helper for ascii-char type: number → printable char or named label.
-function _asciiDisp(val) {
-  var n = parseInt(val, 10);
-  if (isNaN(n)) return String(val);
-  var names = {0:'NUL', 9:'TAB', 10:'LF', 13:'CR', 27:'ESC', 32:'SP'};
-  if (names[n] !== undefined) return names[n];
-  if (n > 32 && n < 127) return String.fromCharCode(n);
-  return String(n);
-}
-
-// s.options may be a static array (most schema rows) or a function(d) that
-// computes the option list against the live _configData snapshot -- same
-// pattern as s.when(d). Used by pin-picker rows (see pins.html) so their
-// choices reflect the server-supplied assignable pool and exclude whatever
-// pin every other role currently holds, without duplicating that logic here.
-function _resolveOptions(s) {
-  if (typeof s.options === 'function') return s.options(_configData) || [];
-  return s.options || [];
-}
-
-function dispValue(s, val) {
-  if (s.type === 'bool') return val === 'y' ? 'On' : 'Off';
-  if (s.type === 'select') {
-    var found = _resolveOptions(s).find(function(op) { return op.v === String(val); });
-    return found ? found.l : val;
-  }
-  if (s.type === 'password') return '••••••••';
-  if (s.type === 'ascii-char') return _asciiDisp(val);
-  if (s.fmtFn && window[s.fmtFn]) return window[s.fmtFn](val);
-  return String(val);
-}
-
-function buildInput(s, val) {
-  if (s.type === 'bool') {
-    return '<select>'
-      + '<option value="y"' + (val === 'y' ? ' selected' : '') + '>On</option>'
-      + '<option value="n"' + (val === 'n' ? ' selected' : '') + '>Off</option>'
-      + '</select>';
-  }
-  if (s.type === 'select') {
-    var opts = _resolveOptions(s).map(function(op) {
-      return '<option value="' + op.v + '"' + (String(val) === op.v ? ' selected' : '') + '>' + op.l + '</option>';
-    }).join('');
-    return '<select>' + opts + '</select>';
-  }
-  if (s.type === 'ascii-char') {
-    var n = parseInt(val, 10);
-    var ch = (!isNaN(n) && n > 32 && n < 127) ? String.fromCharCode(n) : '';
-    return '<input type="text" maxlength="1" value="' + ch + '" style="width:3rem;text-align:center">';
-  }
-  if (s.type === 'number') {
-    return '<input type="number" value="' + val + '" min="' + (s.min || 0) + '" max="' + (s.max || 9999) + '">';
-  }
-  if (s.type === 'password') {
-    return '<input type="password" value="' + val + '" maxlength="' + (s.maxlength || 64) + '">';
-  }
-  return '<input type="text" value="' + val + '"' + (s.maxlength ? ' maxlength="' + s.maxlength + '"' : '') + '>';
-}
-
-async function doAction(btn) {
-  var cmd      = btn.dataset.cmd;
-  var endpoint = btn.dataset.endpoint || '/api/monitor';
-  var prev = btn.textContent;
-  btn.textContent = '…';
-  btn.disabled = true;
-  try {
-    var r = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'cmd=' + encodeURIComponent(cmd)
-    });
-    showToast(r.ok ? 'Sent' : 'Failed', !r.ok);
-  } catch(e) {
-    showToast('Network error', true);
-  }
-  btn.textContent = prev;
-  btn.disabled = false;
-}
-
-var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
-
-function buildRow(s, val, hidden) {
-  var hiddenAttr = hidden ? ' hidden' : '';
-  if (s.type === 'action') {
-    return '<div class="row"' + hiddenAttr + '>'
-      + '<div class="row-label">' + s.label + '</div>'
-      + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
-      + (s.btnLabel || 'Send') + '</button>'
-      + '</div>';
-  }
-  var disp = dispValue(s, val);
-  var note = s.note ? '<div class="edit-note" hidden>' + s.note + '</div>' : '';
-  if (s.readOnly) {
-    return '<div class="row"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="' + (s.type || 'text') + '" data-fmt="' + (s.fmtFn || '') + '">'
-      + '<div class="row-label">' + s.label + '</div>'
-      + '<div class="rv">' + disp + '</div>'
-      + '</div>';
-  }
-  return '<div class="row' + (s.note ? ' has-note' : '') + '"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="' + (s.type || 'text') + '" data-fmt="' + (s.fmtFn || '') + '" data-restart="' + (s.restart ? '1' : '') + '">'
-    + '<div class="row-label">' + s.label + '</div>'
-    + '<div class="rv">' + disp + '</div>'
-    + '<div class="ri" hidden><div style="display:flex;align-items:center">' + buildInput(s, val) + '</div></div>'
-    + '<button class="be" onclick="startEdit(this)" title="Edit">' + _pencil + '</button>'
-    + '<button class="bs" hidden onclick="doSave(this)">SAVE</button>'
-    + '<button class="bc" hidden onclick="doCancel(this)">&#10005;</button>'
-    + note
-    + '</div>';
-}
-
-// --------------------------------------------------- emergency stop button ---
-
-(function() {
-  var hdr = document.querySelector('.page-header');
-
-  // right-side group keeps the header at 3 flex children: [BACK] [TITLE] [GROUP]
-  var rg = document.createElement('div');
-  rg.className = 'hdr-right';
-
-  // theme toggle
-  var tt = document.createElement('button');
-  tt.id = 'theme-toggle';
-  tt.title = 'Toggle dark / light mode';
-  tt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
-  tt.onclick = _toggleTheme;
-  rg.appendChild(tt);
-
-  // e-stop
-  var b = document.createElement('button');
-  b.id = 'estop';
-  b.title = 'Emergency Stop — halts all motors';
-  b.innerHTML = '<span class="dot"></span>E-STOP';
-  b.onclick = function() {
-    fetch('/api/estop', { method: 'POST' })
-      .then(function(r) { showToast(r.ok ? 'Emergency stop sent' : 'Stop failed', !r.ok); })
-      .catch(function() { showToast('Stop failed', true); });
-  };
-  rg.appendChild(b);
-
-  if (hdr) hdr.appendChild(rg);
-  else document.body.appendChild(rg);
-})();
-
-// ------------------------------------------------------ restart banner -------
-
-// Sticky, browser-scoped "a setting needs a reboot to apply" flag -- same
-// mechanism already used for the theme preference (localStorage, not a
-// server round-trip). Set by doSave() whenever a saved row has
-// data-restart="1" (schema rows opt in via `restart:true`), and by any page
-// with its own stateful reboot-required logic (e.g. connectivity.html's WCB
-// panel). Cleared only once a real restart is confirmed (see _pollForRestart).
-function _flagRestartRequired() {
-  localStorage.setItem('amidala-restart-required', '1');
-  _showRestartBanner();
-}
-
-function _showRestartBanner() {
-  if (document.getElementById('restart-banner')) return;
-  var main = document.querySelector('main');
-  var b = document.createElement('div');
-  b.id = 'restart-banner';
-  b.className = 'restart-banner';
-  b.innerHTML = '<span>A restart is required for setting changes to apply.</span>'
-    + '<button onclick="_doRestart(this)">Restart Now</button>';
-  // Inserted as <main>'s previous sibling, not inside it -- buildPage()
-  // fully replaces main's innerHTML once its fetch resolves, which would
-  // otherwise wipe out a banner injected before that completes.
-  if (main) document.body.insertBefore(b, main);
-  else document.body.appendChild(b);
-}
-
-// Shared by the auto-shown restart-required banner AND any standalone
-// "Restart" button elsewhere in the UI (e.g. the Droid Status page) -- btn
-// is required, the banner/span are optional and only used when present.
-function _doRestart(btn) {
-  if (!confirm('Restart the droid now?')) return;
-  var banner = document.getElementById('restart-banner');
-  var span = banner ? banner.querySelector('span') : null;
-  btn.disabled = true;
-  btn.textContent = 'Restarting…';
-  if (span) span.textContent = 'Restarting…';
-  var refused = false;
-  fetch('/api/reboot', { method: 'POST' }).then(function(r) {
-    // 409: Amidala can't restart now (the droid is moving, or it's updating
-    // a board over CAN); it says why. Polling /api/info would find it up and wrongly reload.
-    if (r.status !== 409) return;
-    refused = true;
-    return r.text().then(function(t) {
-      btn.disabled = false;
-      btn.textContent = 'Restart Now';
-      if (span) span.textContent = 'Can’t restart yet: ' + t;
-      if (typeof showToast === 'function') showToast('Can’t restart yet: ' + t, true);
-    });
-  }).catch(function() {});
-  // Fixed grace delay before polling starts -- mirrors update.html's OTA
-  // restart flow, giving the device a moment to actually begin rebooting
-  // before we start treating a fetch rejection as "still down" evidence.
-  setTimeout(function() { if (!refused) _pollForRestart(btn, span); }, 3000);
-}
-
-// Polls /api/info every 2 s until Amidala answers again after a restart,
-// then calls onBack(info). Gives up after a minute and calls onTimeout().
-// Start it a few seconds after asking for the restart, so a reply from the
-// board before it goes down isn't taken for it coming back.
-function waitForRestart(onBack, onTimeout) {
-  var attempts = 0, done = false;
-  var timer = setInterval(function() {
-    if (done) return;
-    if (++attempts > 30) {
-      done = true;
-      clearInterval(timer);
-      if (onTimeout) onTimeout();
-      return;
-    }
-    fetch('/api/info', { cache: 'no-store' })
-      .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
-      .then(function(d) {
-        if (done) return;
-        done = true;
-        clearInterval(timer);
-        onBack(d);
-      })
-      .catch(function() { /* still restarting -- wait for the next tick */ });
-  }, 2000);
-}
-
-function _pollForRestart(btn, span) {
-  waitForRestart(function() {
-    localStorage.removeItem('amidala-restart-required');
-    location.reload();
-  }, function() {
-    var msg = 'Still restarting — check the board, or reload manually.';
-    if (span) span.textContent = msg;
-    else if (btn) btn.textContent = 'Still restarting…';
-  });
-}
-
-(function() {
-  // update.html already has its own, more detailed restart-polling flow --
-  // a second generic banner there mid-flash would be confusing.
-  if (location.pathname.indexOf('update') !== -1) return;
-  if (localStorage.getItem('amidala-restart-required') === '1') _showRestartBanner();
-})();
-
-// --------------------------------------------------------------- footer -------
-
-(function() {
-  if (location.pathname.indexOf('monitor') !== -1) return;
-  var f = document.createElement('footer');
-  f.innerHTML = '<a href="https://github.com/PunderWorks/Amidala/wiki" target="_blank" rel="noopener">DOCUMENTATION</a>';
-  document.body.appendChild(f);
-})();
-
-// ------------------------------------------------- hash-based tab nav --------
-
-function initHashTabs(defaultTab, onSwitch) {
-  function activate(raw) {
-    var requested = ((raw || '').replace(/^#/, ''));
-    var tabs = document.querySelectorAll('.tab');
-    var matched = false;
-    tabs.forEach(function(el) { if (el.dataset.tab === requested) matched = true; });
-    var t = matched ? requested : defaultTab;
-    tabs.forEach(function(el) { el.classList.toggle('active', el.dataset.tab === t); });
-    if (onSwitch) onSwitch(t);
-  }
-  window.addEventListener('hashchange', function() { activate(location.hash); });
-  activate(location.hash);
-}
-
-function showHashTab(t) {
-  location.hash = '#' + t;
-}
-
-// Tracks the current page's schema + last-known config snapshot so a saved
-// edit can re-evaluate other rows' when: predicates without a full reload.
-var _schema = null;
-var _configData = null;
-
-function buildPage(SCHEMA, endpoint, callback) {
-  fetch(endpoint)
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-      _schema = SCHEMA;
-      _configData = d;
-      var html = '';
-      var sectionSkip = false;
-      SCHEMA.forEach(function(s) {
-        if (s.section) {
-          // Section-level when: (e.g. hardware-type gating) is still
-          // evaluated once at load -- unlike row-level when:, nothing in
-          // this codebase edits the gating key inline from the same page,
-          // so there's no live case to react to yet.
-          sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
-          return;
-        }
-        if (sectionSkip) return;
-        // Row-level when: rows are still rendered (just hidden), so they
-        // can be shown live via _applyWhenVisibility() after a save.
-        var rowHidden = !!(s.when && !s.when(d));
-        if (s.type === 'action') { html += buildRow(s, '', rowHidden); return; }
-        var val = (d[s.key] !== undefined) ? String(d[s.key]) : '?';
-        html += buildRow(s, val, rowHidden);
-      });
-      document.querySelector('main').innerHTML = html;
-      if (callback) callback(d);
-    })
-    .catch(function() {
-      var el = document.getElementById('status');
-      if (el) el.textContent = 'Failed to load settings.';
-    });
-}
-
-// Re-hides/shows every row-level when:-gated row against the current
-// _configData snapshot. Called after doSave() so toggling a gating field
-// (e.g. a bool) immediately shows/hides its dependent rows in place.
-function _applyWhenVisibility() {
-  if (!_schema || !_configData) return;
-  _schema.forEach(function(s) {
-    if (s.section || !s.when) return;
-    var row = document.querySelector('[data-key="' + s.key + '"]');
-    if (row) row.hidden = !s.when(_configData);
-  });
-}
-
-// Rebuilds the <select> for every row whose schema uses a function-based
-// options (see _resolveOptions / pins.html) against the live _configData
-// snapshot. Each row's <select> is only ever built once at page load
-// (buildRow()), so without this, saving e.g. dout1pin=40 wouldn't stop
-// servo1pin's dropdown from still offering 40 until a full page reload.
-function _refreshDynamicOptions() {
-  if (!_schema || !_configData) return;
-  _schema.forEach(function(s) {
-    if (s.section || typeof s.options !== 'function') return;
-    var row = document.querySelector('[data-key="' + s.key + '"]');
-    var sel = row && row.querySelector('select');
-    if (!sel) return;
-    var val = (_configData[s.key] !== undefined) ? String(_configData[s.key]) : sel.value;
-    sel.outerHTML = buildInput(s, val);
-  });
-}
-</script>
-<script>
-function i2cOn(d) { return d.i2cenable === 'y'; }
-var SCHEMA = [
-  {section:'Drive'},
-  {key:'goslow',     label:'Start in Slow Mode',             type:'bool'},
-  {key:'mix12',      label:'Channel Mixing',                 type:'bool'},
-  {key:'auto',       label:'Autocorrect Gestures',           type:'bool'},
-  {section:'Serial'},
-  {key:'serialbaud', label:'Baud Rate',                      type:'number', min:300, max:115200, restart:true},
-  {key:'serialdelim',label:'Delimiter',                      type:'ascii-char'},
-  {key:'serialeol',  label:'End of Line',                    type:'select', options:[
-    {v:'10', l:'LF (\\n)'},
-    {v:'13', l:'CR (\\r)'},
-    {v:'0',  l:'CRLF (\\r\\n)'}
-  ]},
-  {key:'auxserial3', label:'Enable Serial 2', type:'bool', restart:true,
-    note:'Real hardware UART2, not software serial. Force it on even if neither the dome nor drive system claims it — see Serial Ports.'},
-  {section:'I²C'},
-  {key:'i2cenable',  label:'Enable I²C Bus',                 type:'bool',
-    note:'Off by default. When enabled, exposes I²C commands in the Commands page.'},
-  {key:'myi2c',      label:"This Board's Address",           type:'number', min:0, max:100, when:i2cOn}
-];
-buildPage(SCHEMA, '/api/config');
 </script>
 </body>
 </html>
@@ -8110,6 +7111,19 @@ function render() {
   h += opt('y', 'On', center ? 'y' : 'n') + opt('n', 'Off', center ? 'y' : 'n');
   h += '</select></div>';
 
+  // Drive options moved from General Settings (goslow, mix12).
+  var goSlow = _cfg.goslow === 'y';
+  var mix12  = _cfg.mix12 === 'y';
+  h += '<div class="sec-hdr">Drive Options</div>';
+  h += '<div class="row"><div class="row-label">Start in Slow Mode</div>';
+  h += '<select id="goslow" class="row-sel" onchange="apiPost(\'goslow\',this.value)">';
+  h += opt('y', 'On', goSlow ? 'y' : 'n') + opt('n', 'Off', goSlow ? 'y' : 'n');
+  h += '</select></div>';
+  h += '<div class="row"><div class="row-label">Channel Mixing</div>';
+  h += '<select id="mix12" class="row-sel" onchange="apiPost(\'mix12\',this.value)">';
+  h += opt('y', 'On', mix12 ? 'y' : 'n') + opt('n', 'Off', mix12 ? 'y' : 'n');
+  h += '</select></div>';
+
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
                  'onchange="apiPost(\'drivespeedpct\',this.value)"', '% of max, every boot starts here');
@@ -9823,11 +8837,11 @@ function _refreshDynamicOptions() {
 // command fits this droid's delimiter (serialdelim) is the picker's check,
 // not the library's.
 var COMMAND_LIBRARY = {"devices": [
-{"id":"amidala","name":"Maestro on Amidala's port","note":"A Pololu Maestro wired to Amidala's own serial port (Serial Ports page). Leave the device number out to use the one set there.","src":["Amidala include/maestro_command.h (#332, #334)","Pololu Maestro Servo Controller User's Guide (0J40), sections 5.c, 5.e, 5.f"],"defs":{"dev":{"n":"Device number","min":0,"max":127,"o":1},"ch":{"n":"Channel","min":0,"max":23,"d":0}},"cmds":[{"id":"sub","name":"Run subroutine","desc":"Restarts the Maestro's script at a subroutine, optionally with a number pushed on its stack.","t":"MA{dev},sub,{n}{par}","p":[{"k":"dev","use":"dev"},{"k":"n","n":"Subroutine","min":0,"max":127,"d":0},{"k":"par","n":"Parameter","min":0,"max":16383,"o":1,"pre":","}]},{"id":"stop","name":"Stop script","desc":"Stops the running script.","t":"MA{dev},stopScript","p":[{"k":"dev","use":"dev"}]},{"id":"home","name":"Go home","desc":"Sends every channel to its home position.","t":"MA{dev},goHome","p":[{"k":"dev","use":"dev"}]},{"id":"target","name":"Move servo","desc":"Moves a channel to a target in quarter-microseconds (6000 = 1500 µs); 0 turns it off.","t":"MA{dev},setTarget,{ch},{v}","p":[{"k":"dev","use":"dev"},{"k":"ch","use":"ch"},{"k":"v","n":"Target (¼ µs)","min":0,"max":16383,"d":6000}]},{"id":"speed","name":"Servo speed","desc":"Limits a channel's speed; 0 is unlimited.","t":"MA{dev},setSpeed,{ch},{v}","p":[{"k":"dev","use":"dev"},{"k":"ch","use":"ch"},{"k":"v","n":"Speed","min":0,"max":16383,"d":0}]},{"id":"accel","name":"Servo acceleration","desc":"Limits a channel's acceleration; 0 is unlimited.","t":"MA{dev},setAccel,{ch},{v}","p":[{"k":"dev","use":"dev"},{"k":"ch","use":"ch"},{"k":"v","n":"Acceleration","min":0,"max":255,"d":0}]}]},
+{"id":"amidala","name":"Maestro on Amidala's port","note":"A Pololu Maestro wired to Amidala's own serial port (Serial & I²C page). Leave the device number out to use the one set there.","src":["Amidala include/maestro_command.h (#332, #334)","Pololu Maestro Servo Controller User's Guide (0J40), sections 5.c, 5.e, 5.f"],"defs":{"dev":{"n":"Device number","min":0,"max":127,"o":1},"ch":{"n":"Channel","min":0,"max":23,"d":0}},"cmds":[{"id":"sub","name":"Run subroutine","desc":"Restarts the Maestro's script at a subroutine, optionally with a number pushed on its stack.","t":"MA{dev},sub,{n}{par}","p":[{"k":"dev","use":"dev"},{"k":"n","n":"Subroutine","min":0,"max":127,"d":0},{"k":"par","n":"Parameter","min":0,"max":16383,"o":1,"pre":","}]},{"id":"stop","name":"Stop script","desc":"Stops the running script.","t":"MA{dev},stopScript","p":[{"k":"dev","use":"dev"}]},{"id":"home","name":"Go home","desc":"Sends every channel to its home position.","t":"MA{dev},goHome","p":[{"k":"dev","use":"dev"}]},{"id":"target","name":"Move servo","desc":"Moves a channel to a target in quarter-microseconds (6000 = 1500 µs); 0 turns it off.","t":"MA{dev},setTarget,{ch},{v}","p":[{"k":"dev","use":"dev"},{"k":"ch","use":"ch"},{"k":"v","n":"Target (¼ µs)","min":0,"max":16383,"d":6000}]},{"id":"speed","name":"Servo speed","desc":"Limits a channel's speed; 0 is unlimited.","t":"MA{dev},setSpeed,{ch},{v}","p":[{"k":"dev","use":"dev"},{"k":"ch","use":"ch"},{"k":"v","n":"Speed","min":0,"max":16383,"d":0}]},{"id":"accel","name":"Servo acceleration","desc":"Limits a channel's acceleration; 0 is unlimited.","t":"MA{dev},setAccel,{ch},{v}","p":[{"k":"dev","use":"dev"},{"k":"ch","use":"ch"},{"k":"v","n":"Acceleration","min":0,"max":255,"d":0}]}]},
 {"id":"dome","name":"Dome drive","note":"Amidala's dome commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. Needs a RoboClaw dome, and nothing moves while the e-stop, a power stop or switched-off dome motors hold it.","src":["Amidala include/amidala_command.h (P3.7)"],"cmds":[{"id":"dome-angle","name":"Dome to angle","desc":"Turns the dome to an angle; 0 is the front.","t":"AM,DOME,{a}","p":[{"k":"a","n":"Angle","min":0,"max":359,"d":0}]},{"id":"dome-turn","name":"Turn dome by","desc":"Turns the dome by some degrees from where it is.","t":"AM,DOME,{s}{n}","p":[{"k":"s","n":"Direction","c":[["+","+ (angle up)"],["-","- (angle down)"]]},{"k":"n","n":"Degrees","min":1,"max":359,"d":45}]},{"id":"dome-front","name":"Dome to front","desc":"Turns the dome to the front.","t":"AM,DOME,FRONT"},{"id":"dome-home","name":"Find dome home","desc":"Runs the homing sweep again.","t":"AM,DOME,HOME"},{"id":"dome-stop","name":"Stop dome","desc":"Stops the dome, and random movement with it.","t":"AM,DOME,STOP"},{"id":"dome-random","name":"Random dome","desc":"Turns random dome movement on or off.","t":"AM,DOME,RANDOM,{v}","p":[{"k":"v","n":"Random","c":[["ON","On"],["OFF","Off"]]}]},{"id":"dome-pause","name":"Pause dome automation","desc":"Holds automatic dome movement while a sequence runs (30 seconds when left out).","t":"AM,DOME,PAUSE{s}","p":[{"k":"s","n":"Seconds","min":1,"max":300,"o":1,"pre":","}]},{"id":"dome-resume","name":"Resume dome automation","desc":"Ends the pause.","t":"AM,DOME,RESUME"}]},
 {"id":"sounds","name":"Sounds","note":"Amidala's audio commands. A button or saved command runs them on Amidala; another board can send them over the main serial port, the WCB mesh or CAN. Volume, mute and stop work on whichever audio board is set; playing a sound by name needs Amidala's own player (full V2).","src":["Amidala include/amidala_command.h (P3.7)"],"cmds":[{"id":"audio-play","name":"Play sound","desc":"Plays a sound from Amidala's sound library now: a name (beep), a folder and name (happy/chirp), or a folder for a random sound from it (happy). Amidala's own player only (full V2).","t":"AM,AUDIO,PLAY,{r}","p":[{"k":"r","n":"Sound","len":79,"chars":"A-Za-z0-9 _/().,'&!#+=@~-"}]},{"id":"audio-stop","name":"Stop sound","desc":"Stops what's playing.","t":"AM,AUDIO,STOP"},{"id":"audio-vol","name":"Set volume","desc":"Sets the volume (the volume wheel's channels on an HCR). Not saved: it lasts until the next change or restart.","t":"AM,AUDIO,VOL,{v}","p":[{"k":"v","n":"Volume","min":0,"max":100,"d":50}]},{"id":"audio-vol-step","name":"Turn volume up or down","desc":"Turns the volume up or down by a step, kept to 0-100.","t":"AM,AUDIO,VOL,{s}{n}","p":[{"k":"s","n":"Direction","c":[["+","+ (up)"],["-","- (down)"]]},{"k":"n","n":"Step","min":1,"max":100,"d":10}]},{"id":"audio-mute","name":"Mute","desc":"Mutes or unmutes the sound; unmuting brings the volume back.","t":"AM,AUDIO,MUTE,{v}","p":[{"k":"v","n":"Mute","c":[["ON","On"],["OFF","Off"],["TOGGLE","Toggle"]]}]}]},
 {"id":"sequences","name":"Sequences","note":"Amidala's timeline sequences. Another board can trigger or stop a saved sequence over serial, the WCB mesh, or CAN.","src":["Amidala include/amidala_command.h (#351)"],"cmds":[{"id":"seq-run","name":"Run sequence","desc":"Starts a saved timeline sequence by name.","t":"AM,SEQ,{name}","p":[{"k":"name","n":"Sequence name","len":35,"chars":"A-Za-z0-9 _().,'&!#+=@~-"}]},{"id":"seq-stop","name":"Stop sequence","desc":"Stops the running sequence.","t":"AM,SEQ,STOP"}]},
-{"id":"i2c","name":"I2C device","note":"Sends a text string or byte to an I2C address over Amidala's SDA/SCL header. Enable I2C in General Settings first.","src":["Amidala include/amidala_command.h and include/i2c_utils.h (#148)"],"defs":{"addr":{"n":"I2C address (1-127)","min":1,"max":127,"d":10}},"cmds":[{"id":"i2c-text","name":"Send text","desc":"Sends a text command string to an I2C slave address.","t":"AM,I2C,{addr},{s}","p":[{"k":"addr","use":"addr"},{"k":"s","n":"Text","len":79,"chars":" -~"}]},{"id":"i2c-byte","name":"Send byte","desc":"Sends a single byte (0-255) to an I2C slave address.","t":"AM,I2C,BYTE,{addr},{b}","p":[{"k":"addr","use":"addr"},{"k":"b","n":"Byte (0-255)","min":0,"max":255,"d":0}]}]},
+{"id":"i2c","name":"I2C device","note":"Sends a text string or byte to an I2C address over Amidala's SDA/SCL header. Enable I2C in Serial & I²C first.","src":["Amidala include/amidala_command.h and include/i2c_utils.h (#148)"],"defs":{"addr":{"n":"I2C address (1-127)","min":1,"max":127,"d":10}},"cmds":[{"id":"i2c-text","name":"Send text","desc":"Sends a text command string to an I2C slave address.","t":"AM,I2C,{addr},{s}","p":[{"k":"addr","use":"addr"},{"k":"s","n":"Text","len":79,"chars":" -~"}]},{"id":"i2c-byte","name":"Send byte","desc":"Sends a single byte (0-255) to an I2C slave address.","t":"AM,I2C,BYTE,{addr},{b}","p":[{"k":"addr","use":"addr"},{"k":"b","n":"Byte (0-255)","min":0,"max":255,"d":0}]}]},
 {"id":"astropixels","name":"AstroPixels","note":"AstroPixelsPlus firmware: Marcduino commands on its Serial2 header at 9600 baud.","src":["github.com/reeltwo/AstroPixelsPlus README.md, MarcduinoPanel.h and MarcduinoSequence.h at 09ec5eb (2026-01-11)"],"defs":{"logics":{"n":"Logics","c":[["0","All"],["1","Front"],["2","Rear"]]},"display":{"n":"Display","c":[["1","Top front"],["2","Bottom front"],["3","Rear"]]},"panels":{"n":"Panels","c":[["00","All"],["01","Group 1"],["02","Group 2"],["03","Group 3"],["04","Group 4"],["05","Group 5"],["06","Group 6"],["07","Group 7"],["08","Group 8"],["09","Group 9"],["10","Group 10"],["11","Top panels"],["12","Bottom panels"]]},"holo":{"n":"Holo","c":[["1","Front"],["2","Rear"],["3","Top"]]}},"cmds":[{"id":"logics","name":"Logic display mode","desc":"Sets the logic displays to an effect.","t":"@{l}T{m}","p":[{"k":"l","use":"logics"},{"k":"m","n":"Mode","c":[["1","Normal"],["2","Flashing color"],["3","Alarm"],["4","Failure"],["5","Red alert"],["6","Leia"],["11","March"]]}]},{"id":"effect","name":"Logic effect","desc":"Runs a logic engine effect with a color, speed and length.","t":"@APLE{l}{e}{c}{s}{n}","p":[{"k":"l","use":"logics"},{"k":"e","n":"Effect","c":[["00","Normal"],["01","Alarm"],["02","Failure"],["03","Leia"],["04","March"],["05","Single color"],["06","Flashing color"],["07","Flip flop color"],["08","Flip flop alt"],["09","Color swap"],["10","Rainbow"],["11","Red alert"],["12","Mic bright"],["13","Mic rainbow"],["14","Lights out"],["15","Display text"],["16","Text scrolling left"],["17","Text scrolling right"],["18","Text scrolling up"],["19","Roaming pixel"],["21","Vertical scan line"],["22","Fire"],["23","PSI color wipe"],["99","Random"]]},{"k":"c","n":"Color","c":[["0","Default"],["1","Red"],["2","Orange"],["3","Yellow"],["4","Green"],["5","Cyan"],["6","Blue"],["7","Purple"],["8","Magenta"],["9","Pink"]]},{"k":"s","n":"Speed","min":1,"max":9,"d":5},{"k":"n","n":"Seconds (00 = continuous)","min":0,"max":99,"w":2,"d":0}]},{"id":"text","name":"Logic text","desc":"Scrolls text left across a logic display.","t":"@{l}M{s}","p":[{"k":"l","use":"display"},{"k":"s","n":"Text","len":20,"chars":"A-Za-z0-9 "}]},{"id":"font","name":"Logic font","desc":"Sets a logic display's font.","t":"@{l}P{f}","p":[{"k":"l","use":"display"},{"k":"f","n":"Font","c":[["60","Latin"],["61","Aurabesh"]]}]},{"id":"open","name":"Open panels","desc":"Opens a panel group.","t":":OP{g}","p":[{"k":"g","use":"panels"}]},{"id":"close","name":"Close panels","desc":"Closes a panel group.","t":":CL{g}","p":[{"k":"g","use":"panels"}]},{"id":"flutter","name":"Flutter panels","desc":"Flutters a panel group.","t":":OF{g}","p":[{"k":"g","n":"Panels","c":[["00","All"],["01","Group 1"],["02","Group 2"],["03","Group 3"],["04","Group 4"],["05","Group 5"],["06","Group 6"],["07","Group 7"],["08","Group 8"],["09","Group 9"],["10","Group 10"]]}]},{"id":"sequence","name":"Sequence","desc":"Runs a built-in Marcduino sequence.","t":":SE{s}","p":[{"k":"s","n":"Sequence","c":[["00","Stop"],["01","Scream"],["02","Wave"],["03","Smirk wave"],["04","Open-close wave"],["05","Beep cantina"],["06","Short circuit"],["07","Cantina"],["08","Leia message"],["09","Disco"],["50","Scream, no panels"],["51","Scream, panels"],["52","Wave, panels"],["53","Smirk wave, panels"],["54","Open wave"],["55","Marching ants"],["56","Faint"],["57","Rhythmic"]]}]},{"id":"holo","name":"Holo light","desc":"Turns a holoprojector's light on or off.","t":"*{a}0{h}","p":[{"k":"a","n":"Light","c":[["ON","On"],["OF","Off"]]},{"k":"h","use":"holo"}]},{"id":"holo-reset","name":"Reset holos","desc":"Resets all holoprojectors.","t":"*ST00"},{"id":"holo-random","name":"Holo random move","desc":"Moves a holoprojector to a random position.","t":"*RD0{h}","p":[{"k":"h","use":"holo"}]},{"id":"holo-effect","name":"Holo effect","desc":"Runs a light effect on a holoprojector.","t":"*HPS{e}0{h}","p":[{"k":"e","n":"Effect","c":[["3","Pulse"],["6","Rainbow"]]},{"k":"h","use":"holo"}]},{"id":"holo-position","name":"Holo position","desc":"Points a holoprojector at a preset position.","t":"*HP{p}0{h}","p":[{"k":"p","n":"Position","c":[["0","Down"],["1","Center"],["2","Up"],["3","Left"],["4","Upper left"],["5","Lower left"],["6","Right"],["7","Upper right"],["8","Lower right"]]},{"k":"h","use":"holo"}]},{"id":"holo-nod","name":"Holo nod","desc":"Nods a holoprojector.","t":"*HN0{h}","p":[{"k":"h","use":"holo"}]}]},
 {"id":"flthyhp","name":"FlthyHP holoprojectors","note":"Serial at 9600 baud. The optional |seconds runs a command for that long.","src":["github.com/ryan-sondgeroth/FlthyHPs README.md, docs/README.md and PCA9685/FlthyHPs_v2.1.ino at aea19d8 (2026-04-07)"],"defs":{"holos":{"n":"Holos","c":[["F","Front"],["R","Rear"],["T","Top"],["A","All"],["X","Front and rear"],["Y","Front and top"],["Z","Rear and top"]]},"secs":{"n":"Seconds","min":1,"max":999,"o":1,"pre":"|"},"color":{"n":"Color","c":[["0","Random"],["1","Red"],["2","Yellow"],["3","Green"],["4","Cyan"],["5","Blue"],["6","Magenta"],["7","Orange"],["8","Purple"],["9","White"]]}},"cmds":[{"id":"leia","name":"Leia","desc":"Random shades of blue, like Leia's hologram.","t":"{d}001{t}","p":[{"k":"d","use":"holos"},{"k":"t","use":"secs"}]},{"id":"projector","name":"Color projector","desc":"Like Leia, in a color.","t":"{d}002{c}{t}","p":[{"k":"d","use":"holos"},{"k":"c","use":"color"},{"k":"t","use":"secs"}]},{"id":"pulse","name":"Dim pulse","desc":"A color slowly pulses on and off.","t":"{d}003{c}{s}{t}","p":[{"k":"d","use":"holos"},{"k":"c","use":"color"},{"k":"s","n":"Speed","min":0,"max":9,"d":5},{"k":"t","use":"secs"}]},{"id":"cycle","name":"Cycle","desc":"Cycles the LEDs in a color.","t":"{d}004{c}{t}","p":[{"k":"d","use":"holos"},{"k":"c","use":"color"},{"k":"t","use":"secs"}]},{"id":"solid","name":"Solid color","desc":"Sets the LEDs to one color.","t":"{d}005{c}{t}","p":[{"k":"d","use":"holos"},{"k":"c","use":"color"},{"k":"t","use":"secs"}]},{"id":"rainbow","name":"Rainbow","desc":"Runs the rainbow sequence.","t":"{d}006{t}","p":[{"k":"d","use":"holos"},{"k":"t","use":"secs"}]},{"id":"short","name":"Short circuit","desc":"The LEDs flash, slowing over time.","t":"{d}007{c}{t}","p":[{"k":"d","use":"holos"},{"k":"c","use":"color"},{"k":"t","use":"secs"}]},{"id":"clear","name":"Clear LEDs","desc":"Clears the LEDs and sets the automatic LED twitch and the off color.","t":"{d}0{m}","p":[{"k":"d","use":"holos"},{"k":"m","n":"Then","c":[["96","Auto off, no off color"],["971","Auto default, no off color"],["972","Auto random, no off color"],["98","Auto off, off color"],["991","Auto default, off color"],["992","Auto random, off color"]]}]},{"id":"position","name":"Move to position","desc":"Sends the holos to a preset position.","t":"{d}101{p}{t}","p":[{"k":"d","use":"holos"},{"k":"p","n":"Position","c":[["0","Down"],["1","Center"],["2","Up"],["3","Left"],["4","Upper left"],["5","Lower left"],["6","Right"],["7","Upper right"],["8","Lower right"]]},{"k":"t","use":"secs"}]},{"id":"random","name":"Random position","desc":"Sends the holos to a random position.","t":"{d}104{t}","p":[{"k":"d","use":"holos"},{"k":"t","use":"secs"}]},{"id":"wag","name":"Wag","desc":"Wags the holos.","t":"{d}10{w}{t}","p":[{"k":"d","use":"holos"},{"k":"w","n":"Direction","c":[["5","Left and right"],["6","Up and down"]]},{"k":"t","use":"secs"}]},{"id":"twitch","name":"Auto twitch","desc":"Turns the automatic servo twitch off or on.","t":"{d}19{e}","p":[{"k":"d","use":"holos"},{"k":"e","n":"Twitch","c":[["8","Off"],["9","On"]]}]},{"id":"special","name":"Special sequence","desc":"Runs a combined LED and servo sequence on all holos.","t":"S{s}","p":[{"k":"s","n":"Sequence","c":[["1","Leia mode"],["4","Clear, all off, no off color"],["5","Clear, auto default, no off color"],["6","Clear, auto random, no off color"],["7","Clear, all off, off color"],["8","Clear, auto default, off color"],["9","Clear, auto random, off color"]]}]}]},
 {"id":"psipro","name":"PSI Pro","note":"Maxstang's PSI Pro, JawaLite commands. Its serial runs at 2400 baud unless the sketch was built for 9600.","src":["github.com/nhutchison/PSIPro README.md, version 1.7 (5e80597, 2020-12-30)"],"cmds":[{"id":"mode","name":"Pattern","desc":"Plays a pattern, then goes back to the default one.","t":"@{a}T{m}{t}","p":[{"k":"a","n":"PSIs","c":[["0","All"],["4","Front"],["5","Rear"]]},{"k":"m","n":"Pattern","c":[["0","Off"],["1","Default (swipe)"],["2","Flash"],["3","Alarm"],["4","Short circuit"],["5","Scream"],["6","Leia message"],["7","I heart U"],["8","Quarter panel sweep"],["9","Heart / pulse monitor"],["10","Star Wars title scroll"],["11","Imperial March"],["12","Disco ball"],["13","Disco ball, forever"],["14","Rebel symbol"],["15","Knight Rider"],["16","White, forever"],["17","Red, forever"],["18","Green, forever"],["19","Lightsaber battle"],["20","Star Wars intro"],["21","VU meter"],["92","VU meter, forever"]]},{"k":"t","n":"Seconds","min":1,"max":99,"o":1,"pre":"|"}]},{"id":"default","name":"Default pattern","desc":"Goes back to the default (swipe) pattern.","t":"@0D"},{"id":"always","name":"Pattern length","desc":"Whether a pattern ends after its time or plays until the next command.","t":"@0P{v}","p":[{"k":"v","n":"Patterns","c":[["0","End after their time"],["1","Play until the next command"]]}]},{"id":"pot","name":"Brightness control","desc":"Uses the brightness knob, or the brightness set by command.","t":"@1P{v}","p":[{"k":"v","n":"Brightness from","c":[["0","The knob"],["1","Commands"]]}]},{"id":"bright","name":"Brightness, saved","desc":"Sets the brightness and saves it on the PSI.","t":"@2P{v}","p":[{"k":"v","n":"Brightness","min":0,"max":200,"d":20}]},{"id":"bright-temp","name":"Brightness, for now","desc":"Sets the brightness without saving it; 0 goes back to the saved one.","t":"@3P{v}","p":[{"k":"v","n":"Brightness","min":0,"max":200,"d":0}]}]},
@@ -13889,7 +12903,7 @@ var ServosUI = (function () {
     var k = (opts && opts.kind) || 'maestro';
     var hint = '';
     if (k === 'maestro' && opts && !opts.maestroReady) {
-      hint = '<div class="sv-edit-note warn">Maestro serial port is not configured yet (set it on <a href="/config/serial-ports">Serial Ports</a> to test live moves).</div>';
+      hint = '<div class="sv-edit-note warn">Maestro serial port is not configured yet (set it on <a href="/config/serial-ports">Serial &amp; I&#178;C</a> to test live moves).</div>';
     } else if (k === 'wcb_maestro' && opts && !opts.wcbReady) {
       hint = '<div class="sv-edit-note warn">WCB mesh is not enabled yet (enable it on <a href="/config/connectivity">Connectivity</a> to test live moves).</div>';
     }
@@ -14023,7 +13037,7 @@ var ServosUI = (function () {
       var msg = s.kind === 'other'
         ? 'No live link — stored on Amidala'
         : s.kind === 'maestro'
-          ? 'Configure Maestro on Serial Ports'
+          ? 'Configure Maestro on Serial &amp; I&#178;C'
           : 'Enable WCB mesh on Connectivity';
       moveHtml = '<span class="sv-locked">' + msg + '</span>';
     } else {
@@ -15728,7 +14742,7 @@ static const char WEB_PAGE_SERIAL_PORTS[] = R"html(<!DOCTYPE html>
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Serial Ports — AMIDALA</title>
+<title>Serial &amp; I&#178;C — AMIDALA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
@@ -16090,7 +15104,7 @@ footer a:hover { opacity: 1; }
 <body>
 <div class="page-header">
   <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">Serial Ports</span><span class="dot"></span></div>
+  <div class="page-title"><span class="dot"></span><span class="label">Serial &amp; I&#178;C</span><span class="dot"></span></div>
 </div>
 <main>
   <div id="status">LOADING&#8230;</div>
@@ -16808,7 +15822,7 @@ function maestroRows(d) {
        ? 'On a droid with no WCB on ' + main + ', the Maestro can go there, but not while ' + busy + '. '
        : '');
   if (delim === ',') {
-    help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it on the General page.</strong>';
+    help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it in Serial Settings above.</strong>';
   }
   if (help) {
     rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
@@ -16841,6 +15855,27 @@ function driveRow(d) {
                    restart: true}, d.driveserialport);
 }
 
+function serialSettingsRows(d) {
+  return buildRow({key: 'serialbaud', label: 'Baud Rate', type: 'number', min: 300, max: 115200, restart: true}, d.serialbaud)
+    + buildRow({key: 'serialdelim', label: 'Delimiter', type: 'ascii-char'}, d.serialdelim)
+    + buildRow({key: 'serialeol', label: 'End of Line', type: 'select', options: [
+        {v: '10', l: 'LF (\\n)'},
+        {v: '13', l: 'CR (\\r)'},
+        {v: '0',  l: 'CRLF (\\r\\n)'}
+      ]}, d.serialeol)
+    + buildRow({key: 'auxserial3', label: 'Enable Serial 2', type: 'bool', restart: true,
+        note: 'Real hardware UART2, not software serial. Force it on even if neither the dome nor drive system claims it.'}, d.auxserial3);
+}
+
+function i2cRows(d) {
+  var rows = buildRow({key: 'i2cenable', label: 'Enable I²C Bus', type: 'bool',
+    note: 'Off by default. When enabled, exposes I²C commands in the Commands page.'}, d.i2cenable);
+  if (d.i2cenable === 'y') {
+    rows += buildRow({key: 'myi2c', label: "This Board's Address", type: 'number', min: 0, max: 100}, d.myi2c);
+  }
+  return rows;
+}
+
 function render() {
   var d = _configData;
   var rows = '';
@@ -16866,17 +15901,18 @@ function render() {
     + 'A port a power board or the Maestro uses isn’t available to them until that is moved or set to None.', 'How the serial ports are shared');
   document.querySelector('main').innerHTML =
     '<div class="section-label">Serial Ports' + portsHelp + '</div>' + rows
+    + '<div class="section-label" style="margin-top:1.2rem">Serial Settings</div>' + serialSettingsRows(d)
     + '<div class="section-label" style="margin-top:1.2rem">Power Boards' + dpsHelp + '</div>' + dpsRows(d)
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + dpsNote + ' See the <a href="/power">Power</a> page.</div></div>'
-    + '<div class="section-label" style="margin-top:1.2rem">Maestro' + maestroHelp() + '</div>' + maestroRows(d);
+    + '<div class="section-label" style="margin-top:1.2rem">Maestro' + maestroHelp() + '</div>' + maestroRows(d)
+    + '<div class="section-label" style="margin-top:1.2rem">I&#178;C</div>' + i2cRows(d);
 }
 
 // Reload after a successful save: a swap changes the OTHER row's value
-// server-side too, which this page can't tell from the one row it just saved,
-// and its "swaps with ..." labels depend on it. No full page reload needed.
+// server-side too, and i2cenable / serialdelim toggle conditional rows/notes.
 window._onConfigSaved = function(key) {
-  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12]|maestroport)$/.test(key)) return;
+  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12]|maestroport|serialdelim|i2cenable)$/.test(key)) return;
   fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     _configData = d;
     render();
@@ -21996,12 +21032,15 @@ function exitCaptureMode() {
 function renderGestures() {
   var gestures = _cfg.gestures || [];
   var gt = _cfg.gesturetimeout !== undefined ? _cfg.gesturetimeout : 1000;
+  var auto = _cfg.auto === 'y' ? 'y' : 'n';
   var h = '<div class="panel-stack">';
 
   h += '<div class="card-block"><div class="inline-grid" style="justify-content:space-between">' +
        '<div class="inline-field">Gesture Idle Timeout <select name="gesturetimeout" onchange="saveGlobal(\'gesturetimeout\',this.value)">' +
        opt('500', '500 ms', gt) + opt('750', '750 ms', gt) + opt('1000', '1000 ms', gt) +
        opt('1500', '1500 ms', gt) + opt('2000', '2000 ms', gt) + '</select></div>' +
+       '<div class="inline-field">Autocorrect Gestures <select name="auto" onchange="saveGlobal(\'auto\',this.value)">' +
+       opt('y', 'On', auto) + opt('n', 'Off', auto) + '</select></div>' +
        '<span class="ed-help-note">A gesture is the grid positions the stick passes through.' +
        helpTip('<b>Joystick grid positions</b><br><code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
                '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +
@@ -25854,7 +24893,7 @@ function linksLine(d) {
     return p ? 'power board '+(i+1)+' on '+p : null;
   }).filter(Boolean);
   var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
-    + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
+    + ' (<a href="/config/serial-ports">Serial &amp; I&#178;C</a>). CAN: '
     + (!d.can_available ? 'not on this board' : d.can && d.can.enabled ? esc(d.can.state) : 'off') + '.';
   return t;
 }
@@ -25870,7 +24909,7 @@ function viaWcb(id) {
 function wcbProblem(id) {
   var p = _data && _data.serial_problems ? _data.serial_problems[id-1] : null;
   return p ? '<div class="alert warn">Power board '+id+': '+esc(p)+'. Amidala won’t send it commands until then '
-    + '(<a href="/config/serial-ports">Serial Ports</a>).</div>' : '';
+    + '(<a href="/config/serial-ports">Serial &amp; I&#178;C</a>).</div>' : '';
 }
 
 function linkText(c) {
@@ -26048,7 +25087,7 @@ function stopCard(d) {
 
 // Live readouts and alerts for a circuit, or the not-found note.
 function liveHtml(c) {
-  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial &amp; I&#178;C</a>) and it appears here.</div>';
   return wcbProblem(c.id) + alertBox(c) + badges(c) + readouts(c);
 }
 
@@ -35423,7 +34462,7 @@ function linksLine(d) {
     return p ? 'power board '+(i+1)+' on '+p : null;
   }).filter(Boolean);
   var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
-    + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
+    + ' (<a href="/config/serial-ports">Serial &amp; I&#178;C</a>). CAN: '
     + (!d.can_available ? 'not on this board' : d.can && d.can.enabled ? esc(d.can.state) : 'off') + '.';
   return t;
 }
@@ -35439,7 +34478,7 @@ function viaWcb(id) {
 function wcbProblem(id) {
   var p = _data && _data.serial_problems ? _data.serial_problems[id-1] : null;
   return p ? '<div class="alert warn">Power board '+id+': '+esc(p)+'. Amidala won’t send it commands until then '
-    + '(<a href="/config/serial-ports">Serial Ports</a>).</div>' : '';
+    + '(<a href="/config/serial-ports">Serial &amp; I&#178;C</a>).</div>' : '';
 }
 
 function linkText(c) {
@@ -35617,7 +34656,7 @@ function stopCard(d) {
 
 // Live readouts and alerts for a circuit, or the not-found note.
 function liveHtml(c) {
-  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial &amp; I&#178;C</a>) and it appears here.</div>';
   return wcbProblem(c.id) + alertBox(c) + badges(c) + readouts(c);
 }
 

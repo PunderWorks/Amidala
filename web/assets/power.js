@@ -82,7 +82,7 @@ function linksLine(d) {
     return p ? 'power board '+(i+1)+' on '+p : null;
   }).filter(Boolean);
   var t = 'Serial: ' + (ports.length ? esc(ports.join(', ')) : 'no port set up for a power board')
-    + ' (<a href="/config/serial-ports">Serial Ports</a>). CAN: '
+    + ' (<a href="/config/serial-ports">Serial &amp; I&#178;C</a>). CAN: '
     + (!d.can_available ? 'not on this board' : d.can && d.can.enabled ? esc(d.can.state) : 'off') + '.';
   return t;
 }
@@ -98,7 +98,7 @@ function viaWcb(id) {
 function wcbProblem(id) {
   var p = _data && _data.serial_problems ? _data.serial_problems[id-1] : null;
   return p ? '<div class="alert warn">Power board '+id+': '+esc(p)+'. Amidala won’t send it commands until then '
-    + '(<a href="/config/serial-ports">Serial Ports</a>).</div>' : '';
+    + '(<a href="/config/serial-ports">Serial &amp; I&#178;C</a>).</div>' : '';
 }
 
 function linkText(c) {
@@ -276,7 +276,7 @@ function stopCard(d) {
 
 // Live readouts and alerts for a circuit, or the not-found note.
 function liveHtml(c) {
-  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial Ports</a>) and it appears here.</div>';
+  if (!c.seen) return wcbProblem(c.id) + '<div class="empty">No power board found on circuit '+c.id+'. Connect a DroidPowerSense board over CAN or serial (choose its port on <a href="/config/serial-ports">Serial &amp; I&#178;C</a>) and it appears here.</div>';
   return wcbProblem(c.id) + alertBox(c) + badges(c) + readouts(c);
 }
 

@@ -17,7 +17,6 @@ import re
 # (source path relative to web/, C++ variable name)
 PAGES = [
     ("index.html",              "WEB_PAGE_HOME"),
-    ("config/general.html",     "WEB_PAGE_GENERAL"),
     ("config/connectivity.html", "WEB_PAGE_CONFIG_CONNECTIVITY"),
     ("config/wifi.html",        "WEB_PAGE_WIFI"),
     ("config/audio.html",       "WEB_PAGE_AUDIO"),

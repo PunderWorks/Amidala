@@ -1914,7 +1914,13 @@ class _Handler(SimpleHTTPRequestHandler):
             })
             return
 
-        # Map extension-less paths to .html (e.g. /config/general → general.html)
+        if path == "/config/general":
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
+
+        # Map extension-less paths to .html (e.g. /config/drive → drive.html)
         local = os.path.join(_WEB_DIR, path.lstrip("/"))
         if not os.path.exists(local) and not os.path.splitext(path)[1]:
             candidate = local + ".html"

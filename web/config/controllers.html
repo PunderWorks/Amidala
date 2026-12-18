@@ -1300,12 +1300,15 @@ function exitCaptureMode() {
 function renderGestures() {
   var gestures = _cfg.gestures || [];
   var gt = _cfg.gesturetimeout !== undefined ? _cfg.gesturetimeout : 1000;
+  var auto = _cfg.auto === 'y' ? 'y' : 'n';
   var h = '<div class="panel-stack">';
 
   h += '<div class="card-block"><div class="inline-grid" style="justify-content:space-between">' +
        '<div class="inline-field">Gesture Idle Timeout <select name="gesturetimeout" onchange="saveGlobal(\'gesturetimeout\',this.value)">' +
        opt('500', '500 ms', gt) + opt('750', '750 ms', gt) + opt('1000', '1000 ms', gt) +
        opt('1500', '1500 ms', gt) + opt('2000', '2000 ms', gt) + '</select></div>' +
+       '<div class="inline-field">Autocorrect Gestures <select name="auto" onchange="saveGlobal(\'auto\',this.value)">' +
+       opt('y', 'On', auto) + opt('n', 'Off', auto) + '</select></div>' +
        '<span class="ed-help-note">A gesture is the grid positions the stick passes through.' +
        helpTip('<b>Joystick grid positions</b><br><code>1 2 3</code> &nbsp;up-left, up-center, up-right<br>' +
                '<code>4 5 6</code> &nbsp;mid-left, center, mid-right<br>' +

@@ -117,6 +117,19 @@ function render() {
   h += opt('y', 'On', center ? 'y' : 'n') + opt('n', 'Off', center ? 'y' : 'n');
   h += '</select></div>';
 
+  // Drive options moved from General Settings (goslow, mix12).
+  var goSlow = _cfg.goslow === 'y';
+  var mix12  = _cfg.mix12 === 'y';
+  h += '<div class="sec-hdr">Drive Options</div>';
+  h += '<div class="row"><div class="row-label">Start in Slow Mode</div>';
+  h += '<select id="goslow" class="row-sel" onchange="apiPost(\'goslow\',this.value)">';
+  h += opt('y', 'On', goSlow ? 'y' : 'n') + opt('n', 'Off', goSlow ? 'y' : 'n');
+  h += '</select></div>';
+  h += '<div class="row"><div class="row-label">Channel Mixing</div>';
+  h += '<select id="mix12" class="row-sel" onchange="apiPost(\'mix12\',this.value)">';
+  h += opt('y', 'On', mix12 ? 'y' : 'n') + opt('n', 'Off', mix12 ? 'y' : 'n');
+  h += '</select></div>';
+
   h += '<div class="sec-hdr">Drive Speed</div>';
   h += numberRow('Drive Speed at Boot', 'drivespeedpct', 0, 100, drvPct,
                  'onchange="apiPost(\'drivespeedpct\',this.value)"', '% of max, every boot starts here');

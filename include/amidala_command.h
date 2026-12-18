@@ -409,7 +409,7 @@ struct I2cState {
 
 // Whether an I2C command may run now.
 inline Outcome checkI2c(const Command &, const I2cState &s) {
-  if (!s.enabled) return {Result::kRefused, "I2C is disabled (enable it in General Settings)"};
+  if (!s.enabled) return {Result::kRefused, "I2C is disabled (enable it in Serial & I2C)"};
   return {Result::kOk, ""};
 }
 

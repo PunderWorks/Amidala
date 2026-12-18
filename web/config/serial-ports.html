@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Serial Ports — AMIDALA</title>
+<title>Serial &amp; I&#178;C — AMIDALA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <body>
 <div class="page-header">
   <a class="back" href="/">&#9664; BACK</a>
-  <div class="page-title"><span class="dot"></span><span class="label">Serial Ports</span><span class="dot"></span></div>
+  <div class="page-title"><span class="dot"></span><span class="label">Serial &amp; I&#178;C</span><span class="dot"></span></div>
 </div>
 <main>
   <div id="status">LOADING&#8230;</div>
@@ -193,7 +193,7 @@ function maestroRows(d) {
        ? 'On a droid with no WCB on ' + main + ', the Maestro can go there, but not while ' + busy + '. '
        : '');
   if (delim === ',') {
-    help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it on the General page.</strong>';
+    help += ' <strong>Your command delimiter is a comma, so Maestro commands can’t be written: change it in Serial Settings above.</strong>';
   }
   if (help) {
     rows += '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
@@ -226,6 +226,27 @@ function driveRow(d) {
                    restart: true}, d.driveserialport);
 }
 
+function serialSettingsRows(d) {
+  return buildRow({key: 'serialbaud', label: 'Baud Rate', type: 'number', min: 300, max: 115200, restart: true}, d.serialbaud)
+    + buildRow({key: 'serialdelim', label: 'Delimiter', type: 'ascii-char'}, d.serialdelim)
+    + buildRow({key: 'serialeol', label: 'End of Line', type: 'select', options: [
+        {v: '10', l: 'LF (\\n)'},
+        {v: '13', l: 'CR (\\r)'},
+        {v: '0',  l: 'CRLF (\\r\\n)'}
+      ]}, d.serialeol)
+    + buildRow({key: 'auxserial3', label: 'Enable Serial 2', type: 'bool', restart: true,
+        note: 'Real hardware UART2, not software serial. Force it on even if neither the dome nor drive system claims it.'}, d.auxserial3);
+}
+
+function i2cRows(d) {
+  var rows = buildRow({key: 'i2cenable', label: 'Enable I²C Bus', type: 'bool',
+    note: 'Off by default. When enabled, exposes I²C commands in the Commands page.'}, d.i2cenable);
+  if (d.i2cenable === 'y') {
+    rows += buildRow({key: 'myi2c', label: "This Board's Address", type: 'number', min: 0, max: 100}, d.myi2c);
+  }
+  return rows;
+}
+
 function render() {
   var d = _configData;
   var rows = '';
@@ -251,17 +272,18 @@ function render() {
     + 'A port a power board or the Maestro uses isn’t available to them until that is moved or set to None.', 'How the serial ports are shared');
   document.querySelector('main').innerHTML =
     '<div class="section-label">Serial Ports' + portsHelp + '</div>' + rows
+    + '<div class="section-label" style="margin-top:1.2rem">Serial Settings</div>' + serialSettingsRows(d)
     + '<div class="section-label" style="margin-top:1.2rem">Power Boards' + dpsHelp + '</div>' + dpsRows(d)
     + '<div class="row"><div class="row-label" style="color:var(--muted);font-size:.8rem;line-height:1.5;font-weight:400">'
     + dpsNote + ' See the <a href="/power">Power</a> page.</div></div>'
-    + '<div class="section-label" style="margin-top:1.2rem">Maestro' + maestroHelp() + '</div>' + maestroRows(d);
+    + '<div class="section-label" style="margin-top:1.2rem">Maestro' + maestroHelp() + '</div>' + maestroRows(d)
+    + '<div class="section-label" style="margin-top:1.2rem">I&#178;C</div>' + i2cRows(d);
 }
 
 // Reload after a successful save: a swap changes the OTHER row's value
-// server-side too, which this page can't tell from the one row it just saved,
-// and its "swaps with ..." labels depend on it. No full page reload needed.
+// server-side too, and i2cenable / serialdelim toggle conditional rows/notes.
 window._onConfigSaved = function(key) {
-  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12]|maestroport)$/.test(key)) return;
+  if (!/^(domeserialport|driveserialport|dpsport[12]|dpswcb[12]|maestroport|serialdelim|i2cenable)$/.test(key)) return;
   fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     _configData = d;
     render();
