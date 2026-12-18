@@ -116,7 +116,9 @@ inline const char *alertLevelName(AlertLevel l) {
 // {"level":"danger","circuit":2,"text":"..."} or null when all is well.
 inline String buildPowerAlertJson(const PowerAlert &a) {
   if (a.level == AlertLevel::kNone) return String("null");
-  String json = "{\"level\":\"";
+  String json;
+  json.reserve(160);
+  json = "{\"level\":\"";
   json += alertLevelName(a.level);
   json += "\",\"circuit\":";
   json += String((unsigned)a.circuit);

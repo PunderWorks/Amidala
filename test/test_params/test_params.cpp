@@ -54,6 +54,11 @@ void test_serial_string_count() {
     TEST_ASSERT_EQUAL(MAX_SERIAL_STRINGS, (int)p.getSerialStringCount());
 }
 
+void test_serial_string_cap_fits_uint8_count() {
+    TEST_ASSERT_EQUAL(255, MAX_SERIAL_STRINGS);
+    TEST_ASSERT_TRUE(MAX_SERIAL_STRINGS <= UINT8_MAX);
+}
+
 // ---- Default values after init() (no EEPROM signature) ----------------------
 // The static sInited/sRAMInited flags mean we can only test one instance per
 // process run — use a single AmidalaParameters here for the default tests.
@@ -761,6 +766,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_eeprom_xbr_loaded_when_sc23_signature_present);
 
     RUN_TEST(test_get_radio_channel_count_returns_default_zero_when_eeprom_absent);
+    RUN_TEST(test_serial_string_cap_fits_uint8_count);
 
     return UNITY_END();
 }

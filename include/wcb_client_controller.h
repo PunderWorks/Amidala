@@ -40,6 +40,9 @@ class WCB_Client;
 class WCBClientController {
 public:
     WCBClientController() {}
+    ~WCBClientController();
+    WCBClientController(const WCBClientController &) = delete;
+    WCBClientController &operator=(const WCBClientController &) = delete;
 
     // Called once from AmidalaController::setup(), after config load/
     // self-heal. No-op if params.wcbenable is off. If it's on but the
@@ -115,7 +118,7 @@ public:
 
 private:
     WCB_Client       *fClient        = nullptr;
-    WCBRxQueue        fRxQueue;
+    WCBRxQueue       *fRxQueue       = nullptr;
     bool              fRebootRequired     = false;
     LineSink          fSink               = nullptr;
     void             *fSinkCtx            = nullptr;

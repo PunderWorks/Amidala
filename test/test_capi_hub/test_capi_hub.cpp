@@ -876,6 +876,25 @@ void test_multi_piece_command_splits_across_boards_and_fallback() {
   TEST_ASSERT_EQUAL_STRING("PS:UP", sender.canSent[0].second.c_str());
 }
 
+void test_load_registry_pings_immediately_near_millis_rollover() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  TEST_ASSERT_TRUE(hub.loadRegistryLine("ASTRO,Astro board,1.0+gabc,2026-12-16,7"));
+
+  // First tick starts near UINT32_MAX: must ping immediately rather than waiting ~24.85 days.
+  hub.tick(0xFFFFF000u);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL(0, t.mainLines[0].find("CAPI,ASTRO,WHO?,"));
+
+  std::string nonce = nonceOf(t.mainLines[0]);
+  feedMainLine(hub, here("ASTRO", nonce), 0xFFFFF100u);
+  t.clear();
+
+  // Advancing across UINT32_MAX past kPingMs must trigger the next ping cleanly.
+  hub.tick(0xFFFFF100u + capi_hub::kPingMs);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_roll_call_goes_out_on_both_ports_and_finds_boards);
@@ -908,5 +927,6 @@ int main(int, char **) {
   RUN_TEST(test_manual_canroute_beats_declared_prefix);
   RUN_TEST(test_am_commands_are_never_routed);
   RUN_TEST(test_multi_piece_command_splits_across_boards_and_fallback);
+  RUN_TEST(test_load_registry_pings_immediately_near_millis_rollover);
   return UNITY_END();
 }

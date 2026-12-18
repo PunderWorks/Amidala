@@ -158,6 +158,27 @@ void test_retention_keeps_files_within_limit() {
     TEST_ASSERT_TRUE(SD._fs.find("/logs/debug_00003.log") != SD._fs.end());
 }
 
+void test_writeLine_handles_null_and_restarts_after_cap() {
+    DebugFileLogger logger(/*maxBytes=*/32, /*maxFiles=*/5);
+    logger.setEnabled(true);
+    logger.writeLine(nullptr, 'i');
+    logger.writeLine("payload exceeding cap bytes quickly", 'i');
+    logger.writeLine("dropped-after-cap", 'i');
+    std::string cappedFile = logger.currentFile().c_str();
+    std::string cappedContent = fileAt(cappedFile.c_str());
+    TEST_ASSERT_TRUE(cappedContent.find("i \n") != std::string::npos);
+    TEST_ASSERT_TRUE(cappedContent.find("size limit reached") != std::string::npos);
+    TEST_ASSERT_TRUE(cappedContent.find("dropped-after-cap") == std::string::npos);
+
+    // Toggling off and back on starts a clean, uncapped second session.
+    logger.setEnabled(false);
+    logger.setEnabled(true);
+    TEST_ASSERT_EQUAL_STRING("/logs/debug_00002.log", logger.currentFile().c_str());
+    logger.writeLine("fresh", 'i');
+    std::string freshContent = fileAt("/logs/debug_00002.log");
+    TEST_ASSERT_TRUE(freshContent.find("i fresh") != std::string::npos);
+}
+
 // ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
@@ -183,6 +204,7 @@ int main(int argc, char** argv) {
 
     RUN_TEST(test_retention_deletes_oldest_beyond_max_files);
     RUN_TEST(test_retention_keeps_files_within_limit);
+    RUN_TEST(test_writeLine_handles_null_and_restarts_after_cap);
 
     return UNITY_END();
 }

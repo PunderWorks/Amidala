@@ -832,20 +832,24 @@ public:
   void (*fCanTxLog)(uint8_t node, const char *text, const char *outcome) = nullptr;
 
   void sendSerialString(const char *str) {
+    // Two ping-pong line buffers keep stack usage at 512 B (down from 1,024 B)
+    // while guaranteeing the output buffer never aliases the current `str`.
+    char buf[2][256];
+    uint8_t nextBuf = 0;
+
     // Amidala's own commands run here instead of going out (any board's
     // "AM,..." is meant for Amidala, so nothing else would act on it).
-    char notMine[256];
-    if (strlen(str) < sizeof(notMine) &&
-        amcmd::route(str, (char)params.serialdelim, runOwnCommand, this, notMine, sizeof(notMine))) {
-      if (!notMine[0]) return;
-      str = notMine;
+    if (strlen(str) < sizeof(buf[0]) &&
+        amcmd::route(str, (char)params.serialdelim, runOwnCommand, this, buf[nextBuf], sizeof(buf[0]))) {
+      if (!buf[nextBuf][0]) return;
+      str = buf[nextBuf];
+      nextBuf ^= 1;
     }
     // Pieces for a Maestro on Amidala's own port (maestro_command.h) go to
     // it as Pololu-protocol bytes; the rest, if any, go on below.
-    char notMaestro[256];
-    if (fMaestroSerial && strlen(str) < sizeof(notMaestro)) {
+    if (fMaestroSerial && strlen(str) < sizeof(buf[0])) {
       maestro::RouteResult r = maestro::route(str, (char)params.serialdelim, params.maestroDev,
-                                              sendMaestroPacket, this, notMaestro, sizeof(notMaestro));
+                                              sendMaestroPacket, this, buf[nextBuf], sizeof(buf[0]));
       if (r.bad) {
         fConsole.print(F("Maestro: "));
         fConsole.print(r.bad);
@@ -853,19 +857,20 @@ public:
         fConsole.println(str);
       }
       if (r.sent || r.bad) {
-        if (!notMaestro[0]) return;
-        str = notMaestro;
+        if (!buf[nextBuf][0]) return;
+        str = buf[nextBuf];
+        nextBuf ^= 1;
       }
     }
 #if AMIDALA_HAS_CAN
     // Pieces with a manual CAN route go to their board over CAN (can_routes.h);
     // manual overrides win over board-declared prefixes.
-    char rest[256];
-    if (params.can && can_routes::anyRoute(params.canRoutes, can_routes::kMaxRoutes) && strlen(str) < sizeof(rest)) {
+    if (params.can && can_routes::anyRoute(params.canRoutes, can_routes::kMaxRoutes) && strlen(str) < sizeof(buf[0])) {
       if (can_routes::routeCommand(str, (char)params.serialdelim, params.canRoutes, can_routes::kMaxRoutes,
-                                   sendCanCommand, this, rest, sizeof(rest))) {
-        if (!rest[0]) return;
-        str = rest;
+                                   sendCanCommand, this, buf[nextBuf], sizeof(buf[0]))) {
+        if (!buf[nextBuf][0]) return;
+        str = buf[nextBuf];
+        nextBuf ^= 1;
       }
     }
 #endif
@@ -894,14 +899,13 @@ public:
       }
 #endif
     };
-    char capiRest[256];
-    if (strlen(str) < sizeof(capiRest)) {
+    if (strlen(str) < sizeof(buf[0])) {
       capi_hub::Hub &hub = capi();
       if (hub.registeredCount() > 0) {
         CapiCmdSender sender(this);
-        if (capi_routes::routeCommand(str, (char)params.serialdelim, hub, sender, capiRest, sizeof(capiRest))) {
-          if (!capiRest[0]) return;
-          str = capiRest;
+        if (capi_routes::routeCommand(str, (char)params.serialdelim, hub, sender, buf[nextBuf], sizeof(buf[0]))) {
+          if (!buf[nextBuf][0]) return;
+          str = buf[nextBuf];
         }
       }
     }
@@ -1014,7 +1018,7 @@ private:
   dps::DpsCanLink &fDpsCan;
   CanUpdate &fCanUpdate;
   punder_can::SafetyPublisher fCanSafety;
-  CanCommands fCanCommands;
+  CanCommands &fCanCommands;
   // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
   punder_can::TextCommandServer fCanText;
   CanAudioServer fCanAudio;  // punderworks.audio: Play, Control, Status
@@ -1051,7 +1055,7 @@ private:
   // starts true, like XBeePocketRemote::failsafeNotice.
   bool fSnipsFailsafeNotice[2] = {true, true};
   void reportRemoteFailsafe(unsigned index, bool failsafe, bool *notice, bool newlineFirst);
-  SnipsBindings::Evaluator fBindingEval;
+  SnipsBindings::Evaluator &fBindingEval;
   // Per side (SnipsRemote::Side): a bound accelerator/dome speed's latest
   // value, or -1 with no such binding on that side.
   float fSideDriveScale[2] = {-1, -1};

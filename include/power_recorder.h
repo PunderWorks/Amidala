@@ -123,14 +123,14 @@ inline void appendPeakJson(String &json, const Peak &p, uint32_t nowMs) {
 // last `rangeS` seconds (oldest first, as [age_ms, min_ma, avg_ma, max_ma,
 // vbat_mv, soc]) and its session peaks (largest first).
 inline String buildHistoryJson(const PowerRecorder &rec, uint8_t circuit, uint32_t rangeS, uint32_t nowMs) {
-  String json;
-  json.reserve(8192);
-  json = "{\"circuit\":";
-  json += String((unsigned)circuit);
-  json += ",\"bucket_ms\":";
-  json += String((unsigned long)PowerHistory::kBucketMs);
-  json += ",\"points\":[";
   const PowerHistory &h = rec.history();
+  String json;
+  json.reserve(256 + (size_t)h.count(circuit) * 52 + (size_t)rec.peaks().count(circuit) * 96);
+  json = "{\"circuit\":";
+  json += (unsigned)circuit;
+  json += ",\"bucket_ms\":";
+  json += (unsigned long)PowerHistory::kBucketMs;
+  json += ",\"points\":[";
   bool first = true;
   char buf[96];
   for (uint16_t i = 0; i < h.count(circuit); i++) {
@@ -169,10 +169,12 @@ inline String buildPowerLogJson(const PowerLog &log, LogStore &store, bool enabl
       files[j] = files[j - 1];
       files[j - 1] = t;
     }
-  String json = "{\"enabled\":";
+  String json;
+  json.reserve(256 + (size_t)n * 52);
+  json = "{\"enabled\":";
   json += enabled ? "true" : "false";
   json += ",\"interval_s\":";
-  json += String((unsigned)intervalS);
+  json += (unsigned)intervalS;
   json += ",\"capped\":";
   json += log.capped() ? "true" : "false";
   json += ",\"clock\":";
@@ -180,9 +182,10 @@ inline String buildPowerLogJson(const PowerLog &log, LogStore &store, bool enabl
   json += ",\"current\":";
   appendJsonString(json, log.currentFile());
   json += ",\"max_bytes\":";
-  json += String((unsigned long)maxBytes);
+  json += (unsigned long)maxBytes;
   uint64_t used = 0;
   String list;
+  list.reserve((size_t)n * 48);
   bool first = true;
   for (uint8_t i = 0; i < n; i++) {
     if (!powerLogIndex(files[i].name)) continue;

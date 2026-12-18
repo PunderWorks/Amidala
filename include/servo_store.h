@@ -305,8 +305,14 @@ public:
     return parseManualLine(line, sv);
   }
 
+  static void checkTextInto(const char *text, size_t len, config_restore::Report &out) {
+    config_restore::checkInto(text, len, kMaxLineLen, checkLine, out);
+  }
+
   static config_restore::Report checkText(const char *text, size_t len) {
-    return config_restore::check(text, len, kMaxLineLen, checkLine);
+    config_restore::Report out;
+    checkTextInto(text, len, out);
+    return out;
   }
 
   void loadText(const char *text, size_t len) {

@@ -50,6 +50,8 @@
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <esp_wifi.h>
+#include <memory>
+#include <new>
 
 static WebServer          sServer(80);
 static AmidalaController* sCtrl = nullptr;
@@ -131,6 +133,7 @@ static bool rewriteGadgetConfig() {
     File f = SD.open(path, "r");
     if (!f) return false;
     String out;
+    out.reserve(8192);
     while (f.available()) {
         String line = f.readStringUntil('\n');
         line.trim();
@@ -182,6 +185,7 @@ static void rewriteCapiRegistry() {
     File f = SD.open(path, "r");
     if (!f) return;
     String out;
+    out.reserve(8192);
     while (f.available()) {
         String line = f.readStringUntil('\n');
         line.trim();
@@ -384,7 +388,7 @@ static bool removeConfigKey(const char* key) {
     File f = SD.open(path, "r");
     if (!f) return false;
     String out;
-    out.reserve(4096);
+    out.reserve(8192);
     while (f.available()) {
         String line = f.readStringUntil('\n');
         if (line.endsWith("\r")) line.remove(line.length() - 1);
@@ -1457,6 +1461,8 @@ static void handleApiConfigPost() {
         if (!isEdit && !isAppend) {
             sServer.send(400, "text/plain", "index out of range"); return;
         }
+        int pipe = value.indexOf('|');
+        if (pipe < 0) { sServer.send(400, "text/plain", "bad format"); return; }
         if (isAppend) {
             if (p.sstr_cat_count >= MAX_SSTR_CATS) {
                 sServer.send(507, "text/plain", "category limit reached"); return;
@@ -1465,8 +1471,6 @@ static void handleApiConfigPost() {
             p.sstr_cat_count++;
         }
         AmidalaParameters::SstrCat& cat = p.sstr_cats[idx];
-        int pipe = value.indexOf('|');
-        if (pipe < 0) { sServer.send(400, "text/plain", "bad format"); return; }
         String name = value.substring(0, pipe);
         strncpy(cat.name, name.c_str(), sizeof(cat.name) - 1);
         cat.name[sizeof(cat.name) - 1] = '\0';
@@ -1878,7 +1882,7 @@ static void handleApiCapi() {
 static void handleApiCapiCommands() {
     if (!sCtrl) { sServer.send(500, "application/json", "{\"boards\":[]}"); return; }
     String json;
-    json.reserve(2048);
+    json.reserve(4096);
     json += "{\"boards\":";
     sCtrl->capi().appendCommandsBoardsJson(json);
     json += '}';
@@ -2258,10 +2262,9 @@ static void handleApiNetworkImageUpload() {
     } else if (upload.status == UPLOAD_FILE_END) {
         if (!sCanImageRefusal) sCanImageRefusal = update.endUpload();
     } else if (upload.status == UPLOAD_FILE_ABORTED) {
-        if (!sCanImageRefusal) {
-            update.clearImage();
-            sCanImageRefusal = "the upload was interrupted";
-        }
+        if (!sCanImageRefusal) update.clearImage();
+        sCanImageGot = false;
+        sCanImageRefusal = nullptr;
     }
     // The upload blocks the loop for seconds: keep the node on the bus.
     sCtrl->serviceCan();
@@ -2356,6 +2359,7 @@ public:
     bool mkdir(const char *p) override { return SD.mkdir(p); }
     bool rmdir(const char *p) override { return SD.rmdir(p); }
     bool openWrite(const char *p) override {
+        if (fFile) fFile.close();
         fFile = SD.open(p, FILE_WRITE);
         return (bool)fFile;
     }
@@ -2396,10 +2400,9 @@ static void handleApiSoundUploadChunk() {
     } else if (upload.status == UPLOAD_FILE_END) {
         if (!sSoundWhy) sSoundWhy = sSoundUpload.end();
     } else if (upload.status == UPLOAD_FILE_ABORTED) {
-        if (!sSoundWhy) {
-            sSoundUpload.abort();
-            sSoundWhy = sSoundUpload.refusal();
-        }
+        if (!sSoundWhy) sSoundUpload.abort();
+        sSoundGot = false;
+        sSoundWhy = nullptr;
     }
 #if AMIDALA_HAS_CAN
     sCtrl->serviceCan();  // keep the node on the bus through a long upload
@@ -2504,15 +2507,20 @@ static void handleApiPowerHistory() {
 // access point may take longer than the watchdog allows to read it, all
 // inside one loop() pass.
 static void streamFileFed(File &f, const char *contentType) {
-    static uint8_t buf[1460];  // one TCP segment; static to keep it off the loop stack
+    constexpr size_t kChunk = 1460;  // one TCP segment; allocated on heap (PSRAM)
+    std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[kChunk]);
+    if (!buf) {
+        sServer.send(503, "text/plain", "out of memory");
+        return;
+    }
     sServer.setContentLength(f.size());
     sServer.send(200, contentType, "");
     WiFiClient client = sServer.client();
     while (f.available() && client.connected()) {
-        size_t n = f.read(buf, sizeof(buf));
+        size_t n = f.read(buf.get(), kChunk);
         if (n == 0) break;
         loop_watchdog::feed();
-        if (client.write(buf, n) != n) break;
+        if (client.write(buf.get(), n) != n) break;
     }
 }
 
@@ -2673,7 +2681,9 @@ static void handleApiPins() {
     // pins currently have that role, not a fixed 4/2. Same order as
     // buildFullConfigJson()'s doutPins/analogPins so the client can zip
     // labels from /api/config with live values from here by index.
-    String json = "{\"dout\":[";
+    String json;
+    json.reserve(256);
+    json = "{\"dout\":[";
     uint8_t doutCount = countPinsWithRole(params.pinRole, PinRoleType::kDout);
     for (uint8_t i = 0; i < doutCount; i++) {
         if (i > 0) json += ",";
@@ -2712,7 +2722,9 @@ static void handleApiLogsGet() {
         return;
     }
 
-    String json = "{\"active\":";
+    String json;
+    json.reserve(512);
+    json = "{\"active\":";
     json += debugFileLogger().isEnabled() ? "true" : "false";
     json += ",\"current\":\"" + debugFileLogger().currentFile() + "\",\"files\":[";
     File dir = SD.open(DEBUG_LOG_DIR);
@@ -2743,7 +2755,9 @@ static void handleApiRcChannels() {
     bool signal = active && sCtrl->rcSignalLive();
     unsigned count = sCtrl ? sCtrl->rcChannelCount() : 6;
     if (count > 12) count = 12;
-    String json = "{\"active\":"; json += active ? "true" : "false";
+    String json;
+    json.reserve(512);
+    json = "{\"active\":"; json += active ? "true" : "false";
     json += ",\"signal\":"; json += signal ? "true" : "false";
     json += ",\"count\":"; json += String(count);
     json += ",\"channels\":[";
@@ -2823,11 +2837,13 @@ static void handleApiConfigFilePost() {
         return;
     }
     String body = sServer.arg("plain");
-    config_restore::Report r = sCtrl->fConfig.checkConfigText(body.c_str(), body.length());
-    String json = config_restore::buildReportJson(r);
+    std::unique_ptr<config_restore::Report> r(new (std::nothrow) config_restore::Report());
+    if (!r) { sServer.send(503, "text/plain", "out of memory"); return; }
+    sCtrl->fConfig.checkConfigText(body.c_str(), body.length(), *r);
+    String json = config_restore::buildReportJson(*r);
     const bool force = sServer.arg("force") == "1";
-    if (!(r.ok() || (force && r.canForce()))) {
-        int code = r.tooBig ? 413 : r.outOfMemory ? 503 : 400;
+    if (!(r->ok() || (force && r->canForce()))) {
+        int code = r->tooBig ? 413 : r->outOfMemory ? 503 : 400;
         sServer.send(code, "application/json", json);
         return;
     }
@@ -2889,11 +2905,13 @@ static void handleApiServosFilePost() {
         return;
     }
     String body = sServer.arg("plain");
-    config_restore::Report r = servo_store::ServoStore::checkText(body.c_str(), body.length());
-    String json = config_restore::buildReportJson(r);
+    std::unique_ptr<config_restore::Report> r(new (std::nothrow) config_restore::Report());
+    if (!r) { sServer.send(503, "text/plain", "out of memory"); return; }
+    servo_store::ServoStore::checkTextInto(body.c_str(), body.length(), *r);
+    String json = config_restore::buildReportJson(*r);
     const bool force = sServer.arg("force") == "1";
-    if (!(r.ok() || (force && r.canForce()))) {
-        int code = r.tooBig ? 413 : r.outOfMemory ? 503 : 400;
+    if (!(r->ok() || (force && r->canForce()))) {
+        int code = r->tooBig ? 413 : r->outOfMemory ? 503 : 400;
         sServer.send(code, "application/json", json);
         return;
     }
@@ -2976,13 +2994,15 @@ static void handleApiSequencesPost() {
     if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
     if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no body"); return; }
     String body = sServer.arg("plain");
-    config_restore::Report rep = sequence_store::SequenceStore::checkText(body.c_str(), body.length());
-    if (rep.tooBig || rep.outOfMemory || rep.problemCount > 0) {
-        int code = rep.tooBig ? 413 : rep.outOfMemory ? 503 : 400;
-        sServer.send(code, "application/json", config_restore::buildReportJson(rep));
+    std::unique_ptr<config_restore::Report> rep(new (std::nothrow) config_restore::Report());
+    if (!rep) { sServer.send(503, "text/plain", "out of memory"); return; }
+    sequence_store::SequenceStore::checkTextInto(body.c_str(), body.length(), *rep);
+    if (rep->tooBig || rep->outOfMemory || rep->problemCount > 0) {
+        int code = rep->tooBig ? 413 : rep->outOfMemory ? 503 : 400;
+        sServer.send(code, "application/json", config_restore::buildReportJson(*rep));
         return;
     }
-    if (rep.settings == 0) {
+    if (rep->settings == 0) {
         if (SD.exists(config_restore::kSequencesPaths.live)) {
             SD.remove(config_restore::kSequencesPaths.live);
         }
@@ -3025,7 +3045,7 @@ static void handleApiSequencesPreview() {
     if (*why) { sServer.send(409, "text/plain", why); return; }
     if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no body"); return; }
     String body = sServer.arg("plain");
-    sequence_store::Sequence *seq = new sequence_store::Sequence();
+    sequence_store::Sequence *seq = new (std::nothrow) sequence_store::Sequence();
     if (!seq) { sServer.send(503, "text/plain", "out of memory"); return; }
     bool parsed = sequence_store::SequenceStore::parseSingleSequence(body.c_str(), body.length(), *seq);
     if (!parsed || seq->eventCount == 0) {
@@ -3075,11 +3095,13 @@ static void handleApiSequencesFilePost() {
     if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
     if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no file"); return; }
     String body = sServer.arg("plain");
-    config_restore::Report r = sequence_store::SequenceStore::checkText(body.c_str(), body.length());
-    String json = config_restore::buildReportJson(r);
+    std::unique_ptr<config_restore::Report> r(new (std::nothrow) config_restore::Report());
+    if (!r) { sServer.send(503, "text/plain", "out of memory"); return; }
+    sequence_store::SequenceStore::checkTextInto(body.c_str(), body.length(), *r);
+    String json = config_restore::buildReportJson(*r);
     const bool force = sServer.arg("force") == "1";
-    if (!(r.ok() || (force && r.canForce()))) {
-        int code = r.tooBig ? 413 : r.outOfMemory ? 503 : 400;
+    if (!(r->ok() || (force && r->canForce()))) {
+        int code = r->tooBig ? 413 : r->outOfMemory ? 503 : 400;
         sServer.send(code, "application/json", json);
         return;
     }
@@ -3214,7 +3236,7 @@ static void handleApiMonitorPost() {
 
 // Checks the upload's app descriptor before it becomes the boot image
 // (ota_guard.h). Its refusal, if any, is what handleUpdatePost() reports.
-static OtaImageGuard sOtaGuard(kAmidalaAppDesc, AMIDALA_HW_MINOR);
+static std::unique_ptr<OtaImageGuard> sOtaGuard;
 static const char *sOtaRefusal = nullptr;
 // The upload was turned away before anything was written (restartBlocked()).
 static bool sOtaBlocked = false;
@@ -3226,6 +3248,8 @@ static void handleUpdateUpload() {
     loop_watchdog::feed();
     if (upload.status == UPLOAD_FILE_START) {
         sOtaBlocked = false;
+        sOtaRefusal = nullptr;
+        sOtaGuard.reset();
         if (sCtrl) {
             if (const char *why = sCtrl->restartBlocked()) {
                 // Nothing is written; the rest of the upload is ignored.
@@ -3237,8 +3261,14 @@ static void handleUpdateUpload() {
         }
         monAppend("OTA: upload started", 'i');
         // ?force=1: "Install anyway" for an image with no descriptor.
-        sOtaGuard.begin(sServer.arg("force") == "1");
-        sOtaRefusal = nullptr;
+        sOtaGuard.reset(new (std::nothrow) OtaImageGuard(kAmidalaAppDesc, AMIDALA_HW_MINOR));
+        if (!sOtaGuard) {
+            sOtaBlocked = true;
+            sOtaRefusal = "out of memory";
+            monAppend("OTA: refused: out of memory", 'i');
+            return;
+        }
+        sOtaGuard->begin(sServer.arg("force") == "1");
         // E-stop as soon as the flash upload begins (issue #152) --
         // sServer.handleClient() blocks synchronously reading this upload's
         // chunks for the whole request, so AnimatedEvent::process()'s other
@@ -3248,18 +3278,20 @@ static void handleUpdateUpload() {
         // across the WCB mesh too, so other boards stop as well.
         triggerEstop();
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+            sOtaGuard.reset();
             monAppend("OTA: begin failed", 'i');
             triggerResume();  // nothing is actually happening -- don't leave it e-stopped
         }
     } else if (sOtaBlocked) {
         return;
     } else if (upload.status == UPLOAD_FILE_WRITE) {
-        sOtaGuard.feed(upload.buf, upload.currentSize);
+        if (sOtaGuard) sOtaGuard->feed(upload.buf, upload.currentSize);
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
             monAppend("OTA: write error", 'i');
         }
     } else if (upload.status == UPLOAD_FILE_END) {
-        sOtaRefusal = sOtaGuard.verdict();
+        sOtaRefusal = sOtaGuard ? sOtaGuard->verdict() : "internal error";
+        sOtaGuard.reset();
         if (sOtaRefusal) {
             // Written to the inactive slot but never made the boot image.
             Update.abort();
@@ -3276,6 +3308,13 @@ static void handleUpdateUpload() {
             monAppend("OTA: end failed", 'i');
             triggerResume();  // flash didn't take -- old firmware still active, safe to resume
         }
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+        sOtaGuard.reset();
+        if (Update.isRunning()) Update.abort();
+        sOtaRefusal = "the upload was interrupted";
+        sOtaBlocked = false;
+        monAppend("OTA: upload aborted", 'i');
+        triggerResume();
     }
 }
 
@@ -3290,6 +3329,8 @@ static void handleUpdatePost() {
         delay(200);
         ESP.restart();
     }
+    sOtaRefusal = nullptr;
+    sOtaBlocked = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -3341,18 +3382,19 @@ static void handleConfigConnectivity()  { sServer.send_P(200, "text/html", WEB_P
 
 static void handleApiBtStatus() {
     bool enabled = sCtrl && sCtrl->params.btcontrolleron;
-    String json = "{";
-    json += "\"enabled\":";
+    String json;
+    json.reserve(256);
+    json = "{\"enabled\":";
     json += enabled ? "true" : "false";
     json += ",\"connected\":";
     json += gBTGamepad.isConnected() ? "true" : "false";
     json += ",\"addr\":\"";
-    json += String(gBTGamepad.connectedAddr());
+    json += gBTGamepad.connectedAddr();
     json += "\",\"scanning\":";
     json += gBTGamepad.isScanRunning() ? "true" : "false";
     json += ",\"local_addr\":\"";
     // BLEDevice may not be initialized yet if the controller is disabled.
-    json += enabled ? String(BLEDevice::getAddress().toString().c_str()) : String("");
+    json += (enabled && gBTGamepad.isInitialized()) ? BLEDevice::getAddress().toString().c_str() : "";
     json += "\"}";
     sServer.send(200, "application/json", json);
 }
@@ -3376,15 +3418,19 @@ static void handleApiBtScan() {
 }
 
 static void handleApiBtResults() {
-    String json = "[";
-    for (int i = 0; i < gBTGamepad.getScanResultCount(); i++) {
+    const BTScanResult* results = gBTGamepad.getScanResults();
+    int count = results ? gBTGamepad.getScanResultCount() : 0;
+    String json;
+    json.reserve(64 + count * 72);
+    json = "[";
+    for (int i = 0; i < count; i++) {
         if (i > 0) json += ",";
-        const BTScanResult& r = gBTGamepad.getScanResults()[i];
+        const BTScanResult& r = results[i];
         json += "{\"addr\":\"";
-        json += String(r.addr);
-        json += "\",\"name\":\"";
-        json += String(r.name);
-        json += "\",\"rssi\":";
+        json += r.addr;
+        json += "\",\"name\":";
+        json_text::appendString(json, r.name);
+        json += ",\"rssi\":";
         json += String(r.rssi);
         json += "}";
     }
@@ -3446,7 +3492,9 @@ static void handleApiGestureCaptureStart() {
 
 static void handleApiGestureCaptureStatus() {
     if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    String json = "{\"active\":";
+    String json;
+    json.reserve(512);
+    json = "{\"active\":";
     json += sCtrl->fDomeStick.isWebCapturing() ? "true" : "false";
     json += ",\"done\":";
     json += sCtrl->fDomeStick.isCaptureDone() ? "true" : "false";

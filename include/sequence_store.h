@@ -19,6 +19,8 @@
 // natively alongside config_restore.h.
 #pragma once
 
+#include <memory>
+#include <new>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -514,11 +516,11 @@ public:
     return idx >= 0 ? &fSeqs[idx] : nullptr;
   }
 
-  static config_restore::Report checkText(const char *text, size_t len) {
+  static void checkTextInto(const char *text, size_t len, config_restore::Report &out) {
     bool seenSeq = false;
     uint8_t seqCount = 0;
     uint8_t evCount = 0;
-    return config_restore::check(text, len, kMaxLineLen, [&](const char *line) -> bool {
+    config_restore::checkInto(text, len, kMaxLineLen, [&](const char *line) -> bool {
       if (strncmp(line, "seq=", 4) == 0) {
         if (!validSeqName(line + 4)) return false;
         if (seqCount >= kMaxSequences) return false;
@@ -537,36 +539,24 @@ public:
         return true;
       }
       return false;
-    });
+    }, out);
+  }
+
+  static config_restore::Report checkText(const char *text, size_t len) {
+    config_restore::Report out;
+    checkTextInto(text, len, out);
+    return out;
   }
 
   void loadText(const char *text, size_t len) {
     clear();
     if (!text || len == 0) return;
-    char buf[kMaxLineLen + 1];
     Sequence *cur = nullptr;
-    size_t i = 0;
-    while (i < len) {
-      size_t start = i;
-      while (i < len && text[i] != '\n' && text[i] != '\r') i++;
-      size_t n = i - start;
-      if (i < len && text[i] == '\r') {
-        i++;
-        if (i < len && text[i] == '\n') i++;
-      } else if (i < len) {
-        i++;
-      }
-      size_t s = start;
-      while (s < start + n && (text[s] == ' ' || text[s] == '\t')) s++;
-      if (s == start + n || text[s] == '#') continue;
-      if (n > kMaxLineLen) continue;
-      memcpy(buf, text + start, n);
-      buf[n] = '\0';
-
+    forEachContentLine(text, len, [&](const char *buf) -> bool {
       if (strncmp(buf, "seq=", 4) == 0) {
         if (!validSeqName(buf + 4)) {
           cur = nullptr;
-          continue;
+          return true;
         }
         int existing = findIndex(buf + 4);
         if (existing >= 0) {
@@ -582,41 +572,46 @@ public:
         } else {
           cur = nullptr;
         }
-        continue;
+        return true;
       }
-      if (!cur) continue;
-      Track tr;
-      if (parseTrackLine(buf, tr)) {
-        cur->ensureTrackForEvent(tr.index, tr.kind == TrackKind::kAudio);
-        detail::copyStr(cur->tracks[tr.index].name, sizeof(cur->tracks[tr.index].name), tr.name);
-        continue;
-      }
-      Event ev;
-      if (parseEventLine(buf, ev) && cur->eventCount < kMaxEvents) {
-        bool isAudio = (ev.type == EventType::kAudioNative ||
-                        ev.type == EventType::kAudioHcrWav ||
-                        ev.type == EventType::kAudioHcrEmote);
-        if (cur->ensureTrackForEvent(ev.track, isAudio)) {
-          cur->events[cur->eventCount++] = ev;
-        }
-      }
-    }
+      if (cur) applyBodyLine(*cur, buf);
+      return true;
+    });
     for (uint8_t k = 0; k < fCount; k++) fSeqs[k].sortEvents();
   }
 
-  // Parses a single sequence from text (for /api/sequences/preview).
+  // Parses a single sequence from text (for /api/sequences/preview) directly
+  // into `out`, avoiding allocating a full 246 KB SequenceStore.
   static bool parseSingleSequence(const char *text, size_t len, Sequence &out) {
     out.clear();
     if (!text || len == 0) return false;
-    config_restore::Report rep = checkText(text, len);
-    if (rep.tooBig || rep.outOfMemory || rep.problemCount > 0 || rep.settings == 0) return false;
-    SequenceStore *tmp = new SequenceStore();
-    if (!tmp) return false;
-    tmp->loadText(text, len);
-    bool ok = tmp->count() == 1;
-    if (ok) out = tmp->at(0);
-    delete tmp;
-    return ok;
+    std::unique_ptr<config_restore::Report> rep(new (std::nothrow) config_restore::Report());
+    if (!rep) return false;
+    checkTextInto(text, len, *rep);
+    if (rep->tooBig || rep->outOfMemory || rep->problemCount > 0 || rep->settings == 0) return false;
+    bool seenSeq = false;
+    bool ok = true;
+    forEachContentLine(text, len, [&](const char *buf) -> bool {
+      if (strncmp(buf, "seq=", 4) == 0) {
+        if (seenSeq || !validSeqName(buf + 4)) {
+          ok = false;
+          return false;
+        }
+        seenSeq = true;
+        out.clear();
+        detail::copyStr(out.name, sizeof(out.name), buf + 4);
+        out.ensureDefaultTracks();
+        return true;
+      }
+      if (seenSeq) applyBodyLine(out, buf);
+      return true;
+    });
+    if (!ok || !seenSeq) {
+      out.clear();
+      return false;
+    }
+    out.sortEvents();
+    return true;
   }
 
   static void appendSequenceText(const Sequence &seq, String &out) {
@@ -722,8 +717,10 @@ public:
 
   String buildJson(bool active, const char *activeName, uint32_t elapsedMs,
                    uint32_t totalMs, const char *stopReason) const {
+    size_t totalEvents = 0;
+    for (uint8_t i = 0; i < fCount; i++) totalEvents += fSeqs[i].eventCount;
     String json;
-    json.reserve(512 + (size_t)fCount * 768);
+    json.reserve(512 + (size_t)fCount * 160 + totalEvents * 160);
     json += "{\"running\":";
     json += active ? "true" : "false";
     json += ",\"active\":";
@@ -828,6 +825,48 @@ public:
 
 private:
   uint8_t fCount = 0;
+  template <typename Fn>
+  static void forEachContentLine(const char *text, size_t len, Fn fn) {
+    char buf[kMaxLineLen + 1];
+    size_t i = 0;
+    while (i < len) {
+      size_t start = i;
+      while (i < len && text[i] != '\n' && text[i] != '\r') i++;
+      size_t n = i - start;
+      if (i < len && text[i] == '\r') {
+        i++;
+        if (i < len && text[i] == '\n') i++;
+      } else if (i < len) {
+        i++;
+      }
+      size_t s = start;
+      while (s < start + n && (text[s] == ' ' || text[s] == '\t')) s++;
+      if (s == start + n || text[s] == '#') continue;
+      if (n > kMaxLineLen) continue;
+      memcpy(buf, text + start, n);
+      buf[n] = '\0';
+      if (!fn(buf)) break;
+    }
+  }
+
+  static void applyBodyLine(Sequence &seq, const char *buf) {
+    Track tr;
+    if (parseTrackLine(buf, tr)) {
+      seq.ensureTrackForEvent(tr.index, tr.kind == TrackKind::kAudio);
+      detail::copyStr(seq.tracks[tr.index].name, sizeof(seq.tracks[tr.index].name), tr.name);
+      return;
+    }
+    Event ev;
+    if (parseEventLine(buf, ev) && seq.eventCount < kMaxEvents) {
+      bool isAudio = (ev.type == EventType::kAudioNative ||
+                      ev.type == EventType::kAudioHcrWav ||
+                      ev.type == EventType::kAudioHcrEmote);
+      if (seq.ensureTrackForEvent(ev.track, isAudio)) {
+        seq.events[seq.eventCount++] = ev;
+      }
+    }
+  }
+
   Sequence fSeqs[kMaxSequences];
 };
 

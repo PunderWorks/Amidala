@@ -410,8 +410,9 @@ void DomeDriveRoboClaw::saveCalibrationToEEPROM() {
 
 void DomeDriveRoboClaw::onHallTrigger() {
     uint32_t now = millis();
-    if (now - fHallLastTriggerMs < kHallDebounceMs)
+    if (fHallEverTriggered && (uint32_t)(now - fHallLastTriggerMs) < kHallDebounceMs)
         return;  // debounce: ignore rapid re-triggers
+    fHallEverTriggered      = true;
     fHallLastTriggerMs      = now;
     // Snapshot commanded speed at the true trigger instant, alongside the
     // timestamp -- processHallTrigger() may not run until well after this,

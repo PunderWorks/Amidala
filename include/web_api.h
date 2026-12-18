@@ -73,61 +73,70 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              int snipsLeftBatt = -1,
                              bool snipsRightCharging = false,
                              bool snipsLeftCharging = false) {
-    String driveVal = drive ? (String("\"") + drive + "\"") : String("null");
-    String domeVal  = dome  ? (String("\"") + dome  + "\"") : String("null");
-    String serial1Val = serial1Role ? (String("\"") + serial1Role + "\"") : String("null");
-    String serial2Val = serial2Role ? (String("\"") + serial2Role + "\"") : String("null");
+    auto appendOptStr = [](String& out, const char* key, const char* val) {
+        out += "\"";
+        out += key;
+        out += "\":";
+        if (val) { out += "\""; out += val; out += "\""; }
+        else out += "null";
+        out += ",";
+    };
 
-    String json = "{";
+    String json;
+    json.reserve(1200);
+    json = "{";
     json += "\"version\":\""   FIRMWARE_VERSION "\",";
     json += "\"board\":\""     BOARD_NAME       "\",";
-    json += "\"can_available\":" + String(AMIDALA_HAS_CAN ? "true" : "false") + ",";
+    json += "\"can_available\":";
+    json += AMIDALA_HAS_CAN ? "true," : "false,";
     json += "\"board_rev\":\"" BOARD_REV        "\",";
     // The main serial port's name and the tag its Serial Monitor lines carry.
     json += "\"main_serial_label\":\"" MAIN_SERIAL_LABEL "\",";
     json += "\"main_serial_tag\":\"" MAIN_SERIAL_TAG "\",";
     // What's on it: "wcb" (the WCB or body controller, the default) or
     // "maestro" (maestroport=main), when the Serial Monitor can't send there.
-    json += String("\"main_serial_role\":\"") + (mainSerialMaestro ? "maestro" : "wcb") + "\",";
+    json += "\"main_serial_role\":\"";
+    json += mainSerialMaestro ? "maestro" : "wcb";
+    json += "\",";
     json += "\"mcu\":\""       MCU_VARIANT      "\",";
     json += "\"date\":\"" __DATE__ "\",";
-    json += "\"drive\":"    + driveVal + ",";
-    json += "\"dome\":"     + domeVal  + ",";
-    json += "\"audio\":\""  + String(audio ? audio : "") + "\",";
-    json += "\"wifi_ssid\":\"" + String(ssid ? ssid : "") + "\",";
-    json += "\"wifi_ip\":\""   + String(ip   ? ip   : "") + "\",";
-    json += "\"sstr_used\":"   + String(sstrUsed) + ",";
-    json += "\"free_heap\":"   + String(freeHeap) + ",";
-    json += "\"xbee_drive\":"  + String(xbeeDrive  ? "true" : "false") + ",";
-    json += "\"xbee_dome\":"   + String(xbeeDome   ? "true" : "false") + ",";
-    json += "\"bt_connected\":" + String(btConnected ? "true" : "false") + ",";
-    json += "\"dome_homed\":"  + String(domeHomed  ? "true" : "false") + ",";
-    json += "\"dome_degrees\":" + String(domeDegrees) + ",";
+    appendOptStr(json, "drive", drive);
+    appendOptStr(json, "dome",  dome);
+    json += "\"audio\":\"";    json += (audio ? audio : ""); json += "\",";
+    json += "\"wifi_ssid\":\""; json += (ssid ? ssid : ""); json += "\",";
+    json += "\"wifi_ip\":\"";   json += (ip ? ip : ""); json += "\",";
+    json += "\"sstr_used\":";   json += sstrUsed; json += ",";
+    json += "\"free_heap\":";   json += freeHeap; json += ",";
+    json += "\"xbee_drive\":";  json += xbeeDrive ? "true," : "false,";
+    json += "\"xbee_dome\":";   json += xbeeDome ? "true," : "false,";
+    json += "\"bt_connected\":"; json += btConnected ? "true," : "false,";
+    json += "\"dome_homed\":";  json += domeHomed ? "true," : "false,";
+    json += "\"dome_degrees\":"; json += domeDegrees; json += ",";
     // Which role (issue #147) is actually resolved onto each reassignable
     // physical port in the CURRENT config -- one of "roboclaw"/"roboteq"/
     // "sabertooth"/"aux"/"unused". Lets the Serial Monitor page (and any
     // other UI) adapt to reassignment instead of assuming a fixed
     // port-to-role mapping from the compiled drive/dome type alone.
-    json += "\"serial1_role\":" + serial1Val + ",";
-    json += "\"serial2_role\":" + serial2Val + ",";
+    appendOptStr(json, "serial1_role", serial1Role);
+    appendOptStr(json, "serial2_role", serial2Role);
     // Polled by the shared debug-mode overlay banner (embed_web.py-injected
     // into every page) so it's visible everywhere, not just on pages that
     // otherwise fetch /api/config -- issue #199.
-    json += "\"debugmode\":" + String(debugMode ? "true" : "false") + ",";
+    json += "\"debugmode\":";  json += debugMode ? "true," : "false,";
     // DroidPowerSense boards, for the power banner on every page (also
     // embed_web.py-injected): whether any board has ever been seen (pages
     // keep polling only then), whether a power stop holds the motors, and
     // the most serious alert (power_json.h's buildPowerAlertJson()) or null.
-    json += "\"power_seen\":" + String(powerSeen ? "true" : "false") + ",";
-    json += "\"powerstop\":" + String(powerStop ? "true" : "false") + ",";
-    json += "\"poweralert\":" + String(powerAlertJson ? powerAlertJson : "null") + ",";
-    json += "\"estop\":" + String(estop ? "true" : "false") + ",";
+    json += "\"power_seen\":"; json += powerSeen ? "true," : "false,";
+    json += "\"powerstop\":";  json += powerStop ? "true," : "false,";
+    json += "\"poweralert\":"; json += (powerAlertJson ? powerAlertJson : "null"); json += ",";
+    json += "\"estop\":";      json += estop ? "true," : "false,";
     json += "\"dome_state\":";
     if (domeState && domeState[0]) appendJsonQuoted(json, domeState);
     else json += "null";
     json += ",";
-    json += "\"dome_hall_active\":" + String(domeHallActive ? "true" : "false") + ",";
-    json += "\"dome_homing_failed\":" + String(domeHomingFailed ? "true" : "false") + ",";
+    json += "\"dome_hall_active\":"; json += domeHallActive ? "true," : "false,";
+    json += "\"dome_homing_failed\":"; json += domeHomingFailed ? "true," : "false,";
     json += "\"dome_error\":";
     if (domeError && domeError[0]) appendJsonQuoted(json, domeError);
     else json += "null";
@@ -136,18 +145,18 @@ inline String buildInfoJson(const char* drive, const char* dome,
         json += "\"";
         json += key;
         json += "\":";
-        if (pct >= 0 && pct <= 100) json += String(pct);
+        if (pct >= 0 && pct <= 100) json += pct;
         else json += "null";
         json += ",";
     };
     appendBatt("snips_right_batt", snipsRightBatt);
     appendBatt("snips_left_batt",  snipsLeftBatt);
-    json += "\"snips_right_charging\":" + String(snipsRightCharging ? "true" : "false") + ",";
-    json += "\"snips_left_charging\":"  + String(snipsLeftCharging  ? "true" : "false") + ",";
+    json += "\"snips_right_charging\":"; json += snipsRightCharging ? "true," : "false,";
+    json += "\"snips_left_charging\":";  json += snipsLeftCharging  ? "true," : "false,";
     // Why the board last started (reset_reason.h), and whether that was a
     // hang, crash or power problem rather than a power-on or a restart.
-    json += "\"reset_reason\":\"" + String(resetReason ? resetReason : "unknown") + "\",";
-    json += "\"reset_unexpected\":" + String(resetUnexpected ? "true" : "false");
+    json += "\"reset_reason\":\""; json += (resetReason ? resetReason : "unknown"); json += "\",";
+    json += "\"reset_unexpected\":"; json += resetUnexpected ? "true" : "false";
     json += "}";
     return json;
 }
@@ -246,7 +255,7 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     // configured, since Str[] can hold up to MAX_SERIAL_STRINGS entries)
     // means that many reallocs+copies per call, on an endpoint every config
     // page fetches on load. One upfront reserve() turns that into ~1.
-    json.reserve(4096 + (size_t)p.serialcount * 170 +
+    json.reserve(6144 + (size_t)p.serialcount * 170 +
                  (size_t)p.getServoCount() * 64 + (size_t)p.gcount * 64);
 
     // General
@@ -714,7 +723,7 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
 inline String buildFullConfigJson(const AmidalaParameters& p, const String& gadgetsCfgJson) {
     String j = buildFullConfigJson(p);
     j.reserve(j.length() + gadgetsCfgJson.length() + 20);
-    j = j.substring(0, j.length() - 1);
+    j.remove(j.length() - 1);
     j += ",\"gadgets_cfg\":";
     j += gadgetsCfgJson;
     j += "}";
@@ -728,11 +737,11 @@ inline String buildFullConfigJson(const AmidalaParameters& p, const String& gadg
                                    uint8_t userSstrCnt) {
     String j = buildFullConfigJson(p);
     j.reserve(j.length() + gadgetsCfgJson.length() + 40);
-    j = j.substring(0, j.length() - 1);
+    j.remove(j.length() - 1);
     j += ",\"gadgets_cfg\":";
     j += gadgetsCfgJson;
     j += ",\"sstr_user_cnt\":";
-    j += String(userSstrCnt);
+    j += userSstrCnt;
     j += "}";
     return j;
 }
@@ -745,13 +754,18 @@ inline String buildFullConfigJson(const AmidalaParameters& p, const String& gadg
 inline String buildFullConfigJson(const AmidalaParameters& p, const String& gadgetsCfgJson,
                                    uint8_t userSstrCnt, uint8_t driveSpeedCurPct,
                                    uint8_t driveModeCur = 0) {
-    String j = buildFullConfigJson(p, gadgetsCfgJson, userSstrCnt);
-    j = j.substring(0, j.length() - 1);
+    String j = buildFullConfigJson(p);
+    j.reserve(j.length() + gadgetsCfgJson.length() + 80);
+    j.remove(j.length() - 1);
+    j += ",\"gadgets_cfg\":";
+    j += gadgetsCfgJson;
+    j += ",\"sstr_user_cnt\":";
+    j += userSstrCnt;
     j += ",\"drivespeedcur\":";
-    j += String(driveSpeedCurPct);
+    j += driveSpeedCurPct;
     if (driveModeCur >= 1 && driveModeCur <= drive_modes::kCount) {
         j += ",\"drivemodecur\":";
-        j += String(driveModeCur);
+        j += driveModeCur;
     }
     j += "}";
     return j;

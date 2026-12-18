@@ -349,6 +349,35 @@ void test_invalid_circuits_are_ignored() {
   TEST_ASSERT_FALSE(p.tick(0, kParkable).any());
 }
 
+void test_countdown_latches_zero_past_rollover_and_25_days() {
+  PowerSafetyPolicy p;
+  // Critical 10s countdown starting near UINT32_MAX -> deadline wraps past 0.
+  p.onEvent(1, kEventLowBattCritical, 10, 0xFFFFF000u);
+  p.tick(0xFFFFF000u, kParkable);
+  TEST_ASSERT_EQUAL(10000, p.countdownRemainingMs(1, 0xFFFFF000u));
+
+  // Cross UINT32_MAX cleanly: 4096 ms elapsed -> 5904 ms remaining.
+  TEST_ASSERT_EQUAL(5904, p.countdownRemainingMs(1, 0u));
+
+  // Past deadline: tick() latches criticalExpired and countdown stays 0.
+  uint32_t expiredAt = 0xFFFFF000u + 15000u;
+  p.tick(expiredAt, kParkable);
+  TEST_ASSERT_EQUAL(0, p.countdownRemainingMs(1, expiredAt));
+
+  // Advance > 24.85 days (+ 0x90000000u): signed subtraction alone would flip
+  // positive again, so latched criticalExpired must keep it at 0.
+  uint32_t wayLater = expiredAt + 0x90000000u;
+  TEST_ASSERT_EQUAL(0, p.countdownRemainingMs(1, wayLater));
+
+  // A repeated critical event while already expired must not revive countdown.
+  p.onEvent(1, kEventLowBattCritical, 5, wayLater);
+  TEST_ASSERT_EQUAL(0, p.countdownRemainingMs(1, wayLater));
+
+  // Recovery clears criticalActive/criticalExpired back to -1.
+  p.onEvent(1, kEventLowBattRecovered, 0, wayLater + 100u);
+  TEST_ASSERT_EQUAL(-1, p.countdownRemainingMs(1, wayLater + 100u));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_powers_mask_helpers);
@@ -379,5 +408,6 @@ int main(int, char **) {
   RUN_TEST(test_amidala_powered_circuit_stops_everything);
   RUN_TEST(test_two_circuit_droid_amidala_on_one_motors_on_two);
   RUN_TEST(test_invalid_circuits_are_ignored);
+  RUN_TEST(test_countdown_latches_zero_past_rollover_and_25_days);
   return UNITY_END();
 }

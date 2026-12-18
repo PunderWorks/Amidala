@@ -42,6 +42,7 @@ public:
   // anything: every line goes through the same handlers as loading, but
   // into a scratch copy of the params with every side effect skipped (see
   // P()/applying()). Defined in src/config.cpp.
+  void checkConfigText(const char *text, size_t len, config_restore::Report &out);
   config_restore::Report checkConfigText(const char *text, size_t len);
 
   void showLoadEEPROM(bool load = false);

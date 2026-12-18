@@ -138,6 +138,25 @@ void test_parse_single_sequence_and_build_json() {
   TEST_ASSERT_NOT_NULL(strstr(json.c_str(), "\"op\":\"front\""));
 }
 
+void test_parse_single_sequence_clears_out_on_failure() {
+  const char *one =
+      "seq=Good\n"
+      "track=0|audio|Audio\n"
+      "ev=0|0|500|audio_native|beep|Beep\n";
+  std::unique_ptr<Sequence> seq(new Sequence());
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(one, strlen(one), *seq));
+  TEST_ASSERT_EQUAL_UINT8(1, seq->eventCount);
+
+  // Failing input (two sequences, unknown line, empty) must clear `seq`.
+  const char *dup = "seq=Good\nseq=Good\n";
+  TEST_ASSERT_FALSE(SequenceStore::parseSingleSequence(dup, strlen(dup), *seq));
+  TEST_ASSERT_EQUAL_UINT8(0, seq->eventCount);
+  TEST_ASSERT_EQUAL_STRING("", seq->name);
+
+  TEST_ASSERT_FALSE(SequenceStore::parseSingleSequence(nullptr, 0, *seq));
+  TEST_ASSERT_EQUAL_UINT8(0, seq->eventCount);
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -145,5 +164,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_rejects_foot_drive_and_recursive_seq_commands);
   RUN_TEST(test_rejects_malformed_lines_and_track_mismatches);
   RUN_TEST(test_parse_single_sequence_and_build_json);
+  RUN_TEST(test_parse_single_sequence_clears_out_on_failure);
   return UNITY_END();
 }

@@ -1676,6 +1676,36 @@ void test_homing_timeout_sets_homing_failed_and_restart_clears_it() {
     TEST_ASSERT_FALSE(drive.isHomingFailed());
 }
 
+void test_first_hall_trigger_at_zero_and_wraparound_not_dropped() {
+    auto drive = make_drive();
+    drive.setTicksPerRevForTest(3600);
+    drive.setStateForTest(DomeDriveRoboClaw::kStateHoming);
+
+    // Very first trigger at millis() == 0 must not be suppressed by debounce.
+    mock_millis_value = 0;
+    drive.onHallTrigger();
+    TEST_ASSERT_TRUE(drive.testProcessHallTrigger());
+
+    // Immediate retrigger inside debounce window IS suppressed.
+    mock_millis_value = DEFAULT_DOME_HALL_DEBOUNCE_MS - 1;
+    drive.onHallTrigger();
+    TEST_ASSERT_FALSE(drive.testProcessHallTrigger());
+
+    // Trigger near UINT32_MAX succeeds; bounce < debounce across wrap to 0 is suppressed;
+    // next trigger >= debounce past 0 succeeds.
+    mock_millis_value = 0xFFFFFFFCu;
+    drive.onHallTrigger();
+    TEST_ASSERT_TRUE(drive.testProcessHallTrigger());
+
+    mock_millis_value = 2u;  // 6 ms elapsed across wrap (< DEFAULT_DOME_HALL_DEBOUNCE_MS)
+    drive.onHallTrigger();
+    TEST_ASSERT_FALSE(drive.testProcessHallTrigger());
+
+    mock_millis_value = DEFAULT_DOME_HALL_DEBOUNCE_MS;
+    drive.onHallTrigger();
+    TEST_ASSERT_TRUE(drive.testProcessHallTrigger());
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -1874,5 +1904,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_live_arc_shrink_retargets_random_mode_into_new_bounds);
     RUN_TEST(test_dome_state_name_covers_all_states_and_accessors);
     RUN_TEST(test_homing_timeout_sets_homing_failed_and_restart_clears_it);
+    RUN_TEST(test_first_hall_trigger_at_zero_and_wraparound_not_dropped);
     return UNITY_END();
 }

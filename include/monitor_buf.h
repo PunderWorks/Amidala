@@ -39,7 +39,8 @@ typedef void (*MonAppendSink)(const char* text, char cls);
 inline MonLine* allocMonBufPSRAM() {
     MonLine* buf = static_cast<MonLine*>(
         heap_caps_malloc(sizeof(MonLine) * MON_LINES, MALLOC_CAP_SPIRAM));
-    memset(buf, 0, sizeof(MonLine) * MON_LINES);
+    if (!buf) buf = static_cast<MonLine*>(malloc(sizeof(MonLine) * MON_LINES));
+    if (buf) memset(buf, 0, sizeof(MonLine) * MON_LINES);
     return buf;
 }
 MonLine*  sMonBuf   = allocMonBufPSRAM();

@@ -100,7 +100,8 @@ struct BoardExtra {
   char prefixes[cap::kMaxPrefixes][cap::kMaxPrefixLength + 1];
   char boardType[cap::kMaxBoardTypeLength + 1];
   bool dirty;      // unsaved settings on the board (HDR)
-  uint32_t nextPingMs;
+  bool pingDue;
+  uint32_t lastPingMs;
 
   bool readingCaps() const { return inFlight == InFlight::kCaps; }
 };
@@ -159,8 +160,11 @@ public:
         sendCmdList(i, nowMs);
         continue;
       }
-      if ((int32_t)(nowMs - x.nextPingMs) >= 0) {
-        if (fClient.ping(i, nowMs)) x.nextPingMs = nowMs + kPingMs;
+      if (x.pingDue || (uint32_t)(nowMs - x.lastPingMs) >= kPingMs) {
+        if (fClient.ping(i, nowMs)) {
+          x.pingDue = false;
+          x.lastPingMs = nowMs;
+        }
       }
     }
   }
@@ -185,7 +189,7 @@ public:
       fRegistryChanged = true;
     }
     x.wantCaps = true;
-    x.nextPingMs = nowMs;
+    x.pingDue = true;
     syncClashLogs();
     return true;
   }
@@ -212,7 +216,8 @@ public:
     int i = find(id);
     if (i < 0 || !fExtra[i].registered) return false;
     fExtra[i].wantCaps = true;
-    fExtra[i].nextPingMs = nowMs;  // ping first if its port isn't known
+    fExtra[i].pingDue = true;  // ping first if its port isn't known
+    (void)nowMs;
     return true;
   }
 
@@ -236,7 +241,7 @@ public:
     if (i < 0) return false;
     fExtra[i].registered = true;
     fExtra[i].wantCaps = true;  // read once it answers
-    fExtra[i].nextPingMs = 0;
+    fExtra[i].pingDue = true;
     return true;
   }
 
@@ -698,7 +703,8 @@ private:
     x.inFlight = InFlight::kCaps;
     if (fClient.send(i, r, nowMs)) {
       x.wantCaps = false;
-      x.nextPingMs = nowMs + kPingMs;  // its answer shows it's there
+      x.pingDue = false;
+      x.lastPingMs = nowMs;  // its answer shows it's there
     } else {
       x.inFlight = InFlight::kNone;
     }
@@ -714,7 +720,8 @@ private:
     fServos[i].beginList();
     if (fClient.send(i, r, nowMs)) {
       x.wantServoList = false;
-      x.nextPingMs = nowMs + kPingMs;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
     } else {
       x.inFlight = InFlight::kNone;
       fServos[i].finishList(false);
@@ -731,7 +738,8 @@ private:
     fCommands[i].beginList();
     if (fClient.send(i, r, nowMs)) {
       x.wantCmdList = false;
-      x.nextPingMs = nowMs + kPingMs;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
     } else {
       x.inFlight = InFlight::kNone;
       fCommands[i].finishList(false);
@@ -754,7 +762,8 @@ private:
     x.opOk = false;
     x.opReason = cap::ErrorReason::kUnknown;
     if (fClient.send(i, r, nowMs)) {
-      x.nextPingMs = nowMs + kPingMs;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
     } else {
       x.inFlight = InFlight::kNone;
       fServos[i].cancelStart();

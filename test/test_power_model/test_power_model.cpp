@@ -474,6 +474,22 @@ void test_conflict_survives_zero_deadline_and_millis_rollover() {
   }
 }
 
+void test_time_zero_expires_across_rollover() {
+  PowerModel m;
+  Reading r;
+  r.circuit = 1;
+  m.apply(r, kCan61, 0u);
+  TEST_ASSERT_TRUE(m.online(1, 0u));
+  TEST_ASSERT_TRUE(m.online(1, 2999u));
+  TEST_ASSERT_FALSE(m.online(1, 3500u));
+
+  // Touch near UINT32_MAX, wrap past 0 -> stays online, then expires normally.
+  m.apply(r, kSerial1, 0xFFFFFF00u);
+  TEST_ASSERT_TRUE(m.online(1, 0u));
+  TEST_ASSERT_TRUE(m.online(1, 0x00000500u));
+  TEST_ASSERT_FALSE(m.online(1, 0x00002000u));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_flag_helpers_decode_cutoff_reason);
@@ -507,5 +523,6 @@ int main(int, char **) {
   RUN_TEST(test_node_id_clashes);
   RUN_TEST(test_begin_and_end_params);
   RUN_TEST(test_conflict_survives_zero_deadline_and_millis_rollover);
+  RUN_TEST(test_time_zero_expires_across_rollover);
   return UNITY_END();
 }
