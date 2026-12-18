@@ -67,16 +67,6 @@ void AmidalaConsole::init(AmidalaController *controller) {
   println(fController->params.serial);
 }
 
-void AmidalaConsole::setDigitalOut() {
-  // Not supported
-  println(F("Invalid"));
-}
-
-void AmidalaConsole::outputString() {
-  // Not supported
-  println(F("Aux Out"));
-}
-
 void AmidalaConsole::showXBEE() {
   AmidalaParameters &params = fController->params;
   print(F("J1:"));

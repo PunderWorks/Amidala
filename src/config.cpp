@@ -358,34 +358,8 @@ void AmidalaConfig::showCurrentConfiguration() {
         }
       }
     }
-    switch (params.b9) {
-    case 'y':
-    case 'b':
-      fOutput->print(9);
-      fOutput->print(F(": "));
-      params.B[8].printDescription(fOutput);
-      break;
-    case 'n':
-    case 'k':
-      fOutput->println(F("Enable/Disable Remotes"));
-      break;
-    case 's':
-      fOutput->println(F("Slow/Fast Mode"));
-      break;
-    case 'd':
-      fOutput->println(F("Enable/Disable Drives"));
-      break;
-    }
     fOutput->println();
     fOutput->println(F("Gestures:"));
-    if (!params.slowgest.isEmpty()) {
-      fOutput->print(params.slowgest.getGestureString(gesture));
-      fOutput->println(F(" Go Slow On/Off"));
-    }
-    if (!params.ackgest.isEmpty()) {
-      fOutput->print(params.ackgest.getGestureString(gesture));
-      fOutput->println(F(" Ack On/Off"));
-    }
     if (!params.rnd.isEmpty()) {
       fOutput->print(params.rnd.getGestureString(gesture));
       fOutput->println(F(" Rnd Sound On/Off"));
@@ -488,8 +462,6 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.domehome);
     fOutput->print(F("domeflip: "));
     fOutput->println(params.domeflip ? F("true") : F("false"));
-    fOutput->print(F("domegest: "));
-    fOutput->println(params.domegest.getGestureString(gesture));
     fOutput->print(F("domeseekmin: "));
     fOutput->println(params.domeseekmin);
     fOutput->print(F("domeseekmax: "));
@@ -869,12 +841,6 @@ bool AmidalaConfig::cfg_audiohw(const char *cmd) {
 
 // ---- Simple scalar settings (single key -> single params field) ------------
 
-bool AmidalaConfig::cfg_acktype(const char *cmd) {
-  return charparam(cmd, "acktype=", "gadsr", P().acktype);
-}
-bool AmidalaConfig::cfg_b9(const char *cmd) {
-  return charparam(cmd, "b9=", "ynksdb", P().b9);
-}
 bool AmidalaConfig::cfg_volume(const char *cmd) {
   return intparam(cmd, "volume=", P().volume, 0, 100);
 }
@@ -1002,15 +968,6 @@ bool AmidalaConfig::cfg_j1adjh(const char *cmd) {
 }
 bool AmidalaConfig::cfg_rnd(const char *cmd) {
   return gestureparam(cmd, "rnd=", P().rnd);
-}
-bool AmidalaConfig::cfg_ackgest(const char *cmd) {
-  return gestureparam(cmd, "ackgest=", P().ackgest);
-}
-bool AmidalaConfig::cfg_slowgest(const char *cmd) {
-  return gestureparam(cmd, "slowgest=", P().slowgest);
-}
-bool AmidalaConfig::cfg_domegest(const char *cmd) {
-  return gestureparam(cmd, "domegest=", P().domegest);
 }
 bool AmidalaConfig::cfg_startup(const char *cmd) {
   return boolparam(cmd, "startup=", P().startup);
@@ -1636,8 +1593,6 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_resumestr,
     &AmidalaConfig::cfg_gesture,
     &AmidalaConfig::cfg_audiohw,
-    &AmidalaConfig::cfg_acktype,
-    &AmidalaConfig::cfg_b9,
     &AmidalaConfig::cfg_volume,
     &AmidalaConfig::cfg_volumeChA,
     &AmidalaConfig::cfg_volumeChB,
@@ -1673,9 +1628,6 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_j1adjv,
     &AmidalaConfig::cfg_j1adjh,
     &AmidalaConfig::cfg_rnd,
-    &AmidalaConfig::cfg_ackgest,
-    &AmidalaConfig::cfg_slowgest,
-    &AmidalaConfig::cfg_domegest,
     &AmidalaConfig::cfg_startup,
     &AmidalaConfig::cfg_rndon,
     &AmidalaConfig::cfg_musefolder,

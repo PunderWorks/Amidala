@@ -125,11 +125,6 @@ void test_serial_ports_page_has_viewport_meta() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "viewport"));
 }
 
-void test_wifi_page_uses_config_endpoint() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_WIFI, "/api/config"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_WIFI, "href=\"/\""));
-}
-
 void test_connectivity_page_has_all_sections() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "/api/config"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "href=\"/\""));
@@ -141,6 +136,7 @@ void test_connectivity_page_has_all_sections() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "Snips Controller"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "'wifion'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "'wifissid'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "'wifipassword'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "'wifichannel'"));
     // BT section uses standard section-label class (no custom bt-* styles needed)
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONFIG_CONNECTIVITY, "Bluetooth Controller"));
@@ -299,13 +295,6 @@ void test_estop_present_on_config_pages() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO,        "/api/estop"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS,       "/api/estop"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR,      "/api/estop"));
-}
-
-void test_wifi_page_schema_keys() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_WIFI, "'wifion'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_WIFI, "'wifissid'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_WIFI, "'wifipassword'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_WIFI, "'wifichannel'"));
 }
 
 void test_audio_page_schema_keys() {
@@ -1519,7 +1508,7 @@ void test_every_page_keeps_hidden_elements_hidden() {
     const Page pages[] = {
         {"HOME", WEB_PAGE_HOME},
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
-        {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
+        {"AUDIO", WEB_PAGE_AUDIO},
         {"RC_RADIO", WEB_PAGE_RC_RADIO},
         {"DRIVE", WEB_PAGE_DRIVE},
         {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
@@ -1529,7 +1518,7 @@ void test_every_page_keeps_hidden_elements_hidden() {
         {"POWER", WEB_PAGE_POWER}, {"NETWORK", WEB_PAGE_NETWORK},
         {"POWER_CIRCUIT", WEB_PAGE_POWER_CIRCUIT}, {"MONITOR", WEB_PAGE_MONITOR},
         {"UPDATE", WEB_PAGE_UPDATE}, {"BACKUP", WEB_PAGE_BACKUP},
-        {"COMING_SOON", WEB_PAGE_COMING_SOON}, {"DIAGNOSTICS", WEB_PAGE_DIAGNOSTICS},
+        {"DIAGNOSTICS", WEB_PAGE_DIAGNOSTICS},
         {"DEBUGGING", WEB_PAGE_DEBUGGING},
     };
     for (const Page &pg : pages) {
@@ -1815,14 +1804,14 @@ void test_no_embedded_page_mentions_gpio() {
     const Page pages[] = {
         {"HOME", WEB_PAGE_HOME},
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
-        {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
+        {"AUDIO", WEB_PAGE_AUDIO},
         {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DRIVE", WEB_PAGE_DRIVE},
         {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
         {"SERVOS", WEB_PAGE_SERVOS}, {"PINS", WEB_PAGE_PINS},
         {"SERIAL_PORTS", WEB_PAGE_SERIAL_PORTS}, {"CONTROLLERS", WEB_PAGE_CONTROLLERS},
         {"DROID_CONTROL", WEB_PAGE_DROID_CONTROL}, {"SAFETY", WEB_PAGE_SAFETY},
         {"MONITOR", WEB_PAGE_MONITOR}, {"UPDATE", WEB_PAGE_UPDATE},
-        {"COMING_SOON", WEB_PAGE_COMING_SOON}, {"DIAGNOSTICS", WEB_PAGE_DIAGNOSTICS},
+        {"DIAGNOSTICS", WEB_PAGE_DIAGNOSTICS},
         {"DEBUGGING", WEB_PAGE_DEBUGGING}, {"POWER", WEB_PAGE_POWER},
     };
     for (const Page &pg : pages) {
@@ -2377,7 +2366,6 @@ int main(int /*argc*/, char** /*argv*/) {
     // Config pages — endpoint + back-link
     RUN_TEST(test_serial_ports_page_uses_config_endpoint);
     RUN_TEST(test_serial_ports_page_has_viewport_meta);
-    RUN_TEST(test_wifi_page_uses_config_endpoint);
     RUN_TEST(test_connectivity_page_has_all_sections);
     RUN_TEST(test_connectivity_page_has_xbee_at_command_panel);
     RUN_TEST(test_connectivity_page_has_xbee_encryption_controls);
@@ -2395,7 +2383,6 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_serial_ports_page_eol_has_lf_cr_crlf_options);
     RUN_TEST(test_serial_ports_page_delimiter_uses_ascii_char_type);
     RUN_TEST(test_estop_present_on_config_pages);
-    RUN_TEST(test_wifi_page_schema_keys);
     RUN_TEST(test_audio_page_schema_keys);
     RUN_TEST(test_rc_radio_page_schema_keys);
     RUN_TEST(test_dome_page_schema_keys);

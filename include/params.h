@@ -337,18 +337,15 @@ struct AmidalaParameters {
   // sounds come from, "" for the whole library (native_muse.h).
   char musefolder[32];
   bool ackon;
-  char acktype;
   uint32_t mindelay;
   uint32_t maxdelay;
   bool mix12;
   bool    i2cenable;
   uint8_t myi2c;
   uint32_t serialbaud;
-  char serialinit[16];
   uint8_t serialdelim;
   uint8_t serialeol;
   bool autocorrect;
-  char b9;
   bool goslow;
   uint8_t j1adjv;
   uint8_t j1adjh;
@@ -394,9 +391,6 @@ struct AmidalaParameters {
   uint8_t acklvl;      // Ack emote level
 
   Gesture rnd;
-  Gesture ackgest;
-  Gesture slowgest;
-  Gesture domegest;
 
   // ---- RoboClaw dome drive parameters ---------------------------------------
   // Only active when DOME_DRIVE == DOME_DRIVE_ROBOCLAW, but the fields are
@@ -423,8 +417,6 @@ struct AmidalaParameters {
   uint8_t domespeedseek;
   uint8_t domespeedmin;
   uint8_t domedecelzone;
-  uint16_t domespmin; // only for analog
-  uint16_t domespmax; // only for analog
   bool domech6;  // dome channel-6 mode flag (configurable but effect unimplemented)
   bool domeimu;  // dome IMU flag (configurable; read by getDomeIMU())
   bool domeflip;
@@ -690,8 +682,6 @@ struct AmidalaParameters {
       rndon = true;
       rnd.setGesture("3");
       ackon = false;
-      ackgest.setGesture("252");
-      //                acktype = "ads";
       mindelay = 60;
       maxdelay = 120;
       mix12 = false;
@@ -726,7 +716,6 @@ struct AmidalaParameters {
       serialdelim = ':';
       serialeol = 13;
       autocorrect = false;
-      b9 = 'n';
       audiohw = AUDIO_HW_HCR;
       hcrlink = 0;
       dps1powers = 15;
@@ -742,7 +731,6 @@ struct AmidalaParameters {
       startuplvl = EMOTE_MODERATE;
       ackem = HAPPY;
       acklvl = EMOTE_MODERATE;
-      slowgest.setGesture("858");
       goslow = false;
       j1adjv = 0;
       j1adjh = 0;
@@ -774,8 +762,6 @@ struct AmidalaParameters {
       domespeedseek = DEFAULT_DOME_SPEED_SEEK;
       domespeedmin  = DEFAULT_DOME_SPEED_MIN;
       domedecelzone = DEFAULT_DOME_DECEL_ZONE;
-      domespmin = 42;
-      domespmax = 935;
       domech6 = false;
       domeflip = DEFAULT_DOME_INVERTED;
       domeimu = true;

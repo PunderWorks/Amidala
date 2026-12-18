@@ -60,9 +60,6 @@ static bool snipsActive(const AmidalaController *driver) {
 
 void DriveController::notify() {
   uint32_t lagTime = millis() - lastPacket;
-  if (event.analog_changed.button.l2) {
-    fDriver->setDriveThrottle(float(state.analog.button.l2) / 255.0);
-  }
   if (lagTime > 5000) {
     DEBUG_PRINTLN("More than 5 seconds. Disconnect");
     fDriver->emergencyStop();
@@ -195,10 +192,6 @@ void DomeController::process() {
     } else {
       VOLUME_WHEEL_DEBUG_SKIP(raw);
     }
-  }
-  if (event.analog_changed.button.l2) {
-    /* Throttle */
-    fDriver->setDomeThrottle(float(state.analog.button.l2) / 255.0);
   }
 
   // ---- Alt-button state (dome buttons 6–9) ----------------------------------

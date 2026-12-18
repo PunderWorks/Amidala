@@ -3346,7 +3346,11 @@ static void handleConfigGeneral() {
     sServer.sendHeader("Location", "/");
     sServer.send(302, "text/plain", "");
 }
-static void handleConfigWifi()          { sServer.send_P(200, "text/html", WEB_PAGE_WIFI);            }
+// Redirect legacy /config/wifi bookmarks to Connectivity.
+static void handleConfigWifi() {
+    sServer.sendHeader("Location", "/config/connectivity");
+    sServer.send(302, "text/plain", "");
+}
 static void handleConfigAudio()         { sServer.send_P(200, "text/html", WEB_PAGE_AUDIO);           }
 static void handleConfigRcRadio()       { sServer.send_P(200, "text/html", WEB_PAGE_RC_RADIO);        }
 // Redirect legacy /config/dome bookmarks into the combined Drive Systems page.
@@ -3371,7 +3375,6 @@ static void handleSounds()             { sServer.send_P(200, "text/html", WEB_PA
 static void handleSequences()          { sServer.send_P(200, "text/html", WEB_PAGE_SEQUENCES);        }
 static void handleNetwork()            { sServer.send_P(200, "text/html", WEB_PAGE_NETWORK);          }
 static void handlePowerCircuit()       { sServer.send_P(200, "text/html", WEB_PAGE_POWER_CIRCUIT);    }
-static void handleComingSoon()          { sServer.send_P(200, "text/html", WEB_PAGE_COMING_SOON);     }
 static void handleDiagnostics()         { sServer.send_P(200, "text/html", WEB_PAGE_DIAGNOSTICS);      }
 static void handleDebugging()           { sServer.send_P(200, "text/html", WEB_PAGE_DEBUGGING);        }
 static void handleConfigConnectivity()  { sServer.send_P(200, "text/html", WEB_PAGE_CONFIG_CONNECTIVITY); }

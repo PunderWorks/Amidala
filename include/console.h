@@ -72,9 +72,6 @@ public:
   // Body is in src/servo.cpp.
   void printServoPos(uint16_t num);
 
-  void setServo();
-  void setDigitalOut();
-  void outputString();
   void showXBEE();
   void printVersion();
   void printHelp();

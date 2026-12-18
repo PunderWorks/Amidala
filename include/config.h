@@ -147,8 +147,6 @@ private:
   bool cfg_audiohw(const char *cmd);
 
   // ---- Simple scalar settings (single key -> single params field) --------
-  bool cfg_acktype(const char *cmd);
-  bool cfg_b9(const char *cmd);
   bool cfg_volume(const char *cmd);
   bool cfg_volumeChA(const char *cmd);
   bool cfg_volumeChB(const char *cmd);
@@ -184,9 +182,6 @@ private:
   bool cfg_j1adjv(const char *cmd);
   bool cfg_j1adjh(const char *cmd);
   bool cfg_rnd(const char *cmd);
-  bool cfg_ackgest(const char *cmd);
-  bool cfg_slowgest(const char *cmd);
-  bool cfg_domegest(const char *cmd);
   bool cfg_startup(const char *cmd);
   bool cfg_rndon(const char *cmd);
   bool cfg_musefolder(const char *cmd);

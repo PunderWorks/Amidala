@@ -172,8 +172,6 @@
 #error Unsupported DRIVE_SYSTEM
 #endif
 
-// #define EXPERIMENTAL_JEVOIS_STEERING
-
 #if !defined(DRIVE_BAUD_RATE) && DOME_DRIVE == DOME_DRIVE_SABER
 #define DRIVE_BAUD_RATE 9600
 #endif

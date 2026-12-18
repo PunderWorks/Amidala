@@ -508,6 +508,16 @@ void test_checkInto_resets_reused_report() {
   TEST_ASSERT_EQUAL_UINT32(1, r.accepted);
 }
 
+void test_backup_with_dropped_legacy_keys_can_be_forced() {
+  FakeParser p;
+  const char *legacy = "acktype=a\nb9=n\nackgest=252\nslowgest=858\ndomegest=\ndomespeed=50\n";
+  Report r = checkText(legacy, p);
+  TEST_ASSERT_FALSE(r.ok());
+  TEST_ASSERT_TRUE(r.canForce());
+  TEST_ASSERT_EQUAL_UINT32(1, r.accepted);
+  TEST_ASSERT_EQUAL_UINT32(5, r.problemCount);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_good_file_is_ok);
@@ -551,5 +561,6 @@ int main(int, char **) {
   RUN_TEST(test_json_marks_too_long_and_too_big);
   RUN_TEST(test_json_escapes_line_text);
   RUN_TEST(test_checkInto_resets_reused_report);
+  RUN_TEST(test_backup_with_dropped_legacy_keys_can_be_forced);
   return UNITY_END();
 }
