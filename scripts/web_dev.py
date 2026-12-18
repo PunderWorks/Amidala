@@ -12,6 +12,7 @@ Then open http://localhost:8080 in your browser.
 """
 
 import copy
+import glob
 import json
 import math
 import os
@@ -656,8 +657,10 @@ _CONFIG_PROBLEM_TEXT = 47       # config_restore::kProblemTextLen - 1
 
 
 def _config_cpp_keys():
-    with open(os.path.join(_PROJECT_DIR, "src", "config", "config.cpp"), encoding="utf-8") as f:
-        src = f.read()
+    src = ""
+    for path in sorted(glob.glob(os.path.join(_PROJECT_DIR, "src", "config", "*.cpp"))):
+        with open(path, encoding="utf-8") as f:
+            src += f.read() + "\n"
     keys = {re.sub(r"\d", "", k) for k in re.findall(r'"([A-Za-z][A-Za-z0-9_]*)="', src)}
     # Keys config.cpp hands to a parser in another header (can_routes.h,
     # drive_modes.h, its own parseCanNode()).
