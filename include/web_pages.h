@@ -125,16 +125,8 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .build-meta{margin:16px 0 0;font:500 12px/1.6 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.26em;color:var(--muted);}
 .build-meta span{white-space:nowrap;}
 
-/* Build strip */
-.strip{margin:34px 0 8px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:20px 0;}
-.strip-inner{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 0;}
-.bi{flex:1 1 150px;min-width:120px;text-align:center;padding:0 8px;border-right:1px solid var(--border);}
-.bi:last-child{border-right:none;}
-.bi .lbl{font:500 10px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.2em;color:var(--muted);}
-.bi .val{margin-top:7px;font:500 15px/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--text);display:flex;align-items:center;justify-content:center;gap:7px;}
-.online-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;flex-shrink:0;}
-/* Phone: a smaller title, and no dividers -- the strip wraps two to a row, which left one hanging at each row's end. */
-@media (max-width:560px){h1{font-size:36px;}.bi{border-right:none;}}
+/* Phone: a smaller title. */
+@media (max-width:560px){h1{font-size:36px;}}
 
 /* Section heading */
 .sh{display:flex;align-items:center;justify-content:center;gap:14px;margin:46px 0 20px;}
@@ -223,16 +215,6 @@ footer a:hover{opacity:1;}
     <div><div class="name">Droid Control</div><div class="sub">Dome · sequences</div></div>
   </a>
 
-  <div class="strip">
-    <div class="strip-inner">
-      <div class="bi"><div class="lbl">DRIVE</div><div class="val" id="bi-dr">&#8212;</div></div>
-      <div class="bi"><div class="lbl">DOME</div><div class="val" id="bi-do">&#8212;</div></div>
-      <div class="bi"><div class="lbl">AUDIO</div><div class="val" id="bi-au">&#8212;</div></div>
-      <div class="bi"><div class="lbl">NETWORK</div><div class="val" id="bi-wi">&#8212;</div></div>
-      <div class="bi"><div class="lbl">FREE HEAP</div><div class="val" id="bi-hp">&#8212;</div></div>
-    </div>
-  </div>
-
   <div class="sh"><span class="sh-dot"></span><span class="sh-label">CONFIGURATION</span><span class="sh-dot"></span></div>
   <nav class="grid">
     <a class="card" href="/config/audio">
@@ -275,6 +257,10 @@ footer a:hover{opacity:1;}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
       <div><div class="name">Gadgets</div><div class="sub">Periscope · scanner</div></div>
     </a>
+    <a class="card" href="/safety">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 L21 19 H3 Z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="16.6" r="0.9" fill="var(--accent)" stroke="none"/></svg>
+      <div><div class="name">Safety</div><div class="sub">Failsafe · limits</div></div>
+    </a>
     <a class="card" id="nav-rc" href="/config/rc-radio">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2"/><line x1="8" y1="8" x2="6" y2="4"/><circle cx="9" cy="13.5" r="1.7"/><circle cx="15" cy="13.5" r="1.7"/></svg>
       <div><div class="name">RC Radio</div><div class="sub">Channels · calibration</div></div>
@@ -306,10 +292,6 @@ footer a:hover{opacity:1;}
     <a class="card" href="/backup">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 H14 L18 7 V21 H6 Z"/><path d="M14 3 V7 H18"/><line x1="12" y1="10" x2="12" y2="17"/><path d="M9 14 l3 3 3 -3"/></svg>
       <div><div class="name">Backup &amp; Restore</div><div class="sub">config.txt</div></div>
-    </a>
-    <a class="card" href="/safety">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 L21 19 H3 Z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="16.6" r="0.9" fill="var(--accent)" stroke="none"/></svg>
-      <div><div class="name">Safety</div><div class="sub">Failsafe · limits</div></div>
     </a>
     <a class="card" href="/power">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><line x1="21" y1="10.5" x2="21" y2="13.5"/><path d="M11.5 9 L9 12.5 H12 L10 15"/></svg>
@@ -385,13 +367,6 @@ Promise.all([
     meta.append(sp);
   });
   if (d.can_available) document.getElementById('net-sub').textContent = 'Daughter boards · CAN bus';
-  document.getElementById('bi-dr').textContent = d.drive || 'none';
-  document.getElementById('bi-do').textContent = d.dome  || 'none';
-  document.getElementById('bi-au').textContent = d.audio || '—';
-  document.getElementById('bi-wi').innerHTML =
-    '<span class="online-dot"></span>'+d.wifi_ssid;
-  if (d.free_heap)
-    document.getElementById('bi-hp').textContent = Math.round(d.free_heap/1024)+' KB';
   if (d.version)
     document.getElementById('fw-sub').textContent = 'OTA · v'+d.version;
   if (d.wifi_ip)
@@ -6011,6 +5986,11 @@ function _refreshDynamicOptions() {
 var RC = function(d) { return d.domehw === 'roboclaw'; };
 
 var SCHEMA = [
+  {section:'Hardware'},
+  {key:'domehw',        label:'Dome Drive',         type:'select', readOnly:true, options:[
+    {v:'roboclaw',l:'RoboClaw'},{v:'saber',l:'Sabertooth'},{v:'pwm',l:'PWM'},
+    {v:'analog',l:'Analog'},{v:'none',l:'None'}
+  ]},
   {section:'Speed'},
   {key:'domespeed',     label:'Max Speed',         type:'number', min:0,  max:100},
   {key:'domespeedhome', label:'Home Speed',         type:'number', min:1,  max:100},
@@ -6033,12 +6013,7 @@ var SCHEMA = [
   {key:'domefront', label:'Front Offset',           type:'number', min:0,  max:359, note:'degrees'},
   {key:'domestall', label:'Stall Timeout',          type:'number', min:100,max:5000, note:'ms'},
   {key:'domeerrlog',label:'Error/Warning Logging',  type:'bool', note:'log RoboClaw-reported faults to the monitor -- off unless debugging'},
-  {section:'Dome Commands', when:RC},
-  {type:'action', label:'Go Home',    cmd:'home',      endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Calibrate',  cmd:'calibrate', endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Face Front', cmd:'front',     endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Random',     cmd:'rand',      endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Stop',       cmd:'stop',      endpoint:'/api/dome', btnLabel:'Send'}
+  {type:'action',   label:'Calibrate Home',         cmd:'calibrate', endpoint:'/api/dome', btnLabel:'Run'}
 ];
 buildPage(SCHEMA, '/api/config');
 </script>
@@ -7039,6 +7014,14 @@ function _refreshDynamicOptions() {
 // that step the speed or switch modes are set up on the Controllers page.
 var _cfg = null;
 var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
+var DRIVE_HW_LABELS = {
+  sabertooth: 'Sabertooth',
+  pwm: 'PWM',
+  'roboteq-pwm': 'Roboteq (PWM)',
+  'roboteq-serial': 'Roboteq (Serial)',
+  'roboteq-pwm-serial': 'Roboteq (PWM + Serial)',
+  none: 'None'
+};
 
 function driveMode(n) {
   var parts = String(_cfg['drivemode' + n] || DRIVE_MODE_DEFAULTS[n - 1]).split(',');
@@ -7099,6 +7082,11 @@ function render() {
   var drvPct = _cfg.drivespeedpct !== undefined ? _cfg.drivespeedpct : 100;
   var drvCur = _cfg.drivespeedcur !== undefined ? _cfg.drivespeedcur : drvPct;
   var h = '<div class="drive-section">';
+
+  var drvHw = _cfg.drivehw || 'none';
+  h += '<div class="sec-hdr">Hardware</div>';
+  h += '<div class="row"><div class="row-label">Drive System</div>';
+  h += '<span class="cur-val" id="drive-hw">' + escAttr(DRIVE_HW_LABELS[drvHw] || drvHw) + '</span></div>';
 
   // drive_center.h: the drive turns on only once its stick is centered.
   var center = _cfg.drivecenter !== 'n';
@@ -39739,14 +39727,37 @@ footer a:hover { opacity: 1; }
 <style>
 .pin-led{font-size:1.1rem;flex-shrink:0;transition:color .15s}
 .pin-led.high{color:#2a8a2a}
+.pin-led.warn{color:#b7791f}
+.pin-led.danger{color:var(--danger)}
 .pin-led.low{color:var(--border)}
-.pin-state{font:500 12px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.08em;flex-shrink:0;min-width:2.5rem}
-.pin-state{text-align:right}
+.pin-state{font:500 12px/1.2 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.08em;flex-shrink:1;min-width:2.5rem;text-align:right}
 .pin-state.high{color:#2a8a2a}
+.pin-state.warn{color:#b7791f}
+.pin-state.danger{color:var(--danger)}
 .pin-state.low{color:var(--muted)}
-.ain-val{font:500 14px/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0}
+.ain-val{font:500 14px/1.25 ui-monospace,'SF Mono',Menlo,monospace;color:var(--accent);flex-shrink:0;text-align:right}
 .ain-val.warn{color:#b7791f}
-.row-note{font-size:.65rem;color:var(--muted);margin-left:.35rem}
+.ain-val.danger{color:var(--danger)}
+.row-note{font-size:.72rem;color:var(--muted);margin-left:.45rem}
+.row-stack{flex-wrap:wrap;row-gap:.25rem}
+.row-stack .row-note{flex:1 0 100%;margin-left:0}
+.sec-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:26px 0 4px;border-bottom:1px solid var(--border);padding-bottom:10px}
+.sec-row .sec-title{font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.sec-link{font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.12em;color:var(--accent);text-decoration:none;white-space:nowrap}
+.sec-link:hover{text-decoration:underline}
+.err-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.err-empty{font:500 12px/1.4 ui-monospace,'SF Mono',Menlo,monospace;color:#2a8a2a;padding:.65rem 0;border-bottom:1px solid var(--border)}
+.err-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--border);border-left-width:3px;border-radius:6px;background:var(--surface)}
+.err-item.danger{border-left-color:var(--danger);background:var(--danger-soft)}
+.err-item.warn{border-left-color:#b7791f}
+.err-title{font:600 13px/1.3 'Helvetica Neue',Helvetica,Arial,sans-serif;color:var(--text)}
+.err-detail{margin-top:3px;font:400 12px/1.4 ui-monospace,'SF Mono',Menlo,monospace;color:var(--muted)}
+.err-link{flex-shrink:0;font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.1em;color:var(--accent);text-decoration:none;padding-top:2px;white-space:nowrap}
+.err-link:hover{text-decoration:underline}
+@media (max-width:560px){
+  .ain-val,.pin-state{font-size:12px}
+  .err-item{flex-direction:column;gap:6px}
+}
 #ts{text-align:center;padding:.6rem 0;color:var(--muted);font:500 10px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.1em;border-top:1px solid var(--border);margin-top:.5rem}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -40299,15 +40310,262 @@ function _refreshDynamicOptions() {
 }
 </script>
 <script>
+/* Pure logic helpers for the Droid Status (/diagnostics) page.
+   Loaded directly in Node tests and inlined into diagnostics.html by
+   embed_web.py / build_demo.py. No DOM references allowed here. */
+(function (root) {
+  'use strict';
+
+  function formatFreeHeap(bytes) {
+    var n = Number(bytes);
+    if (!isFinite(n) || n <= 0) return '—';
+    return Math.round(n / 1024) + ' KB';
+  }
+
+  function formatDomePosition(info) {
+    if (!info) return '—';
+    if (info.dome_state === 'obstructed') return 'Obstructed';
+    if (info.dome_state === 'homing') return 'Homing…';
+    if (info.dome_state === 'calibrating') return 'Calibrating…';
+    if (info.dome_homed) return info.dome_degrees + '°';
+    return 'Not homed';
+  }
+
+  function describeHallSensor(info) {
+    if (!info || (!info.dome_state && info.dome !== 'roboclaw')) {
+      return { level: 'low', badge: 'NOT USED', note: 'Only used with RoboClaw dome drive' };
+    }
+    if (info.dome_state === 'obstructed') {
+      return { level: 'danger', badge: 'OBSTRUCTION DETECTED', note: 'Dome stalled — move dome stick to clear' };
+    }
+    if (info.dome_hall_active) {
+      return {
+        level: 'high',
+        badge: 'DETECTED',
+        note: info.dome_homed ? 'Magnet at sensor (homed)' : 'Magnet at sensor'
+      };
+    }
+    if (info.dome_homing_failed) {
+      return { level: 'warn', badge: 'NOT DETECTED', note: 'Homing timed out — check sensor wiring' };
+    }
+    if (info.dome_state === 'homing') {
+      return { level: 'warn', badge: 'HOMING', note: 'Sweeping for magnet' };
+    }
+    if (info.dome_state === 'calibrating') {
+      return { level: 'high', badge: 'CALIBRATING', note: 'Counting revolutions' };
+    }
+    if (info.dome_homed) {
+      return { level: 'high', badge: 'CLEAR', note: 'Homed' };
+    }
+    return { level: 'low', badge: 'CLEAR', note: 'Not homed' };
+  }
+
+  function collectErrors(info, power, network, capi) {
+    var out = [];
+    if (info && info.estop) {
+      out.push({
+        level: 'danger',
+        title: 'Emergency Stop Active',
+        detail: 'All motors halted. Resume from Home or Droid Control.',
+        href: '/'
+      });
+    }
+    if (info && info.powerstop) {
+      out.push({
+        level: 'danger',
+        title: 'Power Stop Active',
+        detail: 'Motors halted by power safety policy.',
+        href: '/power'
+      });
+    }
+
+    var circuitAlertsAdded = false;
+    if (power && Array.isArray(power.circuits)) {
+      power.circuits.forEach(function (c) {
+        if (!c || !c.alert) return;
+        circuitAlertsAdded = true;
+        out.push({
+          level: c.alert.level === 'danger' ? 'danger' : 'warn',
+          title: 'Power — Circuit ' + c.id,
+          detail: c.alert.text || 'Power alert active',
+          href: '/power/circuit?c=' + c.id
+        });
+      });
+    }
+    if (!circuitAlertsAdded && info && info.poweralert) {
+      out.push({
+        level: info.poweralert.level === 'danger' ? 'danger' : 'warn',
+        title: 'Power Alert',
+        detail: info.poweralert.text || 'Check power page',
+        href: '/power'
+      });
+    }
+
+    if (info && info.dome_state === 'obstructed') {
+      out.push({
+        level: 'danger',
+        title: 'Dome Obstruction Detected',
+        detail: 'Dome motor stopped due to stall. Move the dome stick to clear.',
+        href: '/config/dome'
+      });
+    }
+    if (info && info.dome_homing_failed) {
+      out.push({
+        level: 'warn',
+        title: 'Dome Homing Failed',
+        detail: 'Hall sensor was not detected during homing — check wiring.',
+        href: '/config/dome'
+      });
+    }
+    if (info && info.dome_error) {
+      out.push({
+        level: 'warn',
+        title: 'Dome Controller Fault',
+        detail: String(info.dome_error),
+        href: '/config/dome'
+      });
+    }
+    if (info && info.reset_unexpected) {
+      out.push({
+        level: 'warn',
+        title: 'Unexpected Restart',
+        detail: 'Last start reason: ' + (info.reset_reason || 'unknown'),
+        href: '/debugging'
+      });
+    }
+
+    if (network && network.enabled && network.bus &&
+        (network.bus.bus_off > 0 || network.bus.state === 'bus_off')) {
+      out.push({
+        level: 'danger',
+        title: 'CAN Bus Fault',
+        detail: 'CAN bus entered bus-off state — check wiring and termination.',
+        href: '/network'
+      });
+    }
+
+    if (capi && Array.isArray(capi.clashes) && capi.clashes.length > 0) {
+      out.push({
+        level: 'warn',
+        title: 'Command Prefix Clash',
+        detail: capi.clashes.length + ' prefix clash(es) between registered daughter boards.',
+        href: '/network'
+      });
+    }
+
+    return out;
+  }
+
+  function summarizePower(info, power) {
+    var circuits = (power && Array.isArray(power.circuits)) ? power.circuits : [];
+    var seen = circuits.filter(function (c) { return c && c.seen !== false; });
+    if (!seen.length) {
+      return {
+        available: !!(info && info.power_seen),
+        rows: [],
+        emptyText: 'No power boards detected'
+      };
+    }
+    var rows = seen.map(function (c) {
+      if (!c.online) {
+        return { id: c.id, label: 'Circuit ' + c.id, level: 'danger', value: 'Offline' };
+      }
+      var parts = [];
+      if (typeof c.vbat_mv === 'number') parts.push((c.vbat_mv / 1000).toFixed(1) + ' V');
+      if (typeof c.soc === 'number') parts.push(c.soc + '%');
+      if (typeof c.ma === 'number') parts.push((c.ma / 1000).toFixed(1) + ' A');
+      var level = 'high';
+      if (c.alert) level = c.alert.level === 'danger' ? 'danger' : 'warn';
+      return {
+        id: c.id,
+        label: 'Circuit ' + c.id,
+        level: level,
+        value: parts.length ? parts.join(', ') : 'Online'
+      };
+    });
+    return { available: true, rows: rows, emptyText: '' };
+  }
+
+  function summarizeNetwork(info, network, capi) {
+    var canState = 'Unavailable';
+    var canLevel = 'low';
+
+    if ((network && network.available === false) || (!network && info && info.can_available === false)) {
+      canState = 'Not on this board';
+      canLevel = 'low';
+    } else if (network) {
+      if (!network.enabled) {
+        canState = 'Off';
+        canLevel = 'low';
+      } else {
+        var nodes = Array.isArray(network.nodes) ? network.nodes : [];
+        var online = nodes.filter(function (n) { return n && n.online; }).length;
+        var busOff = !!(network.bus && (network.bus.bus_off > 0 || network.bus.state === 'bus_off'));
+        var label = 'Node ' + (network.node || 0);
+        if (busOff) {
+          canState = 'Bus-off (' + label + ')';
+          canLevel = 'danger';
+        } else if (nodes.length > 0) {
+          canState = 'Running — ' + label + ', ' + online + '/' + nodes.length + ' nodes online';
+          canLevel = online < nodes.length ? 'warn' : 'high';
+        } else {
+          canState = 'Running — ' + label;
+          canLevel = 'high';
+        }
+      }
+    }
+
+    var boardsState = 'None registered';
+    var boardsLevel = 'low';
+    var boards = (capi && Array.isArray(capi.boards)) ? capi.boards : [];
+    var registered = boards.filter(function (b) { return b && b.registered; });
+    if (registered.length > 0) {
+      var reporting = registered.filter(function (b) { return b.status === 'reporting'; }).length;
+      boardsState = registered.length + ' registered, ' + reporting + ' reporting';
+      boardsLevel = reporting < registered.length ? 'warn' : 'high';
+    }
+
+    return {
+      canLabel: 'CAN Bus',
+      canState: canState,
+      canLevel: canLevel,
+      boardsState: boardsState,
+      boardsLevel: boardsLevel
+    };
+  }
+
+  var api = {
+    formatFreeHeap: formatFreeHeap,
+    formatDomePosition: formatDomePosition,
+    describeHallSensor: describeHallSensor,
+    collectErrors: collectErrors,
+    summarizePower: summarizePower,
+    summarizeNetwork: summarizeNetwork
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.DiagnosticsLogic = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
 // DOUT/AIN row COUNT and board-header labels both come from /api/config's live
 // doutPins/analogPins arrays (see buildUI()) rather than being hardcoded
 // here -- issue #133 lets pins be traded between roles at runtime (e.g. a
 // DOUT pin becomes a 5th servo instead), so a fixed 4/2-row layout would
 // go stale -- or just be wrong -- the moment someone reassigns one.
 
-function connLed(ok) {
-  return '<div class="pin-led ' + (ok ? 'high' : 'low') + '">&#9679;</div>'
-       + '<div class="pin-state ' + (ok ? 'high' : 'low') + '">' + (ok ? 'CONNECTED' : 'OFFLINE') + '</div>';
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function setLedState(idBase, level, text) {
+  var led = document.getElementById(idBase + '-led');
+  var st  = document.getElementById(idBase + '-st');
+  if (led) led.className = 'pin-led ' + level;
+  if (st) {
+    st.className = 'pin-state ' + level;
+    st.textContent = text;
+  }
 }
 
 var DOUT = [];
@@ -40322,13 +40580,37 @@ function buildUI(cfg) {
     return {id: 'ain' + i, label: pinLabel(pin), pin: pin};
   });
 
-  var html = '<div class="section-label">Device</div>';
+  var html = '<div class="section-label">Raised Errors &amp; Alerts</div>';
+  html += '<div id="errors-list" class="err-list"><div class="err-empty">Checking status&#8230;</div></div>';
+
+  html += '<div class="section-label">Device</div>';
   html += '<div class="row"><div class="row-label">Restart Droid</div>'
         + '<button class="be-action" onclick="_doRestart(this)">Restart</button></div>';
   // Why the board last started. A watchdog, crash or brownout restart is
   // shown in amber: the droid restarted on its own.
   html += '<div class="row"><div class="row-label">Last Start</div>'
         + '<div class="ain-val" id="reset-reason">&#8212;</div></div>';
+  html += '<div class="row"><div class="row-label">Free Heap</div>'
+        + '<div class="ain-val" id="free-heap">&#8212;</div></div>';
+
+  html += '<div class="section-label">Dome</div>';
+  html += '<div class="row"><div class="row-label">Position</div>'
+        + '<div class="ain-val" id="dome-pos">&#8212;</div></div>';
+  html += '<div class="row row-stack"><div class="row-label">Hall Effect Sensor</div>'
+        + '<div class="pin-led low" id="dome-hall-led">&#9679;</div>'
+        + '<div class="pin-state low" id="dome-hall-st">&#8212;</div>'
+        + '<div class="row-note" id="dome-hall-note"></div></div>';
+
+  html += '<div class="sec-row"><span class="sec-title">Power</span><a class="sec-link" href="/power">Open Power &#8594;</a></div>';
+  html += '<div id="power-summary"><div class="row"><div class="row-label">Circuits</div><div class="ain-val">&#8212;</div></div></div>';
+
+  html += '<div class="sec-row"><span class="sec-title">Network</span><a class="sec-link" href="/network">Open Network &#8594;</a></div>';
+  html += '<div class="row"><div class="row-label">CAN Bus</div>'
+        + '<div class="pin-led low" id="net-can-led">&#9679;</div>'
+        + '<div class="pin-state low" id="net-can-st">&#8212;</div></div>';
+  html += '<div class="row"><div class="row-label">Daughter Boards</div>'
+        + '<div class="pin-led low" id="net-boards-led">&#9679;</div>'
+        + '<div class="pin-state low" id="net-boards-st">&#8212;</div></div>';
 
   // /api/info's xbee_drive/xbee_dome report the Snips controllers instead
   // when they're the controller type: right drives, left turns the dome.
@@ -40343,10 +40625,6 @@ function buildUI(cfg) {
   html += '<div class="row"><div class="row-label">Bluetooth</div>'
         + '<div class="pin-led low" id="conn-bt-led">&#9679;</div>'
         + '<div class="pin-state low" id="conn-bt-st">OFFLINE</div></div>';
-
-  html += '<div class="section-label">Dome</div>';
-  html += '<div class="row"><div class="row-label">Position</div>'
-        + '<div class="ain-val" id="dome-pos">&#8212;</div></div>';
 
   html += '<div class="section-label">Digital Outputs</div>';
   DOUT.forEach(function(d) {
@@ -40367,14 +40645,71 @@ function buildUI(cfg) {
   document.getElementById('main').innerHTML = html;
 }
 
-function setConn(idBase, ok) {
-  var led = document.getElementById(idBase + '-led');
-  var st  = document.getElementById(idBase + '-st');
-  if (!led || !st) return;
-  var cls = ok ? 'high' : 'low';
-  led.className = 'pin-led ' + cls;
-  st.className  = 'pin-state ' + cls;
-  st.textContent = ok ? 'CONNECTED' : 'OFFLINE';
+function renderStatus(d, power, network, capi) {
+  if (d) {
+    setLedState('conn-xd', d.xbee_drive ? 'high' : 'low', d.xbee_drive ? 'CONNECTED' : 'OFFLINE');
+    setLedState('conn-xo', d.xbee_dome ? 'high' : 'low', d.xbee_dome ? 'CONNECTED' : 'OFFLINE');
+    setLedState('conn-bt', d.bt_connected ? 'high' : 'low', d.bt_connected ? 'CONNECTED' : 'OFFLINE');
+
+    var dp = document.getElementById('dome-pos');
+    if (dp) {
+      dp.textContent = DiagnosticsLogic.formatDomePosition(d);
+      dp.className = 'ain-val' + (d.dome_state === 'obstructed' ? ' danger' : '');
+    }
+
+    var hall = DiagnosticsLogic.describeHallSensor(d);
+    setLedState('dome-hall', hall.level, hall.badge);
+    var hn = document.getElementById('dome-hall-note');
+    if (hn) hn.textContent = hall.note;
+
+    var fh = document.getElementById('free-heap');
+    if (fh) fh.textContent = DiagnosticsLogic.formatFreeHeap(d.free_heap);
+
+    var rr = document.getElementById('reset-reason');
+    if (rr && d.reset_reason) {
+      rr.textContent = d.reset_reason;
+      rr.classList.toggle('warn', !!d.reset_unexpected);
+      rr.title = d.reset_unexpected ? 'The droid restarted on its own' : '';
+    }
+  }
+
+  var psum = DiagnosticsLogic.summarizePower(d, power);
+  var pwEl = document.getElementById('power-summary');
+  if (pwEl) {
+    if (!psum.rows.length) {
+      pwEl.innerHTML = '<div class="row"><div class="row-label">Circuits</div><div class="pin-state low">' + escHtml(psum.emptyText) + '</div></div>';
+    } else {
+      pwEl.innerHTML = psum.rows.map(function(r) {
+        return '<div class="row"><div class="row-label">' + escHtml(r.label) + '</div>'
+          + '<div class="pin-led ' + r.level + '">&#9679;</div>'
+          + '<div class="pin-state ' + r.level + '">' + escHtml(r.value) + '</div></div>';
+      }).join('');
+    }
+  }
+
+  var nsum = DiagnosticsLogic.summarizeNetwork(d, network, capi);
+  setLedState('net-can', nsum.canLevel, nsum.canState);
+  setLedState('net-boards', nsum.boardsLevel, nsum.boardsState);
+
+  var errs = DiagnosticsLogic.collectErrors(d, power, network, capi);
+  var el = document.getElementById('errors-list');
+  if (el) {
+    if (!errs.length) {
+      el.innerHTML = '<div class="err-empty">No raised errors or warnings</div>';
+    } else {
+      el.innerHTML = errs.map(function(e) {
+        return '<div class="err-item ' + (e.level === 'danger' ? 'danger' : 'warn') + '">'
+          + '<div><div class="err-title">' + escHtml(e.title) + '</div>'
+          + '<div class="err-detail">' + escHtml(e.detail) + '</div></div>'
+          + (e.href ? '<a class="err-link" href="' + escHtml(e.href) + '">Inspect &#8594;</a>' : '')
+          + '</div>';
+      }).join('');
+    }
+  }
+}
+
+function safeJson(url) {
+  return fetch(url, {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
 }
 
 function refresh() {
@@ -40382,15 +40717,11 @@ function refresh() {
     .then(function(r){return r.json();})
     .then(function(d){
       d.dout.forEach(function(v,i){
-        var led = document.getElementById(DOUT[i].id+'_led');
-        var st  = document.getElementById(DOUT[i].id+'_st');
-        if(!led||!st) return;
-        var cls = v ? 'high' : 'low';
-        led.className = 'pin-led '+cls;
-        st.className  = 'pin-state '+cls;
-        st.textContent = v ? 'HIGH' : 'LOW';
+        if (!DOUT[i]) return;
+        setLedState(DOUT[i].id, v ? 'high' : 'low', v ? 'HIGH' : 'LOW');
       });
       d.ain.forEach(function(v,i){
+        if (!AIN[i]) return;
         var el = document.getElementById(AIN[i].id);
         if(el) el.textContent = v;
       });
@@ -40402,22 +40733,14 @@ function refresh() {
       if(ts) ts.textContent = 'Connection error';
     });
 
-  fetch('/api/info')
-    .then(function(r){return r.json();})
-    .then(function(d){
-      setConn('conn-xd', d.xbee_drive);
-      setConn('conn-xo', d.xbee_dome);
-      setConn('conn-bt', d.bt_connected);
-      var dp = document.getElementById('dome-pos');
-      if (dp) dp.textContent = d.dome_homed ? d.dome_degrees + '°' : 'Not homed';
-      var rr = document.getElementById('reset-reason');
-      if (rr && d.reset_reason) {
-        rr.textContent = d.reset_reason;
-        rr.classList.toggle('warn', !!d.reset_unexpected);
-        rr.title = d.reset_unexpected ? 'The droid restarted on its own' : '';
-      }
-    })
-    .catch(function(){});
+  Promise.all([
+    safeJson('/api/info'),
+    safeJson('/api/power'),
+    safeJson('/api/network'),
+    safeJson('/api/capi')
+  ]).then(function(res) {
+    renderStatus(res[0], res[1], res[2], res[3]);
+  });
 }
 
 // Row labels need the current pin assignments before the page can render

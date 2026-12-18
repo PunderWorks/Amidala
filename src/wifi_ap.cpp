@@ -28,6 +28,7 @@
 #include "reset_reason.h"
 #include "loop_watchdog.h"
 #include "controller.h"
+#include "dome_position_math.h"
 #include "power_api.h"
 #include "power_json.h"
 #include "hcr_wavs_json.h"
@@ -1016,6 +1017,15 @@ static void handleApiInfo() {
     const dps::PowerSystem &power = sCtrl->power();
     const bool powerSeen = power.model().circuit(1)->everSeen || power.model().circuit(2)->everSeen;
     const String powerAlert = dps::buildPowerAlertJson(dps::worstAlert(power.model(), power.policy(), millis()));
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    char domeErrBuf[96] = "";
+    const char* domeErr = nullptr;
+    uint32_t rcErr = sCtrl->fDomeDrive->lastRoboClawError();
+    if (rcErr != 0) {
+        dome_format_roboclaw_error(rcErr, domeErrBuf, sizeof(domeErrBuf));
+        domeErr = domeErrBuf;
+    }
+#endif
     sServer.send(200, "application/json",
         buildInfoJson(drive, dome, audio,
                       sCtrl->params.wifiSSID,
@@ -1037,7 +1047,16 @@ static void handleApiInfo() {
                       powerSeen, sCtrl->isPowerStopActive(), powerAlert.c_str(),
                       reset_reason::name(sCtrl->resetReason()),
                       reset_reason::unexpected(sCtrl->resetReason()),
-                      sCtrl->maestroOnMainPort()));
+                      sCtrl->maestroOnMainPort(),
+                      sCtrl->isEstopActive(),
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+                      sCtrl->fDomeDrive->stateStr(),
+                      sCtrl->fDomeDrive->isHallActive(),
+                      sCtrl->fDomeDrive->isHomingFailed(),
+                      domeErr));
+#else
+                      nullptr, false, false, nullptr));
+#endif
 }
 
 static void handleApiConfigGet() {

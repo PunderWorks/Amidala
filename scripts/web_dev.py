@@ -757,6 +757,11 @@ _info = {
     "bt_connected": True,
     "dome_homed":   True,
     "dome_degrees": 127,
+    "estop":        False,
+    "dome_state":   "homed",
+    "dome_hall_active":   False,
+    "dome_homing_failed": False,
+    "dome_error":         None,
     # Which role (issue #147) actually occupies each reassignable physical
     # port -- mirrors wifi_ap.cpp's handleApiInfo() for the default build
     # (RoboClaw dome on Serial1, Roboteq-PWM drive needs no serial port).
@@ -3149,8 +3154,13 @@ def build_demo_seed() -> dict:
         "can_available":     True,
         "main_serial_label": board["mainSerialLabel"],
         "main_serial_tag":   board["mainSerialTag"],
-        "reset_reason":      "poweron",
+        "reset_reason":      "power on",
         "reset_unexpected":  False,
+        "estop":             False,
+        "dome_state":        "homed",
+        "dome_hall_active":  False,
+        "dome_homing_failed": False,
+        "dome_error":        None,
         "audio":             cfg["audiohw"],
         "sstr_used":         len(cfg["sstr"]),
         "serial1_role":      "roboclaw",

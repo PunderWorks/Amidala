@@ -61,11 +61,23 @@ void test_home_page_has_viewport_meta() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "viewport"));
 }
 
-void test_home_page_populates_build_strip_ids() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "bi-dr"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "bi-do"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "bi-au"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "bi-wi"));
+void test_home_page_has_clean_cards_and_no_stats_strip() {
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "bi-dr"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "bi-do"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "bi-au"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "bi-wi"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "bi-hp"));
+    const char *safety = strstr(WEB_PAGE_HOME, "href=\"/safety\"");
+    const char *tools  = strstr(WEB_PAGE_HOME, ">TOOLS<");
+    const char *power  = strstr(WEB_PAGE_HOME, "href=\"/power\"");
+    const char *net    = strstr(WEB_PAGE_HOME, "href=\"/network\"");
+    TEST_ASSERT_NOT_NULL(safety);
+    TEST_ASSERT_NOT_NULL(tools);
+    TEST_ASSERT_NOT_NULL(power);
+    TEST_ASSERT_NOT_NULL(net);
+    TEST_ASSERT_TRUE(safety < tools);
+    TEST_ASSERT_TRUE(tools < power);
+    TEST_ASSERT_TRUE(tools < net);
 }
 
 // ---------------------------------------------------------------------------
@@ -290,9 +302,19 @@ void test_rc_radio_page_schema_keys() {
 }
 
 void test_dome_page_schema_keys() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domehw'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domespeed'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domeflip'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domercaddr'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "label:'Calibrate Home'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "btnLabel:'Run'"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_DOME, "Dome Commands"));
+}
+
+void test_drive_page_shows_hardware_type() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "DRIVE_HW_LABELS"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "id=\"drive-hw\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "drivehw"));
 }
 
 void test_monitor_page_uses_monitor_api() {
@@ -1281,6 +1303,19 @@ void test_info_json_reset_reason() {
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"reset_reason\":\"watchdog\",\"reset_unexpected\":true}"));
 }
 
+void test_info_json_estop_and_dome_status() {
+    String json = buildInfoJson("pwm", "roboclaw", "hcr", "amidala", "192.168.4.1",
+                                0, 0, false, false, false, true, 90,
+                                nullptr, nullptr, false, false, false, nullptr,
+                                "power on", false, false,
+                                true, "obstructed", true, true, "FAULT \"X\"");
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"estop\":true,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_state\":\"obstructed\","));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_hall_active\":true,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_homing_failed\":true,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_error\":\"FAULT \\\"X\\\"\","));
+}
+
 void test_info_json_contains_version_key() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"version\""));
@@ -1664,6 +1699,16 @@ void test_diagnostics_labels_snips_controllers() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "Snips Right"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "Snips Left"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "controllertype"));
+}
+
+void test_diagnostics_page_has_heap_hall_errors_and_summaries() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "free-heap"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "dome-hall-st"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "errors-list"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "/api/power"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "/api/network"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "/api/capi"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "DiagnosticsLogic"));
 }
 
 // ---------------------------------------------------------------------------
@@ -2197,7 +2242,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_home_page_has_all_config_nav_links);
     RUN_TEST(test_home_page_has_tools_nav_links);
     RUN_TEST(test_home_page_has_viewport_meta);
-    RUN_TEST(test_home_page_populates_build_strip_ids);
+    RUN_TEST(test_home_page_has_clean_cards_and_no_stats_strip);
 
     // Config pages — endpoint + back-link
     RUN_TEST(test_serial_ports_page_uses_config_endpoint);
@@ -2224,6 +2269,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_audio_page_schema_keys);
     RUN_TEST(test_rc_radio_page_schema_keys);
     RUN_TEST(test_dome_page_schema_keys);
+    RUN_TEST(test_drive_page_shows_hardware_type);
     RUN_TEST(test_monitor_page_uses_monitor_api);
     RUN_TEST(test_monitor_page_has_send_and_pause_ui);
     RUN_TEST(test_monitor_page_clear_does_not_replay_history);
@@ -2298,6 +2344,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_info_json_power_defaults);
     RUN_TEST(test_info_json_power_alert);
     RUN_TEST(test_info_json_reset_reason);
+    RUN_TEST(test_info_json_estop_and_dome_status);
     RUN_TEST(test_power_page_uses_power_endpoints);
     RUN_TEST(test_power_page_never_hard_codes_the_preset_catalog);
     RUN_TEST(test_power_page_cutoff_needs_confirmation);
@@ -2424,6 +2471,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_edit_notes_are_not_inside_the_input_container);
     RUN_TEST(test_edit_notes_toggle_with_the_edit_ui);
     RUN_TEST(test_diagnostics_page_rows_use_board_labels);
+    RUN_TEST(test_diagnostics_page_has_heap_hall_errors_and_summaries);
 
     RUN_TEST(test_controllers_page_offers_percent_commands);
     RUN_TEST(test_controllers_page_shows_conflicts);

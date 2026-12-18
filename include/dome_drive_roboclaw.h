@@ -266,6 +266,25 @@ public:
                                  uint8_t seekSpeed = 0);
 
     State getState() const { return fState; }
+    static const char* stateName(State s) {
+        switch (s) {
+            case kStateManual:        return "manual";
+            case kStateHoming:        return "homing";
+            case kStateHomed:         return "homed";
+            case kStateCalibrating:   return "calibrating";
+            case kStateObstructed:    return "obstructed";
+            case kStateAbsoluteStick: return "absolute";
+            case kStateRandom:        return "random";
+            case kStateGoToAngle:     return "goto";
+        }
+        return "manual";
+    }
+    const char* stateStr() const { return stateName(fState); }
+    bool  isHallActive()  const { return fHallPinWasLow; }
+    bool  isHomingFailed() const { return fHomingFailed; }
+    uint32_t lastRoboClawError() const {
+        return fLastLoggedRoboClawError == 0xFFFFFFFFu ? 0u : fLastLoggedRoboClawError;
+    }
     bool  isHomed()       const {
         return fHasHomed && fState != kStateManual &&
                fState != kStateHoming && fState != kStateCalibrating;
@@ -399,6 +418,7 @@ private:
     // ---- Homing state -------------------------------------------------------
 
     uint32_t fHomingStartMs = 0;
+    bool     fHomingFailed  = false;
     static constexpr uint32_t kHomingTimeoutMs = DEFAULT_DOME_HOMING_TIMEOUT_MS;
     static constexpr float    kHomingSpeed     = DEFAULT_DOME_HOMING_SPEED;
 

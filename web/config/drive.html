@@ -45,6 +45,14 @@
 // that step the speed or switch modes are set up on the Controllers page.
 var _cfg = null;
 var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
+var DRIVE_HW_LABELS = {
+  sabertooth: 'Sabertooth',
+  pwm: 'PWM',
+  'roboteq-pwm': 'Roboteq (PWM)',
+  'roboteq-serial': 'Roboteq (Serial)',
+  'roboteq-pwm-serial': 'Roboteq (PWM + Serial)',
+  none: 'None'
+};
 
 function driveMode(n) {
   var parts = String(_cfg['drivemode' + n] || DRIVE_MODE_DEFAULTS[n - 1]).split(',');
@@ -105,6 +113,11 @@ function render() {
   var drvPct = _cfg.drivespeedpct !== undefined ? _cfg.drivespeedpct : 100;
   var drvCur = _cfg.drivespeedcur !== undefined ? _cfg.drivespeedcur : drvPct;
   var h = '<div class="drive-section">';
+
+  var drvHw = _cfg.drivehw || 'none';
+  h += '<div class="sec-hdr">Hardware</div>';
+  h += '<div class="row"><div class="row-label">Drive System</div>';
+  h += '<span class="cur-val" id="drive-hw">' + escAttr(DRIVE_HW_LABELS[drvHw] || drvHw) + '</span></div>';
 
   // drive_center.h: the drive turns on only once its stick is centered.
   var center = _cfg.drivecenter !== 'n';

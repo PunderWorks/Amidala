@@ -233,6 +233,7 @@ void DomeDriveRoboClaw::startHoming() {
     stop();
     fState        = kStateHoming;
     fHomingStartMs = millis();
+    fHomingFailed = false;
 }
 
 void DomeDriveRoboClaw::startCalibration() {
@@ -618,6 +619,7 @@ void DomeDriveRoboClaw::handleHoming(bool hallFired) {
 
     if (action == kHomingComplete) {
         fHasHomed = true;
+        fHomingFailed = false;
         stop();
         fState = kStateHomed;
         updatePosition();
@@ -636,6 +638,7 @@ void DomeDriveRoboClaw::handleHoming(bool hallFired) {
     if (action == kHomingTimeout) {
         stop();
         fState = kStateManual;
+        fHomingFailed = true;
         DEBUG_PRINTLN("DOME: Homing timeout — hall sensor not detected. "
                       "Check wiring. Use dome=home to retry.");
         return;

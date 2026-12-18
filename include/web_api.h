@@ -37,6 +37,18 @@ inline String hexStr(uint8_t v) {
 // drive / dome / audio: compile-time strings; pass nullptr to emit JSON null.
 // ssid / ip: runtime strings from params / WiFi.softAPIP().
 // ---------------------------------------------------------------------------
+inline void appendJsonQuoted(String& out, const char* s) {
+    out += '"';
+    if (s) {
+        for (const char* p = s; *p; ++p) {
+            unsigned char c = (unsigned char)*p;
+            if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
+            else if (c >= 0x20) { out += (char)c; }
+        }
+    }
+    out += '"';
+}
+
 inline String buildInfoJson(const char* drive, const char* dome,
                              const char* audio, const char* ssid,
                              const char* ip,
@@ -51,7 +63,12 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              const char* powerAlertJson = nullptr,
                              const char* resetReason = nullptr,
                              bool resetUnexpected = false,
-                             bool mainSerialMaestro = false) {
+                             bool mainSerialMaestro = false,
+                             bool estop = false,
+                             const char* domeState = nullptr,
+                             bool domeHallActive = false,
+                             bool domeHomingFailed = false,
+                             const char* domeError = nullptr) {
     String driveVal = drive ? (String("\"") + drive + "\"") : String("null");
     String domeVal  = dome  ? (String("\"") + dome  + "\"") : String("null");
     String serial1Val = serial1Role ? (String("\"") + serial1Role + "\"") : String("null");
@@ -100,6 +117,17 @@ inline String buildInfoJson(const char* drive, const char* dome,
     json += "\"power_seen\":" + String(powerSeen ? "true" : "false") + ",";
     json += "\"powerstop\":" + String(powerStop ? "true" : "false") + ",";
     json += "\"poweralert\":" + String(powerAlertJson ? powerAlertJson : "null") + ",";
+    json += "\"estop\":" + String(estop ? "true" : "false") + ",";
+    json += "\"dome_state\":";
+    if (domeState && domeState[0]) appendJsonQuoted(json, domeState);
+    else json += "null";
+    json += ",";
+    json += "\"dome_hall_active\":" + String(domeHallActive ? "true" : "false") + ",";
+    json += "\"dome_homing_failed\":" + String(domeHomingFailed ? "true" : "false") + ",";
+    json += "\"dome_error\":";
+    if (domeError && domeError[0]) appendJsonQuoted(json, domeError);
+    else json += "null";
+    json += ",";
     // Why the board last started (reset_reason.h), and whether that was a
     // hang, crash or power problem rather than a power-on or a restart.
     json += "\"reset_reason\":\"" + String(resetReason ? resetReason : "unknown") + "\",";
