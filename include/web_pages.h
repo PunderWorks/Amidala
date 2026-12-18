@@ -656,6 +656,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -866,11 +888,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -889,8 +915,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -1027,6 +1057,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -1108,6 +1188,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -1117,6 +1247,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -1321,7 +1474,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -1375,18 +1528,18 @@ function wifiOn(d) { return d.wifion === 'y'; }
 function wcbOn(d)  { return d.wcbenable === 'y'; }
 
 var SCHEMA = [
-  {section:'XBee Remotes'},
+  {section:'XBee Remotes', help:'Lower 32 bits (SH=0x13A200 omitted) of the paired XBee or Snips remotes. Match PAN ID and encryption across modules below.'},
   {key:'xbr', label:'Right (Drive Remote / Right Snips Controller)', type:'hex', note:'lower 32 bits of XBee address', restart:true},
   {key:'xbl', label:'Left (Dome Remote / Left Snips Controller)',    type:'hex', note:'lower 32 bits of XBee address', restart:true},
-  {section:'WiFi Access Point'},
+  {section:'WiFi Access Point', help:'Amidala hosts its own WiFi network for the web UI and OTA firmware updates.'},
   {key:'wifion',       label:'Enable WiFi AP', type:'bool', restart:true},
   {key:'wifissid',     label:'SSID',           type:'text',     maxlength:32, note:'max 32 chars', when:wifiOn, restart:true},
   {key:'wifipassword', label:'Password',       type:'password', maxlength:64, note:'min 8 chars',  when:wifiOn, restart:true},
   {key:'wifichannel',  label:'Channel',        type:'number', min:1, max:13, when:wifiOn,
     note:'optional — must match the WCB mesh channel if WCB Client is used (mesh channels are 1-11 only)', restart:true},
-  {section:'Bluetooth Controller'},
+  {section:'Bluetooth Controller', help:'Pair an Xbox-style Bluetooth gamepad for single-handed or companion driving.'},
   {key:'btcontrolleron', label:'Enable Bluetooth Controller', type:'bool'},
-  {section:'WCB Client (Mesh Network)'},
+  {section:'WCB Client (Mesh Network)', help:'Joins an ESP-NOW Wireless Control Bus mesh so Amidala can send and receive WCB serial commands wirelessly.'},
   {key:'wcbenable', label:'Enable WCB Client', type:'bool'},
   {key:'wcboct2', label:'MAC Octet 2 (HEX)', type:'hex', maxlength:2, note:'00-FF, must match on all boards', when:wcbOn},
   {key:'wcboct3', label:'MAC Octet 3 (HEX)', type:'hex', maxlength:2, note:'00-FF, must match on all boards', when:wcbOn},
@@ -2226,6 +2379,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -2436,11 +2611,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -2459,8 +2638,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -2597,6 +2780,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -2678,6 +2911,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -2687,6 +2970,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -2891,7 +3197,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -3208,6 +3514,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -3418,11 +3746,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -3441,8 +3773,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -3579,6 +3915,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -3660,6 +4046,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -3669,6 +4105,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -3873,7 +4332,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -3930,34 +4389,35 @@ var _awl = [{v:'0',l:'Same as wheel'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only
 var HCR = function(d) { return d.audiohw === 'hcr'; };
 var NATIVE = function(d) { return d.audiohw === 'native'; };
 var HCR_OR_NATIVE = function(d) { return HCR(d) || NATIVE(d); };
+var _volPresets = [{v:0, l:'Mute'}, {v:50, l:'50%'}, {v:100, l:'100%'}];
 
 var SCHEMA = [
-  {section:'Hardware'},
+  {section:'Hardware', help:'Select which sound board plays audio: <b>HCR</b> for an external Human Cyborg Relations vocalizer, or <b>Amidala (own player)</b> for the onboard SD player on full V2 boards.'},
   {key:'audiohw',        label:'Audio Board',        type:'select',
     options:[{v:'hcr', l:'HCR (Human Cyborg Relations)'}, {v:'none', l:'None'}]},  // + Amidala's own player, below
   {key:'hcrlink',        label:'Serial Configuration', type:'select', when:HCR,
     options:[{v:'0', l:'Serial'}, {v:'1', l:'WCB Native'}],
     note:'WCB Native: a WCB has the HCR set up with ?HCR,PORT'},
   {section:'Volume', when:HCR_OR_NATIVE},
-  {key:'volume',         label:'R2 Sounds Volume',   type:'number', min:0, max:100, restart:true},
-  {key:'volumeChA',      label:'Channel A Volume',   type:'number', min:0, max:100, when:HCR, restart:true},
-  {key:'volumeChB',      label:'Channel B Volume',   type:'number', min:0, max:100, when:HCR, restart:true},
+  {key:'volume',         label:'R2 Sounds Volume',   type:'range', min:0, max:100, unit:'%', presets:_volPresets, restart:true},
+  {key:'volumeChA',      label:'Channel A Volume',   type:'range', min:0, max:100, unit:'%', presets:_volPresets, when:HCR, restart:true},
+  {key:'volumeChB',      label:'Channel B Volume',   type:'range', min:0, max:100, unit:'%', presets:_volPresets, when:HCR, restart:true},
   {key:'volumewheel',    label:'Volume Wheel',       type:'select', options:_whl,   when:HCR},
   {key:'altvolumewheel', label:'Alt+Wheel',          type:'select', options:_awl,   when:HCR},
-  {section:'Startup Emote', when:HCR},
+  {section:'Startup Emote', when:HCR, help:'Emotion and intensity played automatically when the HCR finishes booting (if Startup Sound is on).'},
   {key:'startupem',  label:'Emotion', type:'select', options:_emo, restart:true},
   {key:'startuplvl', label:'Level',   type:'select', options:_lvl, restart:true},
-  {section:'Ack Emote', when:HCR},
+  {section:'Ack Emote', when:HCR, help:'Short acknowledgement sound played after controller or serial actions when Ack Sounds are enabled.'},
   {key:'ackem',  label:'Emotion', type:'select', options:_emo},
   {key:'acklvl', label:'Level',   type:'select', options:_lvl},
-  {section:'Sound Playback', when:HCR},
+  {section:'Sound Playback', when:HCR, help:'Controls HCR boot sounds, automatic idle random chatter timing, and button acknowledgement chimes.'},
   {key:'startup',  label:'Startup Sound',    type:'bool', restart:true},
   {key:'rndon',    label:'Random Sounds',    type:'bool', restart:true},
   {key:'mindelay', label:'Random Min Delay', type:'number', min:0, max:1000, note:'seconds', restart:true},
   {key:'maxdelay', label:'Random Max Delay', type:'number', min:0, max:1000, note:'seconds', restart:true},
   {key:'ackon',    label:'Ack Sounds',       type:'bool'},
   // Muse on Amidala's own player (include/native_muse.h): live, no restart.
-  {section:'Random Sounds', when:NATIVE},
+  {section:'Random Sounds', when:NATIVE, help:'Ambient random sound playback on Amidala’s own SD player. Changes apply immediately without restarting.'},
   {key:'rndon',      label:'Random Sounds',  type:'bool'},
   {key:'musefolder', label:'Play From',      type:'select', options:museFolders},
   {key:'mindelay',   label:'Min Delay (seconds)', type:'number', min:0, max:1000, note:'seconds'},
@@ -4264,6 +4724,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -4474,11 +4956,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -4497,8 +4983,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -4635,6 +5125,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -4716,6 +5256,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -4725,6 +5315,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -4929,7 +5542,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -4980,18 +5593,18 @@ function _refreshDynamicOptions() {
 </script>
 <script>
 var SCHEMA = [
-  {section:'Radio'},
+  {section:'Radio', help:'PPM channel count, stick deadzone, jitter filtering, and failsafe timeout for RC receivers.'},
   {key:'rcchn', label:'Channel Count',       type:'number', min:6,   max:12},
   {key:'rcd',   label:'Deadzone',            type:'number', min:1,   max:50},
   {key:'rcj',   label:'Jitter Filter',       type:'number', min:1,   max:40},
   {key:'fst',   label:'Failsafe Timeout',    type:'number', min:1000,max:3000, note:'ms'},
-  {section:'Right Joystick Calibration'},
+  {section:'Right Joystick Calibration', help:'Raw receiver pulse/ADC endpoints measured at full deflection for the right (foot drive) stick.'},
   {key:'rvrmin',label:'Min Reference',       type:'number', min:0,   max:100},
   {key:'rvrmax',label:'Max Reference',       type:'number', min:900, max:1023},
-  {section:'Left Joystick Calibration'},
+  {section:'Left Joystick Calibration', help:'Raw receiver endpoints measured at full deflection for the left (dome) stick.'},
   {key:'rvlmin',label:'Min Reference',       type:'number', min:0,   max:100},
   {key:'rvlmax',label:'Max Reference',       type:'number', min:900, max:1023},
-  {section:'Joystick Adjustment'},
+  {section:'Joystick Adjustment', help:'Fine trim around stick center if the droid drifts when sticks are released.'},
   {key:'j1adjv',label:'Vertical Adjust',     type:'number', min:0,   max:80},
   {key:'j1adjh',label:'Horizontal Adjust',   type:'number', min:0,   max:80}
 ];
@@ -5268,6 +5881,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -5478,11 +6113,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -5501,8 +6140,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -5639,6 +6282,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -5720,6 +6413,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -5729,6 +6472,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -5933,7 +6699,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -5991,22 +6757,22 @@ var SCHEMA = [
     {v:'roboclaw',l:'RoboClaw'},{v:'saber',l:'Sabertooth'},{v:'pwm',l:'PWM'},
     {v:'analog',l:'Analog'},{v:'none',l:'None'}
   ]},
-  {section:'Speed'},
+  {section:'Speed', help:'Controls top dome speed plus how fast it spins during homing, auto seek moves, and final deceleration near a target angle.'},
   {key:'domespeed',     label:'Max Speed',         type:'number', min:0,  max:100},
   {key:'domespeedhome', label:'Home Speed',         type:'number', min:1,  max:100},
   {key:'domespeedseek', label:'Seek Speed',         type:'number', min:1,  max:100},
   {key:'domespeedmin',  label:'Min Speed',          type:'number', min:0,  max:30},
   {key:'domedecelzone', label:'Decel Zone',         type:'number', min:5,  max:90, note:'degrees'},
-  {section:'Position'},
+  {section:'Position', help:'Direction, IMU stabilization, and RC Channel 6 behavior. Home Position applies when not using a RoboClaw encoder + hall sensor.'},
   {key:'domehome',  label:'Home Position',          type:'number', min:0,  max:360, note:'degrees', when:function(d){return !RC(d);}},
   {key:'domeflip',  label:'Invert Direction',       type:'bool'},
   {key:'domeimu',   label:'IMU Assist',             type:'bool'},
   {key:'domech6',   label:'Channel 6 Mode',         type:'bool'},
-  {section:'Seek Range'},
+  {section:'Seek Range', help:'Limits how far left and right of front random dome wanders look, and sets the arrival deadband in degrees.'},
   {key:'domeseekl', label:'Left Seek',              type:'number', min:1,  max:180, note:'degrees'},
   {key:'domeseekr', label:'Right Seek',             type:'number', min:1,  max:180, note:'degrees'},
   {key:'domefudge', label:'Position Fudge',         type:'number', min:1,  max:45,  note:'degrees'},
-  {section:'RoboClaw', when:RC},
+  {section:'RoboClaw', when:RC, help:'Packet-serial RoboClaw settings, hall-to-front angle offset, stall timeout, and the 10-turn encoder calibration routine.'},
   {key:'domercaddr',label:'Packet Address',         type:'number', min:128,max:135},
   {key:'domercchan',label:'Motor Channel',          type:'select', options:[{v:'1',l:'M1'},{v:'2',l:'M2'}]},
   {key:'domercqpps',label:'QPPS',                  type:'number', min:1,  max:65535, note:'ticks/sec at max speed'},
@@ -6274,6 +7040,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -6502,11 +7290,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -6525,8 +7317,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -6663,6 +7459,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -6744,6 +7590,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -6753,6 +7649,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -6957,7 +7876,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -7405,6 +8324,28 @@ main {
   transition: border-color .15s, color .15s;
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
+
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
 
 /* ---- tabs (used on controllers + droid-control) ---- */
 
@@ -8287,11 +9228,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -8310,8 +9255,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -8448,6 +9397,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -8529,6 +9528,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -8538,6 +9587,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -8742,7 +9814,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -10469,6 +11541,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -10706,11 +11800,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -10729,8 +11827,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -10867,6 +11969,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -10948,6 +12100,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -10957,6 +12159,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -11161,7 +12386,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -11692,6 +12917,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -12085,11 +13332,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -12108,8 +13359,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -12246,6 +13501,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -12327,6 +13632,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -12336,6 +13691,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -12540,7 +13918,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -13838,6 +15216,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -14053,11 +15453,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -14076,8 +15480,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -14214,6 +15622,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -14295,6 +15753,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -14304,6 +15812,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -14508,7 +16039,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -14922,6 +16453,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -15132,11 +16685,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -15155,8 +16712,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -15293,6 +16854,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -15374,6 +16985,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -15383,6 +17044,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -15587,7 +17271,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -16175,6 +17859,28 @@ main {
   transition: border-color .15s, color .15s;
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
+
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
 
 /* ---- tabs (used on controllers + droid-control) ---- */
 
@@ -18099,11 +19805,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -18122,8 +19832,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -18260,6 +19974,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -18341,6 +20105,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -18350,6 +20164,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -18554,7 +20391,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -21349,6 +23186,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -21611,11 +23470,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -21634,8 +23497,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -21772,6 +23639,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -21853,6 +23770,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -21862,6 +23829,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -22066,7 +24056,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -22830,6 +24820,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -23058,11 +25070,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -23081,8 +25097,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -23219,6 +25239,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -23300,6 +25370,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -23309,6 +25429,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -23513,7 +25656,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -23566,9 +25709,9 @@ function _refreshDynamicOptions() {
 // ---- Schema-driven fields (failsafe + stall timeout) -----------------------
 
 var SCHEMA = [
-  {section:'Controller Failsafe'},
+  {section:'Controller Failsafe', help:'Stops foot drives automatically if the controller link goes quiet longer than the timeout.'},
   {key:'fst', label:'Failsafe Timeout', type:'number', min:1000, max:3000, note:'ms'},
-  {section:'Dome Obstruction Protection'},
+  {section:'Dome Obstruction Protection', help:'Protects the dome gearbox if the motor runs without encoder progress.'},
   {key:'domestall', label:'Stall Timeout', type:'number', min:100, max:5000, note:'ms'},
 ];
 
@@ -23702,14 +25845,14 @@ buildPage(SCHEMA, '/api/config', function() {
   // Inject safety broadcast sections after schema rows
   main.insertAdjacentHTML('beforeend',
     '<div class="sc-section">'
-    + '<div class="sc-heading">E-Stop Broadcast Commands</div>'
+    + '<div class="sc-heading">E-Stop Broadcast Commands' + helpTip('Sent to child boards when E-Stop engages so panels, lights, and periscopes halt together.', 'About E-Stop broadcast') + '</div>'
     + '<div class="sc-desc">These commands are sent to the WCB when the emergency-stop button is pressed, '
     + 'allowing every child device (servos, periscope, lights, etc.) to receive a stop signal. '
     + 'Use the same format as the Commands page.</div>'
     + '<div id="estop-list"></div>'
     + '</div>'
     + '<div class="sc-section">'
-    + '<div class="sc-heading">Resume Broadcast Commands</div>'
+    + '<div class="sc-heading">Resume Broadcast Commands' + helpTip('Sent to child boards when you resume after an E-Stop.', 'About Resume broadcast') + '</div>'
     + '<div class="sc-desc">These commands are sent when the emergency-stop is lifted, '
     + 'allowing child devices to reset and resume normal operation.</div>'
     + '<div id="resume-list"></div>'
@@ -23980,6 +26123,28 @@ main {
   transition: border-color .15s, color .15s;
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
+
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
 
 /* ---- tabs (used on controllers + droid-control) ---- */
 
@@ -24297,11 +26462,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -24320,8 +26489,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -24458,6 +26631,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -24539,6 +26762,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -24548,6 +26821,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -24752,7 +27048,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -25695,6 +27991,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -25966,11 +28284,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -25989,8 +28311,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -26127,6 +28453,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -26208,6 +28584,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -26217,6 +28643,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -26421,7 +28870,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -27078,7 +29527,7 @@ var HELP_NATIVE =
   'a folder, or onto “Sounds” at the top, to move it. On a phone, tap Select, tap the sounds to move, then ' +
   'a folder in the bar at the bottom. A sound’s name stays the same, but its folder is part of how ' +
   'commands name it (<code>happy/chirp</code>).<br><br>' +
-  'Rescan after changing the card some other way.';
+  'Rescan after changing the card some other way. Using an HCR instead? Switch Audio Board to HCR on the <a href="/config/audio">Audio</a> page to browse its WAVs here.';
 var HELP_HCR =
   'The WAV files on the HCR’s SD card, read from the HCR (vocalizer firmware v7 or later). ' +
   'Play one on channel A or B to hear it; stop stops that channel.<br><br>' +
@@ -27372,6 +29821,28 @@ main {
   transition: border-color .15s, color .15s;
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
+
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
 
 /* ---- tabs (used on controllers + droid-control) ---- */
 
@@ -28740,11 +31211,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -28763,8 +31238,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -28901,6 +31380,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -28982,6 +31511,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -28991,6 +31570,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -29195,7 +31797,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -31976,6 +34578,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -32346,11 +34970,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -32369,8 +34997,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -32507,6 +35139,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -32588,6 +35270,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -32597,6 +35329,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -32801,7 +35556,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -33531,6 +36286,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -33866,11 +36643,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -33889,8 +36670,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -34027,6 +36812,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -34108,6 +36943,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -34117,6 +37002,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -34321,7 +37229,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -35190,6 +38098,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -35395,9 +38325,12 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
       touch-action:manipulation;transition:border-color .15s,color .15s;
       display:inline-flex;align-items:center}
 #sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.send-bar .help{display:flex;align-items:center;margin-left:0;flex-shrink:0}
+.send-bar .help-btn{width:44px;height:44px;border-radius:4px;font-size:.9rem}
 @media(max-width:400px){
   .tbtn{min-height:40px;padding:0 .65rem;font-size:.72rem}
   #sbtn{padding:0 .8rem}
+  .send-bar .help-btn{width:40px;height:40px}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -35425,11 +38358,30 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
   </div>
   <div class="log" id="log"></div>
   <div class="send-bar">
-    <input id="cmd" type="text" placeholder="Command (e.g. :LD00)" autocomplete="off"
+    <input id="cmd" type="text" placeholder="Command (e.g. :LD00, AM,DOME,HOME, dome=status)" autocomplete="off"
            autocorrect="off" autocapitalize="none" spellcheck="false"
            inputmode="text" enterkeyhint="send"
            onkeydown="if(event.key==='Enter')sendCmd()">
     <button id="sbtn" onclick="sendCmd()">Send</button>
+    <span class="help">
+      <button type="button" class="help-btn" id="cmd-help" aria-expanded="false" aria-label="Monitor command reference" title="Monitor command reference" onclick="toggleHelp(this, event)">?</button>
+      <span class="help-pop" role="note" hidden>
+        <b>Dome (RoboClaw / Amidala)</b><br>
+        <code>AM,DOME,HOME</code> / <code>dome=home</code> &mdash; find hall home<br>
+        <code>AM,DOME,FRONT</code> / <code>dome=front</code> &mdash; turn to 0&deg;<br>
+        <code>AM,DOME,90</code> / <code>dome=90</code> &mdash; move to angle<br>
+        <code>AM,DOME,+45</code> / <code>dome=-45</code> &mdash; turn relative<br>
+        <code>AM,DOME,RANDOM,ON</code> / <code>OFF</code> / <code>dome=rand</code><br>
+        <code>AM,DOME,STOP</code> / <code>dome=stop</code> &mdash; stop dome<br>
+        <code>dome=status</code>, <code>dome=calibrate</code><br><br>
+        <b>Audio, Sequences &amp; I&sup2;C</b><br>
+        <code>AM,AUDIO,PLAY,&lt;sound&gt;</code>, <code>AM,AUDIO,STOP</code><br>
+        <code>AM,AUDIO,VOL,&lt;0-100&gt;</code>, <code>AM,AUDIO,MUTE,TOGGLE</code><br>
+        <code>AM,SEQ,&lt;name&gt;</code>, <code>AM,SEQ,STOP</code>, <code>AM,I2C,&lt;addr&gt;,&lt;text&gt;</code><br><br>
+        <b>Serial &amp; Config</b><br>
+        Gadget strings (e.g. <code>:LD00</code>) send to the active ports above; settings also accept <code>key=value</code>.
+      </span>
+    </span>
   </div>
 </main>
 <script>
@@ -35467,11 +38419,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -35490,8 +38446,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -35628,6 +38588,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -35709,6 +38719,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -35718,6 +38778,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -35922,7 +39005,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -36455,6 +39538,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -36747,11 +39852,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -36770,8 +39879,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -36908,6 +40021,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -36989,6 +40152,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -36998,6 +40211,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -37202,7 +40438,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -37677,6 +40913,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -37989,11 +41247,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -38012,8 +41274,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -38150,6 +41416,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -38231,6 +41547,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -38240,6 +41606,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -38444,7 +41833,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -39124,6 +42513,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -39559,6 +42970,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -39805,11 +43238,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -39828,8 +43265,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -39966,6 +43407,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -40047,6 +43538,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -40056,6 +43597,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -40260,7 +43824,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;
@@ -41013,6 +44577,28 @@ main {
 }
 .be-action:hover { border-color: var(--accent); color: var(--accent); }
 
+/* range slider + quick preset buttons (e.g. Audio volumes) */
+.rng-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rng-bar { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.rng-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; height: 24px; }
+.rng-val { min-width: 3.1rem; text-align: right; font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--accent); flex-shrink: 0; }
+.rng-presets { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.rng-preset {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.rng-preset:hover { border-color: var(--accent); color: var(--accent); }
+.rng-preset.active { border-color: var(--accent); color: var(--accent); background: var(--glow); }
+@media (max-width: 560px) {
+  .row.row-range { flex-wrap: wrap; row-gap: 10px; }
+  .row.row-range .row-label { flex: 1 0 100%; }
+  .row.row-range .rng-wrap { flex: 1 0 100%; flex-wrap: wrap; row-gap: 8px; }
+  .row.row-range .rng-bar { flex: 1 0 100%; }
+  .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
+}
+
 /* ---- tabs (used on controllers + droid-control) ---- */
 
 .tabs {
@@ -41248,11 +44834,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -41271,8 +44861,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -41409,6 +45003,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -41490,6 +45134,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -41499,6 +45193,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -41703,7 +45420,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;

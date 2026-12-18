@@ -2072,6 +2072,37 @@ void test_audio_page_offers_the_native_player() {
     TEST_ASSERT_FALSE(contains(WEB_PAGE_AUDIO, "var HcrWavs = (function () {"));
 }
 
+void test_audio_page_uses_volume_sliders_and_presets() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "var _volPresets = [{v:0, l:'Mute'}, {v:50, l:'50%'}, {v:100, l:'100%'}];"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "label:'R2 Sounds Volume',   type:'range'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "label:'Channel A Volume',   type:'range'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "label:'Channel B Volume',   type:'range'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "_saveRange"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "_pickRangePreset"));
+}
+
+void test_monitor_page_has_command_cheatsheet() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "id=\"cmd-help\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "toggleHelp(this, event)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "AM,DOME,HOME"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "dome=home"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "dome=status"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "AM,AUDIO,PLAY"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "AM,SEQ"));
+}
+
+void test_older_config_sections_include_help_popovers() {
+    const char *pages[] = {
+        WEB_PAGE_AUDIO, WEB_PAGE_DOME, WEB_PAGE_SAFETY,
+        WEB_PAGE_RC_RADIO, WEB_PAGE_CONFIG_CONNECTIVITY
+    };
+    for (const char *p : pages) {
+        TEST_ASSERT_TRUE(contains(p, "helpTip("));
+        TEST_ASSERT_TRUE(contains(p, "help-btn"));
+    }
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SOUNDS, "Switch Audio Board to HCR"));
+}
+
 // The Sounds page (/sounds, its own tile on the home page): the SD card's
 // sound library for Amidala's own player, with play, stop and upload, or
 // the HCR's WAV list (P4.5) with play and stop on channel A or B.
@@ -2482,6 +2513,9 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_commands_page_has_categories_rail_and_editor_modal);
     RUN_TEST(test_long_help_is_behind_popovers);
     RUN_TEST(test_audio_page_offers_the_native_player);
+    RUN_TEST(test_audio_page_uses_volume_sliders_and_presets);
+    RUN_TEST(test_monitor_page_has_command_cheatsheet);
+    RUN_TEST(test_older_config_sections_include_help_popovers);
     RUN_TEST(test_sounds_page_shows_the_audio_boards_files);
     RUN_TEST(test_sequences_page_has_editor_deck_ripple_and_unsaved_guard);
     RUN_TEST(test_controllers_and_droid_control_integrate_sequences);

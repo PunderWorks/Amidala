@@ -1520,7 +1520,40 @@
         if (path === '/api/monitor') {
           var cmd = params.cmd || '';
           logMonitor('> ' + cmd, 'tx');
-          logMonitor('  (simulated by live demo)', 'info');
+          var uCmd = cmd.trim().toUpperCase();
+          if (uCmd.indexOf('DOME=') === 0 || uCmd.indexOf('AM,DOME,') === 0) {
+            var sub = uCmd.indexOf('DOME=') === 0 ? uCmd.slice(5) : uCmd.slice(8);
+            if (sub === 'STATUS') {
+              logMonitor('LOG: Dome: ' + (state.info.dome_degrees || 0) + 'deg state=' + (state.info.dome_state || 'manual') + ' cal=yes tpr=5280', 'info');
+            } else if (sub === 'HOME') {
+              state.info.dome_homed = true;
+              state.info.dome_state = 'homed';
+              state.info.dome_homing_failed = false;
+              state.info.dome_degrees = 0;
+              logMonitor('LOG: DOME: Homing complete', 'info');
+            } else if (sub === 'FRONT') {
+              state.info.dome_degrees = 0;
+              logMonitor('LOG: DOME: Go to 0 deg', 'info');
+            } else if (sub === 'STOP') {
+              state.info.dome_state = state.info.dome_homed ? 'homed' : 'manual';
+              logMonitor('LOG: DOME: Stopped', 'info');
+            } else if (sub === 'RAND' || sub === 'RANDOM,ON' || sub === 'RANDOM,OFF') {
+              var rnd = sub === 'RAND' ? state.info.dome_state !== 'random' : sub === 'RANDOM,ON';
+              state.info.dome_state = rnd ? 'random' : (state.info.dome_homed ? 'homed' : 'manual');
+              logMonitor('LOG: DOME: Random mode ' + (rnd ? 'ON' : 'OFF'), 'info');
+            } else if (/^[+-]?\d+$/.test(sub)) {
+              var deg = parseInt(sub, 10);
+              var cur = state.info.dome_degrees || 0;
+              var next = (sub[0] === '+' || sub[0] === '-') ? (((cur + deg) % 360) + 360) % 360 : (((deg % 360) + 360) % 360);
+              state.info.dome_degrees = next;
+              logMonitor('LOG: DOME: Go to ' + next + ' deg', 'info');
+            } else {
+              logMonitor('  (simulated dome command: ' + sub.toLowerCase() + ')', 'info');
+            }
+            persist();
+          } else {
+            logMonitor('  (simulated by live demo)', 'info');
+          }
           return textRes('OK');
         }
         if (path === '/api/sounds') return jsonRes(soundsJson());

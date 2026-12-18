@@ -48,9 +48,12 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
       touch-action:manipulation;transition:border-color .15s,color .15s;
       display:inline-flex;align-items:center}
 #sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.send-bar .help{display:flex;align-items:center;margin-left:0;flex-shrink:0}
+.send-bar .help-btn{width:44px;height:44px;border-radius:4px;font-size:.9rem}
 @media(max-width:400px){
   .tbtn{min-height:40px;padding:0 .65rem;font-size:.72rem}
   #sbtn{padding:0 .8rem}
+  .send-bar .help-btn{width:40px;height:40px}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -78,11 +81,30 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;max-width:none;margi
   </div>
   <div class="log" id="log"></div>
   <div class="send-bar">
-    <input id="cmd" type="text" placeholder="Command (e.g. :LD00)" autocomplete="off"
+    <input id="cmd" type="text" placeholder="Command (e.g. :LD00, AM,DOME,HOME, dome=status)" autocomplete="off"
            autocorrect="off" autocapitalize="none" spellcheck="false"
            inputmode="text" enterkeyhint="send"
            onkeydown="if(event.key==='Enter')sendCmd()">
     <button id="sbtn" onclick="sendCmd()">Send</button>
+    <span class="help">
+      <button type="button" class="help-btn" id="cmd-help" aria-expanded="false" aria-label="Monitor command reference" title="Monitor command reference" onclick="toggleHelp(this, event)">?</button>
+      <span class="help-pop" role="note" hidden>
+        <b>Dome (RoboClaw / Amidala)</b><br>
+        <code>AM,DOME,HOME</code> / <code>dome=home</code> &mdash; find hall home<br>
+        <code>AM,DOME,FRONT</code> / <code>dome=front</code> &mdash; turn to 0&deg;<br>
+        <code>AM,DOME,90</code> / <code>dome=90</code> &mdash; move to angle<br>
+        <code>AM,DOME,+45</code> / <code>dome=-45</code> &mdash; turn relative<br>
+        <code>AM,DOME,RANDOM,ON</code> / <code>OFF</code> / <code>dome=rand</code><br>
+        <code>AM,DOME,STOP</code> / <code>dome=stop</code> &mdash; stop dome<br>
+        <code>dome=status</code>, <code>dome=calibrate</code><br><br>
+        <b>Audio, Sequences &amp; I&sup2;C</b><br>
+        <code>AM,AUDIO,PLAY,&lt;sound&gt;</code>, <code>AM,AUDIO,STOP</code><br>
+        <code>AM,AUDIO,VOL,&lt;0-100&gt;</code>, <code>AM,AUDIO,MUTE,TOGGLE</code><br>
+        <code>AM,SEQ,&lt;name&gt;</code>, <code>AM,SEQ,STOP</code>, <code>AM,I2C,&lt;addr&gt;,&lt;text&gt;</code><br><br>
+        <b>Serial &amp; Config</b><br>
+        Gadget strings (e.g. <code>:LD00</code>) send to the active ports above; settings also accept <code>key=value</code>.
+      </span>
+    </span>
   </div>
 </main>
 <script src="/assets/edit.js"></script>

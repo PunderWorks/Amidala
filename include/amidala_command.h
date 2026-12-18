@@ -114,6 +114,11 @@ inline bool isMine(const char *line) {
   return line && upper(line[0]) == 'A' && upper(line[1]) == 'M' && line[2] == ',';
 }
 
+// Whether a line is a "dome=<cmd>" console/monitor shortcut (any case).
+inline bool isDomeConsoleCmd(const char *line) {
+  return line && strlen(line) >= 6 && wordIs(line, 4, "DOME") && line[4] == '=';
+}
+
 // The comma-separated fields after "AM,", trailing spaces and line ends cut.
 struct Fields {
   static constexpr uint8_t kMax = 4;

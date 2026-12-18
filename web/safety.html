@@ -41,9 +41,9 @@
 // ---- Schema-driven fields (failsafe + stall timeout) -----------------------
 
 var SCHEMA = [
-  {section:'Controller Failsafe'},
+  {section:'Controller Failsafe', help:'Stops foot drives automatically if the controller link goes quiet longer than the timeout.'},
   {key:'fst', label:'Failsafe Timeout', type:'number', min:1000, max:3000, note:'ms'},
-  {section:'Dome Obstruction Protection'},
+  {section:'Dome Obstruction Protection', help:'Protects the dome gearbox if the motor runs without encoder progress.'},
   {key:'domestall', label:'Stall Timeout', type:'number', min:100, max:5000, note:'ms'},
 ];
 
@@ -177,14 +177,14 @@ buildPage(SCHEMA, '/api/config', function() {
   // Inject safety broadcast sections after schema rows
   main.insertAdjacentHTML('beforeend',
     '<div class="sc-section">'
-    + '<div class="sc-heading">E-Stop Broadcast Commands</div>'
+    + '<div class="sc-heading">E-Stop Broadcast Commands' + helpTip('Sent to child boards when E-Stop engages so panels, lights, and periscopes halt together.', 'About E-Stop broadcast') + '</div>'
     + '<div class="sc-desc">These commands are sent to the WCB when the emergency-stop button is pressed, '
     + 'allowing every child device (servos, periscope, lights, etc.) to receive a stop signal. '
     + 'Use the same format as the Commands page.</div>'
     + '<div id="estop-list"></div>'
     + '</div>'
     + '<div class="sc-section">'
-    + '<div class="sc-heading">Resume Broadcast Commands</div>'
+    + '<div class="sc-heading">Resume Broadcast Commands' + helpTip('Sent to child boards when you resume after an E-Stop.', 'About Resume broadcast') + '</div>'
     + '<div class="sc-desc">These commands are sent when the emergency-stop is lifted, '
     + 'allowing child devices to reset and resume normal operation.</div>'
     + '<div id="resume-list"></div>'

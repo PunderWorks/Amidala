@@ -21,18 +21,18 @@
 <script src="/assets/edit.js"></script>
 <script>
 var SCHEMA = [
-  {section:'Radio'},
+  {section:'Radio', help:'PPM channel count, stick deadzone, jitter filtering, and failsafe timeout for RC receivers.'},
   {key:'rcchn', label:'Channel Count',       type:'number', min:6,   max:12},
   {key:'rcd',   label:'Deadzone',            type:'number', min:1,   max:50},
   {key:'rcj',   label:'Jitter Filter',       type:'number', min:1,   max:40},
   {key:'fst',   label:'Failsafe Timeout',    type:'number', min:1000,max:3000, note:'ms'},
-  {section:'Right Joystick Calibration'},
+  {section:'Right Joystick Calibration', help:'Raw receiver pulse/ADC endpoints measured at full deflection for the right (foot drive) stick.'},
   {key:'rvrmin',label:'Min Reference',       type:'number', min:0,   max:100},
   {key:'rvrmax',label:'Max Reference',       type:'number', min:900, max:1023},
-  {section:'Left Joystick Calibration'},
+  {section:'Left Joystick Calibration', help:'Raw receiver endpoints measured at full deflection for the left (dome) stick.'},
   {key:'rvlmin',label:'Min Reference',       type:'number', min:0,   max:100},
   {key:'rvlmax',label:'Max Reference',       type:'number', min:900, max:1023},
-  {section:'Joystick Adjustment'},
+  {section:'Joystick Adjustment', help:'Fine trim around stick center if the droid drifts when sticks are released.'},
   {key:'j1adjv',label:'Vertical Adjust',     type:'number', min:0,   max:80},
   {key:'j1adjh',label:'Horizontal Adjust',   type:'number', min:0,   max:80}
 ];
