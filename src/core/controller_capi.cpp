@@ -246,6 +246,40 @@ public:
     ctrl.sendSerialString(cmd);
   }
 
+  void homeCapiServos(const char *board) override {
+    capi_hub::Hub &hub = ctrl.capi();
+    uint32_t now = millis();
+    if (!board || board[0] == '\0' || strcmp(board, "*") == 0) {
+      for (uint8_t i = 0; i < hub.client().boardCount(); i++) {
+        if (hub.hasCapability(i, "SERVO")) hub.queueServoHome(hub.client().board(i).id, now);
+      }
+      return;
+    }
+    hub.queueServoHome(board, now);
+  }
+
+  void relaxCapiServos(const char *board) override {
+    capi_hub::Hub &hub = ctrl.capi();
+    uint32_t now = millis();
+    if (!board || board[0] == '\0' || strcmp(board, "*") == 0) {
+      for (uint8_t i = 0; i < hub.client().boardCount(); i++) {
+        if (hub.hasCapability(i, "SERVO")) hub.queueServoRelax(hub.client().board(i).id, capabilities::kAllItems, now);
+      }
+      return;
+    }
+    hub.queueServoRelax(board, capabilities::kAllItems, now);
+  }
+
+  void runOnStopSequence(const char *seqName) override {
+    const sequence_store::Sequence *seq = ctrl.sequenceStore().findByName(seqName);
+    if (!seq || seq->eventCount == 0) return;
+    ControllerSequenceExecutor nextExec(ctrl);
+    if (ctrl.sequenceRunner().startCleanup(*seq, millis(), nextExec)) {
+      ctrl.fSequences.start(seq->name, millis());
+      ctrl.noteCommandSent(seq->name);
+    }
+  }
+
   void log(const char *msg) override {
     ctrl.fConsole.println(msg);
   }
@@ -314,7 +348,8 @@ bool AmidalaController::startPreviewSequence(const sequence_store::Sequence &seq
 
 void AmidalaController::stopSequence(sequence_runner::StopReason reason) {
   if (fSeqRunner && fSeqRunner->running()) {
-    fSeqRunner->stop(reason);
+    ControllerSequenceExecutor exec(*this);
+    fSeqRunner->stop(reason, &exec);
   }
 }
 

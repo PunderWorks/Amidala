@@ -54,6 +54,7 @@ public:
   void requestWavInfo(long index) override { amidala.fHCR.RequestWAVInfo(index); }
   void playWav(uint8_t channel, int file) override { amidala.fHCR.PlayWAV(channel, file); }
   void stopWav(uint8_t channel) override { amidala.fHCR.StopWAV(channel); }
+  void stopEmote() override { amidala.fHCR.StopEmote(); }
   uint32_t nowMs() override { return millis(); }
   void waitMs(uint32_t ms) override { delay(ms); }
 };

@@ -472,8 +472,7 @@ amcmd::Outcome AmidalaController::runAudioCommand(const amcmd::Command &c) {
     if (native) native->stop();
 #endif
     if (HcrAudio *hcr = fAudio.hcr()) {
-      hcr->stopWav(HcrAudio::kChannelA);
-      hcr->stopWav(HcrAudio::kChannelB);
+      hcr->stopAll();
     }
     break;
   case amcmd::Op::kAudioVolume:
@@ -490,6 +489,15 @@ amcmd::Outcome AmidalaController::runAudioCommand(const amcmd::Command &c) {
     break;
   case amcmd::Op::kAudioMuteToggle:
     fAudio.toggleMute();
+    break;
+  case amcmd::Op::kAudioMuseOn:
+    fAudio.setMuse(true);
+    break;
+  case amcmd::Op::kAudioMuseOff:
+    fAudio.setMuse(false);
+    break;
+  case amcmd::Op::kAudioMuseToggle:
+    fAudio.setMuse(!fAudio.isMusing());
     break;
   default:
     break;

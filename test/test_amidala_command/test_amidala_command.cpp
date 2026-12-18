@@ -215,11 +215,14 @@ void test_parse_audio_stop_volume_and_mute() {
   expectOk("AM,AUDIO,MUTE,ON", Op::kAudioMuteOn, 0);
   expectOk("AM,AUDIO,MUTE,off", Op::kAudioMuteOff, 0);
   expectOk("AM,AUDIO,MUTE,Toggle", Op::kAudioMuteToggle, 0);
+  expectOk("AM,AUDIO,MUSE,ON", Op::kAudioMuseOn, 0);
+  expectOk("AM,AUDIO,MUSE,off", Op::kAudioMuseOff, 0);
+  expectOk("AM,AUDIO,MUSE,Toggle", Op::kAudioMuseToggle, 0);
 }
 
 void test_parse_audio_rejects_bad_commands_with_a_reason() {
-  expectBad("AM,AUDIO", Result::kInvalid, "AUDIO needs PLAY, STOP, VOL or MUTE");
-  expectBad("AM,AUDIO,", Result::kInvalid, "AUDIO needs PLAY, STOP, VOL or MUTE");
+  expectBad("AM,AUDIO", Result::kInvalid, "AUDIO needs PLAY, STOP, VOL, MUTE or MUSE");
+  expectBad("AM,AUDIO,", Result::kInvalid, "AUDIO needs PLAY, STOP, VOL, MUTE or MUSE");
   expectBad("AM,AUDIO,SING", Result::kUnknown, "unknown AUDIO action");
   expectBad("AM,AUDIO,STOP,NOW", Result::kInvalid, "too many values");
   expectBad("AM,AUDIO,VOL", Result::kInvalid, "VOL needs 0 to 100, or +n / -n");
@@ -232,11 +235,17 @@ void test_parse_audio_rejects_bad_commands_with_a_reason() {
   expectBad("AM,AUDIO,MUTE", Result::kInvalid, "MUTE needs ON, OFF or TOGGLE");
   expectBad("AM,AUDIO,MUTE,MAYBE", Result::kInvalid, "MUTE needs ON, OFF or TOGGLE");
   expectBad("AM,AUDIO,MUTE,ON,1,2", Result::kInvalid, "too many values");
+  expectBad("AM,AUDIO,MUSE", Result::kInvalid, "MUSE needs ON, OFF or TOGGLE");
+  expectBad("AM,AUDIO,MUSE,MAYBE", Result::kInvalid, "MUSE needs ON, OFF or TOGGLE");
+  expectBad("AM,AUDIO,MUSE,ON,1,2", Result::kInvalid, "too many values");
 }
 
 void test_audio_commands_are_audio_and_dome_ones_arent() {
   TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioPlay));
   TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioMuteToggle));
+  TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioMuseOn));
+  TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioMuseOff));
+  TEST_ASSERT_TRUE(amcmd::isAudio(Op::kAudioMuseToggle));
   TEST_ASSERT_FALSE(amcmd::isAudio(Op::kDomeResume));
   TEST_ASSERT_FALSE(amcmd::isAudio(Op::kDomeGoTo));
 }

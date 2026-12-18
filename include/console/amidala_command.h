@@ -26,6 +26,7 @@
 //   AM,AUDIO,VOL,<0-100>     set the volume (the volume wheel's channels)
 //   AM,AUDIO,VOL,+<n> / -<n> turn it up or down by n (1-100)
 //   AM,AUDIO,MUTE,ON / OFF / TOGGLE
+//   AM,AUDIO,MUSE,ON / OFF / TOGGLE
 //
 //   AM,SEQ,<name>            run a saved timeline sequence (#351)
 //   AM,SEQ,STOP              stop the running sequence
@@ -69,13 +70,16 @@ enum class Op : uint8_t {
   kAudioMuteOn,
   kAudioMuteOff,
   kAudioMuteToggle,
+  kAudioMuseOn,
+  kAudioMuseOff,
+  kAudioMuseToggle,
   kSeqRun,
   kSeqStop,
   kI2cSend,
   kI2cByte,
 };
 
-inline bool isAudio(Op op) { return op >= Op::kAudioPlay && op <= Op::kAudioMuteToggle; }
+inline bool isAudio(Op op) { return op >= Op::kAudioPlay && op <= Op::kAudioMuseToggle; }
 inline bool isSequence(Op op) { return op == Op::kSeqRun || op == Op::kSeqStop; }
 inline bool isI2c(Op op) { return op == Op::kI2cSend || op == Op::kI2cByte; }
 
@@ -165,7 +169,7 @@ inline int32_t number(const char *p, size_t len) {
 // AM,AUDIO,... (see the top). PLAY takes the rest of the line, since a
 // sound's name may hold commas.
 inline Outcome parseAudio(const char *line, const Fields &f, Command *out) {
-  if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "AUDIO needs PLAY, STOP, VOL or MUTE"};
+  if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "AUDIO needs PLAY, STOP, VOL, MUTE or MUSE"};
   const char *a = f.at[1];
   size_t al = f.len[1];
   Command c;
@@ -212,6 +216,13 @@ inline Outcome parseAudio(const char *line, const Fields &f, Command *out) {
     else if (wordIs(f.at[2], f.len[2], "OFF")) c.op = Op::kAudioMuteOff;
     else if (wordIs(f.at[2], f.len[2], "TOGGLE")) c.op = Op::kAudioMuteToggle;
     else return {Result::kInvalid, "MUTE needs ON, OFF or TOGGLE"};
+    extra = 0;
+  } else if (wordIs(a, al, "MUSE")) {
+    if (extra != 1) return {Result::kInvalid, "MUSE needs ON, OFF or TOGGLE"};
+    if (wordIs(f.at[2], f.len[2], "ON")) c.op = Op::kAudioMuseOn;
+    else if (wordIs(f.at[2], f.len[2], "OFF")) c.op = Op::kAudioMuseOff;
+    else if (wordIs(f.at[2], f.len[2], "TOGGLE")) c.op = Op::kAudioMuseToggle;
+    else return {Result::kInvalid, "MUSE needs ON, OFF or TOGGLE"};
     extra = 0;
   } else {
     return {Result::kUnknown, "unknown AUDIO action"};

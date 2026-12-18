@@ -41,6 +41,7 @@ struct FakePort : HcrPort {
         sent.push_back("play " + std::to_string(ch) + "," + std::to_string(file));
     }
     void stopWav(uint8_t ch) override { sent.push_back("stop " + std::to_string(ch)); }
+    void stopEmote() override { sent.push_back("stop emote"); }
     uint32_t nowMs() override { return now; }
     void waitMs(uint32_t ms) override {
         waits.push_back(ms);
@@ -657,6 +658,15 @@ void test_l1_release_after_press_does_not_change_volume() {
     TEST_ASSERT_EQUAL_INT(volAfterPress, h.lastVolume);
 }
 
+void test_stop_all_stops_wavs_and_emote() {
+    Rig r;
+    r.hcr.stopAll();
+    TEST_ASSERT_EQUAL(3, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("stop 1", r.port.sent[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("stop 2", r.port.sent[1].c_str());
+    TEST_ASSERT_EQUAL_STRING("stop emote", r.port.sent[2].c_str());
+}
+
 // ---- main -------------------------------------------------------------------
 
 int main(int argc, char **argv) {
@@ -720,5 +730,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_wav_list_times_out_in_process_and_can_be_refreshed);
     RUN_TEST(test_end_forgets_the_wav_list);
     RUN_TEST(test_play_and_stop_wav_only_on_channels_a_and_b);
+    RUN_TEST(test_stop_all_stops_wavs_and_emote);
     return UNITY_END();
 }

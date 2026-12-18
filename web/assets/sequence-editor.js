@@ -7,7 +7,9 @@
   var DECK_STORAGE_KEY = 'amidala-seq-deck-collapsed';
 
   var _state = {
-    sequences: [],
+    index: [],
+    currentSeq: null,
+    savedName: '',
     activeIndex: 0,
     dirty: false,
     playheadMs: 0,
@@ -50,11 +52,7 @@
   }
 
   function currentSeq() {
-    if (!_state.sequences.length) return null;
-    if (_state.activeIndex < 0 || _state.activeIndex >= _state.sequences.length) {
-      _state.activeIndex = 0;
-    }
-    return _state.sequences[_state.activeIndex];
+    return _state.currentSeq;
   }
 
   function selectedEvent() {
@@ -104,7 +102,7 @@
       playheadMs: _state.playheadMs
     });
     var snap = _state.undoStack.pop();
-    _state.sequences[_state.activeIndex] = snap.seq;
+    _state.currentSeq = snap.seq;
     _state.selectedId = snap.selectedId;
     _state.playheadMs = snap.playheadMs;
     setDirty(true);
@@ -121,7 +119,7 @@
       playheadMs: _state.playheadMs
     });
     var snap = _state.redoStack.pop();
-    _state.sequences[_state.activeIndex] = snap.seq;
+    _state.currentSeq = snap.seq;
     _state.selectedId = snap.selectedId;
     _state.playheadMs = snap.playheadMs;
     setDirty(true);
@@ -188,7 +186,7 @@
         setDirty(false);
         onProceed();
       } else if (choice === 'save') {
-        saveAllSequences().then(function (ok) {
+        saveCurrentSequence().then(function (ok) {
           if (ok) onProceed();
         });
       }
@@ -228,7 +226,26 @@
     });
   }
 
-  // ---- Data Loading & Saving ----
+  // ---- Data Loading & Saving (per-sequence API) ----
+
+  function fetchOneSequence(name) {
+    return fetch('/api/sequences/one?name=' + encodeURIComponent(name), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('load failed');
+        return r.json();
+      })
+      .then(SM.normalizeSequence);
+  }
+
+  function refreshIndexOnly() {
+    return fetch('/api/sequences', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        _state.index = (d && d.sequences) || [];
+        _state.stoppedBySafety = !!(d && d.stopped);
+        _state.stopReason = (d && d.stop_reason) || '';
+      }).catch(function () {});
+  }
 
   function loadAllData() {
     return Promise.all([
@@ -246,12 +263,7 @@
       var servosData = res[4] || {};
       var capiCmdsData = res[5] || {};
 
-      var list = (seqPayload.sequences || []).map(SM.normalizeSequence);
-      if (!list.length) {
-        list = [SM.createEmptySequence('Show 1')];
-      }
-      _state.sequences = list;
-      _state.activeIndex = 0;
+      _state.index = seqPayload.sequences || [];
       _state.stoppedBySafety = !!seqPayload.stopped;
       _state.stopReason = seqPayload.stop_reason || '';
 
@@ -261,30 +273,68 @@
       _assets.capi = SM.buildCapiAssets(capiCmdsData);
       _assets.serial = SM.buildSerialAssets(_cfg);
 
-      var firstEv = list[0].events[0];
-      _state.selectedId = firstEv ? firstEv._id : null;
-      _state.undoStack = [];
-      _state.redoStack = [];
-      updateHistoryButtons();
-      setDirty(false);
-      renderAll();
+      var first = _state.index[0];
+      if (!first) {
+        _state.currentSeq = SM.createEmptySequence('Show 1');
+        _state.savedName = '';
+        _state.activeIndex = 0;
+        _state.selectedId = null;
+        _state.undoStack = [];
+        _state.redoStack = [];
+        updateHistoryButtons();
+        setDirty(false);
+        renderAll();
+        return;
+      }
+
+      // If /api/sequences already includes events (legacy fallback), use it directly.
+      var p = Array.isArray(first.events)
+        ? Promise.resolve(SM.normalizeSequence(first))
+        : fetchOneSequence(first.name).catch(function () { return SM.createEmptySequence(first.name); });
+
+      return p.then(function (loaded) {
+        _state.currentSeq = loaded;
+        _state.savedName = loaded.name;
+        _state.activeIndex = 0;
+        _state.selectedId = loaded.events[0] ? loaded.events[0]._id : null;
+        _state.undoStack = [];
+        _state.redoStack = [];
+        updateHistoryButtons();
+        setDirty(false);
+        renderAll();
+      });
     });
   }
 
-  function saveAllSequences() {
-    var body = SM.serializeAll(_state.sequences);
+  function saveCurrentSequence() {
+    var seq = currentSeq();
+    if (!seq) return Promise.resolve(false);
+    var body = SM.serializeSequence(seq);
     var btn = $('btn-save');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    return fetch('/api/sequences', {
+    var url = '/api/sequences/one';
+    if (_state.savedName && _state.savedName !== seq.name) {
+      url += '?replace=' + encodeURIComponent(_state.savedName);
+    }
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: body
     }).then(function (r) {
       if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
       if (r.ok) {
-        setDirty(false);
-        showToast('Saved sequences.txt');
-        return true;
+        _state.savedName = seq.name;
+        return refreshIndexOnly().then(function () {
+          var idx = -1;
+          for (var i = 0; i < _state.index.length; i++) {
+            if (_state.index[i].name.toLowerCase() === seq.name.toLowerCase()) { idx = i; break; }
+          }
+          _state.activeIndex = idx >= 0 ? idx : 0;
+          setDirty(false);
+          renderSequenceBar();
+          showToast('Saved "' + seq.name + '"');
+          return true;
+        });
       }
       return r.text().then(function (t) {
         showToast('Save failed: ' + (t || r.status), true);
@@ -292,7 +342,7 @@
       });
     }).catch(function () {
       if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
-      showToast('Network error saving sequences', true);
+      showToast('Network error saving sequence', true);
       return false;
     });
   }
@@ -548,13 +598,41 @@
   function renderSequenceBar() {
     var sel = $('seq-select');
     if (!sel) return;
+    var cur = currentSeq();
     var h = '';
-    _state.sequences.forEach(function (s, idx) {
-      h += '<option value="' + idx + '"' + (idx === _state.activeIndex ? ' selected' : '') + '>' +
-        escHtml(s.name) + ' (' + SM.formatTime(SM.totalDurationMs(s)) + ')</option>';
+    var foundCur = false;
+    _state.index.forEach(function (s, idx) {
+      var isActive = (idx === _state.activeIndex && cur && s.name.toLowerCase() === (_state.savedName || cur.name).toLowerCase());
+      var displayName = isActive && cur ? cur.name : s.name;
+      var durMs = isActive && cur ? SM.totalDurationMs(cur) : (s.duration_ms || 0);
+      if (isActive) foundCur = true;
+      h += '<option value="' + idx + '"' + (isActive ? ' selected' : '') + '>' +
+        escHtml(displayName) + ' (' + SM.formatTime(durMs) + ')</option>';
     });
+    if (cur && !foundCur) {
+      h += '<option value="__unsaved__" selected>' + escHtml(cur.name) + ' (' + SM.formatTime(SM.totalDurationMs(cur)) + ' · new)</option>';
+    }
     sel.innerHTML = h;
-    $('btn-seq-del').disabled = _state.sequences.length <= 1;
+    $('btn-seq-del').disabled = !_state.savedName && _state.index.length === 0;
+
+    if ($('opt-pause-dome')) $('opt-pause-dome').checked = !!(cur && cur.pause_dome);
+    if ($('opt-home-on-stop')) $('opt-home-on-stop').checked = !!(cur && cur.home_on_stop);
+    if ($('opt-relax-on-end')) $('opt-relax-on-end').checked = !!(cur && cur.relax_on_end);
+    var onStopSel = $('opt-on-stop');
+    if (onStopSel) {
+      var curName = cur ? cur.name.toLowerCase() : '';
+      var curOnStop = cur ? (cur.on_stop || '') : '';
+      var oh = '<option value="">None</option>';
+      _state.index.forEach(function (s) {
+        if (s.name.toLowerCase() === curName) return;
+        oh += '<option value="' + escHtml(s.name) + '"' + (s.name.toLowerCase() === curOnStop.toLowerCase() ? ' selected' : '') + '>' +
+          escHtml(s.name) + '</option>';
+      });
+      if (curOnStop && !_state.index.some(function (s) { return s.name.toLowerCase() === curOnStop.toLowerCase(); })) {
+        oh += '<option value="' + escHtml(curOnStop) + '" selected>' + escHtml(curOnStop) + ' (missing)</option>';
+      }
+      onStopSel.innerHTML = oh;
+    }
     setDirty(_state.dirty);
   }
 
@@ -691,7 +769,7 @@
 
   function clipClass(type) {
     if (SM.isAudioType(type)) return 'clip-audio';
-    if (type === 'servo') return 'clip-servo';
+    if (type === 'servo' || type === 'servo_op') return 'clip-servo';
     if (type === 'dome') return 'clip-dome';
     if (type === 'capi') return 'clip-capi';
     return 'clip-serial';
@@ -1029,7 +1107,7 @@
       h += '<div class="field"><label for="f-track">Track</label><select id="f-track" class="sb-select">' + trackOpts + '</select></div>';
     }
 
-    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
+    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_op' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
       h += '<div class="field"><label for="f-dur">Duration (sec)</label><input id="f-dur" type="number" class="sb-input" min="0.1" max="3600" step="0.1" value="' + (SM.effectiveDurationMs(ev) / 1000).toFixed(2) + '"></div>';
     } else {
       h += '<div class="field"><label>Duration</label><div class="sb-input" style="opacity:.75">' + SM.formatTime(SM.effectiveDurationMs(ev)) + ' (WAV)</div></div>';
@@ -1053,6 +1131,11 @@
         var argLbl = ev.op === 'pause' ? 'Seconds (1-300)' : (ev.op === 'turn' ? 'Delta (-359..359)' : 'Angle (0-359)');
         h += '<div class="field"><label for="f-dome-arg">' + argLbl + '</label><input id="f-dome-arg" type="number" class="sb-input" value="' + ev.arg + '"></div>';
       }
+    } else if (ev.type === 'servo_op') {
+      h += '<div class="field"><label for="f-sop">Action</label><select id="f-sop" class="sb-select">' +
+        '<option value="home"' + (ev.op !== 'relax' ? ' selected' : '') + '>Home (close all)</option>' +
+        '<option value="relax"' + (ev.op === 'relax' ? ' selected' : '') + '>Relax (release torque)</option></select></div>';
+      h += '<div class="field"><label for="f-sop-board">Board (* = all)</label><input id="f-sop-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board || '*') + '"></div>';
     } else if (ev.type === 'capi') {
       h += '<div class="field"><label for="f-capi-board">Board</label><input id="f-capi-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board) + '"></div>';
       h += '<div class="field"><label for="f-capi-cmd">Command</label><input id="f-capi-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"></div>';
@@ -1164,6 +1247,20 @@
           renderTimelineAndViews();
         };
       }
+    }
+    if ($('f-sop')) {
+      $('f-sop').onchange = function () {
+        pushUndo();
+        ev.op = this.value === 'relax' ? 'relax' : 'home';
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-sop-board').onchange = function () {
+        pushUndo();
+        ev.board = SM.sanitizeText(this.value.trim() || '*', SM.MAX_BOARD) || '*';
+        setDirty(true);
+        renderTimelineAndViews();
+      };
     }
     if ($('f-capi-board')) {
       $('f-capi-board').onchange = function () {
@@ -1335,9 +1432,34 @@
     $('btn-jump-end').onclick = jumpToEnd;
     $('tool-select').onclick = function () { setTool('select'); };
     $('tool-forward').onclick = function () { setTool('forward'); };
-    $('btn-save').onclick = saveAllSequences;
+    $('btn-save').onclick = saveCurrentSequence;
     $('btn-undo').onclick = applyUndo;
     $('btn-redo').onclick = applyRedo;
+
+    if ($('opt-pause-dome')) {
+      $('opt-pause-dome').onchange = function () {
+        var s = currentSeq(); if (!s) return;
+        pushUndo(); s.pause_dome = this.checked; setDirty(true);
+      };
+    }
+    if ($('opt-home-on-stop')) {
+      $('opt-home-on-stop').onchange = function () {
+        var s = currentSeq(); if (!s) return;
+        pushUndo(); s.home_on_stop = this.checked; setDirty(true);
+      };
+    }
+    if ($('opt-relax-on-end')) {
+      $('opt-relax-on-end').onchange = function () {
+        var s = currentSeq(); if (!s) return;
+        pushUndo(); s.relax_on_end = this.checked; setDirty(true);
+      };
+    }
+    if ($('opt-on-stop')) {
+      $('opt-on-stop').onchange = function () {
+        var s = currentSeq(); if (!s) return;
+        pushUndo(); s.on_stop = this.value; setDirty(true);
+      };
+    }
 
     $('live-toggle').onclick = function () {
       var next = !_state.liveOnDroid;
@@ -1380,32 +1502,43 @@
     };
 
     $('seq-select').onchange = function () {
-      var target = parseInt(this.value, 10) || 0;
-      if (target === _state.activeIndex) return;
-      this.value = String(_state.activeIndex);
+      var val = this.value;
+      if (val === '__unsaved__') return;
+      var target = parseInt(val, 10) || 0;
+      var entry = _state.index[target];
+      if (!entry) return;
+      if (target === _state.activeIndex && _state.savedName === entry.name) return;
+      this.value = _state.savedName ? String(_state.activeIndex) : '__unsaved__';
       guardUnsaved(function () {
         stopPlayback(true);
-        _state.activeIndex = target;
-        var s = currentSeq();
-        _state.selectedId = (s && s.events[0]) ? s.events[0]._id : null;
-        _state.undoStack = [];
-        _state.redoStack = [];
-        updateHistoryButtons();
-        renderAll();
+        fetchOneSequence(entry.name).then(function (loaded) {
+          _state.currentSeq = loaded;
+          _state.savedName = loaded.name;
+          _state.activeIndex = target;
+          _state.selectedId = loaded.events[0] ? loaded.events[0]._id : null;
+          _state.undoStack = [];
+          _state.redoStack = [];
+          updateHistoryButtons();
+          setDirty(false);
+          renderAll();
+        }).catch(function () {
+          showToast('Failed to load "' + entry.name + '"', true);
+        });
       });
     };
 
     $('btn-seq-new').onclick = function () {
-      if (_state.sequences.length >= SM.MAX_SEQUENCES) {
+      if (_state.index.length >= SM.MAX_SEQUENCES) {
         showToast('Maximum ' + SM.MAX_SEQUENCES + ' sequences reached', true);
         return;
       }
       guardUnsaved(function () {
-        askName('New Sequence', 'Sequence name', 'Show ' + (_state.sequences.length + 1), SM.MAX_SEQ_NAME).then(function (name) {
+        askName('New Sequence', 'Sequence name', 'Show ' + (_state.index.length + 1), SM.MAX_SEQ_NAME).then(function (name) {
           if (!name) return;
           stopPlayback(true);
-          _state.sequences.push(SM.createEmptySequence(name));
-          _state.activeIndex = _state.sequences.length - 1;
+          _state.currentSeq = SM.createEmptySequence(name);
+          _state.savedName = '';
+          _state.activeIndex = -1;
           _state.selectedId = null;
           _state.undoStack = [];
           _state.redoStack = [];
@@ -1417,7 +1550,7 @@
     };
 
     $('btn-seq-dup').onclick = function () {
-      if (_state.sequences.length >= SM.MAX_SEQUENCES) {
+      if (_state.index.length >= SM.MAX_SEQUENCES) {
         showToast('Maximum ' + SM.MAX_SEQUENCES + ' sequences reached', true);
         return;
       }
@@ -1430,9 +1563,13 @@
         copy.name = SM.sanitizeText(name, SM.MAX_SEQ_NAME);
         copy.events.forEach(function (ev) { delete ev._id; });
         copy = SM.normalizeSequence(copy);
-        _state.sequences.push(copy);
-        _state.activeIndex = _state.sequences.length - 1;
+        _state.currentSeq = copy;
+        _state.savedName = '';
+        _state.activeIndex = -1;
         _state.selectedId = copy.events[0] ? copy.events[0]._id : null;
+        _state.undoStack = [];
+        _state.redoStack = [];
+        updateHistoryButtons();
         setDirty(true);
         renderAll();
       });
@@ -1450,17 +1587,20 @@
     };
 
     $('btn-seq-del').onclick = function () {
-      if (_state.sequences.length <= 1) return;
       stopPlayback(true);
-      _state.sequences.splice(_state.activeIndex, 1);
-      _state.activeIndex = Math.max(0, _state.activeIndex - 1);
-      var cur = currentSeq();
-      _state.selectedId = (cur && cur.events[0]) ? cur.events[0]._id : null;
-      _state.undoStack = [];
-      _state.redoStack = [];
-      updateHistoryButtons();
-      setDirty(true);
-      renderAll();
+      if (!_state.savedName) {
+        // Discarding an unsaved new sequence
+        loadAllData();
+        return;
+      }
+      var delName = _state.savedName;
+      fetch('/api/sequences/one?name=' + encodeURIComponent(delName), { method: 'DELETE' })
+        .then(function (r) {
+          if (!r.ok) return r.text().then(function (t) { showToast('Delete failed: ' + (t || r.status), true); });
+          showToast('Deleted "' + delName + '"');
+          return loadAllData();
+        })
+        .catch(function () { showToast('Network error deleting sequence', true); });
     };
 
     $('vp-cues').onclick = function () {
@@ -1515,7 +1655,7 @@
         if (e.shiftKey) applyRedo(); else applyUndo();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        saveAllSequences();
+        saveCurrentSequence();
       } else if (e.key === 'Home') {
         e.preventDefault();
         jumpToStart();

@@ -511,8 +511,57 @@ static void handleApiSequencesGet() {
     const bool running = sCtrl->isSequenceRunning();
     const sequence_runner::Runner &r = sCtrl->sequenceRunner();
     sServer.send(200, "application/json",
-                 sCtrl->sequenceStore().buildJson(running, running ? r.activeName() : "",
-                                                  r.elapsedMs(now), r.totalMs(), why));
+                 sCtrl->sequenceStore().buildIndexJson(running, running ? r.activeName() : "",
+                                                       r.elapsedMs(now), r.totalMs(), why));
+}
+
+static void handleApiSequencesOneGet() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+    String name = sServer.arg("name");
+    if (name.isEmpty()) { sServer.send(400, "text/plain", "missing name"); return; }
+    const sequence_store::Sequence *seq = sCtrl->sequenceStore().findByName(name.c_str());
+    if (!seq) { sServer.send(404, "text/plain", "sequence not found"); return; }
+    sServer.send(200, "application/json", sequence_store::SequenceStore::buildOneJson(*seq));
+}
+
+static void handleApiSequencesOnePost() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no body"); return; }
+    String body = sServer.arg("plain");
+    sequence_store::Sequence seq;
+    if (!sequence_store::SequenceStore::parseSingleSequence(body.c_str(), body.length(), seq)) {
+        sServer.send(400, "text/plain", "invalid sequence");
+        return;
+    }
+    String replaceName = sServer.arg("replace");
+    if (!sCtrl->sequenceStore().upsert(seq, replaceName.isEmpty() ? nullptr : replaceName.c_str())) {
+        sServer.send(409, "text/plain", "couldn't save sequence (limit reached or name exists)");
+        return;
+    }
+    if (!saveSequenceStore()) {
+        loadSequenceStore();
+        sServer.send(500, "text/plain", "failed to write sequences.txt");
+        return;
+    }
+    monAppend("SEQUENCES: saved sequence", 'i');
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiSequencesOneDelete() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    String name = sServer.arg("name");
+    if (name.isEmpty()) { sServer.send(400, "text/plain", "missing name"); return; }
+    if (!sCtrl->sequenceStore().removeByName(name.c_str())) {
+        sServer.send(404, "text/plain", "sequence not found");
+        return;
+    }
+    if (!saveSequenceStore()) {
+        loadSequenceStore();
+        sServer.send(500, "text/plain", "failed to write sequences.txt");
+        return;
+    }
+    monAppend("SEQUENCES: deleted sequence", 'i');
+    sServer.send(200, "application/json", "{\"ok\":true}");
 }
 
 static void handleApiSequencesPost() {
@@ -612,12 +661,16 @@ void registerWebMediaRoutes() {
     sServer.on("/api/servos/override", HTTP_POST, handleApiServosOverride);
     sServer.on("/api/servos/manual", HTTP_POST, handleApiServosManual);
     sServer.on("/api/servos/manual/delete", HTTP_POST, handleApiServosManualDelete);
-    sServer.on("/api/sequences",          HTTP_GET,  handleApiSequencesGet);
-    sServer.on("/api/sequences",          HTTP_POST, handleApiSequencesPost);
-    sServer.on("/api/sequences/run",      HTTP_POST, handleApiSequencesRun);
-    sServer.on("/api/sequences/preview",  HTTP_POST, handleApiSequencesPreview);
-    sServer.on("/api/sequences/stop",     HTTP_POST, handleApiSequencesStop);
-    sServer.on("/api/sequences/status",   HTTP_GET,  handleApiSequencesStatus);
+    sServer.on("/api/sequences",          HTTP_GET,    handleApiSequencesGet);
+    sServer.on("/api/sequences",          HTTP_POST,   handleApiSequencesPost);
+    sServer.on("/api/sequences/one",      HTTP_GET,    handleApiSequencesOneGet);
+    sServer.on("/api/sequences/one",      HTTP_POST,   handleApiSequencesOnePost);
+    sServer.on("/api/sequences/one",      HTTP_DELETE, handleApiSequencesOneDelete);
+    sServer.on("/api/sequences/delete",   HTTP_POST,   handleApiSequencesOneDelete);
+    sServer.on("/api/sequences/run",      HTTP_POST,   handleApiSequencesRun);
+    sServer.on("/api/sequences/preview",  HTTP_POST,   handleApiSequencesPreview);
+    sServer.on("/api/sequences/stop",     HTTP_POST,   handleApiSequencesStop);
+    sServer.on("/api/sequences/status",   HTTP_GET,    handleApiSequencesStatus);
     sServer.on("/api/sounds", HTTP_GET,  handleApiSounds);
     sServer.on("/api/sounds", HTTP_POST, handleApiSounds);
     sServer.on("/api/sounds/play", HTTP_POST, []() { handleApiSoundPlay(true); });

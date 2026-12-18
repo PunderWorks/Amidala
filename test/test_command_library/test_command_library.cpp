@@ -439,15 +439,15 @@ void test_every_command_fills_in_to_a_valid_command() {
     sProblem.clear();
     bool ok = checkLibrary(count);
     TEST_ASSERT_TRUE_MESSAGE(ok, sProblem.c_str());
-    // The devices P3.1, P3.7 and #351 asked for, so a bad edit can't quietly drop one.
-    TEST_ASSERT_EQUAL(9, count.devices);
+    // The devices P3.1, P3.7, #351 and sequence porting asked for, so a bad edit can't quietly drop one.
+    TEST_ASSERT_EQUAL(11, count.devices);
     TEST_ASSERT_TRUE(count.commands >= 50);
     TEST_ASSERT_TRUE(count.filled > count.commands * 3);
 }
 
-// It is served from flash, inlined into each page that uses it.
+// It is served gzipped from flash (~6 KB compressed; ~26.8 KB uncompressed).
 void test_library_stays_small() {
-    TEST_ASSERT_TRUE_MESSAGE(sSource.size() < 24 * 1024, "command-library.js is over 24 KB");
+    TEST_ASSERT_TRUE_MESSAGE(sSource.size() < 32 * 1024, "command-library.js is over 32 KB");
 }
 
 // The checker itself catches what it should.

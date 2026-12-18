@@ -73,6 +73,7 @@ bool readLimitedFile(const char *path, String &text);
 void loadServoStore();
 void loadSequenceStore();
 bool saveServoStore();
+bool saveSequenceStore();
 bool removeConfigKey(const char* key);
 bool rewriteSerialStrings();
 bool rewriteSstrMeta();

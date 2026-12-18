@@ -85,9 +85,10 @@ inline bool readElsewhere(const char *line) {
 // size, less its NUL). A line too long for the scratch buffer is a problem
 // without being parsed.
 template <typename Accept>
-void checkInto(const char *text, size_t len, size_t maxLine, Accept accept, Report &r) {
+void checkInto(const char *text, size_t len, size_t maxLine, Accept accept, Report &r,
+               size_t maxBytes = kMaxBytes) {
   r = Report();
-  if (len > kMaxBytes) {
+  if (len > maxBytes) {
     r.tooBig = true;
     return;
   }

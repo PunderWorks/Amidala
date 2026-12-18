@@ -5,9 +5,9 @@
 var SequenceModel = (function () {
   'use strict';
 
-  var MAX_SEQUENCES = 24;
-  var MAX_TRACKS = 8; // track 0 = audio, tracks 1..7 = anim
-  var MAX_EVENTS = 64;
+  var MAX_SEQUENCES = 100;
+  var MAX_TRACKS = 30; // track 0 = audio, tracks 1..29 = anim
+  var MAX_EVENTS = 192;
   var MAX_SEQ_NAME = 35;
   var MAX_TRACK_NAME = 28;
   var MAX_LABEL = 36;
@@ -19,6 +19,7 @@ var SequenceModel = (function () {
 
   var EASING_OPTIONS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'bounce'];
   var DOME_OPS = ['goto', 'turn', 'front', 'stop', 'pause', 'resume'];
+  var SERVO_OPS = ['home', 'relax'];
   var HCR_EMOTIONS = ['Happy', 'Sad', 'Mad', 'Scared', 'Overload'];
   var HCR_LEVELS = ['Moderate', 'Strong'];
 
@@ -82,6 +83,10 @@ var SequenceModel = (function () {
     var cleanName = sanitizeText((name || 'Untitled Sequence').trim(), MAX_SEQ_NAME) || 'Untitled Sequence';
     return {
       name: cleanName,
+      pause_dome: false,
+      home_on_stop: false,
+      relax_on_end: false,
+      on_stop: '',
       tracks: [
         { index: 0, kind: 'audio', name: 'Audio' },
         { index: 1, kind: 'anim', name: 'Animation 1' }
@@ -140,6 +145,11 @@ var SequenceModel = (function () {
       if (op === 'pause') return 'Dome Pause ' + clampInt(ev.arg, 1, 300, 5) + 's';
       return 'Dome Resume';
     }
+    if (ev.type === 'servo_op') {
+      var sop = ev.op === 'relax' ? 'Relax' : 'Home';
+      var sb = (ev.board && ev.board !== '*') ? ev.board : 'All Servos';
+      return sanitizeText(sop + ' ' + sb, MAX_LABEL);
+    }
     if (ev.type === 'capi') {
       return sanitizeText((ev.board ? ev.board + ': ' : '') + (ev.cmd || ''), MAX_LABEL) || 'Board Cmd';
     }
@@ -187,6 +197,10 @@ var SequenceModel = (function () {
       } else {
         ev.arg = 0;
       }
+    } else if (ev.type === 'servo_op') {
+      ev.op = ev.op === 'relax' ? 'relax' : 'home';
+      ev.board = sanitizeText(ev.board || '*', MAX_BOARD) || '*';
+      if (ev.duration_ms === 0) ev.duration_ms = 300;
     } else if (ev.type === 'capi') {
       ev.board = sanitizeText(ev.board, MAX_BOARD);
       ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
@@ -201,9 +215,16 @@ var SequenceModel = (function () {
     var src = seq || {};
     var out = {
       name: sanitizeText(String(src.name || 'Untitled').trim(), MAX_SEQ_NAME) || 'Untitled',
+      pause_dome: !!src.pause_dome,
+      home_on_stop: !!src.home_on_stop,
+      relax_on_end: !!src.relax_on_end,
+      on_stop: sanitizeText(String(src.on_stop || '').trim(), MAX_SEQ_NAME),
       tracks: [],
       events: []
     };
+    if (out.on_stop && out.on_stop.toLowerCase() === out.name.toLowerCase()) {
+      out.on_stop = '';
+    }
 
     var rawTracks = Array.isArray(src.tracks) ? src.tracks : [];
     var highestTrack = 1;
@@ -463,6 +484,10 @@ var SequenceModel = (function () {
   function serializeSequence(seq) {
     var s = normalizeSequence(seq);
     var lines = ['seq=' + s.name];
+    if (s.pause_dome) lines.push('opt=pause_dome|1');
+    if (s.home_on_stop) lines.push('opt=home_on_stop|1');
+    if (s.relax_on_end) lines.push('opt=relax_on_end|1');
+    if (s.on_stop) lines.push('opt=on_stop|' + sanitizeText(s.on_stop, MAX_SEQ_NAME));
     s.tracks.forEach(function (t) {
       lines.push('track=' + t.index + '|' + (t.kind === 'audio' ? 'audio' : 'anim') + '|' + sanitizeText(t.name, MAX_TRACK_NAME));
     });
@@ -480,6 +505,8 @@ var SequenceModel = (function () {
           e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
       } else if (e.type === 'dome') {
         lines.push(base + e.op + '|' + e.arg + '|' + lbl);
+      } else if (e.type === 'servo_op') {
+        lines.push(base + (e.op === 'relax' ? 'relax' : 'home') + '|' + sanitizeText(e.board || '*', MAX_BOARD) + '|' + lbl);
       } else if (e.type === 'capi') {
         lines.push(base + sanitizeText(e.board, MAX_BOARD) + '|' + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
       } else {
@@ -507,6 +534,14 @@ var SequenceModel = (function () {
       if (line.indexOf('seq=') === 0) {
         cur = createEmptySequence(line.slice(4));
         seqs.push(cur);
+      } else if (cur && line.indexOf('opt=') === 0) {
+        var op = line.slice(4).split('|');
+        if (op.length === 2) {
+          if (op[0] === 'pause_dome') cur.pause_dome = op[1] === '1';
+          else if (op[0] === 'home_on_stop') cur.home_on_stop = op[1] === '1';
+          else if (op[0] === 'relax_on_end') cur.relax_on_end = op[1] === '1';
+          else if (op[0] === 'on_stop') cur.on_stop = op[1];
+        }
       } else if (cur && line.indexOf('track=') === 0) {
         var tp = line.slice(6).split('|');
         if (tp.length === 3) {
@@ -542,6 +577,8 @@ var SequenceModel = (function () {
             ev.start_pct = parseInt(p[7], 10); ev.end_pct = parseInt(p[8], 10); ev.easing = p[9];
           } else if (kind === 'dome' && p.length === 7) {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10);
+          } else if (kind === 'servo_op' && p.length === 7) {
+            ev.op = p[4]; ev.board = p[5];
           } else if (kind === 'capi' && p.length === 7) {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial' && p.length === 6) {
@@ -584,6 +621,9 @@ var SequenceModel = (function () {
       if (ev.op === 'turn') return 'Turn ' + (ev.arg > 0 ? '+' : '') + ev.arg + '\u00b0';
       if (ev.op === 'pause') return 'Pause ' + ev.arg + 's';
       return ev.op ? (ev.op.charAt(0).toUpperCase() + ev.op.slice(1)) : 'Dome';
+    }
+    if (ev.type === 'servo_op') {
+      return (ev.op === 'relax' ? 'Relax ' : 'Home ') + ((ev.board && ev.board !== '*') ? ev.board : 'All Boards');
     }
     if (ev.type === 'capi') return (ev.board ? ev.board + ' · ' : '') + (ev.cmd || '');
     return ev.cmd || '';
@@ -658,15 +698,72 @@ var SequenceModel = (function () {
           });
         });
       });
+
+      var hcrControls = [
+        { id: 'hcr_muse_off', lbl: 'HCR: Pause Muse', badge: 'AM,AUDIO', cmd: 'AM,AUDIO,MUSE,OFF' },
+        { id: 'hcr_muse_on', lbl: 'HCR: Resume Muse', badge: 'AM,AUDIO', cmd: 'AM,AUDIO,MUSE,ON' },
+        { id: 'hcr_stop', lbl: 'HCR: Stop Audio/Emote', badge: 'AM,AUDIO', cmd: 'AM,AUDIO,STOP' },
+        { id: 'hcr_mute', lbl: 'HCR: Mute Toggle', badge: 'AM,AUDIO', cmd: 'AM,AUDIO,MUTE,TOGGLE' },
+        { id: 'hcr_vol', lbl: 'HCR: Set Volume', badge: 'Vol 50', cmd: 'AM,AUDIO,VOL,50' }
+      ];
+      hcrControls.forEach(function (hc) {
+        out.push({
+          id: hc.id,
+          category: 'audio',
+          kindLabel: 'HCR Control',
+          label: hc.lbl,
+          badge: hc.badge,
+          event: {
+            track: 1,
+            duration_ms: 200,
+            type: 'serial',
+            cmd: hc.cmd,
+            label: sanitizeText(hc.lbl, MAX_LABEL)
+          }
+        });
+      });
     }
     return out;
   }
 
   function buildServoAssets(servosData) {
-    var out = [];
+    var out = [
+      {
+        id: 'srv_op_home_all',
+        category: 'servo',
+        kindLabel: 'All Boards',
+        label: 'Home All Servos',
+        badge: 'HOME',
+        event: { track: 1, duration_ms: 300, type: 'servo_op', op: 'home', board: '*', label: 'Home All Servos' }
+      },
+      {
+        id: 'srv_op_relax_all',
+        category: 'servo',
+        kindLabel: 'All Boards',
+        label: 'Relax All Servos',
+        badge: 'RELAX',
+        event: { track: 1, duration_ms: 300, type: 'servo_op', op: 'relax', board: '*', label: 'Relax All Servos' }
+      }
+    ];
     var data = servosData || {};
     (data.boards || []).forEach(function (b) {
       if (!b || !b.id) return;
+      out.push({
+        id: 'srv_op_home_' + b.id,
+        category: 'servo',
+        kindLabel: b.id,
+        label: 'Home ' + b.id,
+        badge: 'HOME',
+        event: { track: 1, duration_ms: 300, type: 'servo_op', op: 'home', board: b.id, label: sanitizeText('Home ' + b.id, MAX_LABEL) }
+      });
+      out.push({
+        id: 'srv_op_relax_' + b.id,
+        category: 'servo',
+        kindLabel: b.id,
+        label: 'Relax ' + b.id,
+        badge: 'RELAX',
+        event: { track: 1, duration_ms: 300, type: 'servo_op', op: 'relax', board: b.id, label: sanitizeText('Relax ' + b.id, MAX_LABEL) }
+      });
       (b.servos || []).forEach(function (s) {
         if (!s || s.index == null) return;
         var lbl = s.label || s.channel || ('Servo ' + s.index);
@@ -861,6 +958,7 @@ var SequenceModel = (function () {
     DEFAULT_MIN_CLIP_MS: DEFAULT_MIN_CLIP_MS,
     EASING_OPTIONS: EASING_OPTIONS,
     DOME_OPS: DOME_OPS,
+    SERVO_OPS: SERVO_OPS,
     HCR_EMOTIONS: HCR_EMOTIONS,
     HCR_LEVELS: HCR_LEVELS,
     sanitizeText: sanitizeText,

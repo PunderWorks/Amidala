@@ -27,6 +27,8 @@
     '/api/hcr/wavs',
     '/api/volume',
     '/api/sequences',
+    '/api/sequences/one',
+    '/api/sequences/delete',
     '/api/sequences/status',
     '/api/sequences/run',
     '/api/sequences/stop',
@@ -326,11 +328,20 @@
       if (s.indexOf('seq=') === 0) {
         cur = {
           name: s.slice(4),
+          pause_dome: false, home_on_stop: false, relax_on_end: false, on_stop: '',
           tracks: [{ index: 0, kind: 'audio', name: 'Audio' }, { index: 1, kind: 'anim', name: 'Animation 1' }],
           events: [],
           duration_ms: 0
         };
         seqs.push(cur);
+      } else if (cur && s.indexOf('opt=') === 0) {
+        var op = s.slice(4).split('|');
+        if (op.length === 2) {
+          if (op[0] === 'pause_dome') cur.pause_dome = op[1] === '1';
+          else if (op[0] === 'home_on_stop') cur.home_on_stop = op[1] === '1';
+          else if (op[0] === 'relax_on_end') cur.relax_on_end = op[1] === '1';
+          else if (op[0] === 'on_stop') cur.on_stop = op[1];
+        }
       } else if (cur && s.indexOf('track=') === 0) {
         var tp = s.slice(6).split('|');
         if (tp.length === 3) {
@@ -363,6 +374,8 @@
             ev.start_pct = parseInt(p[7], 10) || 0; ev.end_pct = parseInt(p[8], 10) || 0; ev.easing = p[9];
           } else if (kind === 'dome' && p.length >= 7) {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10) || 0;
+          } else if (kind === 'servo_op' && p.length >= 7) {
+            ev.op = p[4]; ev.board = p[5];
           } else if (kind === 'capi' && p.length >= 7) {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial') {
@@ -376,8 +389,33 @@
     return seqs;
   }
 
+  function serializeSequencesAll(seqs) {
+    var lines = ['# Amidala sequences (/sequences.txt)'];
+    (seqs || []).forEach(function (s) {
+      lines.push('seq=' + s.name);
+      if (s.pause_dome) lines.push('opt=pause_dome|1');
+      if (s.home_on_stop) lines.push('opt=home_on_stop|1');
+      if (s.relax_on_end) lines.push('opt=relax_on_end|1');
+      if (s.on_stop) lines.push('opt=on_stop|' + s.on_stop);
+      (s.tracks || []).forEach(function (t) { lines.push('track=' + t.index + '|' + t.kind + '|' + t.name); });
+      (s.events || []).forEach(function (e) {
+        var b = 'ev=' + e.track + '|' + e.start_ms + '|' + e.duration_ms + '|' + e.type + '|';
+        var lbl = e.label || '';
+        if (e.type === 'audio_native') lines.push(b + e.ref + '|' + lbl);
+        else if (e.type === 'audio_hcr') lines.push(b + e.ch + '|' + e.wav + '|' + lbl);
+        else if (e.type === 'audio_emote') lines.push(b + e.emotion + '|' + e.level + '|' + lbl);
+        else if (e.type === 'servo') lines.push(b + e.servo_kind + '|' + e.board + '|' + e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
+        else if (e.type === 'dome') lines.push(b + e.op + '|' + e.arg + '|' + lbl);
+        else if (e.type === 'servo_op') lines.push(b + e.op + '|' + (e.board || '*') + '|' + lbl);
+        else if (e.type === 'capi') lines.push(b + e.board + '|' + e.cmd + '|' + lbl);
+        else lines.push(b + e.cmd + '|' + lbl);
+      });
+    });
+    return lines.join('\n') + '\n';
+  }
+
   function checkSequencesTxt(text) {
-    if (String(text || '').length > 64 * 1024) {
+    if (String(text || '').length > 512 * 1024) {
       return { ok: false, canForce: false, tooBig: true, outOfMemory: false, settings: 0, accepted: 0, problemCount: 0, problems: [] };
     }
     var settings = 0, accepted = 0, problemCount = 0, problems = [], seenSeq = false;
@@ -387,11 +425,13 @@
       settings++;
       var good = false;
       if (s.indexOf('seq=') === 0 && s.length > 4) { seenSeq = true; good = true; }
-      else if (seenSeq && s.indexOf('track=') === 0 && s.slice(6).split('|').length === 3) good = true;
+      else if (seenSeq && s.indexOf('opt=') === 0 && s.slice(4).split('|').length === 2) {
+        good = ['pause_dome', 'home_on_stop', 'relax_on_end', 'on_stop'].indexOf(s.slice(4).split('|')[0]) >= 0;
+      } else if (seenSeq && s.indexOf('track=') === 0 && s.slice(6).split('|').length === 3) good = true;
       else if (seenSeq && s.indexOf('ev=') === 0 && s.slice(3).split('|').length >= 6) {
         var p = s.slice(3).split('|');
         if (s.toUpperCase().indexOf('AM,DRIVE') < 0 && s.toUpperCase().indexOf('AM,SEQ') < 0) {
-          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'dome', 'capi', 'serial'].indexOf(p[3]) >= 0;
+          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'dome', 'servo_op', 'capi', 'serial'].indexOf(p[3]) >= 0;
         }
       }
       if (good) accepted++;
@@ -1435,8 +1475,21 @@
           var sqSt = sequencesStatusJson();
           return jsonRes({
             running: sqSt.running, active: sqSt.active, elapsed_ms: sqSt.elapsed_ms, total_ms: sqSt.total_ms,
-            stopped: sqSt.stopped, stop_reason: sqSt.stop_reason, sequences: clone(state.sequences)
+            stopped: sqSt.stopped, stop_reason: sqSt.stop_reason,
+            sequences: state.sequences.map(function (s) {
+              return {
+                name: s.name, duration_ms: s.duration_ms || 0,
+                track_count: (s.tracks || []).length, event_count: (s.events || []).length,
+                pause_dome: !!s.pause_dome, home_on_stop: !!s.home_on_stop,
+                relax_on_end: !!s.relax_on_end, on_stop: s.on_stop || ''
+              };
+            })
           });
+        }
+        if (path === '/api/sequences/one') {
+          var oneName = query.name || '';
+          var oneHit = state.sequences.find(function (s) { return s.name.toLowerCase() === oneName.toLowerCase(); });
+          return oneHit ? jsonRes(clone(oneHit)) : textRes('sequence not found', 404);
         }
         if (path === '/api/monitor') {
           var since = parseInt(query.since || '0', 10) || 0;
@@ -1609,6 +1662,38 @@
         if (path === '/api/volume') {
           logMonitor('vol: ch=' + (params.ch || 0) + ' ' + (params.vol || 50) + '%', 'info');
           return textRes('OK');
+        }
+        if (path === '/api/sequences/one') {
+          var oneParsed = parseSequencesText(bodyStr || '');
+          if (oneParsed.length !== 1) return textRes('invalid sequence', 400);
+          var oneSeq = oneParsed[0];
+          var repName = query.replace || '';
+          var tIdx = -1;
+          if (repName) {
+            var oIdx = state.sequences.findIndex(function (s) { return s.name.toLowerCase() === repName.toLowerCase(); });
+            var nIdx = state.sequences.findIndex(function (s) { return s.name.toLowerCase() === oneSeq.name.toLowerCase(); });
+            if (oIdx >= 0) {
+              if (nIdx >= 0 && nIdx !== oIdx) return textRes('name already exists', 409);
+              tIdx = oIdx;
+            }
+          }
+          if (tIdx < 0) {
+            var eIdx = state.sequences.findIndex(function (s) { return s.name.toLowerCase() === oneSeq.name.toLowerCase(); });
+            if (eIdx >= 0) tIdx = eIdx;
+            else if (state.sequences.length < 100) { state.sequences.push(oneSeq); tIdx = state.sequences.length - 1; }
+            else return textRes('maximum sequences reached', 409);
+          }
+          state.sequences[tIdx] = oneSeq;
+          state.sequencesFiles.current = serializeSequencesAll(state.sequences);
+          return jsonRes({ ok: true });
+        }
+        if (path === '/api/sequences/delete') {
+          var dName = query.name || params.name || '';
+          var dIdx = state.sequences.findIndex(function (s) { return s.name.toLowerCase() === dName.toLowerCase(); });
+          if (dIdx < 0) return textRes('sequence not found', 404);
+          state.sequences.splice(dIdx, 1);
+          state.sequencesFiles.current = state.sequences.length ? serializeSequencesAll(state.sequences) : null;
+          return jsonRes({ ok: true });
         }
         if (path === '/api/sequences') {
           var sRep = checkSequencesTxt(bodyStr || '');
