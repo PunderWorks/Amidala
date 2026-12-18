@@ -229,16 +229,8 @@ function render() {
   document.getElementById('main').innerHTML = h;
 }
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function apiPost(key, value, cb) {
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
-  }).then(function(r) {
+  postConfig(key, value).then(function(r) {
     if (r.ok) {
       showToast('Saved');
       fetch('/api/config').then(function(r2) { return r2.json(); }).then(function(d) {

@@ -21,6 +21,7 @@
 
 #include "amidala_command.h"
 #include "capi_hub.h"
+#include "command_split.h"
 
 namespace capi_routes {
 
@@ -90,51 +91,32 @@ inline bool match(const capi_hub::Hub &hub, const char *piece, Target &out) {
 // Returns how many pieces were sent.
 inline uint8_t routeCommand(const char *cmd, char delim, const capi_hub::Hub &hub, Sender &sender,
                             char *rest, size_t restCap) {
-  if (restCap) rest[0] = '\0';
-  if (!cmd) return 0;
-
   uint8_t sent = 0;
-  size_t out = 0;
-  const char *p = cmd;
-  while (true) {
-    const char *end = strchr(p, delim);
-    size_t len = end ? (size_t)(end - p) : strlen(p);
-    if (len > 0) {
-      bool routed = false;
-      if (len <= kMaxPiece) {
-        char piece[kMaxPiece + 1];
-        memcpy(piece, p, len);
-        piece[len] = '\0';
-        Target t;
-        if (match(hub, piece, t)) {
-          switch (t.port) {
-          case capi_hub::kCanPort:
-            routed = hub.canReady() && t.node != 0 && len <= kMaxCanText &&
-                     sender.sendCan(t.node, piece);
-            break;
-          case capi_hub::kMeshPort:
-            routed = hub.meshReady() && t.node != 0 && sender.sendMesh(t.node, piece);
-            break;
-          case capi_hub::kMainPort:
-            routed = hub.mainReady() && sender.sendMain(piece);
-            break;
-          default:
-            break;
-          }
-        }
-      }
-      if (routed) {
-        sent++;
-      } else if (out + len + (out ? 1 : 0) < restCap) {
-        if (out) rest[out++] = delim;
-        memcpy(rest + out, p, len);
-        out += len;
-        rest[out] = '\0';
-      }
+  cmd_split::routePieces(cmd, delim, rest, restCap, [&](const char *p, size_t len) -> bool {
+    if (len > kMaxPiece) return false;
+    char piece[kMaxPiece + 1];
+    memcpy(piece, p, len);
+    piece[len] = '\0';
+    Target t;
+    if (!match(hub, piece, t)) return false;
+    bool routed = false;
+    switch (t.port) {
+    case capi_hub::kCanPort:
+      routed = hub.canReady() && t.node != 0 && len <= kMaxCanText &&
+               sender.sendCan(t.node, piece);
+      break;
+    case capi_hub::kMeshPort:
+      routed = hub.meshReady() && t.node != 0 && sender.sendMesh(t.node, piece);
+      break;
+    case capi_hub::kMainPort:
+      routed = hub.mainReady() && sender.sendMain(piece);
+      break;
+    default:
+      break;
     }
-    if (!end) break;
-    p = end + 1;
-  }
+    if (routed) sent++;
+    return routed;
+  });
   return sent;
 }
 

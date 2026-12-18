@@ -109,7 +109,7 @@ void test_json_when_nothing_is_pending() {
 
 void test_json_escapes_control_characters_and_backslashes() {
   String j = buildWhatsNewJson("1.5.0", Stored(), "a\\b\tc\r");
-  TEST_ASSERT_TRUE(strstr(j.c_str(), "\"notes\":\"a\\\\b\\u0009c\\u000d\"") != nullptr);
+  TEST_ASSERT_TRUE(strstr(j.c_str(), "\"notes\":\"a\\\\b\\tc\\r\"") != nullptr);
 }
 
 void test_json_handles_null_notes() {

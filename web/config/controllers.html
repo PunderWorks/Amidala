@@ -91,11 +91,6 @@ var _rcTimer = null;
 var _rcChannels = null;
 var _svgCache = { snips: '', xbee: '', gamepad: '', frsky: '' };
 
-function escAttr(s) {
-  return String(s === undefined || s === null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function loadControllerSvgs() {
   var keys = ['snips', 'xbee', 'gamepad', 'frsky'];
   return Promise.all(keys.map(function(k) {
@@ -154,11 +149,7 @@ function loadSequences() {
 }
 
 function apiPost(key, value, cb) {
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
-  }).then(function(r) {
+  postConfig(key, value).then(function(r) {
     if (r.ok) {
       showToast('Saved');
       fetch('/api/config').then(function(r2) { return r2.json(); }).then(function(d) {

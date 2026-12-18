@@ -55,10 +55,6 @@ var _edKey  = null; // 'estop' or 'resume'
 var _edIdx  = -1;
 var _isNew  = false;
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function renderList(arr, listKey, containerId) {
   var h = '';
   if (arr.length === 0 && !(_isNew && _edKey === listKey)) {

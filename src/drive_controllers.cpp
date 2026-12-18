@@ -60,46 +60,43 @@ static bool snipsActive(const AmidalaController *driver) {
 
 void DriveController::notify() {
   uint32_t lagTime = millis() - lastPacket;
-  if (lagTime > 5000) {
+  switch (evaluateLagFailsafe(lagTime, fSafetyStop)) {
+  case LagFailsafeAction::kDisconnect:
     DEBUG_PRINTLN("More than 5 seconds. Disconnect");
     fDriver->emergencyStop();
-    fSafetyStop.trip();
     disconnect();
-  } else if (lagTime > 500) {
+    return;
+  case LagFailsafeAction::kStop:
     DEBUG_PRINTLN("It has been 500ms. Shutdown motors");
     fDriver->emergencyStop();
-    fSafetyStop.trip();
-  } else {
-    // Packets are flowing normally again -- if the lag-based safety stop
-    // above had tripped, undo it. Without this, a drop just under the
-    // failsafe timeout (params.fst) never reaches onConnect() (the only
-    // other path that re-enables the drive), so the drive stayed disabled
-    // until the remote was fully power-cycled even though input kept working.
-    if (fSafetyStop.recover()) {
-      DEBUG_PRINTLN("Signal recovered. Re-enabling drive");
-      fDriver->enableController();
-    }
-
-    // ---- Alt-button state (drive buttons 1–5) --------------------------------
-    // Not for Snips: see pocket_remote_buttons.h.
-    int altbtn = fDriver->params.altbtn;
-    if (pocketRemoteOwnsButton(snipsActive(fDriver), altbtn, 1, 5))
-      fDriver->setAltHeld(AltSource::XBeeDrive, DRIVE_BTNFIELD(altbtn, state.button));
-    bool altHeld = fDriver->isAltHeld();
-
-    // ---- Button dispatch -----------------------------------------------------
-    DISPATCH_BUTTON(triangle, 1, altbtn, altHeld);
-    DISPATCH_BUTTON(circle,   2, altbtn, altHeld);
-    DISPATCH_BUTTON(cross,    3, altbtn, altHeld);
-    DISPATCH_BUTTON(square,   4, altbtn, altHeld);
-    DISPATCH_BUTTON(l3,       5, altbtn, altHeld);
-
-    DISPATCH_LONG(triangle, 1, altbtn, altHeld);
-    DISPATCH_LONG(circle,   2, altbtn, altHeld);
-    DISPATCH_LONG(cross,    3, altbtn, altHeld);
-    DISPATCH_LONG(square,   4, altbtn, altHeld);
-    DISPATCH_LONG(l3,       5, altbtn, altHeld);
+    return;
+  case LagFailsafeAction::kRecovered:
+    DEBUG_PRINTLN("Signal recovered. Re-enabling drive");
+    fDriver->enableController();
+    break;
+  case LagFailsafeAction::kOk:
+    break;
   }
+
+  // ---- Alt-button state (drive buttons 1–5) --------------------------------
+  // Not for Snips: see pocket_remote_buttons.h.
+  int altbtn = fDriver->params.altbtn;
+  if (pocketRemoteOwnsButton(snipsActive(fDriver), altbtn, 1, 5))
+    fDriver->setAltHeld(AltSource::XBeeDrive, DRIVE_BTNFIELD(altbtn, state.button));
+  bool altHeld = fDriver->isAltHeld();
+
+  // ---- Button dispatch -----------------------------------------------------
+  DISPATCH_BUTTON(triangle, 1, altbtn, altHeld);
+  DISPATCH_BUTTON(circle,   2, altbtn, altHeld);
+  DISPATCH_BUTTON(cross,    3, altbtn, altHeld);
+  DISPATCH_BUTTON(square,   4, altbtn, altHeld);
+  DISPATCH_BUTTON(l3,       5, altbtn, altHeld);
+
+  DISPATCH_LONG(triangle, 1, altbtn, altHeld);
+  DISPATCH_LONG(circle,   2, altbtn, altHeld);
+  DISPATCH_LONG(cross,    3, altbtn, altHeld);
+  DISPATCH_LONG(square,   4, altbtn, altHeld);
+  DISPATCH_LONG(l3,       5, altbtn, altHeld);
 }
 
 void DriveController::onConnect() {
@@ -150,32 +147,29 @@ void DomeController::notify() {
   }
 #endif
 
-  if (lagTime > 5000) {
+  switch (evaluateLagFailsafe(lagTime, fSafetyStop)) {
+  case LagFailsafeAction::kDisconnect:
     DEBUG_PRINTLN("More than 5 seconds. Disconnect");
     fDriver->domeEmergencyStop();
-    fSafetyStop.trip();
     disconnect();
-  } else if (lagTime > 500) {
+    return;
+  case LagFailsafeAction::kStop:
     DEBUG_PRINTLN("It has been 500ms. Shutdown motors");
     fDriver->domeEmergencyStop();
-    fSafetyStop.trip();
-  } else {
-    // Packets are flowing normally again -- if the lag-based safety stop
-    // above had tripped, undo it. Without this, a drop just under the
-    // failsafe timeout (params.fst) never reaches onConnect() (the only
-    // other path that re-enables the dome), so it stayed disabled until the
-    // remote was fully power-cycled even though input kept working.
+    return;
+  case LagFailsafeAction::kRecovered:
     // recover() always consumes the trip so a stale flag doesn't leak into
-    // whatever happens after a gesture, but skip the actual re-enable while
-    // a gesture is being collected -- that's an intentional disable (see
-    // process() below) that manages its own enable/disable independent of
-    // connection state.
-    if (fSafetyStop.recover() && !fGestureCollect) {
+    // whatever happens after a gesture, but skip re-enabling while a gesture
+    // is being collected -- process() manages its own enable/disable then.
+    if (!fGestureCollect) {
       DEBUG_PRINTLN("Signal recovered. Re-enabling dome");
       fDriver->enableDomeController();
     }
-    process();
+    break;
+  case LagFailsafeAction::kOk:
+    break;
   }
+  process();
 }
 
 void DomeController::process() {

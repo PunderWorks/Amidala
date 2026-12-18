@@ -106,10 +106,6 @@ function opt(v, label, sel) {
   return '<option value="' + v + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + label + '</option>';
 }
 
-function escAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function load() {
   return fetch('/api/config')
     .then(function(r) { return r.json(); })
@@ -125,11 +121,7 @@ function load() {
 }
 
 function apiPost(key, value) {
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
-  }).then(function(r) {
+  postConfig(key, value).then(function(r) {
     if (r.ok) {
       showToast('Saved');
       load();

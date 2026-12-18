@@ -189,6 +189,29 @@ void test_sequential_inserts_all_appear() {
     TEST_ASSERT_TRUE(got.find("c=3") != std::string::npos);
 }
 
+void test_rewriteConfigSection_strips_multiple_prefixes_and_inserts_before_end() {
+    seedFile("#START\n# estopstr=keep\nvolume=50\nestopstr=OLD1\nresumestr=OLD2\n#END\n");
+    const char* prefixes[] = {"estopstr=", "resumestr="};
+    String block = "estopstr=NEW1\nresumestr=NEW2\n";
+    TEST_ASSERT_TRUE(rewriteConfigSection(prefixes, 2, block));
+    std::string got = configTxt();
+    TEST_ASSERT_TRUE(got.find("# estopstr=keep\n") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("OLD1") == std::string::npos);
+    TEST_ASSERT_TRUE(got.find("OLD2") == std::string::npos);
+    TEST_ASSERT_TRUE(got.find("estopstr=NEW1\nresumestr=NEW2\n#END\n") != std::string::npos);
+}
+
+void test_rewriteConfigSection_missing_file_respects_createIfMissing_and_empty_removes() {
+    const char* key = "btaddr=";
+    TEST_ASSERT_FALSE(rewriteConfigSection(&key, 1, "btaddr=11:22\n", /*createIfMissing=*/false));
+    TEST_ASSERT_TRUE(rewriteConfigSection(&key, 1, "btaddr=11:22\n", /*createIfMissing=*/true));
+    TEST_ASSERT_TRUE(configTxt().find("btaddr=11:22\n#END\n") != std::string::npos);
+
+    // Empty block removes matching lines without inserting anything.
+    TEST_ASSERT_TRUE(rewriteConfigSection(&key, 1, "", /*createIfMissing=*/false));
+    TEST_ASSERT_TRUE(configTxt().find("btaddr=") == std::string::npos);
+}
+
 // ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
@@ -215,6 +238,8 @@ int main(int argc, char** argv) {
 
     RUN_TEST(test_two_updates_to_same_key);
     RUN_TEST(test_sequential_inserts_all_appear);
+    RUN_TEST(test_rewriteConfigSection_strips_multiple_prefixes_and_inserts_before_end);
+    RUN_TEST(test_rewriteConfigSection_missing_file_respects_createIfMissing_and_empty_removes);
 
     return UNITY_END();
 }

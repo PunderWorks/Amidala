@@ -78,6 +78,23 @@ void test_repeated_trip_still_clears_on_single_recover() {
     TEST_ASSERT_FALSE(l.tripped());
 }
 
+void test_evaluateLagFailsafe_tiers_and_recovery() {
+    SafetyStopLatch l;
+    TEST_ASSERT_EQUAL_INT((int)LagFailsafeAction::kOk, (int)evaluateLagFailsafe(100, l));
+    TEST_ASSERT_EQUAL_INT((int)LagFailsafeAction::kStop, (int)evaluateLagFailsafe(501, l));
+    TEST_ASSERT_TRUE(l.tripped());
+
+    // Recovers once when lag drops back under threshold.
+    TEST_ASSERT_EQUAL_INT((int)LagFailsafeAction::kRecovered, (int)evaluateLagFailsafe(500, l));
+    TEST_ASSERT_FALSE(l.tripped());
+    TEST_ASSERT_EQUAL_INT((int)LagFailsafeAction::kOk, (int)evaluateLagFailsafe(500, l));
+
+    // > 5000 ms requests disconnect and latches trip.
+    TEST_ASSERT_EQUAL_INT((int)LagFailsafeAction::kDisconnect, (int)evaluateLagFailsafe(5001, l));
+    TEST_ASSERT_TRUE(l.tripped());
+    TEST_ASSERT_EQUAL_INT((int)LagFailsafeAction::kRecovered, (int)evaluateLagFailsafe(0, l));
+}
+
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -89,6 +106,7 @@ int main(int argc, char** argv) {
     RUN_TEST(test_recover_only_fires_once_per_trip);
     RUN_TEST(test_trip_then_recover_signals_reenable_owed);
     RUN_TEST(test_repeated_trip_still_clears_on_single_recover);
+    RUN_TEST(test_evaluateLagFailsafe_tiers_and_recovery);
 
     return UNITY_END();
 }

@@ -57,15 +57,12 @@ _CSP = ("default-src 'self'; "
         "connect-src 'self'")
 _CSP_TAG = f'<meta http-equiv="Content-Security-Policy" content="{_CSP}">\n'
 
-# Debug-mode indicator, injected into every page the same way as the CSP tag
-# above (issue #199) -- a non-interactive corner badge, shown whenever
-# /api/info reports debugmode on, so it's impossible to miss that a debug
-# session is being written to the SD card regardless of which page someone
-# is looking at. pointer-events:none so it never intercepts clicks on real
-# controls underneath it (e.g. monitor.html's send bar sits at the bottom).
-_DEBUG_BANNER_TAG = """<script>
+# Debug-mode badge + DroidPowerSense banner, injected into every page in one
+# shared /api/info poll (halving requests per page load).
+_STATUS_BANNERS_TAG = """<script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -76,27 +73,8 @@ _DEBUG_BANNER_TAG = """<script>
     b.textContent='\\u26a0 DEBUG MODE ACTIVE \\u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-"""
-
-# DroidPowerSense power banner, injected into every page like the debug
-# badge above. Shows the most serious power alert from /api/info (low or
-# critical battery, a cutoff, a fault, an unconfigured or offline board) and
-# whether a power stop holds the motors, with a link to the Power page. Keeps
-# polling every 3 s only on droids where a board has been seen. The Power
-# page shows all of this itself, so it's skipped there.
-_POWER_BANNER_TAG = """<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -117,9 +95,12 @@ _POWER_BANNER_TAG = """<script>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -151,7 +132,7 @@ def run(project_dir: str) -> None:
         html = _LINK_RE.sub(lambda m: f"<style>\n{asset(m.group(1))}\n</style>\n", html)
         html = _SCRIPT_RE.sub(lambda m: f"<script>\n{asset(m.group(1))}\n</script>\n", html)
         html = _SVG_TPL_RE.sub(lambda m: f"<template{m.group(1)}>\n{asset(m.group(2))}\n</template>\n", html)
-        html = html.replace("<head>\n", f"<head>\n{_CSP_TAG}{_DEBUG_BANNER_TAG}{_POWER_BANNER_TAG}", 1)
+        html = html.replace("<head>\n", f"<head>\n{_CSP_TAG}{_STATUS_BANNERS_TAG}", 1)
 
         if ')html"' in html:
             raise ValueError(f"{rel_path}: content contains ')html\"' which breaks the raw-string delimiter")

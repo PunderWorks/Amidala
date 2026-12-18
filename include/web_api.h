@@ -37,17 +37,6 @@ inline String hexStr(uint8_t v) {
 // drive / dome / audio: compile-time strings; pass nullptr to emit JSON null.
 // ssid / ip: runtime strings from params / WiFi.softAPIP().
 // ---------------------------------------------------------------------------
-inline void appendJsonQuoted(String& out, const char* s) {
-    out += '"';
-    if (s) {
-        for (const char* p = s; *p; ++p) {
-            unsigned char c = (unsigned char)*p;
-            if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
-            else if (c >= 0x20) { out += (char)c; }
-        }
-    }
-    out += '"';
-}
 
 inline String buildInfoJson(const char* drive, const char* dome,
                              const char* audio, const char* ssid,
@@ -132,13 +121,13 @@ inline String buildInfoJson(const char* drive, const char* dome,
     json += "\"poweralert\":"; json += (powerAlertJson ? powerAlertJson : "null"); json += ",";
     json += "\"estop\":";      json += estop ? "true," : "false,";
     json += "\"dome_state\":";
-    if (domeState && domeState[0]) appendJsonQuoted(json, domeState);
+    if (domeState && domeState[0]) json_text::appendString(json, domeState);
     else json += "null";
     json += ",";
     json += "\"dome_hall_active\":"; json += domeHallActive ? "true," : "false,";
     json += "\"dome_homing_failed\":"; json += domeHomingFailed ? "true," : "false,";
     json += "\"dome_error\":";
-    if (domeError && domeError[0]) appendJsonQuoted(json, domeError);
+    if (domeError && domeError[0]) json_text::appendString(json, domeError);
     else json += "null";
     json += ",";
     auto appendBatt = [&](const char* key, int pct) {
@@ -480,29 +469,22 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     }
     json += "],";
 
+    auto appendUint16Array = [&](const char* key, const uint16_t* arr, uint8_t cnt) {
+        json += "\"";
+        json += key;
+        json += "\":[";
+        for (uint8_t i = 0; i < cnt; i++) {
+            if (i > 0) json += ",";
+            json += arr[i];
+        }
+        json += "],";
+    };
     // Favorites list — 1-based sstr indices
-    json += "\"sstr_favs\":[";
-    for (uint8_t i = 0; i < p.sstr_fav_cnt; i++) {
-        if (i > 0) json += ",";
-        json += String(p.sstr_favs[i]);
-    }
-    json += "],";
-
+    appendUint16Array("sstr_favs", p.sstr_favs, p.sstr_fav_cnt);
     // Hidden list — 1-based sstr indices hidden from Droid Control
-    json += "\"sstr_hidden\":[";
-    for (uint8_t i = 0; i < p.sstr_hidden_cnt; i++) {
-        if (i > 0) json += ",";
-        json += String(p.sstr_hidden[i]);
-    }
-    json += "],";
-
+    appendUint16Array("sstr_hidden", p.sstr_hidden, p.sstr_hidden_cnt);
     // Utility list — 1-based sstr indices never shown on Snips controllers
-    json += "\"sstr_util\":[";
-    for (uint8_t i = 0; i < p.sstr_util_cnt; i++) {
-        if (i > 0) json += ",";
-        json += String(p.sstr_util[i]);
-    }
-    json += "],";
+    appendUint16Array("sstr_util", p.sstr_util, p.sstr_util_cnt);
 
     // Categories — [{name, idx:[...]}]
     // Snips analog bindings -- [{u, s, src, t, a, min, max, inv, p, ap}],

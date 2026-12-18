@@ -1,6 +1,7 @@
 #include "wifi_ap.h"
 #include "web_pages.h"
 #include "button_capi.h"
+#include "button_config_parse.h"
 #include "button_sequence.h"
 
 // Must come before any other include that might transitively pull in
@@ -129,36 +130,22 @@ static void loadGadgetConfig() {
 }
 
 static bool rewriteGadgetConfig() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    if (!f) return false;
-    String out;
-    out.reserve(8192);
-    while (f.available()) {
-        String line = f.readStringUntil('\n');
-        line.trim();
-        if (!line.startsWith("gadget=")) { out += line; out += "\n"; }
-    }
-    f.close();
+    String block;
     for (uint8_t i = 0; i < GADGET_COUNT; i++) {
         if (sGadgets[i].type == GADGET_DISABLED) continue;
-        out += "gadget=";
-        out += String(i); out += ","; out += String(sGadgets[i].type);
+        block += "gadget=";
+        block += String(i); block += ","; block += String(sGadgets[i].type);
         // Periscope Uppity Spinner sstr is auto-injected at startup — don't persist
         bool skipSstr = (i == 0 && sGadgets[i].type == GADGET_UPPITY);
         if (!skipSstr) {
             for (uint8_t j = 0; j < sGadgets[i].sstrCnt; j++) {
-                out += ","; out += String(sGadgets[i].sstr[j]);
+                block += ","; block += String(sGadgets[i].sstr[j]);
             }
         }
-        out += "\n";
+        block += "\n";
     }
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    const char* kPrefix = "gadget=";
+    return rewriteConfigSection(&kPrefix, 1, block, /*createIfMissing=*/false);
 }
 
 // ---- Capabilities API boards (#361) ----------------------------------------
@@ -180,45 +167,26 @@ static void loadCapiRegistry() {
 }
 
 static void rewriteCapiRegistry() {
-    if (!sCtrl) return;
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    if (!f) return;
-    String out;
-    out.reserve(8192);
-    while (f.available()) {
-        String line = f.readStringUntil('\n');
-        line.trim();
-        if (!line.startsWith("capiboard=")) { out += line; out += "\n"; }
-    }
-    f.close();
+    if (!sCtrl || !SD.exists("/config.txt")) return;
+    String block;
     capi_hub::Hub &hub = sCtrl->capi();
     char entry[capi_hub::kRegistryLineSize];
     for (uint8_t i = 0; hub.registryLine(i, entry, sizeof(entry)); i++) {
-        out += "capiboard=";
-        out += entry;
-        out += "\n";
+        block += "capiboard=";
+        block += entry;
+        block += "\n";
     }
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) {
+    const char* kPrefix = "capiboard=";
+    if (!rewriteConfigSection(&kPrefix, 1, block, /*createIfMissing=*/false)) {
         monAppend("CAPI: couldn't save the registered boards", 'i');
-        return;
     }
-    wf.print(out);
-    wf.close();
 }
 
-// ---- Servos store (/servos.txt, #359 part 2) --------------------------------
+// ---- Servos & sequences SD loaders -----------------------------------------
 
-static void loadServoStore() {
-    if (!sCtrl) return;
-    File f = SD.open(config_restore::kServosPaths.live, "r");
-    if (!f) {
-        sCtrl->servoStore().clear();
-        return;
-    }
-    String text;
+static bool readLimitedFile(const char *path, String &text) {
+    File f = SD.open(path, "r");
+    if (!f) return false;
     size_t sz = f.size();
     if (sz > config_restore::kMaxBytes) sz = config_restore::kMaxBytes;
     text.reserve(sz + 1);
@@ -228,26 +196,26 @@ static void loadServoStore() {
         text += (char)c;
     }
     f.close();
+    return true;
+}
+
+static void loadServoStore() {
+    if (!sCtrl) return;
+    String text;
+    if (!readLimitedFile(config_restore::kServosPaths.live, text)) {
+        sCtrl->servoStore().clear();
+        return;
+    }
     sCtrl->servoStore().loadText(text.c_str(), text.length());
 }
 
 static void loadSequenceStore() {
     if (!sCtrl) return;
-    File f = SD.open(config_restore::kSequencesPaths.live, "r");
-    if (!f) {
+    String text;
+    if (!readLimitedFile(config_restore::kSequencesPaths.live, text)) {
         sCtrl->sequenceStore().clear();
         return;
     }
-    String text;
-    size_t sz = f.size();
-    if (sz > config_restore::kMaxBytes) sz = config_restore::kMaxBytes;
-    text.reserve(sz + 1);
-    while (f.available() && text.length() < config_restore::kMaxBytes) {
-        int c = f.read();
-        if (c < 0) break;
-        text += (char)c;
-    }
-    f.close();
     sCtrl->sequenceStore().loadText(text.c_str(), text.length());
 }
 
@@ -338,70 +306,9 @@ static void injectBuiltinSerialCmds() {
         sGadgets[0].sstr[i] = base + 1 + i; // 1-based indices
 }
 
-// ---------------------------------------------------------------------------
-// Generic single-value config key helpers
-// ---------------------------------------------------------------------------
-
-// Replace (or insert) a "key=value\n" line in config.txt.
-// key must include the trailing '=' (e.g. "btaddr=").
-static bool updateConfigKey(const char* key, const char* value) {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(4096);
-    bool found = false;
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (line.startsWith(key)) {
-                out += String(key) + value + "\n";
-                found = true;
-            } else {
-                out += line + "\n";
-            }
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
-    if (!found) {
-        // Insert before #END.
-        int endIdx = out.lastIndexOf("#END");
-        String ins = String(key) + value + "\n";
-        if (endIdx >= 0)
-            out = out.substring(0, endIdx) + ins + out.substring(endIdx);
-        else
-            out += ins;
-    }
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
-}
-
 // Remove all lines starting with the given key prefix from config.txt.
 static bool removeConfigKey(const char* key) {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    if (!f) return false;
-    String out;
-    out.reserve(8192);
-    while (f.available()) {
-        String line = f.readStringUntil('\n');
-        if (line.endsWith("\r")) line.remove(line.length() - 1);
-        if (!line.startsWith(key))
-            out += line + "\n";
-    }
-    f.close();
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    return rewriteConfigSection(&key, 1, "", /*createIfMissing=*/false);
 }
 
 // ---------------------------------------------------------------------------
@@ -409,25 +316,6 @@ static bool removeConfigKey(const char* key) {
 // ---------------------------------------------------------------------------
 
 static bool rewriteSerialStrings() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("sstr="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
-
-    // Build new sstr= lines — only user-defined strings, not builtin injected ones.
-    // Format: sstr=ID|Name|command
     String sstrs;
     for (uint8_t i = 0; i < sUserSerialCount; i++) {
         sstrs += "sstr=";
@@ -438,118 +326,40 @@ static bool rewriteSerialStrings() {
         sstrs += sCtrl->params.Str[i].str;
         sstrs += "\n";
     }
+    const char* kPrefix = "sstr=";
+    return rewriteConfigSection(&kPrefix, 1, sstrs);
+}
 
-    // Insert before #END if present, otherwise append
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + sstrs + out.substring(endIdx);
-    else
-        out += sstrs;
-
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+static void appendIndexList(String& out, const char* prefix, const uint16_t* idx, uint8_t cnt) {
+    out += prefix;
+    for (uint8_t i = 0; i < cnt; i++) {
+        if (i > 0) out += ",";
+        out += String(idx[i]);
+    }
+    out += "\n";
 }
 
 // Rewrite f=, hidden=, utility= and cat= lines in config.txt from current params state.
 static bool rewriteSstrMeta() {
     if (!sCtrl) return false;
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("f=") && !line.startsWith("hidden=") &&
-                !line.startsWith("utility=") && !line.startsWith("cat="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
-
     AmidalaParameters& p = sCtrl->params;
     String meta;
 
-    // Favorites
-    if (p.sstr_fav_cnt > 0) {
-        meta += "f=";
-        for (uint8_t i = 0; i < p.sstr_fav_cnt; i++) {
-            if (i > 0) meta += ",";
-            meta += String(p.sstr_favs[i]);
-        }
-        meta += "\n";
-    }
-
-    // Hidden
-    if (p.sstr_hidden_cnt > 0) {
-        meta += "hidden=";
-        for (uint8_t i = 0; i < p.sstr_hidden_cnt; i++) {
-            if (i > 0) meta += ",";
-            meta += String(p.sstr_hidden[i]);
-        }
-        meta += "\n";
-    }
-
-    // Utility
-    if (p.sstr_util_cnt > 0) {
-        meta += "utility=";
-        for (uint8_t i = 0; i < p.sstr_util_cnt; i++) {
-            if (i > 0) meta += ",";
-            meta += String(p.sstr_util[i]);
-        }
-        meta += "\n";
-    }
-
-    // Categories
+    if (p.sstr_fav_cnt > 0) appendIndexList(meta, "f=", p.sstr_favs, p.sstr_fav_cnt);
+    if (p.sstr_hidden_cnt > 0) appendIndexList(meta, "hidden=", p.sstr_hidden, p.sstr_hidden_cnt);
+    if (p.sstr_util_cnt > 0) appendIndexList(meta, "utility=", p.sstr_util, p.sstr_util_cnt);
     for (uint8_t i = 0; i < p.sstr_cat_count; i++) {
         meta += "cat=";
         meta += p.sstr_cats[i].name;
-        meta += "|";
-        for (uint8_t j = 0; j < p.sstr_cats[i].cnt; j++) {
-            if (j > 0) meta += ",";
-            meta += String(p.sstr_cats[i].idx[j]);
-        }
-        meta += "\n";
+        appendIndexList(meta, "|", p.sstr_cats[i].idx, p.sstr_cats[i].cnt);
     }
 
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + meta + out.substring(endIdx);
-    else
-        out += meta;
-
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    static const char* const kPrefixes[] = {"f=", "hidden=", "utility=", "cat="};
+    return rewriteConfigSection(kPrefixes, 4, meta);
 }
 
 // Rewrite sbind= lines (Snips analog bindings) in config.txt from params.
 static bool rewriteSnipsBindings() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("sbind=")) out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
-
     String lines;
     char buf[SnipsBindings::kLineLen];
     for (int i = 0; i < SnipsBindings::kMaxBindings; i++) {
@@ -558,53 +368,18 @@ static bool rewriteSnipsBindings() {
         SnipsBindings::formatBinding(b, buf, sizeof(buf));
         lines += "sbind=" + String(i + 1) + "," + String(buf) + "\n";
     }
-
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + lines + out.substring(endIdx);
-    else
-        out += lines;
-
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    const char* kPrefix = "sbind=";
+    return rewriteConfigSection(&kPrefix, 1, lines);
 }
 
 static bool rewriteSafetyCmds() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("estopstr=") && !line.startsWith("resumestr="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
     String block;
     for (uint8_t i = 0; i < sCtrl->params.estopCmdCount; i++)
         block += "estopstr=" + String(sCtrl->params.EstopCmds[i].str) + "\n";
     for (uint8_t i = 0; i < sCtrl->params.resumeCmdCount; i++)
         block += "resumestr=" + String(sCtrl->params.ResumeCmds[i].str) + "\n";
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + block + out.substring(endIdx);
-    else
-        out += block;
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    static const char* const kPrefixes[] = {"estopstr=", "resumestr="};
+    return rewriteConfigSection(kPrefixes, 2, block);
 }
 
 // ---------------------------------------------------------------------------
@@ -612,23 +387,6 @@ static bool rewriteSafetyCmds() {
 // ---------------------------------------------------------------------------
 
 static bool rewriteServos() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("s="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
-
     String lines;
     uint8_t count = sCtrl->params.getServoCount();
     for (uint8_t i = 0; i < count; i++) {
@@ -639,39 +397,11 @@ static bool rewriteServos() {
         lines += String(ch.s)  + "," + String(ch.r ? 1 : 0);
         lines += "\n";
     }
-
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + lines + out.substring(endIdx);
-    else
-        out += lines;
-
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    const char* kPrefix = "s=";
+    return rewriteConfigSection(&kPrefix, 1, lines);
 }
 
 static bool rewriteSoundBanks() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("sb="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
-
     String lines;
     for (uint8_t i = 0; i < sCtrl->params.sbcount; i++) {
         const AmidalaParameters::SoundBank& sb = sCtrl->params.SB[i];
@@ -683,19 +413,8 @@ static bool rewriteSoundBanks() {
         lines += sb.random ? "r" : "s";
         lines += "\n";
     }
-
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + lines + out.substring(endIdx);
-    else
-        out += lines;
-
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    const char* kPrefix = "sb=";
+    return rewriteConfigSection(&kPrefix, 1, lines);
 }
 
 // ---------------------------------------------------------------------------
@@ -758,134 +477,55 @@ static String buttonActionStr(const ButtonAction& b) {
     return s;
 }
 
-// Parse "type[,arg1[,arg2[,serialid]]]" value string into a ButtonAction.
+// Parse "type[,arg1[,arg2[,serialid]]]" value string into a ButtonAction
+// using the shared button_config::parseActionFields() parser.
 static void parseButtonAction(ButtonAction& b, const String& value) {
     memset(&b, 0, sizeof(b));
     if (value.isEmpty() || value == "0") return;
-    int c1   = value.indexOf(',');
-    int type = value.substring(0, c1 > 0 ? c1 : (int)value.length()).toInt();
-    switch (type) {
-    case ButtonAction::kSerialStr:
-        b.action = type;
-        if (c1 > 0) b.serialid = (uint16_t)value.substring(c1 + 1).toInt();
-        break;
-    case ButtonAction::kI2CStr: {
-        b.action = type;
-        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
-        if (c1 > 0) b.i2cstr.target = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
-        if (c2 > 0) b.serialid = (uint16_t)value.substring(c2 + 1).toInt();
-        break;
-    }
-    case ButtonAction::kHCREmote: {
-        b.action = type;
-        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
-        int c3 = c2 > 0 ? value.indexOf(',', c2 + 1) : -1;
-        if (c1 > 0) b.emote.emotion = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
-        if (c2 > 0) b.emote.level   = (uint8_t)value.substring(c2 + 1, c3 > 0 ? c3 : (int)value.length()).toInt();
-        if (c3 > 0) b.serialid = (uint16_t)value.substring(c3 + 1).toInt();
-        break;
-    }
-    case ButtonAction::kHCRMuse:
-    case ButtonAction::kEstop:
-    case ButtonAction::kMotorsToggle:
-    case ButtonAction::kDriveMotorsToggle:
-    case ButtonAction::kDomeMotorToggle:
-    case ButtonAction::kMuteToggle:
-        b.action = type;
-        if (c1 > 0) b.serialid = (uint16_t)value.substring(c1 + 1).toInt();
-        break;
-    case ButtonAction::kDomeCmd: {
-        b.action = type;
-        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
-        int c3 = c2 > 0 ? value.indexOf(',', c2 + 1) : -1;
-        if (c1 > 0) b.dome.subcmd = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
-        if (c2 > 0) b.dome.arg    = (uint8_t)value.substring(c2 + 1, c3 > 0 ? c3 : (int)value.length()).toInt();
-        if (c3 > 0) b.serialid = (uint16_t)value.substring(c3 + 1).toInt();
-        break;
-    }
-    case ButtonAction::kVolumeStep: {
-        b.action = type;
-        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
-        int c3 = c2 > 0 ? value.indexOf(',', c2 + 1) : -1;
-        if (c1 > 0) b.volstep.dir    = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
-        if (c2 > 0) b.volstep.target = (uint8_t)value.substring(c2 + 1, c3 > 0 ? c3 : (int)value.length()).toInt();
-        if (c3 > 0) b.serialid = (uint16_t)value.substring(c3 + 1).toInt();
-        break;
-    }
-    case ButtonAction::kThrottleStep: {
-        b.action = type;
-        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
-        if (c1 > 0) b.throttlestep.dir = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
-        if (c2 > 0) b.serialid = (uint16_t)value.substring(c2 + 1).toInt();
-        break;
-    }
-    case ButtonAction::kDriveMode: {
-        b.action = type;
-        int c2 = c1 > 0 ? value.indexOf(',', c1 + 1) : -1;
-        if (c1 > 0) b.drivemode.choice = (uint8_t)value.substring(c1 + 1, c2 > 0 ? c2 : (int)value.length()).toInt();
-        if (c2 > 0) b.serialid = (uint16_t)value.substring(c2 + 1).toInt();
-        break;
-    }
-    default: break;
-    }
+    uint16_t args[6] = {};
+    uint8_t argcount = parseUintArgs(value.c_str(), args, 6);
+    if (argcount < 1) return;
+    int c1 = value.indexOf(',');
+    button_config::parseActionFields(sCtrl->params, &b, args, argcount,
+                                     c1 > 0 ? value.c_str() + c1 + 1 : "");
 }
 
-// Sets `b` from a web value, as parseButtonAction() does; a kPlaySound goes
-// through button_sound::parse(). Refused, `b` keeps what it had and `why`
-// says why.
-static bool setButtonAction(ButtonAction& b, const String& value, const char*& why) {
-    int type = value.toInt();
-    if (type == ButtonAction::kCapiCmd) {
-        ButtonAction old = b;
-        int c1 = value.indexOf(',');
-        button_capi::Parse r = c1 > 0 ? button_capi::parse(sCtrl->params, b, value.c_str() + c1 + 1)
-                                      : button_capi::Parse::kBad;
-        if (r == button_capi::Parse::kOk) return true;
-        b = old;
-        why = button_capi::refusal(r);
-        return false;
-    }
-    if (type == ButtonAction::kRunSequence) {
-        ButtonAction old = b;
-        int c1 = value.indexOf(',');
-        button_sequence::Parse r = c1 > 0 ? button_sequence::parse(sCtrl->params, b, value.c_str() + c1 + 1)
-                                          : button_sequence::Parse::kBad;
-        if (r == button_sequence::Parse::kOk) return true;
-        b = old;
-        why = button_sequence::refusal(r);
-        return false;
-    }
-    if (type != ButtonAction::kPlaySound) {
-        parseButtonAction(b, value);
-        return true;
-    }
+template <typename ParseEnum, typename ParseFn, typename RefusalFn>
+static bool tryPoolButtonParse(ButtonAction& b, const String& value, const char*& why,
+                               ParseEnum okVal, ParseFn parseFn, RefusalFn refusalFn) {
     ButtonAction old = b;
     int c1 = value.indexOf(',');
-    button_sound::Parse r = c1 > 0 ? button_sound::parse(sCtrl->params, b, value.c_str() + c1 + 1)
-                                   : button_sound::Parse::kBad;
-    if (r == button_sound::Parse::kOk) return true;
+    ParseEnum r = c1 > 0 ? parseFn(sCtrl->params, b, value.c_str() + c1 + 1)
+                         : ParseEnum::kBad;
+    if (r == okVal) return true;
     b = old;
-    why = button_sound::refusal(r);
+    why = refusalFn(r);
     return false;
 }
 
-// Rewrite all b=, lb=, ab= lines in config.txt from current params
-static bool rewriteButtons() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("b=") && !line.startsWith("lb=") && !line.startsWith("ab=") && !line.startsWith("db="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
+// Sets `b` from a web value, routing pool-backed types (kPlaySound/kCapiCmd/
+// kRunSequence) through their slot allocators so failures keep `b` and report
+// `why`.
+static bool setButtonAction(ButtonAction& b, const String& value, const char*& why) {
+    int type = value.toInt();
+    if (type == ButtonAction::kCapiCmd) {
+        return tryPoolButtonParse(b, value, why, button_capi::Parse::kOk,
+                                  button_capi::parse, button_capi::refusal);
     }
+    if (type == ButtonAction::kRunSequence) {
+        return tryPoolButtonParse(b, value, why, button_sequence::Parse::kOk,
+                                  button_sequence::parse, button_sequence::refusal);
+    }
+    if (type == ButtonAction::kPlaySound) {
+        return tryPoolButtonParse(b, value, why, button_sound::Parse::kOk,
+                                  button_sound::parse, button_sound::refusal);
+    }
+    parseButtonAction(b, value);
+    return true;
+}
+
+// Rewrite all b=, lb=, ab=, db= lines in config.txt from current params
+static bool rewriteButtons() {
     String lines;
     for (int i = 0; i < (int)sCtrl->params.getButtonCount(); i++) {
         if (sCtrl->params.B[i].action  != ButtonAction::kNone)
@@ -897,36 +537,12 @@ static bool rewriteButtons() {
         if (sCtrl->params.DB[i].action != ButtonAction::kNone)
             lines += "db=" + String(i + 1) + "," + buttonActionStr(sCtrl->params.DB[i]) + "\n";
     }
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + lines + out.substring(endIdx);
-    else
-        out += lines;
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    static const char* const kPrefixes[] = {"b=", "lb=", "ab=", "db="};
+    return rewriteConfigSection(kPrefixes, 4, lines);
 }
 
 // Rewrite all g= lines in config.txt from current params
 static bool rewriteGestures() {
-    String path = "/config.txt";
-    File f = SD.open(path, "r");
-    String out;
-    out.reserve(8192);
-    if (f) {
-        while (f.available()) {
-            String line = f.readStringUntil('\n');
-            if (line.endsWith("\r")) line.remove(line.length() - 1);
-            if (!line.startsWith("g="))
-                out += line + "\n";
-        }
-        f.close();
-    } else {
-        out = "#START\n#END\n";
-    }
     String lines;
     char seqbuf[MAX_GESTURE_LENGTH + 1];
     for (uint8_t i = 0; i < sCtrl->params.gcount; i++) {
@@ -934,17 +550,8 @@ static bool rewriteGestures() {
         sCtrl->params.G[i].gesture.getGestureString(seqbuf);
         lines += "g=" + String(seqbuf) + "," + buttonActionStr(sCtrl->params.G[i].action) + "\n";
     }
-    int endIdx = out.lastIndexOf("#END");
-    if (endIdx >= 0)
-        out = out.substring(0, endIdx) + lines + out.substring(endIdx);
-    else
-        out += lines;
-    SD.remove(path);
-    File wf = SD.open(path, "w");
-    if (!wf) return false;
-    wf.print(out);
-    wf.close();
-    return true;
+    const char* kPrefix = "g=";
+    return rewriteConfigSection(&kPrefix, 1, lines);
 }
 
 // ---------------------------------------------------------------------------
@@ -2772,11 +2379,15 @@ static void handleApiRcChannels() {
     sServer.send(200, "application/json", json);
 }
 
-static void handleApiConfigFileGet() {
-    File f = SD.open("/config.txt", "r");
-    if (!f) { sServer.send(404, "text/plain", "config.txt not found"); return; }
+static void serveBackupFileGet(const char *path, const char *notFoundMsg) {
+    File f = SD.open(path, "r");
+    if (!f) { sServer.send(404, "text/plain", notFoundMsg); return; }
     streamFileFed(f, "text/plain");
     f.close();
+}
+
+static void handleApiConfigFileGet() {
+    serveBackupFileGet("/config.txt", "config.txt not found");
 }
 
 // ---- Config backup and restore (config_restore.h) ---------------------------
@@ -2805,32 +2416,24 @@ static void replyAndRestart(const char *contentType, const String &body) {
     ESP.restart();
 }
 
-// GET /api/configfile/info -> {"current":bool,"previous":bool}: whether
-// there's a config.txt, and a /config.bak that "Restore previous" puts back.
-static void handleApiConfigFileInfo() {
+static void serveBackupFileInfo(const config_restore::FilePaths &paths) {
     String json = "{\"current\":";
-    json += SD.exists(config_restore::kConfigPath) ? "true" : "false";
+    json += SD.exists(paths.live) ? "true" : "false";
     json += ",\"previous\":";
-    json += SD.exists(config_restore::kBackupPath) ? "true" : "false";
+    json += SD.exists(paths.backup) ? "true" : "false";
     json += "}";
     sServer.send(200, "application/json", json);
 }
 
-// POST /api/configfile, body: a config.txt (Content-Type text/plain).
-// Checked line by line with the real parser into scratch params
-// (AmidalaConfig::checkConfigText()); if every line is accepted it replaces
-// config.txt, the current one kept as /config.bak, and Amidala restarts.
-// Replies with the check's report (config_restore_json.h): 200 restored,
-// 400 problems found, 413 too big, 503 no memory to check it; or 409 (text)
-// while Amidala can't restart. Nothing changes unless it's 200.
-// ?force=1 ("Restore anyway") restores a file with problems too, as long
-// as it isn't too big and some of it was accepted (Report::canForce()):
-// loading skips the lines it doesn't accept.
-static void handleApiConfigFilePost() {
+template <typename CheckFn, typename OnInstalledFn>
+static void serveBackupFilePost(const config_restore::FilePaths &paths, bool checkRestart,
+                                CheckFn checkFn, OnInstalledFn onInstalled) {
     if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    if (const char *why = sCtrl->restartBlocked()) {
-        sServer.send(409, "text/plain", why);
-        return;
+    if (checkRestart) {
+        if (const char *why = sCtrl->restartBlocked()) {
+            sServer.send(409, "text/plain", why);
+            return;
+        }
     }
     if (!sServer.hasArg("plain")) {
         sServer.send(400, "text/plain", "no file");
@@ -2839,7 +2442,7 @@ static void handleApiConfigFilePost() {
     String body = sServer.arg("plain");
     std::unique_ptr<config_restore::Report> r(new (std::nothrow) config_restore::Report());
     if (!r) { sServer.send(503, "text/plain", "out of memory"); return; }
-    sCtrl->fConfig.checkConfigText(body.c_str(), body.length(), *r);
+    checkFn(body.c_str(), body.length(), *r);
     String json = config_restore::buildReportJson(*r);
     const bool force = sServer.arg("force") == "1";
     if (!(r->ok() || (force && r->canForce()))) {
@@ -2848,26 +2451,26 @@ static void handleApiConfigFilePost() {
         return;
     }
     SdConfigFs fs;
-    config_restore::Result res = config_restore::install(fs, body.c_str(), body.length());
+    config_restore::Result res = config_restore::install(fs, paths, body.c_str(), body.length());
     if (res != config_restore::Result::kOk) {
         sServer.send(500, "text/plain", config_restore::resultText(res));
         return;
     }
-    monAppend("CONFIG: config.txt restored from a backup, restarting", 'i');
-    replyAndRestart("application/json", json);
+    onInstalled(json);
 }
 
-// POST /api/configfile/previous: swaps /config.bak and config.txt (undoing
-// the last restore, or redoing it) and restarts. 404 with no backup, 409
-// while Amidala can't restart.
-static void handleApiConfigFilePrevious() {
+template <typename OnRestoredFn>
+static void serveBackupFilePrevious(const config_restore::FilePaths &paths, bool checkRestart,
+                                    OnRestoredFn onRestored) {
     if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    if (const char *why = sCtrl->restartBlocked()) {
-        sServer.send(409, "text/plain", why);
-        return;
+    if (checkRestart) {
+        if (const char *why = sCtrl->restartBlocked()) {
+            sServer.send(409, "text/plain", why);
+            return;
+        }
     }
     SdConfigFs fs;
-    config_restore::Result res = config_restore::restorePrevious(fs);
+    config_restore::Result res = config_restore::restorePrevious(fs, paths);
     if (res == config_restore::Result::kNoBackup) {
         sServer.send(404, "text/plain", config_restore::resultText(res));
         return;
@@ -2876,72 +2479,65 @@ static void handleApiConfigFilePrevious() {
         sServer.send(500, "text/plain", config_restore::resultText(res));
         return;
     }
-    monAppend("CONFIG: previous config.txt restored, restarting", 'i');
-    replyAndRestart("text/plain", "OK");
+    onRestored();
+}
+
+// GET /api/configfile/info -> {"current":bool,"previous":bool}: whether
+// there's a config.txt, and a /config.bak that "Restore previous" puts back.
+static void handleApiConfigFileInfo() {
+    serveBackupFileInfo(config_restore::kConfigPaths);
+}
+
+// POST /api/configfile, body: a config.txt (Content-Type text/plain).
+static void handleApiConfigFilePost() {
+    serveBackupFilePost(
+        config_restore::kConfigPaths, /*checkRestart=*/true,
+        [](const char *buf, size_t len, config_restore::Report &rep) {
+            sCtrl->fConfig.checkConfigText(buf, len, rep);
+        },
+        [](const String &json) {
+            monAppend("CONFIG: config.txt restored from a backup, restarting", 'i');
+            replyAndRestart("application/json", json);
+        });
+}
+
+// POST /api/configfile/previous: swaps /config.bak and config.txt and restarts.
+static void handleApiConfigFilePrevious() {
+    serveBackupFilePrevious(config_restore::kConfigPaths, /*checkRestart=*/true, []() {
+        monAppend("CONFIG: previous config.txt restored, restarting", 'i');
+        replyAndRestart("text/plain", "OK");
+    });
 }
 
 // ---- Servos backup and restore (/servos.txt, #359 part 2) -------------------
 
 static void handleApiServosFileGet() {
-    File f = SD.open(config_restore::kServosPaths.live, "r");
-    if (!f) { sServer.send(404, "text/plain", "servos.txt not found"); return; }
-    streamFileFed(f, "text/plain");
-    f.close();
+    serveBackupFileGet(config_restore::kServosPaths.live, "servos.txt not found");
 }
 
 static void handleApiServosFileInfo() {
-    String json = "{\"current\":";
-    json += SD.exists(config_restore::kServosPaths.live) ? "true" : "false";
-    json += ",\"previous\":";
-    json += SD.exists(config_restore::kServosPaths.backup) ? "true" : "false";
-    json += "}";
-    sServer.send(200, "application/json", json);
+    serveBackupFileInfo(config_restore::kServosPaths);
 }
 
 static void handleApiServosFilePost() {
-    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    if (!sServer.hasArg("plain")) {
-        sServer.send(400, "text/plain", "no file");
-        return;
-    }
-    String body = sServer.arg("plain");
-    std::unique_ptr<config_restore::Report> r(new (std::nothrow) config_restore::Report());
-    if (!r) { sServer.send(503, "text/plain", "out of memory"); return; }
-    servo_store::ServoStore::checkTextInto(body.c_str(), body.length(), *r);
-    String json = config_restore::buildReportJson(*r);
-    const bool force = sServer.arg("force") == "1";
-    if (!(r->ok() || (force && r->canForce()))) {
-        int code = r->tooBig ? 413 : r->outOfMemory ? 503 : 400;
-        sServer.send(code, "application/json", json);
-        return;
-    }
-    SdConfigFs fs;
-    config_restore::Result res = config_restore::install(fs, config_restore::kServosPaths,
-                                                         body.c_str(), body.length());
-    if (res != config_restore::Result::kOk) {
-        sServer.send(500, "text/plain", config_restore::resultText(res));
-        return;
-    }
-    loadServoStore();
-    monAppend("SERVOS: servos.txt restored from backup", 'i');
-    sServer.send(200, "application/json", json);
+    serveBackupFilePost(
+        config_restore::kServosPaths, /*checkRestart=*/false,
+        [](const char *buf, size_t len, config_restore::Report &rep) {
+            servo_store::ServoStore::checkTextInto(buf, len, rep);
+        },
+        [](const String &json) {
+            loadServoStore();
+            monAppend("SERVOS: servos.txt restored from backup", 'i');
+            sServer.send(200, "application/json", json);
+        });
 }
 
 static void handleApiServosFilePrevious() {
-    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    SdConfigFs fs;
-    config_restore::Result res = config_restore::restorePrevious(fs, config_restore::kServosPaths);
-    if (res == config_restore::Result::kNoBackup) {
-        sServer.send(404, "text/plain", config_restore::resultText(res));
-        return;
-    }
-    if (res != config_restore::Result::kOk) {
-        sServer.send(500, "text/plain", config_restore::resultText(res));
-        return;
-    }
-    loadServoStore();
-    monAppend("SERVOS: previous servos.txt restored", 'i');
-    sServer.send(200, "text/plain", "OK");
+    serveBackupFilePrevious(config_restore::kServosPaths, /*checkRestart=*/false, []() {
+        loadServoStore();
+        monAppend("SERVOS: previous servos.txt restored", 'i');
+        sServer.send(200, "text/plain", "OK");
+    });
 }
 
 #if AMIDALA_HAS_NATIVE_AUDIO
@@ -3076,62 +2672,32 @@ static void handleApiSequencesStatus() {
 }
 
 static void handleApiSequencesFileGet() {
-    File f = SD.open(config_restore::kSequencesPaths.live, "r");
-    if (!f) { sServer.send(404, "text/plain", "sequences.txt not found"); return; }
-    streamFileFed(f, "text/plain");
-    f.close();
+    serveBackupFileGet(config_restore::kSequencesPaths.live, "sequences.txt not found");
 }
 
 static void handleApiSequencesFileInfo() {
-    String json = "{\"current\":";
-    json += SD.exists(config_restore::kSequencesPaths.live) ? "true" : "false";
-    json += ",\"previous\":";
-    json += SD.exists(config_restore::kSequencesPaths.backup) ? "true" : "false";
-    json += "}";
-    sServer.send(200, "application/json", json);
+    serveBackupFileInfo(config_restore::kSequencesPaths);
 }
 
 static void handleApiSequencesFilePost() {
-    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    if (!sServer.hasArg("plain")) { sServer.send(400, "text/plain", "no file"); return; }
-    String body = sServer.arg("plain");
-    std::unique_ptr<config_restore::Report> r(new (std::nothrow) config_restore::Report());
-    if (!r) { sServer.send(503, "text/plain", "out of memory"); return; }
-    sequence_store::SequenceStore::checkTextInto(body.c_str(), body.length(), *r);
-    String json = config_restore::buildReportJson(*r);
-    const bool force = sServer.arg("force") == "1";
-    if (!(r->ok() || (force && r->canForce()))) {
-        int code = r->tooBig ? 413 : r->outOfMemory ? 503 : 400;
-        sServer.send(code, "application/json", json);
-        return;
-    }
-    SdConfigFs fs;
-    config_restore::Result res = config_restore::install(fs, config_restore::kSequencesPaths,
-                                                         body.c_str(), body.length());
-    if (res != config_restore::Result::kOk) {
-        sServer.send(500, "text/plain", config_restore::resultText(res));
-        return;
-    }
-    loadSequenceStore();
-    monAppend("SEQUENCES: sequences.txt restored from backup", 'i');
-    sServer.send(200, "application/json", json);
+    serveBackupFilePost(
+        config_restore::kSequencesPaths, /*checkRestart=*/false,
+        [](const char *buf, size_t len, config_restore::Report &rep) {
+            sequence_store::SequenceStore::checkTextInto(buf, len, rep);
+        },
+        [](const String &json) {
+            loadSequenceStore();
+            monAppend("SEQUENCES: sequences.txt restored from backup", 'i');
+            sServer.send(200, "application/json", json);
+        });
 }
 
 static void handleApiSequencesFilePrevious() {
-    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
-    SdConfigFs fs;
-    config_restore::Result res = config_restore::restorePrevious(fs, config_restore::kSequencesPaths);
-    if (res == config_restore::Result::kNoBackup) {
-        sServer.send(404, "text/plain", config_restore::resultText(res));
-        return;
-    }
-    if (res != config_restore::Result::kOk) {
-        sServer.send(500, "text/plain", config_restore::resultText(res));
-        return;
-    }
-    loadSequenceStore();
-    monAppend("SEQUENCES: previous sequences.txt restored", 'i');
-    sServer.send(200, "text/plain", "OK");
+    serveBackupFilePrevious(config_restore::kSequencesPaths, /*checkRestart=*/false, []() {
+        loadSequenceStore();
+        monAppend("SEQUENCES: previous sequences.txt restored", 'i');
+        sServer.send(200, "text/plain", "OK");
+    });
 }
 
 static void handleApiMonitorGet() {
@@ -3456,7 +3022,7 @@ static void handleApiBtPair() {
         strncpy(sCtrl->params.btaddr, addr.c_str(), sizeof(sCtrl->params.btaddr) - 1);
         sCtrl->params.btaddr[sizeof(sCtrl->params.btaddr) - 1] = '\0';
         // Write to SD.
-        updateConfigKey("btaddr=", addr.c_str());
+        updateConfigFile("btaddr", addr.c_str());
     }
     gBTGamepad.pairWith(addr.c_str());
     monAppend(("BT: pairing with " + addr).c_str(), 'i');
@@ -3544,7 +3110,7 @@ static void settlePendingLinkKey() {
     if (!sPendingLinkKey.settle(sCtrl->fXBeeAT.state(), hex)) return;
     strncpy(sCtrl->params.xbeekey, hex, sizeof(sCtrl->params.xbeekey) - 1);
     sCtrl->params.xbeekey[sizeof(sCtrl->params.xbeekey) - 1] = '\0';
-    updateConfigKey("xbeekey=", hex);
+    updateConfigFile("xbeekey", hex);
 }
 
 static void handleApiXbeeQuery() {

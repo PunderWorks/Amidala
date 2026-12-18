@@ -123,239 +123,49 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
 <script src="/assets/edit.js"></script>
 <script>
 var MAX_BYTES = 64 * 1024;  // config_restore::kMaxBytes
-var lastText = null;  // the file last sent, for Restore Anyway
 var droidName = 'amidala';
 var currentSsid = '';
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, function(c) {
-    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
-  });
-}
+fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+  currentSsid = d.wifissid || '';
+  if (currentSsid) droidName = currentSsid;
+}).catch(function() {});
 
-function loadInfo() {
-  fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
-    currentSsid = d.wifissid || '';
-    if (currentSsid) droidName = currentSsid;
-  }).catch(function() {});
-  fetch('/api/configfile/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
-    document.getElementById('download-btn').disabled = !d.current;
-    document.getElementById('previous-btn').disabled = !d.previous;
-    document.getElementById('previous-note').textContent = d.previous
-      ? 'Swaps the two back, then restarts. Doing it again swaps them again.'
-      : 'Nothing to restore yet: there’s a previous config.txt only after a restore.';
-  }).catch(function() {
-    document.getElementById('previous-note').textContent = 'Couldn’t check the SD card.';
-  });
-}
-
-// ---- download ----
-
-function backupFileName() {
-  var name = droidName.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'amidala';
-  var d = new Date();
-  var pad = function(n) { return (n < 10 ? '0' : '') + n; };
-  return name + '-config-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.txt';
-}
-
-function downloadBackup() {
-  fetch('/api/configfile', { cache: 'no-store' }).then(function(r) {
-    if (!r.ok) throw new Error('There’s no config.txt on the SD card.');
-    return r.blob();
-  }).then(function(blob) {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = backupFileName();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
-  }).catch(function(e) {
-    showToast(e.message || 'Download failed', true);
-  });
-}
-
-// ---- restore ----
-
-var fileInput = document.getElementById('restore-file');
-var restoreBtn = document.getElementById('restore-btn');
-var prog = document.getElementById('prog');
-var progLabel = document.getElementById('prog-label');
-
-fileInput.onchange = function() {
-  restoreBtn.disabled = !fileInput.files.length;
-  document.getElementById('problems').hidden = true;
-};
-
-function setPhase(label, pct, busy) {
-  progLabel.textContent = label;
-  prog.value = pct;
-  prog.classList.toggle('busy', !!busy);
-}
-
-function showForm() {
-  document.getElementById('restore-form').hidden = false;
-  document.getElementById('restore-prog').hidden = true;
-}
-
-// The backup's Wi-Fi name, if it sets one: after a restart the droid comes
-// back on that network, not necessarily this one.
 function ssidIn(text) {
   var m = /^[ \t]*wifissid=(.*?)[ \t]*$/m.exec(text);
   return m ? m[1] : null;
 }
 
-function showProblems(rep) {
-  var box = document.getElementById('problems');
-  var html;
-  if (rep.tooBig) {
-    html = '<strong>Not restored:</strong> that file is too big to be a config.txt.';
-  } else if (rep.outOfMemory) {
-    html = '<strong>Not restored:</strong> Amidala didn’t have the memory to check it. Try again.';
-  } else if (!rep.settings) {
-    html = '<strong>Not restored:</strong> that file has no settings in it.';
-  } else {
-    var n = rep.problemCount;
-    html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
-      + (n === 1 ? ' wasn’t' : ' weren’t') + ' accepted, so nothing was changed.<ul>'
-      + rep.problems.map(function(p) {
-          var why = p.why === 'tooLong' ? ' (too long)' : '';
-          return '<li>Line ' + p.line + why + ': <code>' + esc(p.text) + '</code></li>';
-        }).join('')
-      + (n > rep.problems.length ? '<li>…and ' + (n - rep.problems.length) + ' more</li>' : '')
-      + '</ul>';
-    // An old backup can have settings this firmware no longer has; loading
-    // skips lines it doesn't take, so the rest can still be restored.
-    if (rep.canForce) {
-      html += '<div class="note">Loading skips lines it doesn’t accept. If these are settings this '
-        + 'firmware doesn’t have (from an older or newer version), the rest can still be restored.</div>'
-        + '<button class="danger-btn" onclick="restoreAnyway()">Restore Anyway</button>';
-    }
-  }
-  box.innerHTML = html;
-  box.hidden = false;
-}
-
-restoreBtn.onclick = function() {
-  var file = fileInput.files[0];
-  if (!file) return;
-  if (file.size > MAX_BYTES) {
-    showProblems({tooBig: true});
-    return;
-  }
-  file.text().then(function(text) {
-    if (!confirm('Replace every setting with this backup’s and restart the droid?')) return;
-    startRestore(text);
-  });
-};
-
-function restoreAnyway() {
-  if (lastText === null) return;
-  if (!confirm('Restore it without the lines listed, and restart the droid?')) return;
-  startRestore(lastText, true);
-}
-
-function startRestore(text, force) {
-  lastText = text;
-  document.getElementById('problems').hidden = true;
-  document.getElementById('restore-form').hidden = true;
-  document.getElementById('restore-prog').hidden = false;
-  setPhase('Uploading…', 0, false);
-  var newSsid = ssidIn(text);
-
-  var xhr = new XMLHttpRequest();
-  xhr.upload.onprogress = function(e) {
-    if (e.lengthComputable) setPhase('Uploading…', Math.round(e.loaded / e.total * 50), false);
-  };
-  xhr.upload.onload = function() { setPhase('Checking…', 60, true); };
-  xhr.onload = function() {
-    var rep = null;
-    try { rep = JSON.parse(xhr.responseText); } catch (e) {}
-    if (xhr.status === 200) {
-      onRestarting(newSsid);
-      return;
-    }
-    showForm();
-    if (rep) showProblems(rep);
-    else if (xhr.status === 409) showToast('Not restored yet: ' + xhr.responseText, true);
-    else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
-  };
-  xhr.onerror = function() {
-    showForm();
-    showToast('Upload failed — check the connection and try again.', true);
-  };
-  xhr.open('POST', '/api/configfile' + (force ? '?force=1' : ''));
-  xhr.setRequestHeader('Content-Type', 'text/plain');
-  xhr.send(text);
-}
-
-function onRestarting(newSsid) {
-  setPhase('Restarting…', 80, true);
-  var moved = newSsid !== null && newSsid !== currentSsid;
-  setTimeout(function() {
-    waitForRestart(function() {
-      setPhase('Reconnected: restored', 100, false);
-      showToast('Backup restored');
-      setTimeout(function() { location.reload(); }, 1200);
-    }, function() {
-      setPhase(moved
-        ? 'Restarted on the backup’s Wi-Fi, “' + newSsid + '”. Join it, then reload this page.'
-        : 'Still restarting — check the board, or reload manually.', 80, false);
-    });
-  }, 3000);
-}
-
-// ---- restore previous ----
-
-function restorePrevious() {
-  if (!confirm('Put back the settings from before the last restore and restart the droid?')) return;
-  var btn = document.getElementById('previous-btn');
-  btn.disabled = true;
-  btn.textContent = 'Restarting…';
-  fetch('/api/configfile/previous', { method: 'POST' }).then(function(r) {
-    if (r.ok) {
-      setTimeout(function() {
-        waitForRestart(function() { location.reload(); }, function() {
-          btn.textContent = 'Still restarting…';
-          document.getElementById('previous-note').textContent =
-            'If those settings use other Wi-Fi, join it, then reload this page.';
-        });
-      }, 3000);
-      return;
-    }
-    return r.text().then(function(t) {
-      btn.disabled = false;
-      btn.textContent = 'Restore Previous';
-      showToast((r.status === 409 ? 'Not restored yet: ' : 'Restore failed: ') + t, true);
-    });
-  }).catch(function() {
-    btn.disabled = false;
-    btn.textContent = 'Restore Previous';
-    showToast('Couldn’t reach the droid', true);
-  });
-}
-
-loadInfo();
-
-// ---- servos.txt & sequences.txt backup & restore (#359 part 2, #351) ----
-
 function setupTxtBackup(opts) {
-  var p = opts.prefix;
+  var pre = opts.prefix ? opts.prefix + '-' : '';
   var lastText = null;
-  var fileInput = document.getElementById(p + '-restore-file');
-  var restoreBtn = document.getElementById(p + '-restore-btn');
-  var prog = document.getElementById(p + '-prog');
-  var progLabel = document.getElementById(p + '-prog-label');
+  var fileInput = document.getElementById(pre + 'restore-file');
+  var restoreBtn = document.getElementById(pre + 'restore-btn');
+  var prog = document.getElementById(pre + 'prog');
+  var progLabel = document.getElementById(pre + 'prog-label');
+
+  function el(suffix) { return document.getElementById(pre + suffix); }
+
+  function setPhase(label, pct, busy) {
+    progLabel.textContent = label;
+    prog.value = pct;
+    prog.classList.toggle('busy', !!busy);
+  }
+
+  function showForm() {
+    el('restore-form').hidden = false;
+    el('restore-prog').hidden = true;
+  }
 
   function loadTxtInfo() {
     fetch(opts.endpoint + '/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
-      document.getElementById(p + '-download-btn').disabled = !d.current;
-      document.getElementById(p + '-previous-btn').disabled = !d.previous;
-      document.getElementById(p + '-previous-note').textContent = d.previous
-        ? 'Swaps the two back and reloads immediately without restarting.'
+      el('download-btn').disabled = !d.current;
+      el('previous-btn').disabled = !d.previous;
+      el('previous-note').textContent = d.previous
+        ? opts.hasPrevNote
         : 'Nothing to restore yet: there\u2019s a previous ' + opts.filename + ' only after a restore.';
     }).catch(function() {
-      document.getElementById(p + '-previous-note').textContent = 'Couldn\u2019t check the SD card.';
+      el('previous-note').textContent = 'Couldn\u2019t check the SD card.';
     });
   }
 
@@ -368,7 +178,7 @@ function setupTxtBackup(opts) {
 
   function downloadBackup() {
     fetch(opts.endpoint, { cache: 'no-store' }).then(function(r) {
-      if (!r.ok) throw new Error('There\u2019s no ' + opts.filename + ' on the SD card yet.');
+      if (!r.ok) throw new Error('There\u2019s no ' + opts.filename + ' on the SD card' + (opts.restarts ? '.' : ' yet.'));
       return r.blob();
     }).then(function(blob) {
       var a = document.createElement('a');
@@ -384,12 +194,14 @@ function setupTxtBackup(opts) {
   }
 
   function showProblems(rep) {
-    var box = document.getElementById(p + '-problems');
+    var box = el('problems');
     var html;
     if (rep.tooBig) {
       html = '<strong>Not restored:</strong> that file is too big to be a ' + opts.filename + '.';
+    } else if (opts.restarts && rep.outOfMemory) {
+      html = '<strong>Not restored:</strong> Amidala didn\u2019t have the memory to check it. Try again.';
     } else if (!rep.settings) {
-      html = '<strong>Not restored:</strong> that file has no ' + opts.noun + ' entries in it.';
+      html = '<strong>Not restored:</strong> that file has no ' + opts.emptyNoun + ' in it.';
     } else {
       var n = rep.problemCount;
       html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
@@ -401,48 +213,72 @@ function setupTxtBackup(opts) {
         + (n > rep.problems.length ? '<li>\u2026and ' + (n - rep.problems.length) + ' more</li>' : '')
         + '</ul>';
       if (rep.canForce) {
-        html += '<div class="note">Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.</div>'
-          + '<button class="danger-btn" id="' + p + '-force-btn">Restore Anyway</button>';
+        html += '<div class="note">' + opts.forceNote + '</div>'
+          + '<button class="danger-btn" id="' + pre + 'force-btn">Restore Anyway</button>';
       }
     }
     box.innerHTML = html;
     box.hidden = false;
-    var fbtn = document.getElementById(p + '-force-btn');
+    var fbtn = el('force-btn');
     if (fbtn) fbtn.onclick = function() {
-      if (lastText !== null && confirm('Restore ' + opts.filename + ' without the invalid lines?')) {
-        startRestore(lastText, true);
-      }
+      if (lastText !== null && confirm(opts.confirmForce)) startRestore(lastText, true);
     };
+  }
+
+  function onRestarting(newSsid) {
+    setPhase('Restarting\u2026', 80, true);
+    var moved = newSsid !== null && newSsid !== currentSsid;
+    setTimeout(function() {
+      waitForRestart(function() {
+        setPhase('Reconnected: restored', 100, false);
+        showToast('Backup restored');
+        setTimeout(function() { location.reload(); }, 1200);
+      }, function() {
+        setPhase(moved
+          ? 'Restarted on the backup\u2019s Wi-Fi, \u201c' + newSsid + '\u201d. Join it, then reload this page.'
+          : 'Still restarting \u2014 check the board, or reload manually.', 80, false);
+      });
+    }, 3000);
   }
 
   function startRestore(text, force) {
     lastText = text;
-    document.getElementById(p + '-problems').hidden = true;
-    document.getElementById(p + '-restore-form').hidden = true;
-    document.getElementById(p + '-restore-prog').hidden = false;
-    progLabel.textContent = 'Uploading\u2026';
-    prog.value = 30;
-    prog.classList.add('busy');
+    el('problems').hidden = true;
+    el('restore-form').hidden = true;
+    el('restore-prog').hidden = false;
+    var newSsid = opts.restarts ? ssidIn(text) : null;
+    if (opts.restarts) setPhase('Uploading\u2026', 0, false);
+    else setPhase('Uploading\u2026', 30, true);
 
     var xhr = new XMLHttpRequest();
+    if (opts.restarts) {
+      xhr.upload.onprogress = function(e) {
+        if (e.lengthComputable) setPhase('Uploading\u2026', Math.round(e.loaded / e.total * 50), false);
+      };
+      xhr.upload.onload = function() { setPhase('Checking\u2026', 60, true); };
+    }
     xhr.onload = function() {
       prog.classList.remove('busy');
-      document.getElementById(p + '-restore-form').hidden = false;
-      document.getElementById(p + '-restore-prog').hidden = true;
-      var rep = null;
-      try { rep = JSON.parse(xhr.responseText); } catch (e) {}
       if (xhr.status === 200) {
-        showToast(opts.restoredMsg);
-        loadTxtInfo();
+        if (opts.restarts) {
+          onRestarting(newSsid);
+        } else {
+          showForm();
+          showToast(opts.restoredMsg);
+          loadTxtInfo();
+        }
         return;
       }
+      showForm();
+      var rep = null;
+      try { rep = JSON.parse(xhr.responseText); } catch (e) {}
       if (rep) showProblems(rep);
+      else if (opts.restarts && xhr.status === 409) showToast('Not restored yet: ' + xhr.responseText, true);
       else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
     };
     xhr.onerror = function() {
       prog.classList.remove('busy');
-      document.getElementById(p + '-restore-form').hidden = false;
-      document.getElementById(p + '-restore-prog').hidden = true;
+      showForm();
       showToast('Upload failed \u2014 check the connection and try again.', true);
     };
     xhr.open('POST', opts.endpoint + (force ? '?force=1' : ''));
@@ -452,7 +288,7 @@ function setupTxtBackup(opts) {
 
   fileInput.onchange = function() {
     restoreBtn.disabled = !fileInput.files.length;
-    document.getElementById(p + '-problems').hidden = true;
+    el('problems').hidden = true;
   };
 
   restoreBtn.onclick = function() {
@@ -463,36 +299,87 @@ function setupTxtBackup(opts) {
       return;
     }
     file.text().then(function(text) {
-      if (!confirm('Replace ' + opts.filename + ' with this backup?')) return;
+      if (!confirm(opts.confirmReplace)) return;
       startRestore(text);
     });
   };
 
   function restorePrevious() {
-    if (!confirm('Put back the previous ' + opts.filename + '?')) return;
+    if (!confirm(opts.confirmPrev)) return;
+    var btn = el('previous-btn');
+    if (opts.restarts) {
+      btn.disabled = true;
+      btn.textContent = 'Restarting\u2026';
+    }
     fetch(opts.endpoint + '/previous', { method: 'POST' }).then(function(r) {
       if (r.ok) {
-        showToast(opts.prevMsg);
-        loadTxtInfo();
+        if (opts.restarts) {
+          setTimeout(function() {
+            waitForRestart(function() { location.reload(); }, function() {
+              btn.textContent = 'Still restarting\u2026';
+              el('previous-note').textContent =
+                'If those settings use other Wi-Fi, join it, then reload this page.';
+            });
+          }, 3000);
+        } else {
+          showToast(opts.prevMsg);
+          loadTxtInfo();
+        }
         return;
       }
-      return r.text().then(function(t) { showToast(t || 'Restore failed', true); });
-    }).catch(function() { showToast('Couldn\u2019t reach the droid', true); });
+      return r.text().then(function(t) {
+        if (opts.restarts) {
+          btn.disabled = false;
+          btn.textContent = 'Restore Previous';
+          showToast((r.status === 409 ? 'Not restored yet: ' : 'Restore failed: ') + t, true);
+        } else {
+          showToast(t || 'Restore failed', true);
+        }
+      });
+    }).catch(function() {
+      if (opts.restarts) {
+        btn.disabled = false;
+        btn.textContent = 'Restore Previous';
+      }
+      showToast('Couldn\u2019t reach the droid', true);
+    });
   }
 
   loadTxtInfo();
-  return { download: downloadBackup, restorePrevious: restorePrevious };
+  return { download: downloadBackup, restorePrevious: restorePrevious, showProblems: showProblems };
 }
 
+var _cfgBackup = setupTxtBackup({
+  prefix: '', endpoint: '/api/configfile', filename: 'config.txt',
+  slug: 'config', emptyNoun: 'settings', restarts: true,
+  hasPrevNote: 'Swaps the two back, then restarts. Doing it again swaps them again.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. If these are settings this firmware doesn\u2019t have (from an older or newer version), the rest can still be restored.',
+  confirmReplace: 'Replace every setting with this backup\u2019s and restart the droid?',
+  confirmForce: 'Restore it without the lines listed, and restart the droid?',
+  confirmPrev: 'Put back the settings from before the last restore and restart the droid?'
+});
 var _svBackup = setupTxtBackup({
   prefix: 'sv', endpoint: '/api/servosfile', filename: 'servos.txt',
-  slug: 'servos', noun: 'servo', restoredMsg: 'Servos restored', prevMsg: 'Previous servos restored'
+  slug: 'servos', emptyNoun: 'servo entries', restoredMsg: 'Servos restored', prevMsg: 'Previous servos restored',
+  hasPrevNote: 'Swaps the two back and reloads immediately without restarting.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.',
+  confirmReplace: 'Replace servos.txt with this backup?',
+  confirmForce: 'Restore servos.txt without the invalid lines?',
+  confirmPrev: 'Put back the previous servos.txt?'
 });
 var _sqBackup = setupTxtBackup({
   prefix: 'sq', endpoint: '/api/sequencesfile', filename: 'sequences.txt',
-  slug: 'sequences', noun: 'sequence', restoredMsg: 'Sequences restored', prevMsg: 'Previous sequences restored'
+  slug: 'sequences', emptyNoun: 'sequence entries', restoredMsg: 'Sequences restored', prevMsg: 'Previous sequences restored',
+  hasPrevNote: 'Swaps the two back and reloads immediately without restarting.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.',
+  confirmReplace: 'Replace sequences.txt with this backup?',
+  confirmForce: 'Restore sequences.txt without the invalid lines?',
+  confirmPrev: 'Put back the previous sequences.txt?'
 });
 
+function downloadBackup() { _cfgBackup.download(); }
+function restorePrevious() { _cfgBackup.restorePrevious(); }
+function showProblems(rep) { _cfgBackup.showProblems(rep); }
 function downloadServosBackup() { _svBackup.download(); }
 function restorePreviousServos() { _svBackup.restorePrevious(); }
 function downloadSequencesBackup() { _sqBackup.download(); }

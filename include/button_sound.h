@@ -28,6 +28,8 @@
 #include <string.h>
 #include <strings.h>
 
+#include "button_slot_pool.h"
+
 #include "audio_backend.h"
 #include "params.h"
 
@@ -78,51 +80,32 @@ inline const char *ref(const AmidalaParameters &p, const ButtonAction &b) {
 
 // Every slot some button layer or gesture points at.
 inline void markUsed(const AmidalaParameters &p, bool used[kSoundRefSlots]) {
-  for (uint8_t i = 0; i < kSoundRefSlots; i++) used[i] = false;
-  const ButtonAction *layers[] = {p.B, p.LB, p.AB, p.DB};
-  for (const ButtonAction *layer : layers)
-    for (unsigned i = 0; i < MAX_BUTTONS; i++)
-      if (isNative(layer[i]) && number(layer[i]) < kSoundRefSlots) used[number(layer[i])] = true;
-  for (unsigned i = 0; i < MAX_GESTURES; i++)
-    if (isNative(p.G[i].action) && number(p.G[i].action) < kSoundRefSlots) used[number(p.G[i].action)] = true;
+  button_slot_pool::markUsed<kSoundRefSlots>(
+      p, used, [](const ButtonAction &b) { return isNative(b); },
+      [](const ButtonAction &b) { return number(b); });
 }
 
 // A slot holding `name` (case aside, as FAT compares): one that already has
 // it, else one no action uses. -1 when every slot is taken.
 inline int acquire(AmidalaParameters &p, const char *name) {
-  for (uint8_t i = 0; i < kSoundRefSlots; i++) {
-    if (strcasecmp(p.soundRefs[i], name) == 0) {
-      strcpy(p.soundRefs[i], name);  // the newest spelling
-      return i;
-    }
-  }
-  bool used[kSoundRefSlots];
-  markUsed(p, used);
-  for (uint8_t i = 0; i < kSoundRefSlots; i++) {
-    if (!used[i]) {
-      strcpy(p.soundRefs[i], name);
-      return i;
-    }
-  }
-  return -1;
+  return button_slot_pool::acquire<kSoundRefSlots>(
+      p,
+      [name](AmidalaParameters &params) {
+        for (uint8_t i = 0; i < kSoundRefSlots; i++) {
+          if (strcasecmp(params.soundRefs[i], name) == 0) {
+            strcpy(params.soundRefs[i], name);  // the newest spelling
+            return (int)i;
+          }
+        }
+        return -1;
+      },
+      [name](AmidalaParameters &params, uint8_t i) { strcpy(params.soundRefs[i], name); },
+      [](const ButtonAction &b) { return isNative(b); },
+      [](const ButtonAction &b) { return number(b); });
 }
 
-enum class Parse : uint8_t { kOk, kBad, kFull };
-
-// Reads digits up to `stop` ('\0' or ','); nullptr if there are none or the
-// value passes `max`. Returns where it stopped.
-inline const char *readUint(const char *s, uint32_t max, uint32_t &out) {
-  uint32_t v = 0;
-  const char *start = s;
-  while (*s >= '0' && *s <= '9') {
-    v = v * 10 + (uint32_t)(*s - '0');
-    if (v > max) return nullptr;
-    s++;
-  }
-  if (s == start) return nullptr;
-  out = v;
-  return s;
-}
+using Parse = button_slot_pool::Parse;
+using button_slot_pool::readUint;
 
 // Sets `b` from the text after the type (see the top of this file). `b` is
 // cleared first and stays cleared (kNone) when the text is refused.
@@ -138,8 +121,7 @@ inline Parse parse(AmidalaParameters &p, ButtonAction &b, const char *args) {
     s++;
     // The name runs to the end, less any line ending or trailing space.
     char name[kSoundRefLen];
-    size_t n = strlen(s);
-    while (n && (s[n - 1] == '\r' || s[n - 1] == '\n' || s[n - 1] == ' ' || s[n - 1] == '\t')) n--;
+    size_t n = button_slot_pool::trimmedLength(s);
     if (n >= sizeof(name)) return Parse::kBad;
     memcpy(name, s, n);
     name[n] = '\0';
