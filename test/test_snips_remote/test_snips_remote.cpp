@@ -20,14 +20,14 @@
 // that's genuinely local to SnipsRemote needs to be kept in sync by hand.
 
 #include "arduino_mock.h"
-#include "snips_packet.h"
-#include "snips_downlink.h"
-#include "snips_drive.h"
-#include "snips_buttons.h"
-#include "snips_remote.h"
-#include "button_dispatch.h"
-#include "alt_hold.h"
-#include "button_actions.h"
+#include "controllers/snips_packet.h"
+#include "controllers/snips_downlink.h"
+#include "controllers/snips_drive.h"
+#include "controllers/snips_buttons.h"
+#include "controllers/snips_remote.h"
+#include "buttons/button_dispatch.h"
+#include "controllers/alt_hold.h"
+#include "buttons/button_actions.h"
 #include <unity.h>
 #include <string.h>
 #include <stdio.h>

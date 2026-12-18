@@ -3,7 +3,7 @@
 // rotation) mapped to drive/dome speed, dome position, servos and buttons.
 
 #include "arduino_mock.h"
-#include "snips_bindings.h"
+#include "controllers/snips_bindings.h"
 #include <unity.h>
 #include <string.h>
 

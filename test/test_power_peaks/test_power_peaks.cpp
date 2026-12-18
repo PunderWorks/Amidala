@@ -3,9 +3,9 @@
 // include/power_history.h: what was running at a peak, the session's top
 // peaks, and the graph history.
 
-#include "power_history.h"
-#include "power_peaks.h"
-#include "recent_commands.h"
+#include "power/power_history.h"
+#include "power/power_peaks.h"
+#include "console/recent_commands.h"
 #include <unity.h>
 
 using namespace dps;

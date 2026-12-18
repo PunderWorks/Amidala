@@ -5,7 +5,7 @@
 #include <vector>
 #include <unity.h>
 
-#include "wav_duration.h"
+#include "audio/wav_duration.h"
 
 void setUp(void) {}
 void tearDown(void) {}

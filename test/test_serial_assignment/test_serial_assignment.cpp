@@ -5,7 +5,7 @@
 // same port when both are active in a given build. Pure logic, no Arduino
 // dependency.
 
-#include "serial_assignment.h"
+#include "config/serial_assignment.h"
 #include <unity.h>
 
 void setUp(void)    {}

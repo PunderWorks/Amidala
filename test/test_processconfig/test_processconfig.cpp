@@ -12,9 +12,9 @@
 // covered by functional testing.
 
 #include "arduino_mock.h"
-#include "core.h"
-#include "params.h"
-#include "pin_assignment.h"
+#include "core/core.h"
+#include "config/params.h"
+#include "config/pin_assignment.h"
 #include <unity.h>
 #include <string.h>
 #include <stdio.h>

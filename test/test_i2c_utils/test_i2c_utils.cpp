@@ -5,8 +5,8 @@
 //   sendI2CStr()    — string payload;      returns Wire error code
 
 #include "arduino_mock.h"
-#include "pin_config.h"
-#include "i2c_utils.h"
+#include "config/pin_config.h"
+#include "core/i2c_utils.h"
 #include <unity.h>
 
 void setUp(void) {

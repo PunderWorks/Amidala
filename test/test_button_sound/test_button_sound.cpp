@@ -3,7 +3,7 @@
 // gesture that plays a sound library sound or folder, or an HCR WAV.
 
 #include "arduino_mock.h"
-#include "button_sound.h"
+#include "buttons/button_sound.h"
 #include <unity.h>
 #include <string.h>
 

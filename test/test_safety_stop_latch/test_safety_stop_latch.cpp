@@ -14,7 +14,7 @@
 // constraint noted in test/test_xbee_remote/test_xbee_remote.cpp) -- so this
 // tests the extracted trip/recover decision logic those methods actually use.
 
-#include "safety_stop_latch.h"
+#include "core/safety_stop_latch.h"
 #include <unity.h>
 
 void setUp(void)    {}

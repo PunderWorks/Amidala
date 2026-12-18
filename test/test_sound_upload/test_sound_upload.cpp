@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 #include <strings.h>
-#include "sound_upload.h"
+#include "audio/sound_upload.h"
 #include <unity.h>
 
 struct CaseLess {

@@ -4,7 +4,7 @@
 // PCB/v2.x/stackup/board.kdl; a failure means a pin moved.
 
 #include "arduino_mock.h"
-#include "pin_config.h"
+#include "config/pin_config.h"
 #include "version.h"
 #include <unity.h>
 #include <string.h>

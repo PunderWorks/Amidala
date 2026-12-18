@@ -4,7 +4,7 @@
 // delegates to — tested here in isolation via MockStream.
 
 #include "arduino_mock.h"
-#include "serial_output.h"
+#include "console/serial_output.h"
 #include <unity.h>
 #include <string.h>
 

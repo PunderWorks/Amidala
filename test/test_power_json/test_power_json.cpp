@@ -3,7 +3,7 @@
 // power alert behind the banner on every page.
 
 #include "arduino_mock.h"
-#include "power_json.h"
+#include "power/power_json.h"
 #include <string.h>
 #include <unity.h>
 

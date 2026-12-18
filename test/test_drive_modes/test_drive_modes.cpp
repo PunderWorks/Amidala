@@ -1,7 +1,7 @@
 #include <unity.h>
 #include <string.h>
 
-#include "drive_modes.h"
+#include "drive/drive_modes.h"
 
 using drive_modes::Mode;
 

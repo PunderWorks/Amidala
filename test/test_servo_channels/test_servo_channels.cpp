@@ -3,7 +3,7 @@
 #include <unity.h>
 #include <initializer_list>
 
-#include "servo_channels.h"
+#include "servos/servo_channels.h"
 
 using namespace servo_channels;
 

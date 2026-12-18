@@ -6,7 +6,7 @@
 #include <unity.h>
 
 #include "arduino_mock.h"
-#include "sequence_store.h"
+#include "sequences/sequence_store.h"
 
 using namespace sequence_store;
 

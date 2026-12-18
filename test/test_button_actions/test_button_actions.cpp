@@ -5,7 +5,7 @@
 //   SerialString  — struct layout
 
 #include "arduino_mock.h"
-#include "button_actions.h"
+#include "buttons/button_actions.h"
 #include <unity.h>
 #include <string.h>
 

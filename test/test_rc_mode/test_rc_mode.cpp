@@ -17,7 +17,7 @@
 // switching away live, no reboot), not just once at boot.
 
 #include "arduino_mock.h"
-#include "params.h"
+#include "config/params.h"
 #include <unity.h>
 
 void setUp(void) { mock_millis_value = 0; }

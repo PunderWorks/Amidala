@@ -2,7 +2,7 @@
 // Tests for include/step_value.h -- the pure clamp/step helper shared by
 // AmidalaController::stepVolume()/stepDriveSpeed() (issue #204 phase 2).
 
-#include "step_value.h"
+#include "core/step_value.h"
 #include <unity.h>
 
 void setUp(void) {}

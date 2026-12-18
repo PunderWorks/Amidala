@@ -6,7 +6,7 @@
 
 #include "ServoDispatchDirect.h"
 #include "ServoEasing.h"
-#include "controller.h"
+#include "core/controller.h"
 
 // Servo index assignments (issue #133): each of the 11 assignable pool pins
 // can be Servo-typed, giving a LIVE count of 0-8 channels (see

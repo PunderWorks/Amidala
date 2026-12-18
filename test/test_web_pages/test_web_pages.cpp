@@ -8,9 +8,9 @@
 //      values for known AmidalaParameters states.
 
 #include "arduino_mock.h"
-#include "params.h"
+#include "config/params.h"
 #include "web_pages.h"
-#include "web_api.h"
+#include "web/web_api.h"
 #include <unity.h>
 #include <string.h>
 #include <string>

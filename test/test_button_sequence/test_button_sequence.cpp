@@ -8,8 +8,8 @@
 #include <unity.h>
 
 #include "arduino_mock.h"
-#include "button_config_parse.h"
-#include "button_sequence.h"
+#include "buttons/button_config_parse.h"
+#include "buttons/button_sequence.h"
 
 static AmidalaParameters sP;
 

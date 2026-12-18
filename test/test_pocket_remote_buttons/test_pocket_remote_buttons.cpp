@@ -2,7 +2,7 @@
 // Tests for include/pocket_remote_buttons.h -- whether the XBee drive/dome
 // remote objects' buttons decide the alt/mute button state.
 
-#include "pocket_remote_buttons.h"
+#include "controllers/pocket_remote_buttons.h"
 #include <unity.h>
 
 void setUp(void) {}

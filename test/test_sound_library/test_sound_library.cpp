@@ -5,9 +5,9 @@
 
 #include <string>
 #include "arduino_mock.h"
-#include "board.h"
-#include "sound_library.h"
-#include "sound_json.h"
+#include "core/board.h"
+#include "audio/sound_library.h"
+#include "audio/sound_json.h"
 #include <unity.h>
 
 static SoundLibrary *lib;

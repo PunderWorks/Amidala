@@ -1,0 +1,935 @@
+// capi_hub.h
+// Amidala's side of the Capabilities API (CAPI, PunderWorks/CapabilitiesAPI):
+// finds the daughter boards on its links with the roll call, keeps the ones
+// the user registers, pings them, and reads what each one can do (#361).
+//
+// The library's CapiClient does the protocol. This adds what Amidala needs
+// around it:
+// - three ports: the main serial port (through the WCB), the WCB Client
+//   mesh, and CAN (V2, #363). A board heard on the mesh is sent its requests
+//   by unicast to the mesh node it answered from, so a WCB never copies them
+//   onto a serial port too (docs/boards.md: one path per board). On CAN the
+//   library's PunderCanClientPort does the per-node calls; the transport
+//   hands it the lines.
+// - which boards are registered: only those are pinged, at startup and every
+//   kPingMs. The roll call runs only when the user asks.
+// - each board's capabilities, read with CAPS? when it's new, reflashed or
+//   the user asks.
+// - the registry file (one board per line, see registryLine()) and the JSON
+//   the Network page reads.
+//
+// Pure: no Arduino calls. The firmware gives it a Transport, feeds it lines
+// and calls tick(); tests do the same with fakes.
+#pragma once
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <CapabilitiesAPI.h>
+
+#include "capi/capi_commands.h"
+#include "capi/capi_servos.h"
+#include "core/json_text.h"
+
+namespace capi_hub {
+
+namespace cap = capabilities;
+
+enum Port : uint8_t { kMainPort = 0, kMeshPort = 1, kCanPort = 2, kPortCount = 3 };
+
+// How long between pings of each registered board.
+constexpr uint32_t kPingMs = 30000;
+// Boards the hub can keep: registered ones plus what a roll call finds.
+constexpr uint8_t kMaxBoards = 12;
+// Capabilities kept per board for the page.
+constexpr uint8_t kMaxCaps = 8;
+// The registry file's longest line: id, name, firmware, date and rev.
+constexpr size_t kRegistryLineSize = 96;
+
+// What the hub sends with. Implemented over SERIAL and WCBClientController in
+// the firmware.
+class Transport {
+public:
+  // The main serial port can carry CAPI now (false while the Maestro owns it).
+  virtual bool mainReady() = 0;
+  // One line on the main serial port; the transport adds the line ending.
+  virtual void writeMain(const char *line) = 0;
+  virtual bool meshReady() = 0;
+  virtual bool meshBroadcast(const char *line) = 0;
+  virtual bool meshSend(uint8_t node, const char *line) = 0;
+  // CAN, on boards that have it: Amidala's node is on the bus.
+  virtual bool canReady() { return false; }
+  // True while an e-stop or power stop holds motion (MotorLock): queued
+  // servo moves are dropped and new ones refused, since a board on serial
+  // or the mesh never hears the CAN motion permit.
+  virtual bool motionStopped() { return false; }
+  // One request line to the CAN client port, which calls the node(s).
+  virtual bool canSend(const char *line, size_t size) { (void)line, (void)size; return false; }
+  // The CAN node a board answered from, or 0.
+  virtual uint8_t canNodeFor(const char *id) { (void)id; return 0; }
+
+protected:
+  ~Transport() {}
+};
+
+struct CapEntry {
+  char name[cap::kMaxCapabilityNameLength + 1];
+  uint8_t version;
+  bool hasCount;
+  uint8_t count;
+};
+
+enum class InFlight : uint8_t { kNone, kCaps, kServoList, kServoOp, kCmdList };
+
+// What the hub keeps beside each of the client's boards, by the same index.
+struct BoardExtra {
+  bool registered;
+  bool meshKnown;  // heard on the mesh, from node meshNode
+  uint8_t meshNode;
+  bool wantCaps;       // send CAPS? when the board is free
+  bool wantServoList;  // send SERVO,LIST? when the board is free
+  bool wantCmdList;    // send CMD,LIST? when the board is free
+  bool capsRead;       // caps[] holds the answer to the latest CAPS?
+  InFlight inFlight;
+  bool opOk;
+  cap::ErrorReason opReason;
+  uint8_t capCount;
+  CapEntry caps[kMaxCaps];
+  uint8_t prefixCount;
+  char prefixes[cap::kMaxPrefixes][cap::kMaxPrefixLength + 1];
+  char boardType[cap::kMaxBoardTypeLength + 1];
+  bool dirty;      // unsaved settings on the board (HDR)
+  bool pingDue;
+  uint32_t lastPingMs;
+
+  bool readingCaps() const { return inFlight == InFlight::kCaps; }
+};
+
+class Hub : private cap::ClientLink, private cap::ClientListener {
+public:
+  Hub(Transport &t, uint32_t nonceSeed)
+      : fTransport(t), fClient(kPortCount, *this, *this, nonceSeed) {
+    memset(fExtra, 0, sizeof(fExtra));
+  }
+
+  // ---- Lines in ----
+
+  // A byte from the main serial port. Lines that aren't CAPI replies are
+  // ignored here (they still go wherever they went before).
+  void feedMain(char c, uint32_t nowMs) {
+    if (fMainLines.feed(c)) fClient.receive(kMainPort, fMainLines.line(), fMainLines.size(), nowMs);
+  }
+
+  // A whole line from WCB Client mesh node `node`.
+  void feedMesh(uint8_t node, const char *line, uint32_t nowMs) {
+    if (!line || strncmp(line, "CAPI,", 5) != 0) return;
+    size_t n = strlen(line);
+    while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n')) n--;
+    fMeshNode = node;
+    fMeshNodeValid = true;
+    fClient.receive(kMeshPort, line, n, nowMs);
+    fMeshNodeValid = false;
+  }
+
+  // ---- Driving ----
+
+  // Call every loop: ends roll call rounds, times out requests, pings
+  // registered boards when they're due, and reads capabilities.
+  void tick(uint32_t nowMs) {
+    fClient.tick(nowMs);
+    if (fTransport.motionStopped()) dropServoMoves();
+    if (fClient.rollCallRunning()) return;  // its traffic first
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      BoardExtra &x = fExtra[i];
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!x.registered || b.busy || b.status == cap::BoardStatus::kDuplicate) continue;
+      if (x.wantCaps && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendCaps(i, nowMs);
+        continue;
+      }
+      if (fServos[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendNextServoOp(i, nowMs);
+        continue;
+      }
+      if (x.wantServoList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendServoList(i, nowMs);
+        continue;
+      }
+      if (x.wantCmdList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendCmdList(i, nowMs);
+        continue;
+      }
+      if (x.pingDue || (uint32_t)(nowMs - x.lastPingMs) >= kPingMs) {
+        if (fClient.ping(i, nowMs)) {
+          x.pingDue = false;
+          x.lastPingMs = nowMs;
+        }
+      }
+    }
+  }
+
+  // Asks every board on every port to answer (the Network page's Find
+  // boards). False while one is already running.
+  bool startRollCall(uint32_t nowMs) {
+    if (fClient.rollCallRunning()) return false;
+    fClient.startRollCall(nowMs);
+    return true;
+  }
+  bool rollCallRunning() const { return fClient.rollCallRunning(); }
+
+  // Registers a board a roll call found. It's pinged from now on, and its
+  // capabilities are read. False if no board has that id.
+  bool registerBoard(const char *id, uint32_t nowMs) {
+    int i = find(id);
+    if (i < 0) return false;
+    BoardExtra &x = fExtra[i];
+    if (!x.registered) {
+      x.registered = true;
+      fRegistryChanged = true;
+    }
+    x.wantCaps = true;
+    x.pingDue = true;
+    syncClashLogs();
+    return true;
+  }
+
+  // Stops pinging a board and drops it from the registry. It stays listed
+  // until restart, as a found board the user can register again.
+  bool forgetBoard(const char *id) {
+    int i = find(id);
+    if (i < 0 || !fExtra[i].registered) return false;
+    fExtra[i].registered = false;
+    fExtra[i].wantCaps = false;
+    fExtra[i].wantServoList = false;
+    fExtra[i].wantCmdList = false;
+    fExtra[i].prefixCount = 0;
+    fServos[i].clear();
+    fCommands[i].clear();
+    fRegistryChanged = true;
+    syncClashLogs();
+    return true;
+  }
+
+  // Reads a registered board's capabilities again (the page's Re-read).
+  bool reread(const char *id, uint32_t nowMs) {
+    int i = find(id);
+    if (i < 0 || !fExtra[i].registered) return false;
+    fExtra[i].wantCaps = true;
+    fExtra[i].pingDue = true;  // ping first if its port isn't known
+    (void)nowMs;
+    return true;
+  }
+
+  // ---- The registry file ----
+
+  // One registered board from the file: "id,name,firmware,date,rev", rev
+  // empty when the board doesn't track one. Pinged at the first tick.
+  // False for a malformed line, which is skipped.
+  bool loadRegistryLine(const char *line) {
+    char f[5][cap::kMaxFirmwareLength + 1];
+    if (!splitFields(line, f)) return false;
+    bool hasRev = f[4][0] != '\0';
+    uint16_t rev = 0;
+    if (hasRev) {
+      cap::Span s = cap::Span::of(f[4]);
+      uint32_t v;
+      if (cap::parseDecimal(s, 65535, v) != cap::NumberStatus::kOk) return false;
+      rev = (uint16_t)v;
+    }
+    int i = fClient.remember(f[0], f[1], f[2], f[3], hasRev, rev);
+    if (i < 0) return false;
+    fExtra[i].registered = true;
+    fExtra[i].wantCaps = true;  // read once it answers
+    fExtra[i].pingDue = true;
+    return true;
+  }
+
+  // The registered boards, one line each, for the file.
+  uint8_t registeredCount() const {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) n += fExtra[i].registered ? 1 : 0;
+    return n;
+  }
+  // The n-th registered board's line, without a line ending.
+  bool registryLine(uint8_t n, char *out, size_t size) const {
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (!fExtra[i].registered) continue;
+      if (n-- != 0) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      char rev[8] = "";
+      if (b.hasConfigRev) snprintf(rev, sizeof(rev), "%u", (unsigned)b.configRev);
+      int w = snprintf(out, size, "%s,%s,%s,%s,%s", b.id, b.name, b.firmware, b.firmwareDate, rev);
+      return w > 0 && (size_t)w < size;
+    }
+    return false;
+  }
+  // Something the file holds changed since the last call; the caller saves.
+  bool takeRegistryChanged() {
+    bool c = fRegistryChanged;
+    fRegistryChanged = false;
+    return c;
+  }
+
+  // ---- What the page shows ----
+
+  // {"rollcall":bool,"boards":[{...}]}
+  void appendJson(String &json) const {
+    json += "{\"rollcall\":";
+    json += fClient.rollCallRunning() ? "true" : "false";
+    json += ",\"boards\":[";
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const cap::KnownBoard &b = fClient.board(i);
+      const BoardExtra &x = fExtra[i];
+      if (i) json += ',';
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"type\":";
+      json_text::appendString(json, x.boardType);
+      json += ",\"firmware\":";
+      json_text::appendString(json, b.firmware);
+      json += ",\"date\":";
+      json_text::appendString(json, b.firmwareDate);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ",\"registered\":";
+      json += x.registered ? "true" : "false";
+      json += ",\"unsaved\":";
+      json += x.dirty ? "true" : "false";
+      json += ",\"capsRead\":";
+      json += x.capsRead ? "true" : "false";
+      json += ",\"caps\":[";
+      for (uint8_t c = 0; c < x.capCount; c++) {
+        if (c) json += ',';
+        json += "{\"name\":";
+        json_text::appendString(json, x.caps[c].name);
+        json += ",\"version\":";
+        json += String((unsigned)x.caps[c].version);
+        json += ",\"count\":";
+        json += x.caps[c].hasCount ? String((unsigned)x.caps[c].count) : String("null");
+        json += '}';
+      }
+      json += "],\"prefixes\":[";
+      for (uint8_t p = 0; p < x.prefixCount; p++) {
+        if (p) json += ',';
+        json_text::appendString(json, x.prefixes[p]);
+      }
+      json += "]}";
+    }
+    json += "],\"clashes\":[";
+    bool firstClash = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (!hasActivePrefixes(i)) continue;
+      for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
+        const char *px = fExtra[i].prefixes[p];
+        bool seen = false;
+        for (uint8_t j = 0; j < i && !seen; j++)
+          if (hasActivePrefixes(j) && boardHasPrefix(j, px)) seen = true;
+        if (seen || !prefixClashed(px)) continue;
+        if (!firstClash) json += ',';
+        firstClash = false;
+        json += "{\"prefix\":";
+        json_text::appendString(json, px);
+        json += ",\"boards\":[";
+        bool firstBoard = true;
+        for (uint8_t k = i; k < fClient.boardCount(); k++) {
+          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px)) continue;
+          if (!firstBoard) json += ',';
+          firstBoard = false;
+          json_text::appendString(json, fClient.board(k).id);
+        }
+        json += "]}";
+      }
+    }
+    json += "]}";
+  }
+
+  // Log lines for the Serial Monitor ("CAPI: ..."), one per call, oldest
+  // first. nullptr when there's nothing new.
+  const char *takeLog() {
+    if (fLogCount == 0) return nullptr;
+    memcpy(fLogOut, fLog[fLogHead], sizeof(fLogOut));
+    fLogHead = (fLogHead + 1) % kLogSlots;
+    fLogCount--;
+    return fLogOut;
+  }
+
+  const cap::CapiClient &client() const { return fClient; }
+  // For the CAN client port, which passes the board's answers straight to
+  // the client (receive() with kCanPort).
+  cap::CapiClient &clientForCan() { return fClient; }
+  const BoardExtra &extra(uint8_t i) const { return fExtra[i]; }
+  const capi_servos::BoardServos &servos(uint8_t i) const { return fServos[i]; }
+  int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
+  bool hasCapability(uint8_t i, const char *name) const {
+    for (uint8_t c = 0; c < fExtra[i].capCount; c++) {
+      if (strcmp(fExtra[i].caps[c].name, name) == 0) return true;
+    }
+    return false;
+  }
+
+  // ---- Servos (#359) ----
+
+  bool requestServoList(const char *boardId, uint32_t nowMs) {
+    int i = servoTarget(boardId);
+    if (i < 0) return false;
+    fExtra[i].wantServoList = true;
+    tick(nowMs);
+    return true;
+  }
+
+  uint32_t queueServoMove(const char *boardId, uint8_t index, bool percent, uint16_t value,
+                          bool hasMs, uint16_t ms, uint32_t nowMs) {
+    if (fTransport.motionStopped()) return 0;
+    int i = servoTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    if (percent && value > 100) return 0;
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kMove;
+    op.hasIndex = true;
+    op.index = index;
+    op.hasValue = true;
+    op.value = value;
+    op.unit = percent ? cap::MoveUnit::kPercent : cap::MoveUnit::kMicroseconds;
+    op.hasMs = hasMs;
+    op.ms = ms;
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  uint32_t queueServoSet(const char *boardId, uint8_t index, cap::ServoField field,
+                         bool hasValue, uint16_t value, const char *text, uint32_t nowMs) {
+    int i = servoTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kSet;
+    op.hasIndex = true;
+    op.index = index;
+    op.field = field;
+    if (field == cap::ServoField::kLabel || field == cap::ServoField::kGroup) {
+      if (!text) return 0;
+      cap::Span s = cap::Span::of(text);
+      bool ok = field == cap::ServoField::kLabel ? cap::isValidLabel(s) : cap::isValidGroup(s);
+      if (!ok) return 0;
+      copySpan(op.text, sizeof(op.text), s);
+    } else if (field == cap::ServoField::kAccel) {
+      if (hasValue && value > 255) return 0;
+      op.hasValue = hasValue;
+      op.value = value;
+    } else {
+      if (!hasValue) return 0;
+      op.hasValue = true;
+      op.value = value;
+    }
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  uint32_t queueServoSave(const char *boardId, uint32_t nowMs) {
+    int i = servoTarget(boardId);
+    if (i < 0) return 0;
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kSave;
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  uint32_t queueServoReset(const char *boardId, uint8_t index, uint32_t nowMs) {
+    int i = servoTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kReset;
+    op.hasIndex = true;
+    op.index = index;
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  uint32_t queueServoHome(const char *boardId, uint32_t nowMs) {
+    int i = servoTarget(boardId);
+    if (i < 0) return 0;
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kHome;
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  uint32_t queueServoRelax(const char *boardId, uint8_t index, uint32_t nowMs) {
+    int i = servoTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kRelax;
+    op.hasIndex = true;
+    op.index = index;
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  // Writes a JSON array of every registered board that has the SERVO capability.
+  void appendServosBoardsJson(String &json, const servo_store::ServoStore *store = nullptr) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "SERVO") && fServos[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ",\"unsaved\":";
+      json += x.dirty ? "true" : "false";
+      json += ',';
+      fServos[i].appendJsonFields(json, b.id, store);
+      json += '}';
+    }
+    json += ']';
+  }
+
+  const capi_commands::BoardCommands &commands(uint8_t i) const { return fCommands[i]; }
+
+  bool requestCmdList(const char *boardId, uint32_t nowMs) {
+    if (!boardId) return false;
+    int i = find(boardId);
+    if (i < 0) return false;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "CMD") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return false;
+    }
+    fExtra[i].wantCmdList = true;
+    tick(nowMs);
+    return true;
+  }
+
+  // Writes a JSON array of every registered board that has the CMD capability.
+  void appendCommandsBoardsJson(String &json) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "CMD") && fCommands[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ',';
+      fCommands[i].appendJsonFields(json);
+      json += '}';
+    }
+    json += ']';
+  }
+  bool prefixClashed(const char *prefix) const {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (hasActivePrefixes(i) && boardHasPrefix(i, prefix)) {
+        if (++n >= 2) return true;
+      }
+    }
+    return false;
+  }
+  uint8_t canNodeFor(const char *id) const { return fTransport.canNodeFor(id); }
+  bool mainReady() const { return fTransport.mainReady(); }
+  bool meshReady() const { return fTransport.meshReady(); }
+  bool canReady() const { return fTransport.canReady(); }
+
+  static const char *statusName(cap::BoardStatus s) {
+    switch (s) {
+    case cap::BoardStatus::kReporting: return "reporting";
+    case cap::BoardStatus::kNotReporting: return "not reporting";
+    case cap::BoardStatus::kDuplicate: return "duplicate";
+    default: return "unknown";
+    }
+  }
+
+private:
+  // ---- ClientLink ----
+  void send(uint8_t port, const char *line, size_t size) override {
+    char buf[cap::kRequestBufferSize];
+    if (size >= sizeof(buf)) return;
+    memcpy(buf, line, size);
+    buf[size] = '\0';
+    if (port == kMainPort) {
+      if (fTransport.mainReady()) fTransport.writeMain(buf);
+      return;
+    }
+    if (port == kCanPort) {
+      if (fTransport.canReady()) fTransport.canSend(buf, size);
+      return;
+    }
+    if (!fTransport.meshReady()) return;
+    // A request for a board heard on the mesh goes to its node only.
+    int i = targetIndex(buf);
+    if (i >= 0 && fExtra[i].meshKnown)
+      fTransport.meshSend(fExtra[i].meshNode, buf);
+    else
+      fTransport.meshBroadcast(buf);
+  }
+
+  // ---- ClientListener ----
+  void boardSeen(uint8_t board, cap::BoardChange change) override {
+    BoardExtra &x = fExtra[board];
+    const cap::KnownBoard &b = fClient.board(board);
+    if (b.port == kMeshPort && fMeshNodeValid) {
+      x.meshKnown = true;
+      x.meshNode = fMeshNode;
+    } else if (b.port == kMainPort) {
+      x.meshKnown = false;
+    }
+    if (change == cap::BoardChange::kNew || change == cap::BoardChange::kReflashed) {
+      x.capsRead = false;
+      if (x.registered) x.wantCaps = true;
+    } else if (change == cap::BoardChange::kSettings && x.registered) {
+      if (hasCapability(board, "SERVO")) x.wantServoList = true;
+      if (hasCapability(board, "CMD")) x.wantCmdList = true;
+    }
+    if (change == cap::BoardChange::kReflashed) log("%s was reflashed (%s)", b.id, b.firmware);
+    // The registry keeps the firmware and config_rev it last saw, so a
+    // reflash is noticed across Amidala's own restarts too.
+    if (x.registered && change != cap::BoardChange::kNone) fRegistryChanged = true;
+  }
+
+  void duplicateId(uint8_t board) override {
+    log("two boards answer as %s: nothing is sent to it until one is changed", fClient.board(board).id);
+  }
+
+  void notReporting(uint8_t board) override {
+    BoardExtra &x = fExtra[board];
+    if (x.inFlight == InFlight::kServoList) {
+      fServos[board].finishList(false);
+    } else if (x.inFlight == InFlight::kServoOp) {
+      fServos[board].finishOp(false, cap::ErrorReason::kUnknown, true, x.dirty, x.wantServoList);
+    } else if (x.inFlight == InFlight::kCmdList) {
+      fCommands[board].finishList(false);
+    }
+    x.inFlight = InFlight::kNone;
+    if (x.registered) log("%s isn't answering", fClient.board(board).id);
+  }
+
+  void replyLine(uint8_t board, const cap::Reply &reply) override {
+    BoardExtra &x = fExtra[board];
+    if (x.inFlight == InFlight::kCaps) {
+      if (reply.kind == cap::ReplyKind::kHeader) {
+        copySpan(x.boardType, sizeof(x.boardType), reply.info.boardType);
+        x.dirty = reply.info.dirty;
+      } else if (reply.kind == cap::ReplyKind::kCapability && x.capCount < kMaxCaps) {
+        CapEntry &e = x.caps[x.capCount++];
+        copySpan(e.name, sizeof(e.name), reply.entry.name);
+        e.version = reply.entry.version;
+        e.hasCount = reply.entry.hasCount;
+        e.count = reply.entry.count;
+      } else if (reply.kind == cap::ReplyKind::kPrefix && x.prefixCount < cap::kMaxPrefixes &&
+                 cap::isValidPrefix(reply.text)) {
+        char px[cap::kMaxPrefixLength + 1];
+        copySpan(px, sizeof(px), reply.text);
+        if (!boardHasPrefix(board, px)) {
+          memcpy(x.prefixes[x.prefixCount++], px, sizeof(px));
+        }
+      }
+    } else if (x.inFlight == InFlight::kServoList) {
+      if (reply.capability == cap::Capability::kServo && reply.kind == cap::ReplyKind::kRecord) {
+        fServos[board].addRecord(reply.servo);
+      }
+    } else if (x.inFlight == InFlight::kServoOp) {
+      if (reply.kind == cap::ReplyKind::kOk) {
+        x.opOk = true;
+      } else if (reply.kind == cap::ReplyKind::kError) {
+        x.opOk = false;
+        x.opReason = reply.reason;
+      }
+    } else if (x.inFlight == InFlight::kCmdList) {
+      if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kRecord) {
+        fCommands[board].addRecord(reply.command);
+      } else if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kDescription &&
+                 reply.hasIndex) {
+        fCommands[board].setDescription(reply.index, reply.text);
+      }
+    }
+  }
+
+  void requestDone(uint8_t board, cap::RequestOutcome outcome) override {
+    BoardExtra &x = fExtra[board];
+    InFlight done = x.inFlight;
+    x.inFlight = InFlight::kNone;
+    if (done == InFlight::kCaps) {
+      x.capsRead = outcome == cap::RequestOutcome::kComplete;
+      if (x.capsRead && x.registered) {
+        if (hasCapability(board, "SERVO")) x.wantServoList = true;
+        else fServos[board].clear();
+        if (hasCapability(board, "CMD")) x.wantCmdList = true;
+        else fCommands[board].clear();
+      }
+      syncClashLogs();
+      // A board whose firmware or config_rev the HDR changed is saved with
+      // the new values.
+      if (x.registered) fRegistryChanged = true;
+    } else if (done == InFlight::kServoList) {
+      fServos[board].finishList(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kServoOp) {
+      fServos[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
+                              outcome != cap::RequestOutcome::kComplete, x.dirty, x.wantServoList);
+    } else if (done == InFlight::kCmdList) {
+      fCommands[board].finishList(outcome == cap::RequestOutcome::kComplete);
+    }
+  }
+
+  void rollCallDone() override {
+    log("roll call done: %s board(s) known", (unsigned)fClient.boardCount());
+  }
+
+  void tableFull() override { log("too many boards: one wasn't kept", ""); }
+
+  // ---- Helpers ----
+  void sendCaps(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.verb = cap::Verb::kCapsQuery;
+    r.capability = cap::Capability::kCaps;
+    BoardExtra &x = fExtra[i];
+    x.capCount = 0;
+    x.prefixCount = 0;
+    x.inFlight = InFlight::kCaps;
+    if (fClient.send(i, r, nowMs)) {
+      x.wantCaps = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;  // its answer shows it's there
+    } else {
+      x.inFlight = InFlight::kNone;
+    }
+  }
+
+  void sendServoList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kServo;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kServoList;
+    fServos[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantServoList = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fServos[i].finishList(false);
+    }
+  }
+
+  void sendCmdList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kCmd;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kCmdList;
+    fCommands[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantCmdList = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fCommands[i].finishList(false);
+    }
+  }
+
+  void dropServoMoves() {
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      uint8_t n = fServos[i].dropMoves();
+      if (n) log("%s: queued servo moves dropped (%s)", fClient.board(i).id, "motion is stopped");
+    }
+  }
+
+  void sendNextServoOp(uint8_t i, uint32_t nowMs) {
+    if (fTransport.motionStopped()) dropServoMoves();
+    cap::Request r;
+    if (!fServos[i].startNext(r)) return;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kServoOp;
+    x.opOk = false;
+    x.opReason = cap::ErrorReason::kUnknown;
+    if (fClient.send(i, r, nowMs)) {
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fServos[i].cancelStart();
+    }
+  }
+
+  int servoTarget(const char *boardId) const {
+    if (!boardId) return -1;
+    int i = find(boardId);
+    if (i < 0) return -1;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "SERVO") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return -1;
+    }
+    return i;
+  }
+
+  uint32_t enqueueServoOp(int i, capi_servos::PendingOp &op, uint32_t nowMs) {
+    uint32_t seq = fNextOpSeq++;
+    if (fNextOpSeq == 0) fNextOpSeq = 1;
+    op.seq = seq;
+    if (!fServos[i].enqueue(op)) return 0;
+    tick(nowMs);
+    return seq;
+  }
+
+  void appendLinkAndNode(String &json, const cap::KnownBoard &b, const BoardExtra &x) const {
+    json += "\"link\":\"";
+    json += !b.portKnown ? "" : b.port == kMeshPort ? "mesh" : b.port == kCanPort ? "can" : "main";
+    json += "\",\"node\":";
+    uint8_t canNode = (b.portKnown && b.port == kCanPort) ? fTransport.canNodeFor(b.id) : 0;
+    if (b.portKnown && b.port == kMeshPort && x.meshKnown)
+      json += String((unsigned)x.meshNode);
+    else if (canNode)
+      json += String((unsigned)canNode);
+    else
+      json += "null";
+  }
+
+  // The board a request line is for: its second field.
+  int targetIndex(const char *line) const {
+    const char *p = strchr(line, ',');
+    if (!p) return -1;
+    p++;
+    const char *e = strchr(p, ',');
+    if (!e) return -1;
+    return fClient.find(cap::Span::of(p, (size_t)(e - p)));
+  }
+
+  static void copySpan(char *out, size_t size, cap::Span s) {
+    size_t n = s.size < size - 1 ? s.size : size - 1;
+    memcpy(out, s.data, n);
+    out[n] = '\0';
+  }
+
+  // Splits a registry line into its five fields. Fields can't hold commas
+  // (the protocol's rule for all of them).
+  static bool splitFields(const char *line, char (&f)[5][cap::kMaxFirmwareLength + 1]) {
+    if (!line) return false;
+    uint8_t n = 0;
+    size_t len = 0;
+    const char *p = line;
+    for (;; p++) {
+      char c = *p;
+      bool end = c == '\0' || c == '\r' || c == '\n';
+      if (c == ',' || end) {
+        f[n][len] = '\0';
+        n++;
+        len = 0;
+        if (end) break;
+        if (n == 5) return false;  // a sixth field
+        continue;
+      }
+      if (len >= cap::kMaxFirmwareLength) return false;
+      f[n][len++] = c;
+    }
+    return n == 5 && f[0][0] != '\0';
+  }
+
+  // Log lines wait here until the firmware prints them.
+  static constexpr uint8_t kLogSlots = 12;
+  static constexpr uint8_t kMaxLoggedClashes = 16;
+
+  bool hasActivePrefixes(uint8_t i) const {
+    return fExtra[i].registered && fExtra[i].capsRead && !fExtra[i].readingCaps();
+  }
+  bool boardHasPrefix(uint8_t i, const char *prefix) const {
+    for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
+      if (strcmp(fExtra[i].prefixes[p], prefix) == 0) return true;
+    }
+    return false;
+  }
+  bool isClashLogged(const char *prefix) const {
+    for (uint8_t k = 0; k < fLoggedClashCount; k++) {
+      if (strcmp(fLoggedClashes[k], prefix) == 0) return true;
+    }
+    return false;
+  }
+  void syncClashLogs() {
+    uint8_t kept = 0;
+    for (uint8_t k = 0; k < fLoggedClashCount; k++) {
+      if (prefixClashed(fLoggedClashes[k])) {
+        if (kept != k) memcpy(fLoggedClashes[kept], fLoggedClashes[k], sizeof(fLoggedClashes[0]));
+        kept++;
+      }
+    }
+    fLoggedClashCount = kept;
+
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (!hasActivePrefixes(i)) continue;
+      for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
+        const char *px = fExtra[i].prefixes[p];
+        if (!prefixClashed(px) || isClashLogged(px)) continue;
+        char boards[64] = "";
+        size_t pos = 0;
+        for (uint8_t k = 0; k < fClient.boardCount(); k++) {
+          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px)) continue;
+          const char *id = fClient.board(k).id;
+          size_t n = strlen(id);
+          if (pos + n + (pos ? 2 : 0) < sizeof(boards)) {
+            if (pos) {
+              boards[pos++] = ',';
+              boards[pos++] = ' ';
+            }
+            memcpy(boards + pos, id, n);
+            pos += n;
+            boards[pos] = '\0';
+          }
+        }
+        log("prefix \"%s\" is declared by %s: routed to neither", px, boards);
+        if (fLoggedClashCount < kMaxLoggedClashes) {
+          memcpy(fLoggedClashes[fLoggedClashCount++], px, sizeof(fLoggedClashes[0]));
+        }
+      }
+    }
+  }
+
+  void log(const char *fmt, const char *a, const char *b = "") {
+    if (fLogCount == kLogSlots) return;  // the oldest ones are still unread
+    snprintf(fLog[(fLogHead + fLogCount) % kLogSlots], sizeof(fLog[0]), fmt, a, b);
+    fLogCount++;
+  }
+  void log(const char *fmt, unsigned n) {
+    char num[8];
+    snprintf(num, sizeof(num), "%u", n);
+    log(fmt, num);
+  }
+
+  Transport &fTransport;
+  cap::StaticCapiClient<kMaxBoards> fClient;
+  BoardExtra fExtra[kMaxBoards];
+  capi_servos::BoardServos fServos[kMaxBoards];
+  capi_commands::BoardCommands fCommands[kMaxBoards];
+  uint32_t fNextOpSeq = 1;
+  cap::ReplyLineReader fMainLines;
+  uint8_t fMeshNode = 0;
+  bool fMeshNodeValid = false;
+  bool fRegistryChanged = false;
+  char fLoggedClashes[kMaxLoggedClashes][cap::kMaxPrefixLength + 1] = {};
+  uint8_t fLoggedClashCount = 0;
+  char fLog[kLogSlots][128] = {};
+  uint8_t fLogHead = 0;
+  uint8_t fLogCount = 0;
+  char fLogOut[128] = "";
+};
+
+}  // namespace capi_hub

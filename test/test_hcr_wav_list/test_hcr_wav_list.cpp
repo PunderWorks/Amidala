@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 #include "arduino_mock.h"
-#include "hcr_wav_list.h"
-#include "hcr_wavs_json.h"
+#include "audio/hcr_wav_list.h"
+#include "audio/hcr_wavs_json.h"
 #include <unity.h>
 
 void setUp() {}

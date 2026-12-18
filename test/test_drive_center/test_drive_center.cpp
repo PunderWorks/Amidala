@@ -2,7 +2,7 @@
 // Tests for include/drive_center.h -- the foot drive only turns on while its
 // stick is centered.
 
-#include "drive_center.h"
+#include "drive/drive_center.h"
 #include <unity.h>
 
 using namespace drive_center;

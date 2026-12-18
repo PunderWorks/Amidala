@@ -7,7 +7,7 @@
 // The expected bytes come from Pololu's Maestro user guide (0J40), 5.c, 5.e
 // and 5.f: https://www.pololu.com/docs/0J40/5.e
 
-#include "maestro_command.h"
+#include "servos/maestro_command.h"
 #include <unity.h>
 
 #include <string.h>

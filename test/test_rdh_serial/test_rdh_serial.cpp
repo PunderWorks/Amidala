@@ -10,7 +10,7 @@
 //   - process() error recovery on invalid input
 
 #include "arduino_mock.h"
-#include "rdh_serial.h"
+#include "dome/rdh_serial.h"
 #include <unity.h>
 #include <string.h>
 

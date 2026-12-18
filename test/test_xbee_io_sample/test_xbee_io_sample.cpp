@@ -6,7 +6,7 @@
 // drop every packet from a remote flashed to the 802.15.4 function set
 // (frame type 0x82) during the planned migration off ZigBee.
 
-#include "xbee_io_sample.h"
+#include "controllers/xbee_io_sample.h"
 #include <unity.h>
 #include <string.h>
 

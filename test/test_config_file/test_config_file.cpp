@@ -5,7 +5,7 @@
 // MockSDClass::_fs so tests can verify exact file content without hardware.
 
 #include "arduino_mock.h"
-#include "config_file.h"
+#include "config/config_file.h"
 #include <unity.h>
 #include <string>
 

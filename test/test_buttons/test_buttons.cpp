@@ -11,7 +11,7 @@
 // These tests verify the invariants that the correct guard depends on.
 
 #include "arduino_mock.h"
-#include "params.h"
+#include "config/params.h"
 #include <unity.h>
 #include <string.h>
 

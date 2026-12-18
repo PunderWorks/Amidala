@@ -3,7 +3,7 @@
 // restore operations the Power page runs on a DroidPowerSense board, over a
 // fake PowerLink.
 
-#include "power_manager.h"
+#include "power/power_manager.h"
 #include <string>
 #include <vector>
 #include <unity.h>

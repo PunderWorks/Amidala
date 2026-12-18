@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "arduino_mock.h"
-#include "capi_hub.h"
+#include "capi/capi_hub.h"
 #include <unity.h>
 
 void setUp(void) {}

@@ -6,8 +6,8 @@
 
 #include <string.h>
 #include <vector>
-#include "board.h"
-#include "ota_guard.h"
+#include "core/board.h"
+#include "core/ota_guard.h"
 #include "version.h"
 #include <unity.h>
 

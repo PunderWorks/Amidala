@@ -5,7 +5,7 @@
 // active controllertype's numbering.
 
 #include "arduino_mock.h"
-#include "button_names.h"
+#include "buttons/button_names.h"
 #include <unity.h>
 #include <string.h>
 

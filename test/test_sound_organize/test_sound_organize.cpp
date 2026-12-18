@@ -7,7 +7,7 @@
 #include <set>
 #include <string>
 #include <strings.h>
-#include "sound_organize.h"
+#include "audio/sound_organize.h"
 #include <unity.h>
 
 struct CaseLess {

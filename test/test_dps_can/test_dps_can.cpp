@@ -12,7 +12,7 @@
 #include <uavcan.protocol.GetNodeInfo.h>
 #include <uavcan.protocol.NodeStatus.h>
 
-#include "dps_can_link.h"
+#include "power/dps_can_link.h"
 #include "punder_can/static_node.h"
 
 using namespace dps;

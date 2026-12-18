@@ -7,7 +7,7 @@
 // test_config_file/test_ensure_config_defaults.
 
 #include "arduino_mock.h"
-#include "debug_file_logger.h"
+#include "console/debug_file_logger.h"
 #include <unity.h>
 #include <string>
 

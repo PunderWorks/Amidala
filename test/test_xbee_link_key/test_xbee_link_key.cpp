@@ -4,7 +4,7 @@
 // (SnipsControllers' test/test_link_key has the same vectors), plus the
 // droid's own recorded copy of the key.
 
-#include "xbee_link_key.h"
+#include "controllers/xbee_link_key.h"
 #include <unity.h>
 #include <string.h>
 

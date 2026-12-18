@@ -4,7 +4,7 @@
 // "LOG: > " line after every burst of console output).
 
 #include "arduino_mock.h"
-#include "console_prompt.h"
+#include "console/console_prompt.h"
 #include <string.h>
 #include <unity.h>
 

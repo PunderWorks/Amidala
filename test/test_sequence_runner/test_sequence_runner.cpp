@@ -7,7 +7,7 @@
 #include <unity.h>
 
 #include "arduino_mock.h"
-#include "sequence_runner.h"
+#include "sequences/sequence_runner.h"
 
 using namespace sequence_store;
 using namespace sequence_runner;

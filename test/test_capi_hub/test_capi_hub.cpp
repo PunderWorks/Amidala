@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 #include "arduino_mock.h"
-#include "capi_hub.h"
-#include "capi_routes.h"
-#include "can_routes.h"
+#include "capi/capi_hub.h"
+#include "capi/capi_routes.h"
+#include "can/can_routes.h"
 #include <capabilities/pundercan/exchange.h>
 #include "punder_can/static_node.h"
 #include <unity.h>

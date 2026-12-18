@@ -7,7 +7,7 @@
 // with an empty btaddr) -- the continuous BLE scan/reconnect cycle
 // collided with WiFi's internal timer allocation and crashed the board.
 
-#include "bt_scan_policy.h"
+#include "controllers/bt_scan_policy.h"
 #include <unity.h>
 
 void setUp(void)    {}

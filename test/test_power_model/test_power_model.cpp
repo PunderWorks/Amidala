@@ -2,7 +2,7 @@
 // Tests for include/power_model.h -- the per-circuit DroidPowerSense state
 // that both links (CAN and serial) feed.
 
-#include "power_model.h"
+#include "power/power_model.h"
 #include <stdio.h>
 #include <unity.h>
 

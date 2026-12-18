@@ -11,10 +11,10 @@
 #include <string.h>
 #include "arduino_mock.h"
 #include "JoystickController.h"
-#include "button_dispatch.h"
-#include "alt_hold.h"
-#include "pocket_remote_buttons.h"
-#include "core.h"
+#include "buttons/button_dispatch.h"
+#include "controllers/alt_hold.h"
+#include "controllers/pocket_remote_buttons.h"
+#include "core/core.h"
 
 void setUp(void)    { mock_millis_value = 0; }
 void tearDown(void) {}

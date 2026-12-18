@@ -3,7 +3,7 @@
 // both the model and the safety policy, and that tick() applies the
 // per-circuit "powers" settings live.
 
-#include "power_system.h"
+#include "power/power_system.h"
 #include <unity.h>
 
 using namespace dps;

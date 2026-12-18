@@ -2,7 +2,7 @@
 // Tests for include/power_api.h -- validating and starting the Power page's
 // POST /api/power requests.
 
-#include "power_api.h"
+#include "power/power_api.h"
 #include <string.h>
 #include <string>
 #include <vector>

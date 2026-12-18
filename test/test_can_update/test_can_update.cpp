@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "arduino_mock.h"
-#include "can_update.h"
-#include "network_json.h"
+#include "can/can_update.h"
+#include "web/network_json.h"
 #include "punder_can/static_node.h"
 #include "punder_can/updatee.h"
 

@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 #include "arduino_mock.h"
-#include "audio.h"
+#include "audio/audio.h"
 #include <unity.h>
 
 // ---- Fake HCR port ----------------------------------------------------------

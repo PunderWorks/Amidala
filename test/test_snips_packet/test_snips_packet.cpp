@@ -4,11 +4,11 @@
 // Byte-position assertions are explicit so a future correction against real
 // hardware (see snips_packet.h's header comment) is a one-file diff.
 
-#include "snips_packet.h"
+#include "controllers/snips_packet.h"
 // env:native's test_build_src=no means only files under this test/ directory
 // get built -- pull the real implementation in directly, same pattern as
 // test_dome_drive_roboclaw.cpp.
-#include "../../src/snips_packet.cpp"
+#include "../../src/controllers/snips_packet.cpp"
 #include <unity.h>
 #include <string.h>
 
