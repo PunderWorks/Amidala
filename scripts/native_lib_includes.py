@@ -27,3 +27,5 @@ for lib in HEADER_ONLY_LIBS:
         if os.path.isdir(candidate):
             env.Append(CPPPATH=[candidate])
             break
+
+env.Append(LIBS=["z"])

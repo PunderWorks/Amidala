@@ -12,18 +12,158 @@
 #include "web_pages.h"
 #include "web/web_api.h"
 #include <unity.h>
+#include <deque>
 #include <string.h>
 #include <string>
+#include <zlib.h>
 
 void setUp(void)    {}
 void tearDown(void) {}
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Helpers (decompress gzipped flash pages & expand /assets/* for assertions)
 // ---------------------------------------------------------------------------
 
+static std::string gunzipBytes(const uint8_t* data, size_t len) {
+    if (!data || len < 2) return "";
+    z_stream zs = {};
+    zs.next_in = const_cast<Bytef*>(reinterpret_cast<const Bytef*>(data));
+    zs.avail_in = static_cast<uInt>(len);
+    if (inflateInit2(&zs, 16 + MAX_WBITS) != Z_OK) return "";
+    std::string out;
+    char buf[4096];
+    int ret;
+    do {
+        zs.next_out = reinterpret_cast<Bytef*>(buf);
+        zs.avail_out = sizeof(buf);
+        ret = inflate(&zs, 0);
+        if (out.size() < zs.total_out) {
+            out.append(buf, zs.total_out - out.size());
+        }
+    } while (ret == Z_OK);
+    inflateEnd(&zs);
+    if (ret != Z_STREAM_END) return "";
+    return out;
+}
+
+static std::string trimCopy(const std::string& s) {
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return "";
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+static std::string expandAssetRefs(const std::string& rawHtml) {
+    std::string out;
+    out.reserve(rawHtml.size() * 2);
+    size_t pos = 0;
+    while (pos < rawHtml.size()) {
+        size_t nl = rawHtml.find('\n', pos);
+        std::string line = (nl == std::string::npos)
+            ? rawHtml.substr(pos)
+            : rawHtml.substr(pos, nl - pos);
+        std::string t = trimCopy(line);
+
+        const std::string cssPre = "<link rel=\"stylesheet\" href=\"/assets/";
+        const std::string jsPre  = "<script src=\"/assets/";
+        bool replaced = false;
+
+        if (t.compare(0, cssPre.size(), cssPre) == 0) {
+            size_t endQ = t.find('"', cssPre.size());
+            if (endQ != std::string::npos && t.substr(endQ) == "\">") {
+                std::string ref = t.substr(cssPre.size(), endQ - cssPre.size());
+                size_t q = ref.find('?');
+                std::string uri = "/assets/" + (q == std::string::npos ? ref : ref.substr(0, q));
+                if (const WebAsset* a = findWebAsset(uri.c_str())) {
+                    out += "<style>\n";
+                    out += trimCopy(gunzipBytes(a->data, a->len));
+                    out += "\n</style>\n";
+                    replaced = true;
+                }
+            }
+        } else if (t.compare(0, jsPre.size(), jsPre) == 0) {
+            size_t endQ = t.find('"', jsPre.size());
+            if (endQ != std::string::npos && t.substr(endQ) == "\"></script>") {
+                std::string ref = t.substr(jsPre.size(), endQ - jsPre.size());
+                size_t q = ref.find('?');
+                std::string uri = "/assets/" + (q == std::string::npos ? ref : ref.substr(0, q));
+                if (const WebAsset* a = findWebAsset(uri.c_str())) {
+                    out += "<script>\n";
+                    out += trimCopy(gunzipBytes(a->data, a->len));
+                    out += "\n</script>\n";
+                    replaced = true;
+                }
+            }
+        }
+        if (!replaced) {
+            out += line;
+            if (nl != std::string::npos) out += '\n';
+        }
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
+    }
+    return out;
+}
+
+static std::deque<std::string> sResolvedPageStorage;
+
+static const char* loadResolvedPage(const uint8_t* data, size_t len) {
+    sResolvedPageStorage.push_back(expandAssetRefs(gunzipBytes(data, len)));
+    return sResolvedPageStorage.back().c_str();
+}
+
+static const char* WEB_PAGE_HOME = nullptr;
+static const char* WEB_PAGE_CONFIG_CONNECTIVITY = nullptr;
+static const char* WEB_PAGE_AUDIO = nullptr;
+static const char* WEB_PAGE_RC_RADIO = nullptr;
+static const char* WEB_PAGE_DRIVE = nullptr;
+static const char* WEB_PAGE_SERIAL_STRINGS = nullptr;
+static const char* WEB_PAGE_GADGETS = nullptr;
+static const char* WEB_PAGE_SERVOS = nullptr;
+static const char* WEB_PAGE_PINS = nullptr;
+static const char* WEB_PAGE_SERIAL_PORTS = nullptr;
+static const char* WEB_PAGE_CONTROLLERS = nullptr;
+static const char* WEB_PAGE_DROID_CONTROL = nullptr;
+static const char* WEB_PAGE_SAFETY = nullptr;
+static const char* WEB_PAGE_POWER = nullptr;
+static const char* WEB_PAGE_SOUNDS = nullptr;
+static const char* WEB_PAGE_SEQUENCES = nullptr;
+static const char* WEB_PAGE_NETWORK = nullptr;
+static const char* WEB_PAGE_POWER_CIRCUIT = nullptr;
+static const char* WEB_PAGE_MONITOR = nullptr;
+static const char* WEB_PAGE_UPDATE = nullptr;
+static const char* WEB_PAGE_BACKUP = nullptr;
+static const char* WEB_PAGE_DIAGNOSTICS = nullptr;
+static const char* WEB_PAGE_DEBUGGING = nullptr;
+
+static void initWebPages() {
+    WEB_PAGE_HOME                = loadResolvedPage(WEB_PAGE_HOME_GZ, WEB_PAGE_HOME_GZ_LEN);
+    WEB_PAGE_CONFIG_CONNECTIVITY = loadResolvedPage(WEB_PAGE_CONFIG_CONNECTIVITY_GZ, WEB_PAGE_CONFIG_CONNECTIVITY_GZ_LEN);
+    WEB_PAGE_AUDIO               = loadResolvedPage(WEB_PAGE_AUDIO_GZ, WEB_PAGE_AUDIO_GZ_LEN);
+    WEB_PAGE_RC_RADIO            = loadResolvedPage(WEB_PAGE_RC_RADIO_GZ, WEB_PAGE_RC_RADIO_GZ_LEN);
+    WEB_PAGE_DRIVE               = loadResolvedPage(WEB_PAGE_DRIVE_GZ, WEB_PAGE_DRIVE_GZ_LEN);
+    WEB_PAGE_SERIAL_STRINGS      = loadResolvedPage(WEB_PAGE_SERIAL_STRINGS_GZ, WEB_PAGE_SERIAL_STRINGS_GZ_LEN);
+    WEB_PAGE_GADGETS             = loadResolvedPage(WEB_PAGE_GADGETS_GZ, WEB_PAGE_GADGETS_GZ_LEN);
+    WEB_PAGE_SERVOS              = loadResolvedPage(WEB_PAGE_SERVOS_GZ, WEB_PAGE_SERVOS_GZ_LEN);
+    WEB_PAGE_PINS                = loadResolvedPage(WEB_PAGE_PINS_GZ, WEB_PAGE_PINS_GZ_LEN);
+    WEB_PAGE_SERIAL_PORTS        = loadResolvedPage(WEB_PAGE_SERIAL_PORTS_GZ, WEB_PAGE_SERIAL_PORTS_GZ_LEN);
+    WEB_PAGE_CONTROLLERS         = loadResolvedPage(WEB_PAGE_CONTROLLERS_GZ, WEB_PAGE_CONTROLLERS_GZ_LEN);
+    WEB_PAGE_DROID_CONTROL       = loadResolvedPage(WEB_PAGE_DROID_CONTROL_GZ, WEB_PAGE_DROID_CONTROL_GZ_LEN);
+    WEB_PAGE_SAFETY              = loadResolvedPage(WEB_PAGE_SAFETY_GZ, WEB_PAGE_SAFETY_GZ_LEN);
+    WEB_PAGE_POWER               = loadResolvedPage(WEB_PAGE_POWER_GZ, WEB_PAGE_POWER_GZ_LEN);
+    WEB_PAGE_SOUNDS              = loadResolvedPage(WEB_PAGE_SOUNDS_GZ, WEB_PAGE_SOUNDS_GZ_LEN);
+    WEB_PAGE_SEQUENCES           = loadResolvedPage(WEB_PAGE_SEQUENCES_GZ, WEB_PAGE_SEQUENCES_GZ_LEN);
+    WEB_PAGE_NETWORK             = loadResolvedPage(WEB_PAGE_NETWORK_GZ, WEB_PAGE_NETWORK_GZ_LEN);
+    WEB_PAGE_POWER_CIRCUIT       = loadResolvedPage(WEB_PAGE_POWER_CIRCUIT_GZ, WEB_PAGE_POWER_CIRCUIT_GZ_LEN);
+    WEB_PAGE_MONITOR             = loadResolvedPage(WEB_PAGE_MONITOR_GZ, WEB_PAGE_MONITOR_GZ_LEN);
+    WEB_PAGE_UPDATE              = loadResolvedPage(WEB_PAGE_UPDATE_GZ, WEB_PAGE_UPDATE_GZ_LEN);
+    WEB_PAGE_BACKUP              = loadResolvedPage(WEB_PAGE_BACKUP_GZ, WEB_PAGE_BACKUP_GZ_LEN);
+    WEB_PAGE_DIAGNOSTICS         = loadResolvedPage(WEB_PAGE_DIAGNOSTICS_GZ, WEB_PAGE_DIAGNOSTICS_GZ_LEN);
+    WEB_PAGE_DEBUGGING           = loadResolvedPage(WEB_PAGE_DEBUGGING_GZ, WEB_PAGE_DEBUGGING_GZ_LEN);
+}
+
 static bool contains(const char* haystack, const char* needle) {
-    return strstr(haystack, needle) != nullptr;
+    return haystack && strstr(haystack, needle) != nullptr;
 }
 
 // ---------------------------------------------------------------------------
@@ -2351,7 +2491,70 @@ void test_controllers_and_droid_control_integrate_sequences() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "href=\"/sequences\""));
 }
 
+void test_all_pages_and_assets_are_valid_gzip() {
+    TEST_ASSERT_EQUAL_UINT32(23u, (uint32_t)kWebPageCount);
+    TEST_ASSERT_TRUE(kWebAssetCount >= 21u);
+    for (size_t i = 0; i < kWebPageCount; i++) {
+        const WebAsset& p = kWebPages[i];
+        TEST_ASSERT_TRUE_MESSAGE(p.len >= 10u, p.uri);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x1f, p.data[0], p.uri);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x8b, p.data[1], p.uri);
+        std::string raw = gunzipBytes(p.data, p.len);
+        TEST_ASSERT_FALSE_MESSAGE(raw.empty(), p.uri);
+    }
+    for (size_t i = 0; i < kWebAssetCount; i++) {
+        const WebAsset& a = kWebAssets[i];
+        TEST_ASSERT_TRUE_MESSAGE(a.len >= 10u, a.uri);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x1f, a.data[0], a.uri);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x8b, a.data[1], a.uri);
+        std::string raw = gunzipBytes(a.data, a.len);
+        TEST_ASSERT_FALSE_MESSAGE(raw.empty(), a.uri);
+    }
+}
+
+void test_pages_link_versioned_assets_instead_of_inlining() {
+    std::string drive = gunzipBytes(WEB_PAGE_DRIVE_GZ, WEB_PAGE_DRIVE_GZ_LEN);
+    TEST_ASSERT_TRUE(drive.find("/assets/common.css?v=") != std::string::npos);
+    TEST_ASSERT_TRUE(drive.find("/assets/edit.js?v=") != std::string::npos);
+    TEST_ASSERT_TRUE(drive.find("function waitForRestart(") == std::string::npos);
+    TEST_ASSERT_TRUE(drive.find(".page-header { flex-wrap: wrap;") == std::string::npos);
+
+    std::string ctl = gunzipBytes(WEB_PAGE_CONTROLLERS_GZ, WEB_PAGE_CONTROLLERS_GZ_LEN);
+    TEST_ASSERT_TRUE(ctl.find("/assets/common.css?v=") != std::string::npos);
+    TEST_ASSERT_TRUE(ctl.find("/assets/edit.js?v=") != std::string::npos);
+    TEST_ASSERT_TRUE(ctl.find("function waitForRestart(") == std::string::npos);
+
+    for (size_t i = 0; i < kWebPageCount; i++) {
+        std::string raw = gunzipBytes(kWebPages[i].data, kWebPages[i].len);
+        size_t pos = 0;
+        while ((pos = raw.find("\"/assets/", pos)) != std::string::npos) {
+            size_t endQ = raw.find('"', pos + 1);
+            TEST_ASSERT_TRUE_MESSAGE(endQ != std::string::npos, kWebPages[i].uri);
+            std::string url = raw.substr(pos + 1, endQ - (pos + 1));
+            size_t q = url.find("?v=");
+            TEST_ASSERT_TRUE_MESSAGE(q != std::string::npos, url.c_str());
+            std::string bare = url.substr(0, q);
+            TEST_ASSERT_NOT_NULL_MESSAGE(findWebAsset(bare.c_str()), bare.c_str());
+            pos = endQ;
+        }
+    }
+}
+
+void test_findWebAsset_resolves_known_and_rejects_unknown() {
+    const WebAsset* css = findWebAsset("/assets/common.css");
+    TEST_ASSERT_NOT_NULL(css);
+    TEST_ASSERT_EQUAL_STRING("text/css; charset=utf-8", css->mime);
+
+    const WebAsset* js = findWebAsset("/assets/edit.js");
+    TEST_ASSERT_NOT_NULL(js);
+    TEST_ASSERT_EQUAL_STRING("application/javascript; charset=utf-8", js->mime);
+
+    TEST_ASSERT_NULL(findWebAsset(nullptr));
+    TEST_ASSERT_NULL(findWebAsset("/assets/does-not-exist.js"));
+}
+
 int main(int /*argc*/, char** /*argv*/) {
+    initWebPages();
     UNITY_BEGIN();
 
     // Landing page
@@ -2607,5 +2810,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_sounds_page_shows_the_audio_boards_files);
     RUN_TEST(test_sequences_page_has_editor_deck_ripple_and_unsaved_guard);
     RUN_TEST(test_controllers_and_droid_control_integrate_sequences);
+    RUN_TEST(test_all_pages_and_assets_are_valid_gzip);
+    RUN_TEST(test_pages_link_versioned_assets_instead_of_inlining);
+    RUN_TEST(test_findWebAsset_resolves_known_and_rejects_unknown);
     return UNITY_END();
 }
