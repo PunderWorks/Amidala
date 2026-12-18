@@ -1641,6 +1641,41 @@ void test_live_arc_shrink_retargets_random_mode_into_new_bounds() {
     TEST_ASSERT_TRUE(tgt >= -20 && tgt <= 20);
 }
 
+void test_dome_state_name_covers_all_states_and_accessors() {
+    TEST_ASSERT_EQUAL_STRING("manual",      DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateManual));
+    TEST_ASSERT_EQUAL_STRING("homing",      DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateHoming));
+    TEST_ASSERT_EQUAL_STRING("homed",       DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateHomed));
+    TEST_ASSERT_EQUAL_STRING("calibrating", DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateCalibrating));
+    TEST_ASSERT_EQUAL_STRING("obstructed",  DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateObstructed));
+    TEST_ASSERT_EQUAL_STRING("absolute",    DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateAbsoluteStick));
+    TEST_ASSERT_EQUAL_STRING("random",      DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateRandom));
+    TEST_ASSERT_EQUAL_STRING("goto",        DomeDriveRoboClaw::stateName(DomeDriveRoboClaw::kStateGoToAngle));
+
+    auto drive = make_drive();
+    TEST_ASSERT_EQUAL_STRING("manual", drive.stateStr());
+    TEST_ASSERT_FALSE(drive.isHallActive());
+    TEST_ASSERT_FALSE(drive.isHomingFailed());
+    TEST_ASSERT_EQUAL_UINT32(0u, drive.lastRoboClawError());
+}
+
+void test_homing_timeout_sets_homing_failed_and_restart_clears_it() {
+    auto drive = make_drive();
+    drive.setEnable(true);
+    mock_millis_value = 100;
+    drive.startHoming();
+    TEST_ASSERT_EQUAL_STRING("homing", drive.stateStr());
+    TEST_ASSERT_FALSE(drive.isHomingFailed());
+
+    mock_millis_value = 100 + DEFAULT_DOME_HOMING_TIMEOUT_MS + 1;
+    drive.animate();
+    TEST_ASSERT_EQUAL_STRING("manual", drive.stateStr());
+    TEST_ASSERT_TRUE(drive.isHomingFailed());
+
+    drive.startHoming();
+    TEST_ASSERT_EQUAL_STRING("homing", drive.stateStr());
+    TEST_ASSERT_FALSE(drive.isHomingFailed());
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -1837,5 +1872,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_failed_encoder_read_preserves_angle_and_home_tick);
     RUN_TEST(test_hall_retrigger_skips_ccw_and_keeps_cw_while_homed);
     RUN_TEST(test_live_arc_shrink_retargets_random_mode_into_new_bounds);
+    RUN_TEST(test_dome_state_name_covers_all_states_and_accessors);
+    RUN_TEST(test_homing_timeout_sets_homing_failed_and_restart_clears_it);
     return UNITY_END();
 }

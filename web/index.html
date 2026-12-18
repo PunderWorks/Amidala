@@ -65,16 +65,8 @@ h1{margin:0;font:600 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.3
 .build-meta{margin:16px 0 0;font:500 12px/1.6 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.26em;color:var(--muted);}
 .build-meta span{white-space:nowrap;}
 
-/* Build strip */
-.strip{margin:34px 0 8px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:20px 0;}
-.strip-inner{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 0;}
-.bi{flex:1 1 150px;min-width:120px;text-align:center;padding:0 8px;border-right:1px solid var(--border);}
-.bi:last-child{border-right:none;}
-.bi .lbl{font:500 10px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.2em;color:var(--muted);}
-.bi .val{margin-top:7px;font:500 15px/1 ui-monospace,'SF Mono',Menlo,monospace;color:var(--text);display:flex;align-items:center;justify-content:center;gap:7px;}
-.online-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;flex-shrink:0;}
-/* Phone: a smaller title, and no dividers -- the strip wraps two to a row, which left one hanging at each row's end. */
-@media (max-width:560px){h1{font-size:36px;}.bi{border-right:none;}}
+/* Phone: a smaller title. */
+@media (max-width:560px){h1{font-size:36px;}}
 
 /* Section heading */
 .sh{display:flex;align-items:center;justify-content:center;gap:14px;margin:46px 0 20px;}
@@ -163,16 +155,6 @@ footer a:hover{opacity:1;}
     <div><div class="name">Droid Control</div><div class="sub">Dome · sequences</div></div>
   </a>
 
-  <div class="strip">
-    <div class="strip-inner">
-      <div class="bi"><div class="lbl">DRIVE</div><div class="val" id="bi-dr">&#8212;</div></div>
-      <div class="bi"><div class="lbl">DOME</div><div class="val" id="bi-do">&#8212;</div></div>
-      <div class="bi"><div class="lbl">AUDIO</div><div class="val" id="bi-au">&#8212;</div></div>
-      <div class="bi"><div class="lbl">NETWORK</div><div class="val" id="bi-wi">&#8212;</div></div>
-      <div class="bi"><div class="lbl">FREE HEAP</div><div class="val" id="bi-hp">&#8212;</div></div>
-    </div>
-  </div>
-
   <div class="sh"><span class="sh-dot"></span><span class="sh-label">CONFIGURATION</span><span class="sh-dot"></span></div>
   <nav class="grid">
     <a class="card" href="/config/audio">
@@ -215,6 +197,10 @@ footer a:hover{opacity:1;}
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
       <div><div class="name">Gadgets</div><div class="sub">Periscope · scanner</div></div>
     </a>
+    <a class="card" href="/safety">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 L21 19 H3 Z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="16.6" r="0.9" fill="var(--accent)" stroke="none"/></svg>
+      <div><div class="name">Safety</div><div class="sub">Failsafe · limits</div></div>
+    </a>
     <a class="card" id="nav-rc" href="/config/rc-radio">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2"/><line x1="8" y1="8" x2="6" y2="4"/><circle cx="9" cy="13.5" r="1.7"/><circle cx="15" cy="13.5" r="1.7"/></svg>
       <div><div class="name">RC Radio</div><div class="sub">Channels · calibration</div></div>
@@ -246,10 +232,6 @@ footer a:hover{opacity:1;}
     <a class="card" href="/backup">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 H14 L18 7 V21 H6 Z"/><path d="M14 3 V7 H18"/><line x1="12" y1="10" x2="12" y2="17"/><path d="M9 14 l3 3 3 -3"/></svg>
       <div><div class="name">Backup &amp; Restore</div><div class="sub">config.txt</div></div>
-    </a>
-    <a class="card" href="/safety">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 L21 19 H3 Z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="16.6" r="0.9" fill="var(--accent)" stroke="none"/></svg>
-      <div><div class="name">Safety</div><div class="sub">Failsafe · limits</div></div>
     </a>
     <a class="card" href="/power">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><line x1="21" y1="10.5" x2="21" y2="13.5"/><path d="M11.5 9 L9 12.5 H12 L10 15"/></svg>
@@ -325,13 +307,6 @@ Promise.all([
     meta.append(sp);
   });
   if (d.can_available) document.getElementById('net-sub').textContent = 'Daughter boards · CAN bus';
-  document.getElementById('bi-dr').textContent = d.drive || 'none';
-  document.getElementById('bi-do').textContent = d.dome  || 'none';
-  document.getElementById('bi-au').textContent = d.audio || '—';
-  document.getElementById('bi-wi').innerHTML =
-    '<span class="online-dot"></span>'+d.wifi_ssid;
-  if (d.free_heap)
-    document.getElementById('bi-hp').textContent = Math.round(d.free_heap/1024)+' KB';
   if (d.version)
     document.getElementById('fw-sub').textContent = 'OTA · v'+d.version;
   if (d.wifi_ip)

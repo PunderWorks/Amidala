@@ -23,6 +23,11 @@
 var RC = function(d) { return d.domehw === 'roboclaw'; };
 
 var SCHEMA = [
+  {section:'Hardware'},
+  {key:'domehw',        label:'Dome Drive',         type:'select', readOnly:true, options:[
+    {v:'roboclaw',l:'RoboClaw'},{v:'saber',l:'Sabertooth'},{v:'pwm',l:'PWM'},
+    {v:'analog',l:'Analog'},{v:'none',l:'None'}
+  ]},
   {section:'Speed'},
   {key:'domespeed',     label:'Max Speed',         type:'number', min:0,  max:100},
   {key:'domespeedhome', label:'Home Speed',         type:'number', min:1,  max:100},
@@ -45,12 +50,7 @@ var SCHEMA = [
   {key:'domefront', label:'Front Offset',           type:'number', min:0,  max:359, note:'degrees'},
   {key:'domestall', label:'Stall Timeout',          type:'number', min:100,max:5000, note:'ms'},
   {key:'domeerrlog',label:'Error/Warning Logging',  type:'bool', note:'log RoboClaw-reported faults to the monitor -- off unless debugging'},
-  {section:'Dome Commands', when:RC},
-  {type:'action', label:'Go Home',    cmd:'home',      endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Calibrate',  cmd:'calibrate', endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Face Front', cmd:'front',     endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Random',     cmd:'rand',      endpoint:'/api/dome', btnLabel:'Send'},
-  {type:'action', label:'Stop',       cmd:'stop',      endpoint:'/api/dome', btnLabel:'Send'}
+  {type:'action',   label:'Calibrate Home',         cmd:'calibrate', endpoint:'/api/dome', btnLabel:'Run'}
 ];
 buildPage(SCHEMA, '/api/config');
 </script>

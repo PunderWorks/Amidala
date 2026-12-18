@@ -80,6 +80,11 @@ test('info and config reflect V2 Full preset and persist in sessionStorage until
   assert.equal(info.audio, 'native');
   assert.equal(info.power_seen, true);
   assert.equal(info.poweralert, null);
+  assert.equal(info.estop, false);
+  assert.equal(info.dome_state, 'homed');
+  assert.equal(info.dome_hall_active, false);
+  assert.equal(info.dome_homing_failed, false);
+  assert.equal(info.dome_error, null);
   assert.ok(info.sstr_used > 0);
 
   const saveRes = eng.handleRequest('POST', '/api/config', 'key=wifissid&value=r2-demo-edited');
