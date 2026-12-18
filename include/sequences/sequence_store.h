@@ -8,6 +8,7 @@
 //   opt=relax_on_end|1
 //   opt=on_stop|<seqName>
 //   track=<idx>|<audio|anim>|<name>
+//   loop=<startMs>|<endMs>|<count>|<label>
 //   ev=<track>|<startMs>|<durationMs>|<kind>|<fields...>
 //
 // Event kinds:
@@ -48,6 +49,10 @@ namespace sequence_store {
 constexpr uint8_t kMaxSequences = 100;
 constexpr uint8_t kMaxTracks = 30;  // track 0 = Audio, tracks 1..29 = Animation
 constexpr uint8_t kMaxEvents = 192;
+constexpr uint8_t kMaxLoops = 8;
+constexpr uint8_t kMinLoopCount = 2;
+constexpr uint8_t kMaxLoopCount = 50;
+constexpr uint32_t kMinLoopSpanMs = 100;
 constexpr size_t kMaxSeqNameLen = 35;
 constexpr size_t kMaxTrackNameLen = 28;
 constexpr size_t kMaxLabelLen = 36;
@@ -193,6 +198,13 @@ struct Track {
   uint8_t index = 0;
   TrackKind kind = TrackKind::kAnim;
   char name[kMaxTrackNameLen + 1] = {};
+};
+
+struct LoopRegion {
+  uint32_t startMs = 0;
+  uint32_t endMs = 0;
+  uint8_t count = kMinLoopCount;
+  char label[kMaxLabelLen + 1] = {};
 };
 
 struct Event {
@@ -414,6 +426,8 @@ struct Sequence {
   char onStop[kMaxSeqNameLen + 1] = {};
   uint8_t trackCount = 0;
   detail::PsramVec<Track> tracks;
+  uint8_t loopCount = 0;
+  detail::PsramVec<LoopRegion> loops;
   uint8_t eventCount = 0;
   detail::PsramVec<Event> events;
 
@@ -425,6 +439,8 @@ struct Sequence {
     onStop[0] = '\0';
     trackCount = 0;
     tracks.clear();
+    loopCount = 0;
+    loops.clear();
     eventCount = 0;
     events.clear();
   }
@@ -486,15 +502,92 @@ struct Sequence {
     }
   }
 
-  uint32_t totalDurationMs() const {
-    uint32_t maxEnd = 0;
-    size_t n = events.size();
+  bool addLoop(const LoopRegion &lp) {
+    if (loopCount >= kMaxLoops) return false;
+    if (lp.endMs <= lp.startMs || (lp.endMs - lp.startMs) < kMinLoopSpanMs) return false;
+    if (lp.count < kMinLoopCount || lp.count > kMaxLoopCount) return false;
+    for (size_t i = 0; i < loops.size(); i++) {
+      const LoopRegion &ex = loops[i];
+      if (lp.startMs < ex.endMs && lp.endMs > ex.startMs) return false;
+    }
+    if (!loops.push_back(lp)) return false;
+    sortLoops();
+    return true;
+  }
+
+  void sortLoops() {
+    uint8_t n = (uint8_t)loops.size();
+    loopCount = n;
+    for (uint8_t i = 1; i < n; i++) {
+      LoopRegion key = loops[i];
+      int j = (int)i - 1;
+      while (j >= 0 && loops[j].startMs > key.startMs) {
+        loops[j + 1] = loops[j];
+        j--;
+      }
+      loops[j + 1] = key;
+    }
+  }
+
+  uint32_t wallShiftBefore(uint32_t timelineMs) const {
+    uint64_t extra = 0;
+    size_t n = loops.size();
     for (size_t i = 0; i < n; i++) {
+      const LoopRegion &l = loops[i];
+      if (l.endMs <= timelineMs) {
+        extra += (uint64_t)(l.count - 1u) * (uint64_t)(l.endMs - l.startMs);
+      }
+    }
+    return extra > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)extra;
+  }
+
+  uint32_t timelineDurationMs() const {
+    uint32_t maxEnd = 0;
+    for (size_t i = 0; i < events.size(); i++) {
       uint64_t end = (uint64_t)events[i].startMs + (uint64_t)events[i].durationMs;
       uint32_t clamped = end > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)end;
       if (clamped > maxEnd) maxEnd = clamped;
     }
+    for (size_t i = 0; i < loops.size(); i++) {
+      if (loops[i].endMs > maxEnd) maxEnd = loops[i].endMs;
+    }
     return maxEnd;
+  }
+
+  uint32_t totalDurationMs() const {
+    uint64_t maxEnd = 0;
+    size_t nLoops = loops.size();
+    for (size_t i = 0; i < nLoops; i++) {
+      const LoopRegion &l = loops[i];
+      uint64_t span = (uint64_t)(l.endMs - l.startMs);
+      uint64_t lEnd = (uint64_t)l.startMs + (uint64_t)wallShiftBefore(l.startMs) +
+                      (uint64_t)l.count * span;
+      if (lEnd > maxEnd) maxEnd = lEnd;
+    }
+    size_t n = events.size();
+    for (size_t i = 0; i < n; i++) {
+      const Event &e = events[i];
+      uint64_t wallStart = 0;
+      bool inLoop = false;
+      for (size_t li = 0; li < nLoops; li++) {
+        const LoopRegion &l = loops[li];
+        if (e.startMs >= l.startMs && e.startMs < l.endMs) {
+          uint64_t prior = (uint64_t)wallShiftBefore(l.startMs);
+          uint64_t repOffset = (e.track == 0)
+                                   ? 0ULL
+                                   : (uint64_t)(l.count - 1u) * (uint64_t)(l.endMs - l.startMs);
+          wallStart = (uint64_t)l.startMs + prior + repOffset + (uint64_t)(e.startMs - l.startMs);
+          inLoop = true;
+          break;
+        }
+      }
+      if (!inLoop) {
+        wallStart = (uint64_t)e.startMs + (uint64_t)wallShiftBefore(e.startMs);
+      }
+      uint64_t end = wallStart + (uint64_t)e.durationMs;
+      if (end > maxEnd) maxEnd = end;
+    }
+    return maxEnd > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)maxEnd;
   }
 };
 
@@ -561,6 +654,29 @@ inline bool parseTrackLine(const char *line, Track &out) {
   out.index = (uint8_t)idx;
   out.kind = kind;
   detail::copyStr(out.name, sizeof(out.name), f[2]);
+  return true;
+}
+
+inline bool parseLoopLine(const char *line, LoopRegion &out) {
+  if (!line || strncmp(line, "loop=", 5) != 0) return false;
+  char buf[kMaxLineLen + 1];
+  const char *f[5];
+  if (detail::splitPipesFlex(line + 5, buf, sizeof(buf), f, 5) != 4) return false;
+  uint32_t st = 0, en = 0, cnt = 0;
+  if (!detail::parseUintRange(f[0], 0, 86400000u, st)) return false;
+  if (!detail::parseUintRange(f[1], 0, 86400000u, en)) return false;
+  if (en <= st || (en - st) < kMinLoopSpanMs) return false;
+  if (!detail::parseUintRange(f[2], kMinLoopCount, kMaxLoopCount, cnt)) return false;
+  if (!detail::isSafeText(f[3], kMaxLabelLen)) return false;
+  out = LoopRegion();
+  out.startMs = st;
+  out.endMs = en;
+  out.count = (uint8_t)cnt;
+  if (f[3][0]) {
+    detail::copyStr(out.label, sizeof(out.label), f[3]);
+  } else {
+    snprintf(out.label, sizeof(out.label), "Loop x%u", (unsigned)cnt);
+  }
   return true;
 }
 
@@ -751,6 +867,7 @@ public:
     }
     fSeqs[target] = seq;
     fSeqs[target].ensureDefaultTracks();
+    fSeqs[target].sortLoops();
     fSeqs[target].sortEvents();
     return true;
   }
@@ -771,6 +888,8 @@ public:
     char curName[kMaxSeqNameLen + 1] = {};
     uint8_t seqCount = 0;
     uint8_t evCount = 0;
+    LoopRegion seenLoops[kMaxLoops];
+    uint8_t seenLoopCount = 0;
     config_restore::checkInto(
         text, len, kMaxLineLen,
         [&](const char *line) -> bool {
@@ -781,6 +900,7 @@ public:
             detail::copyStr(curName, sizeof(curName), line + 4);
             seqCount++;
             evCount = 0;
+            seenLoopCount = 0;
             return true;
           }
           if (!seenSeq) return false;
@@ -788,6 +908,15 @@ public:
           if (parseOptLine(line, curName, tmpOpt)) return true;
           Track tr;
           if (parseTrackLine(line, tr)) return true;
+          LoopRegion lp;
+          if (parseLoopLine(line, lp)) {
+            if (seenLoopCount >= kMaxLoops) return false;
+            for (uint8_t li = 0; li < seenLoopCount; li++) {
+              if (lp.startMs < seenLoops[li].endMs && lp.endMs > seenLoops[li].startMs) return false;
+            }
+            seenLoops[seenLoopCount++] = lp;
+            return true;
+          }
           Event ev;
           if (parseEventLine(line, ev)) {
             if (evCount >= kMaxEvents) return false;
@@ -841,7 +970,10 @@ public:
 
   void finishLoad() {
     fLoadCur = nullptr;
-    for (uint8_t k = 0; k < fCount; k++) fSeqs[k].sortEvents();
+    for (uint8_t k = 0; k < fCount; k++) {
+      fSeqs[k].sortLoops();
+      fSeqs[k].sortEvents();
+    }
   }
 
   void loadText(const char *text, size_t len) {
@@ -882,6 +1014,7 @@ public:
       out.clear();
       return false;
     }
+    out.sortLoops();
     out.sortEvents();
     return true;
   }
@@ -907,6 +1040,19 @@ public:
       out += trackKindName(t.kind);
       out += '|';
       out += t.name;
+      out += '\n';
+    }
+    size_t lCount = seq.loops.size();
+    for (size_t i = 0; i < lCount; i++) {
+      const LoopRegion &l = seq.loops[i];
+      out += "loop=";
+      out += String((unsigned long)l.startMs);
+      out += '|';
+      out += String((unsigned long)l.endMs);
+      out += '|';
+      out += String((unsigned)l.count);
+      out += '|';
+      out += l.label;
       out += '\n';
     }
     size_t eCount = seq.events.size();
@@ -1044,6 +1190,20 @@ public:
       json_text::appendString(json, s.tracks[t].name);
       json += '}';
     }
+    json += "],\"loops\":[";
+    size_t lCount = s.loops.size();
+    for (size_t l = 0; l < lCount; l++) {
+      if (l) json += ',';
+      json += "{\"start_ms\":";
+      json += String((unsigned long)s.loops[l].startMs);
+      json += ",\"end_ms\":";
+      json += String((unsigned long)s.loops[l].endMs);
+      json += ",\"count\":";
+      json += String((unsigned)s.loops[l].count);
+      json += ",\"label\":";
+      json_text::appendString(json, s.loops[l].label);
+      json += '}';
+    }
     json += "],\"events\":[";
     size_t eCount = s.events.size();
     for (size_t j = 0; j < eCount; j++) {
@@ -1153,6 +1313,8 @@ public:
       json += String((unsigned long)s.totalDurationMs());
       json += ",\"track_count\":";
       json += String((unsigned)s.trackCount);
+      json += ",\"loop_count\":";
+      json += String((unsigned)s.loopCount);
       json += ",\"event_count\":";
       json += String((unsigned)s.eventCount);
       json += ",\"pause_dome\":";
@@ -1228,6 +1390,11 @@ private:
       if (seq.ensureTrackForEvent(tr.index, tr.kind == TrackKind::kAudio)) {
         detail::copyStr(seq.tracks[tr.index].name, sizeof(seq.tracks[tr.index].name), tr.name);
       }
+      return;
+    }
+    LoopRegion lp;
+    if (parseLoopLine(buf, lp)) {
+      seq.addLoop(lp);
       return;
     }
     Event ev;

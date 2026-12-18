@@ -236,3 +236,54 @@ test('supports 100/30/192 limits, lifecycle opts, servo_op round-trip, and HCR/s
   assert.equal(srv.some((a) => a.id === 'srv_op_home_ASTRO'), true);
   assert.equal(srv.some((a) => a.id === 'srv_op_relax_ASTRO'), true);
 });
+
+test('loop regions validate, serialize, map wallToTimeline, compute duration, and rippleShift', () => {
+  const seq = SM.createEmptySequence('Loop Show');
+  seq.events = [
+    {track: 0, start_ms: 0, duration_ms: 5000, type: 'audio_native', ref: 'cantina', label: 'Cantina'},
+    {track: 1, start_ms: 1200, duration_ms: 300, type: 'serial', cmd: 'A', label: 'A'},
+    {track: 1, start_ms: 2500, duration_ms: 200, type: 'serial', cmd: 'B', label: 'B'},
+  ];
+
+  const r1 = SM.addLoopRegion(seq, 1000, 2000, 3, 'Chorus');
+  assert.equal(r1.ok, true);
+  assert.equal(SM.addLoopRegion(seq, 1500, 2500, 2, 'Overlap').ok, false);
+  assert.equal(SM.addLoopRegion(seq, 3000, 3050, 2, 'TooShort').ok, false);
+
+  // loop adds (3-1)*1000 = 2000ms -> audio ends 5000, event B wall end = 2500+2000+200 = 4700
+  assert.equal(SM.timelineDurationMs(seq), 5000);
+  assert.equal(SM.totalDurationMs(seq), 5000);
+
+  // Extend loop count to 4 -> B wall end = 2500+3000+200 = 5700
+  seq.loops[0].count = 4;
+  assert.equal(SM.totalDurationMs(seq), 5700);
+
+  // wallToTimeline mapping inside loop iter 2 (elapsed = 1000 + 2*1000 + 400 = 3400)
+  const m = SM.wallToTimeline(seq, 3400);
+  assert.equal(m.loopIndex, 0);
+  assert.equal(m.loopIter, 2);
+  assert.equal(m.loopCount, 4);
+  assert.equal(m.timelineMs, 1400);
+
+  // After loop (elapsed = 5500 -> tl = 5500 - 3000 = 2500)
+  const after = SM.wallToTimeline(seq, 5500);
+  assert.equal(after.loopIndex, -1);
+  assert.equal(after.timelineMs, 2500);
+
+  // Serialize/parse round-trip
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^loop=1000\|2000\|4\|Chorus$/m);
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].loops.length, 1);
+  assert.equal(parsed[0].loops[0].count, 4);
+  assert.equal(parsed[0].loops[0].label, 'Chorus');
+
+  // Ripple shift moves loops starting at/after anchor
+  const shifted = SM.rippleShiftLoops(seq.loops, 1000, 500);
+  assert.equal(shifted[0].start_ms, 1500);
+  assert.equal(shifted[0].end_ms, 2500);
+
+  // Delete loop
+  assert.equal(SM.removeLoopRegion(seq, r1.loop._id), true);
+  assert.equal(seq.loops.length, 0);
+});

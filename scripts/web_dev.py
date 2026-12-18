@@ -1049,14 +1049,17 @@ def _mock_wav_bytes(dur_ms=1200, freq=520.0):
 
 _INITIAL_SEQUENCES_TXT = """# Amidala sequences (/sequences.txt)
 seq=Scream & Panels
+opt=pause_dome|1
 track=0|audio|Audio
 track=1|anim|Dome Panels
 track=2|anim|Lights & Periscope
 track=3|anim|Dome Motion
+loop=1000|2800|3|Beat Loop
 ev=0|0|2000|audio_native|happy/whistle|whistle.wav
 ev=0|2800|1000|audio_emote|0|1|HCR Happy Strong
 ev=1|200|800|servo|capi|ASTRO|0|0|100|ease-in-out|Top Panel 1
-ev=1|1800|900|servo|capi|ASTRO|0|100|0|ease-out|Top Panel 1 Close
+ev=1|1200|700|servo|capi|ASTRO|0|100|0|ease-out|Top Panel 1 Close
+ev=1|2000|600|servo|capi|ASTRO|0|0|100|ease-in|Top Panel 1 Open
 ev=2|100|2500|capi|ASTRO|DM:LEIA|ASTRO Leia
 ev=3|500|1400|dome|goto|90|Dome to 90°
 seq=New Blank Show
@@ -1067,6 +1070,34 @@ track=1|anim|Animation 1
 
 _sequences_store = []
 _seq_run = {"running": False, "active": "", "start_ts": 0.0, "total_ms": 0, "run_id": 0, "last_stop": ""}
+
+
+def _calc_seq_wall_duration(seq):
+    loops = sorted(seq.get("loops", []), key=lambda l: l["start_ms"])
+    def shift_before(ms):
+        return sum((l["count"] - 1) * (l["end_ms"] - l["start_ms"]) for l in loops if l["end_ms"] <= ms)
+    max_end = 0
+    for l in loops:
+        l_end = l["start_ms"] + shift_before(l["start_ms"]) + l["count"] * (l["end_ms"] - l["start_ms"])
+        if l_end > max_end:
+            max_end = l_end
+    for ev in seq.get("events", []):
+        st = ev["start_ms"]
+        in_loop = False
+        ws = 0
+        for l in loops:
+            if l["start_ms"] <= st < l["end_ms"]:
+                prior = shift_before(l["start_ms"])
+                rep = 0 if ev["track"] == 0 else (l["count"] - 1) * (l["end_ms"] - l["start_ms"])
+                ws = l["start_ms"] + prior + rep + (st - l["start_ms"])
+                in_loop = True
+                break
+        if not in_loop:
+            ws = st + shift_before(st)
+        end = ws + ev["duration_ms"]
+        if end > max_end:
+            max_end = end
+    return max_end
 
 
 def _parse_sequences_text(text):
@@ -1082,6 +1113,7 @@ def _parse_sequences_text(text):
                    "pause_dome": False, "home_on_stop": False, "relax_on_end": False, "on_stop": "",
                    "tracks": [{"index": 0, "kind": "audio", "name": "Audio"},
                               {"index": 1, "kind": "anim", "name": "Animation 1"}],
+                   "loops": [],
                    "events": [], "duration_ms": 0}
             seqs.append(cur)
         elif cur and s.startswith("opt="):
@@ -1104,6 +1136,14 @@ def _parse_sequences_text(text):
                     cur["tracks"].append({"index": ni, "kind": "audio" if ni == 0 else "anim",
                                           "name": "Audio" if ni == 0 else f"Animation {ni}"})
                 cur["tracks"][idx] = {"index": idx, "kind": p[1], "name": p[2]}
+        elif cur and s.startswith("loop="):
+            p = s[5:].split("|")
+            if len(p) == 4:
+                st, en, cnt = int(p[0]), int(p[1]), int(p[2])
+                if en - st >= 100 and 2 <= cnt <= 50 and len(cur["loops"]) < 8:
+                    if not any(st < l["end_ms"] and en > l["start_ms"] for l in cur["loops"]):
+                        cur["loops"].append({"start_ms": st, "end_ms": en, "count": cnt, "label": p[3] or f"Loop x{cnt}"})
+                        cur["loops"].sort(key=lambda l: l["start_ms"])
         elif cur and s.startswith("ev="):
             p = s[3:].split("|")
             if len(p) >= 6:
@@ -1129,7 +1169,8 @@ def _parse_sequences_text(text):
                 elif kind == "serial":
                     ev["cmd"] = p[4]
                 cur["events"].append(ev)
-                cur["duration_ms"] = max(cur["duration_ms"], ev["start_ms"] + ev["duration_ms"])
+    for seq in seqs:
+        seq["duration_ms"] = _calc_seq_wall_duration(seq)
     return seqs
 
 
@@ -1143,6 +1184,8 @@ def _serialize_sequences_store():
         if s.get("on_stop"): lines.append(f"opt=on_stop|{s['on_stop']}")
         for t in s.get("tracks", []):
             lines.append(f"track={t['index']}|{t['kind']}|{t['name']}")
+        for l in s.get("loops", []):
+            lines.append(f"loop={l['start_ms']}|{l['end_ms']}|{l['count']}|{l['label']}")
         for e in s.get("events", []):
             base = f"ev={e['track']}|{e['start_ms']}|{e['duration_ms']}|{e['type']}|"
             lbl = e.get("label", "")
@@ -1178,6 +1221,12 @@ def _check_sequences_txt(text):
             good = s[4:].split("|")[0] in ("pause_dome", "home_on_stop", "relax_on_end", "on_stop")
         elif seen_seq and s.startswith("track=") and len(s[6:].split("|")) == 3:
             good = True
+        elif seen_seq and s.startswith("loop=") and len(s[5:].split("|")) == 4:
+            lp = s[5:].split("|")
+            try:
+                good = int(lp[1]) - int(lp[0]) >= 100 and 2 <= int(lp[2]) <= 50
+            except ValueError:
+                good = False
         elif seen_seq and s.startswith("ev=") and len(s[3:].split("|")) >= 6:
             p = s[3:].split("|")
             if "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
@@ -1232,7 +1281,9 @@ def _sequences_status_json():
 def _sequences_json():
     st = _sequences_status_json()
     idx = [{"name": s["name"], "duration_ms": s["duration_ms"],
-            "track_count": len(s.get("tracks", [])), "event_count": len(s.get("events", [])),
+            "track_count": len(s.get("tracks", [])),
+            "loop_count": len(s.get("loops", [])),
+            "event_count": len(s.get("events", [])),
             "pause_dome": bool(s.get("pause_dome")), "home_on_stop": bool(s.get("home_on_stop")),
             "relax_on_end": bool(s.get("relax_on_end")), "on_stop": s.get("on_stop", "")}
            for s in _sequences_store]
