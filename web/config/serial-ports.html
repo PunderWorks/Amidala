@@ -94,6 +94,9 @@ function dpsOptions(slot, d) {
     if (motorHolds(d, v) || (holder !== 0 && holder !== slot) || d.maestroport === v) return;
     opts.push({v: v, l: PORT_LABELS[v]});
   });
+  var cur = d['dpsport' + slot];
+  if (PORT_LABELS[cur] && !opts.some(function(o) { return o.v === cur; }))
+    opts.push({v: cur, l: PORT_LABELS[cur] + ' (conflict)'});
   // Not while the Maestro has the main port the WCB would be wired to.
   if (d.maestroport !== 'main' || d['dpsport' + slot] === 'wcb')
     opts.push({v: 'wcb', l: 'Through a WCB (on ' + (d.mainSerialLabel || 'Serial 0') + ')'});
@@ -164,6 +167,8 @@ function maestroOptions(d) {
     if (motorHolds(d, v) || dpsSlotOn(d, v) !== 0) return;
     opts.push({v: v, l: PORT_LABELS[v]});
   });
+  if (PORT_LABELS[d.maestroport] && !opts.some(function(o) { return o.v === d.maestroport; }))
+    opts.push({v: d.maestroport, l: PORT_LABELS[d.maestroport] + ' (conflict)'});
   if (!mainPortBusy(d) || d.maestroport === 'main')
     opts.push({v: 'main', l: (d.mainSerialLabel || 'Serial 0') + ' (main port)'});
   return opts;

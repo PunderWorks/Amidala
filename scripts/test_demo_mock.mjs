@@ -233,3 +233,24 @@ test('resolveDemoHref handles root-relative page links across subpaths', () => {
   );
   assert.equal(DemoMock.resolveDemoHref('/api/configfile', '../../'), '/api/configfile');
 });
+
+test('V2 demo seed has mainSerialLabel, no serial port conflicts, and native audio clips', () => {
+  const eng = DemoMock.createDemoEngine(SEED, makeMemoryStorage());
+  const cfg = JSON.parse(eng.handleRequest('GET', '/api/config').body);
+  assert.equal(cfg.mainSerialLabel, 'Serial 3');
+
+  const physicalPorts = [cfg.domeserialport, cfg.dpsport1, cfg.dpsport2, cfg.maestroport]
+    .filter((p) => p === 'serial1' || p === 'serial2');
+  assert.equal(new Set(physicalPorts).size, physicalPorts.length);
+  assert.equal(cfg.dpsport1, 'none');
+  assert.equal(cfg.dpsport2, 'wcb');
+  assert.equal(cfg.maestroport, 'serial2');
+
+  const seqText = eng.handleRequest('GET', '/api/sequencesfile').body;
+  const audioEvents = seqText.split(/\r?\n/)
+    .filter((line) => line.startsWith('ev='))
+    .map((line) => line.slice(3).split('|')[3])
+    .filter((type) => type && type.startsWith('audio_'));
+  assert.ok(audioEvents.length > 0);
+  assert.ok(audioEvents.every((type) => type === 'audio_native'));
+});

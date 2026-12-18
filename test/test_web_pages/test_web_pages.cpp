@@ -693,6 +693,12 @@ void test_serial_ports_page_maps_a_remote_wcb_over_the_mesh() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "Or turn on WCB Client on the Connectivity page"));
 }
 
+void test_serial_ports_page_labels_conflicted_saved_port() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "var cur = d['dpsport' + slot];"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "l: PORT_LABELS[cur] + ' (conflict)'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "l: PORT_LABELS[d.maestroport] + ' (conflict)'"));
+}
+
 // The Power pages say when a board behind a WCB is at the wrong port, and
 // that its SERIAL_BAUD can't be set from here.
 void test_power_pages_handle_boards_behind_a_wcb() {
@@ -2413,6 +2419,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_pins_page_reloads_after_saving_hall);
     RUN_TEST(test_serial_ports_page_offers_a_swap_instead_of_in_use);
     RUN_TEST(test_serial_ports_page_reloads_config_after_a_save);
+    RUN_TEST(test_serial_ports_page_labels_conflicted_saved_port);
     RUN_TEST(test_edit_notes_render_below_the_row_not_beside_the_input);
     RUN_TEST(test_edit_notes_are_not_inside_the_input_container);
     RUN_TEST(test_edit_notes_toggle_with_the_edit_ui);

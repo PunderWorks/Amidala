@@ -3082,11 +3082,15 @@ def build_demo_seed() -> dict:
         "pinLabels":       list(board["pinLabels"]),
         "pinAllowedRoles": copy.deepcopy(board["pinAllowedRoles"]),
         "pinRoles":        list(board["pinRoles"]),
+        "mainSerialLabel": board["mainSerialLabel"],
         "controllertype":  1,          # Snips paired controllers
         "audiohw":         "native",   # V2 onboard audio player
         "can":             "y",
         "cannode":         10,
         "dpscan":          "y",
+        "dpsport1":        "none",
+        "dpsport2":        "wcb",
+        "dpswcb2":         "S3",
         "wcbenable":       "y",
         "wcbid":           1,
         "wcbquantity":     4,
@@ -3189,7 +3193,10 @@ def build_demo_seed() -> dict:
         "sounds":         sounds,
         "folders":        list(_MOCK_FOLDERS),
         "hcrWavs":        [{"n": n, "ms": ms, "name": name} for n, ms, name in _HCR_WAVS],
-        "sequencesText":  _INITIAL_SEQUENCES_TXT,
+        "sequencesText":  _INITIAL_SEQUENCES_TXT.replace(
+            "ev=0|2800|1000|audio_emote|0|1|HCR Happy Strong",
+            "ev=0|2800|1200|audio_native|happy/chirp|chirp.wav",
+        ),
         "capiBoards":     capi_boards,
         "capiCommands":   copy.deepcopy(_CAPI_COMMANDS),
         "capiServos":     copy.deepcopy(_CAPI_SERVOS),
