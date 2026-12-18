@@ -68,7 +68,11 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              const char* domeState = nullptr,
                              bool domeHallActive = false,
                              bool domeHomingFailed = false,
-                             const char* domeError = nullptr) {
+                             const char* domeError = nullptr,
+                             int snipsRightBatt = -1,
+                             int snipsLeftBatt = -1,
+                             bool snipsRightCharging = false,
+                             bool snipsLeftCharging = false) {
     String driveVal = drive ? (String("\"") + drive + "\"") : String("null");
     String domeVal  = dome  ? (String("\"") + dome  + "\"") : String("null");
     String serial1Val = serial1Role ? (String("\"") + serial1Role + "\"") : String("null");
@@ -128,6 +132,18 @@ inline String buildInfoJson(const char* drive, const char* dome,
     if (domeError && domeError[0]) appendJsonQuoted(json, domeError);
     else json += "null";
     json += ",";
+    auto appendBatt = [&](const char* key, int pct) {
+        json += "\"";
+        json += key;
+        json += "\":";
+        if (pct >= 0 && pct <= 100) json += String(pct);
+        else json += "null";
+        json += ",";
+    };
+    appendBatt("snips_right_batt", snipsRightBatt);
+    appendBatt("snips_left_batt",  snipsLeftBatt);
+    json += "\"snips_right_charging\":" + String(snipsRightCharging ? "true" : "false") + ",";
+    json += "\"snips_left_charging\":"  + String(snipsLeftCharging  ? "true" : "false") + ",";
     // Why the board last started (reset_reason.h), and whether that was a
     // hang, crash or power problem rather than a power-on or a restart.
     json += "\"reset_reason\":\"" + String(resetReason ? resetReason : "unknown") + "\",";

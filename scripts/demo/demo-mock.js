@@ -641,6 +641,12 @@
       d.wifi_ssid = state.config.wifissid;
       d.sstr_used = state.config.sstr.length;
       d.estop = !!state.estop;
+      if (Number(state.config.controllertype) !== 1) {
+        d.snips_right_batt = null;
+        d.snips_left_batt = null;
+        d.snips_right_charging = false;
+        d.snips_left_charging = false;
+      }
       d.power_seen = true;
       d.powerstop = !!state.dps.powerstop.active;
       d.poweralert = dpsWorstAlert();

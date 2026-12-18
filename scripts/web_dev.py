@@ -754,6 +754,10 @@ _info = {
     "free_heap":    290816,
     "xbee_drive":   True,
     "xbee_dome":    False,
+    "snips_right_batt":     84,
+    "snips_left_batt":      None,
+    "snips_right_charging": False,
+    "snips_left_charging":  False,
     "bt_connected": True,
     "dome_homed":   True,
     "dome_degrees": 127,
@@ -1722,6 +1726,11 @@ class _Handler(SimpleHTTPRequestHandler):
                 if _config.get("maestroport") == "serial" + n:
                     info["serial" + n + "_role"] = "maestro"
             info["main_serial_role"] = "maestro" if _config.get("maestroport") == "main" else "wcb"
+            if int(_config.get("controllertype", 0)) != 1:
+                info["snips_right_batt"] = None
+                info["snips_left_batt"] = None
+                info["snips_right_charging"] = False
+                info["snips_left_charging"] = False
             self._json(info)
             return
         if path == "/api/power":
@@ -1922,6 +1931,11 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/config/general":
             self.send_response(302)
             self.send_header("Location", "/")
+            self.end_headers()
+            return
+        if path == "/config/dome":
+            self.send_response(302)
+            self.send_header("Location", "/config/drive#dome")
             self.end_headers()
             return
 
@@ -3168,6 +3182,10 @@ def build_demo_seed() -> dict:
         "main_serial_role":  "wcb",
         "xbee_drive":        True,
         "xbee_dome":         True,
+        "snips_right_batt":     84,
+        "snips_left_batt":      76,
+        "snips_right_charging": False,
+        "snips_left_charging":  False,
         "bt_connected":      False,
         "debugmode":         False,
         "power_seen":        True,

@@ -94,7 +94,7 @@
         level: 'danger',
         title: 'Dome Obstruction Detected',
         detail: 'Dome motor stopped due to stall. Move the dome stick to clear.',
-        href: '/config/dome'
+        href: '/config/drive#dome'
       });
     }
     if (info && info.dome_homing_failed) {
@@ -102,7 +102,7 @@
         level: 'warn',
         title: 'Dome Homing Failed',
         detail: 'Hall sensor was not detected during homing — check wiring.',
-        href: '/config/dome'
+        href: '/config/drive#dome'
       });
     }
     if (info && info.dome_error) {
@@ -110,7 +110,7 @@
         level: 'warn',
         title: 'Dome Controller Fault',
         detail: String(info.dome_error),
-        href: '/config/dome'
+        href: '/config/drive#dome'
       });
     }
     if (info && info.reset_unexpected) {
@@ -222,10 +222,25 @@
     };
   }
 
+  function formatControllerConn(connected, isSnips, battPct, charging) {
+    if (!connected) return { level: 'low', text: 'OFFLINE' };
+    if (!isSnips) return { level: 'high', text: 'CONNECTED' };
+    if (typeof battPct === 'number' && isFinite(battPct) && battPct >= 0 && battPct <= 100) {
+      var pct = Math.round(battPct);
+      var level = (!charging && pct <= 10) ? 'danger' : (!charging && pct <= 20) ? 'warn' : 'high';
+      return {
+        level: level,
+        text: 'CONNECTED — ' + pct + '%' + (charging ? ' (CHARGING)' : '')
+      };
+    }
+    return { level: 'high', text: 'CONNECTED' };
+  }
+
   var api = {
     formatFreeHeap: formatFreeHeap,
     formatDomePosition: formatDomePosition,
     describeHallSensor: describeHallSensor,
+    formatControllerConn: formatControllerConn,
     collectErrors: collectErrors,
     summarizePower: summarizePower,
     summarizeNetwork: summarizeNetwork

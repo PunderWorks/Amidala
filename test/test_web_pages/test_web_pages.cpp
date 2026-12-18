@@ -36,9 +36,11 @@ void test_home_page_has_info_api_endpoint() {
 
 void test_home_page_has_all_config_nav_links() {
     TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "/config/general"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "/config/dome"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "d.mcu"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/audio"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/drive"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/dome"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "Drive Systems"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/controllers"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/servos"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/serial-ports"));
@@ -47,6 +49,36 @@ void test_home_page_has_all_config_nav_links() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/serial-strings"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/gadgets"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/rc-radio"));
+}
+
+void test_home_page_cards_are_alphabetized_in_each_section() {
+    const char *cfgOrder[] = {
+        ">Audio<", ">Commands<", ">Connectivity<", ">Controllers<",
+        ">Drive Systems<", ">Gadgets<", ">Pins<", ">RC Radio<",
+        ">Safety<", ">Serial &amp; I&#178;C<", ">Servos<"
+    };
+    const char *pos = strstr(WEB_PAGE_HOME, ">CONFIGURATION<");
+    TEST_ASSERT_NOT_NULL(pos);
+    const char *tools = strstr(WEB_PAGE_HOME, ">TOOLS<");
+    TEST_ASSERT_NOT_NULL(tools);
+    for (const char *name : cfgOrder) {
+        const char *next = strstr(pos, name);
+        TEST_ASSERT_NOT_NULL_MESSAGE(next, name);
+        TEST_ASSERT_TRUE_MESSAGE(next < tools, name);
+        pos = next + strlen(name);
+    }
+
+    const char *toolsOrder[] = {
+        ">Backup &amp; Restore<", ">Debugging<", ">Droid Control<",
+        ">Droid Status<", ">Firmware Update<", ">Monitor<",
+        ">Network<", ">Power<", ">Sequences<", ">Sounds<"
+    };
+    pos = tools;
+    for (const char *name : toolsOrder) {
+        const char *next = strstr(pos, name);
+        TEST_ASSERT_NOT_NULL_MESSAGE(next, name);
+        pos = next + strlen(name);
+    }
 }
 
 void test_home_page_has_tools_nav_links() {
@@ -225,8 +257,10 @@ void test_rc_radio_page_uses_config_endpoint() {
 }
 
 void test_dome_page_uses_config_endpoint() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "/api/config"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "href=\"/\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "/api/config"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "href=\"/\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "data-tab=\"foot\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "data-tab=\"dome\""));
 }
 
 // ---------------------------------------------------------------------------
@@ -302,13 +336,14 @@ void test_rc_radio_page_schema_keys() {
 }
 
 void test_dome_page_schema_keys() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domehw'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domespeed'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domeflip'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "'domercaddr'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "label:'Calibrate Home'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DOME, "btnLabel:'Run'"));
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_DOME, "Dome Commands"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "'domehw'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "'domespeed'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "'domeflip'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "'domercaddr'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "label:'Calibrate Home'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "btnLabel:'Run'"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_DRIVE, "Dome Commands"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, ".drive-section .row-label"));
 }
 
 void test_drive_page_shows_hardware_type() {
@@ -1461,7 +1496,7 @@ void test_every_page_keeps_hidden_elements_hidden() {
         {"HOME", WEB_PAGE_HOME},
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
         {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
-        {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DOME", WEB_PAGE_DOME},
+        {"RC_RADIO", WEB_PAGE_RC_RADIO},
         {"DRIVE", WEB_PAGE_DRIVE},
         {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
         {"SERVOS", WEB_PAGE_SERVOS}, {"PINS", WEB_PAGE_PINS},
@@ -1690,7 +1725,37 @@ void test_diagnostics_page_has_connectivity_rows() {
 void test_diagnostics_page_polls_api_info() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "/api/info"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "xbee_drive"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "snips_right_batt"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "snips_left_batt"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DIAGNOSTICS, "dome_homed"));
+}
+
+void test_info_json_snips_battery_fields() {
+    String defJson = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1");
+    TEST_ASSERT_TRUE(contains(defJson.c_str(), "\"snips_right_batt\":null,"));
+    TEST_ASSERT_TRUE(contains(defJson.c_str(), "\"snips_left_batt\":null,"));
+    TEST_ASSERT_TRUE(contains(defJson.c_str(), "\"snips_right_charging\":false,"));
+    TEST_ASSERT_TRUE(contains(defJson.c_str(), "\"snips_left_charging\":false,"));
+
+    String json = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1",
+                                0, 0, true, true, false, false, 0,
+                                nullptr, nullptr, false, false, false, nullptr,
+                                "power on", false, false, false,
+                                nullptr, false, false, nullptr,
+                                84, 15, true, false);
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"snips_right_batt\":84,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"snips_left_batt\":15,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"snips_right_charging\":true,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"snips_left_charging\":false,"));
+
+    String oob = buildInfoJson("pwm", "pwm", "hcr", "amidala", "192.168.4.1",
+                               0, 0, true, true, false, false, 0,
+                               nullptr, nullptr, false, false, false, nullptr,
+                               "power on", false, false, false,
+                               nullptr, false, false, nullptr,
+                               105, -2, false, false);
+    TEST_ASSERT_TRUE(contains(oob.c_str(), "\"snips_right_batt\":null,"));
+    TEST_ASSERT_TRUE(contains(oob.c_str(), "\"snips_left_batt\":null,"));
 }
 
 // With Snips controllers, the connectivity rows name them instead of the
@@ -1727,7 +1792,7 @@ void test_no_embedded_page_mentions_gpio() {
         {"HOME", WEB_PAGE_HOME},
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
         {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
-        {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DOME", WEB_PAGE_DOME},
+        {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DRIVE", WEB_PAGE_DRIVE},
         {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
         {"SERVOS", WEB_PAGE_SERVOS}, {"PINS", WEB_PAGE_PINS},
         {"SERIAL_PORTS", WEB_PAGE_SERIAL_PORTS}, {"CONTROLLERS", WEB_PAGE_CONTROLLERS},
@@ -2093,7 +2158,7 @@ void test_monitor_page_has_command_cheatsheet() {
 
 void test_older_config_sections_include_help_popovers() {
     const char *pages[] = {
-        WEB_PAGE_AUDIO, WEB_PAGE_DOME, WEB_PAGE_SAFETY,
+        WEB_PAGE_AUDIO, WEB_PAGE_DRIVE, WEB_PAGE_SAFETY,
         WEB_PAGE_RC_RADIO, WEB_PAGE_CONFIG_CONNECTIVITY
     };
     for (const char *p : pages) {
@@ -2280,6 +2345,7 @@ int main(int /*argc*/, char** /*argv*/) {
     // Landing page
     RUN_TEST(test_home_page_has_info_api_endpoint);
     RUN_TEST(test_home_page_has_all_config_nav_links);
+    RUN_TEST(test_home_page_cards_are_alphabetized_in_each_section);
     RUN_TEST(test_home_page_has_tools_nav_links);
     RUN_TEST(test_home_page_has_viewport_meta);
     RUN_TEST(test_home_page_has_clean_cards_and_no_stats_strip);
@@ -2465,6 +2531,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_info_json_debugmode_true);
     RUN_TEST(test_diagnostics_page_has_connectivity_rows);
     RUN_TEST(test_diagnostics_page_polls_api_info);
+    RUN_TEST(test_info_json_snips_battery_fields);
 
     // Debugging page
     RUN_TEST(test_debugging_page_uses_config_endpoint);
