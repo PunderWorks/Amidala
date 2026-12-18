@@ -28,8 +28,19 @@ extern const char* const kMdnsHostname = "amidala";
 // Page handlers
 // ---------------------------------------------------------------------------
 
+static void sendGzip(const char* contentType, const uint8_t* data, size_t len,
+                     const char* cacheControl) {
+    sServer.sendHeader("Content-Encoding", "gzip");
+    sServer.sendHeader("Cache-Control", cacheControl);
+    sServer.send_P(200, contentType, reinterpret_cast<const char*>(data), len);
+}
+
+static void sendPage(const uint8_t* data, size_t len) {
+    sendGzip("text/html; charset=utf-8", data, len, "no-cache");
+}
+
 static void handleHome() {
-    sServer.send_P(200, "text/html", WEB_PAGE_HOME);
+    sendPage(WEB_PAGE_HOME_GZ, WEB_PAGE_HOME_GZ_LEN);
 }
 
 // Redirect legacy bookmarks / wiki links after General Settings retired.
@@ -42,33 +53,33 @@ static void handleConfigWifi() {
     sServer.sendHeader("Location", "/config/connectivity");
     sServer.send(302, "text/plain", "");
 }
-static void handleConfigAudio()         { sServer.send_P(200, "text/html", WEB_PAGE_AUDIO);           }
-static void handleConfigRcRadio()       { sServer.send_P(200, "text/html", WEB_PAGE_RC_RADIO);        }
+static void handleConfigAudio()         { sendPage(WEB_PAGE_AUDIO_GZ, WEB_PAGE_AUDIO_GZ_LEN);           }
+static void handleConfigRcRadio()       { sendPage(WEB_PAGE_RC_RADIO_GZ, WEB_PAGE_RC_RADIO_GZ_LEN);        }
 // Redirect legacy /config/dome bookmarks into the combined Drive Systems page.
 static void handleConfigDome() {
     sServer.sendHeader("Location", "/config/drive#dome");
     sServer.send(302, "text/plain", "");
 }
-static void handleConfigDrive()         { sServer.send_P(200, "text/html", WEB_PAGE_DRIVE);           }
-static void handleConfigSerialStrings() { sServer.send_P(200, "text/html", WEB_PAGE_SERIAL_STRINGS);  }
-static void handleConfigServos()        { sServer.send_P(200, "text/html", WEB_PAGE_SERVOS);           }
-static void handleConfigPins()          { sServer.send_P(200, "text/html", WEB_PAGE_PINS);             }
-static void handleConfigSerialPorts()   { sServer.send_P(200, "text/html", WEB_PAGE_SERIAL_PORTS);      }
-static void handleConfigControllers()   { sServer.send_P(200, "text/html", WEB_PAGE_CONTROLLERS);     }
-static void handleMonitor()             { sServer.send_P(200, "text/html", WEB_PAGE_MONITOR);         }
-static void handleUpdatePage()          { sServer.send_P(200, "text/html", WEB_PAGE_UPDATE);          }
-static void handleBackupPage()          { sServer.send_P(200, "text/html", WEB_PAGE_BACKUP);          }
-static void handleDroidControl()        { sServer.send_P(200, "text/html", WEB_PAGE_DROID_CONTROL);   }
-static void handleConfigGadgets()       { sServer.send_P(200, "text/html", WEB_PAGE_GADGETS);         }
-static void handleSafety()             { sServer.send_P(200, "text/html", WEB_PAGE_SAFETY);           }
-static void handlePower()              { sServer.send_P(200, "text/html", WEB_PAGE_POWER);            }
-static void handleSounds()             { sServer.send_P(200, "text/html", WEB_PAGE_SOUNDS);           }
-static void handleSequences()          { sServer.send_P(200, "text/html", WEB_PAGE_SEQUENCES);        }
-static void handleNetwork()            { sServer.send_P(200, "text/html", WEB_PAGE_NETWORK);          }
-static void handlePowerCircuit()       { sServer.send_P(200, "text/html", WEB_PAGE_POWER_CIRCUIT);    }
-static void handleDiagnostics()         { sServer.send_P(200, "text/html", WEB_PAGE_DIAGNOSTICS);      }
-static void handleDebugging()           { sServer.send_P(200, "text/html", WEB_PAGE_DEBUGGING);        }
-static void handleConfigConnectivity()  { sServer.send_P(200, "text/html", WEB_PAGE_CONFIG_CONNECTIVITY); }
+static void handleConfigDrive()         { sendPage(WEB_PAGE_DRIVE_GZ, WEB_PAGE_DRIVE_GZ_LEN);           }
+static void handleConfigSerialStrings() { sendPage(WEB_PAGE_SERIAL_STRINGS_GZ, WEB_PAGE_SERIAL_STRINGS_GZ_LEN);  }
+static void handleConfigServos()        { sendPage(WEB_PAGE_SERVOS_GZ, WEB_PAGE_SERVOS_GZ_LEN);           }
+static void handleConfigPins()          { sendPage(WEB_PAGE_PINS_GZ, WEB_PAGE_PINS_GZ_LEN);             }
+static void handleConfigSerialPorts()   { sendPage(WEB_PAGE_SERIAL_PORTS_GZ, WEB_PAGE_SERIAL_PORTS_GZ_LEN);      }
+static void handleConfigControllers()   { sendPage(WEB_PAGE_CONTROLLERS_GZ, WEB_PAGE_CONTROLLERS_GZ_LEN);     }
+static void handleMonitor()             { sendPage(WEB_PAGE_MONITOR_GZ, WEB_PAGE_MONITOR_GZ_LEN);         }
+static void handleUpdatePage()          { sendPage(WEB_PAGE_UPDATE_GZ, WEB_PAGE_UPDATE_GZ_LEN);          }
+static void handleBackupPage()          { sendPage(WEB_PAGE_BACKUP_GZ, WEB_PAGE_BACKUP_GZ_LEN);          }
+static void handleDroidControl()        { sendPage(WEB_PAGE_DROID_CONTROL_GZ, WEB_PAGE_DROID_CONTROL_GZ_LEN);   }
+static void handleConfigGadgets()       { sendPage(WEB_PAGE_GADGETS_GZ, WEB_PAGE_GADGETS_GZ_LEN);         }
+static void handleSafety()              { sendPage(WEB_PAGE_SAFETY_GZ, WEB_PAGE_SAFETY_GZ_LEN);           }
+static void handlePower()               { sendPage(WEB_PAGE_POWER_GZ, WEB_PAGE_POWER_GZ_LEN);            }
+static void handleSounds()              { sendPage(WEB_PAGE_SOUNDS_GZ, WEB_PAGE_SOUNDS_GZ_LEN);           }
+static void handleSequences()           { sendPage(WEB_PAGE_SEQUENCES_GZ, WEB_PAGE_SEQUENCES_GZ_LEN);        }
+static void handleNetwork()             { sendPage(WEB_PAGE_NETWORK_GZ, WEB_PAGE_NETWORK_GZ_LEN);          }
+static void handlePowerCircuit()        { sendPage(WEB_PAGE_POWER_CIRCUIT_GZ, WEB_PAGE_POWER_CIRCUIT_GZ_LEN);    }
+static void handleDiagnostics()         { sendPage(WEB_PAGE_DIAGNOSTICS_GZ, WEB_PAGE_DIAGNOSTICS_GZ_LEN);      }
+static void handleDebugging()           { sendPage(WEB_PAGE_DEBUGGING_GZ, WEB_PAGE_DEBUGGING_GZ_LEN);        }
+static void handleConfigConnectivity()  { sendPage(WEB_PAGE_CONFIG_CONNECTIVITY_GZ, WEB_PAGE_CONFIG_CONNECTIVITY_GZ_LEN); }
 
 // ---------------------------------------------------------------------------
 // AmidalaWiFiAP
@@ -236,6 +247,15 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/diagnostics",          HTTP_GET,  handleDiagnostics);
     sServer.on("/config/connectivity",  HTTP_GET,  handleConfigConnectivity);
     sServer.on("/debugging",            HTTP_GET,  handleDebugging);
+
+    // Shared static assets (/assets/*.css, /assets/*.js) — gzipped & content-hashed
+    for (size_t i = 0; i < kWebAssetCount; i++) {
+        const WebAsset& asset = kWebAssets[i];
+        sServer.on(asset.uri, HTTP_GET, [asset]() {
+            sendGzip(asset.mime, asset.data, asset.len,
+                     "public, max-age=31536000, immutable");
+        });
+    }
 
     // REST API & upload handlers
     registerWebConfigRoutes();
