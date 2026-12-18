@@ -151,7 +151,7 @@ test('supports manual/Maestro servos, readiness gating, Amidala overrides, and e
     collapsedAreas: {},
     pctById: {},
   });
-  assert.match(html, /Configure Maestro on Serial Ports/);
+  assert.match(html, /Configure Maestro on Serial &amp; I&#178;C/);
   assert.match(html, /No live link — stored on Amidala/);
   assert.match(html, /&lt;b&gt;Aux&lt;\/b&gt;/);
   assert.match(html, /&lt;Ext&gt;/);

@@ -3265,7 +3265,11 @@ static void handleHome() {
     sServer.send_P(200, "text/html", WEB_PAGE_HOME);
 }
 
-static void handleConfigGeneral()       { sServer.send_P(200, "text/html", WEB_PAGE_GENERAL);        }
+// Redirect legacy bookmarks / wiki links after General Settings retired.
+static void handleConfigGeneral() {
+    sServer.sendHeader("Location", "/");
+    sServer.send(302, "text/plain", "");
+}
 static void handleConfigWifi()          { sServer.send_P(200, "text/html", WEB_PAGE_WIFI);            }
 static void handleConfigAudio()         { sServer.send_P(200, "text/html", WEB_PAGE_AUDIO);           }
 static void handleConfigRcRadio()       { sServer.send_P(200, "text/html", WEB_PAGE_RC_RADIO);        }

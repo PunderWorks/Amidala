@@ -299,7 +299,7 @@ var ServosUI = (function () {
     var k = (opts && opts.kind) || 'maestro';
     var hint = '';
     if (k === 'maestro' && opts && !opts.maestroReady) {
-      hint = '<div class="sv-edit-note warn">Maestro serial port is not configured yet (set it on <a href="/config/serial-ports">Serial Ports</a> to test live moves).</div>';
+      hint = '<div class="sv-edit-note warn">Maestro serial port is not configured yet (set it on <a href="/config/serial-ports">Serial &amp; I&#178;C</a> to test live moves).</div>';
     } else if (k === 'wcb_maestro' && opts && !opts.wcbReady) {
       hint = '<div class="sv-edit-note warn">WCB mesh is not enabled yet (enable it on <a href="/config/connectivity">Connectivity</a> to test live moves).</div>';
     }
@@ -433,7 +433,7 @@ var ServosUI = (function () {
       var msg = s.kind === 'other'
         ? 'No live link — stored on Amidala'
         : s.kind === 'maestro'
-          ? 'Configure Maestro on Serial Ports'
+          ? 'Configure Maestro on Serial &amp; I&#178;C'
           : 'Enable WCB mesh on Connectivity';
       moveHtml = '<span class="sv-locked">' + msg + '</span>';
     } else {

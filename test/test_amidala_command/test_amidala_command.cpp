@@ -417,7 +417,7 @@ void test_parse_and_check_i2c_commands() {
   amcmd::I2cState off{false};
   amcmd::I2cState on{true};
   TEST_ASSERT_EQUAL((int)Result::kRefused, (int)amcmd::checkI2c(c, off).result);
-  TEST_ASSERT_EQUAL_STRING("I2C is disabled (enable it in General Settings)", amcmd::checkI2c(c, off).why);
+  TEST_ASSERT_EQUAL_STRING("I2C is disabled (enable it in Serial & I2C)", amcmd::checkI2c(c, off).why);
   TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkI2c(c, on).result);
 }
 

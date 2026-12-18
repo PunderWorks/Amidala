@@ -35,11 +35,14 @@ void test_home_page_has_info_api_endpoint() {
 }
 
 void test_home_page_has_all_config_nav_links() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/general"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_HOME, "/config/general"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/audio"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/drive"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/dome"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/controllers"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/servos"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/serial-ports"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "Serial &amp; I&#178;C"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/connectivity"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/serial-strings"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/gadgets"));
@@ -69,13 +72,13 @@ void test_home_page_populates_build_strip_ids() {
 // Config pages — shared endpoint + back-link checks
 // ---------------------------------------------------------------------------
 
-void test_general_page_uses_config_endpoint() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "/api/config"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "href=\"/\""));
+void test_serial_ports_page_uses_config_endpoint() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "/api/config"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "href=\"/\""));
 }
 
-void test_general_page_has_viewport_meta() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "viewport"));
+void test_serial_ports_page_has_viewport_meta() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "viewport"));
 }
 
 void test_wifi_page_uses_config_endpoint() {
@@ -218,40 +221,38 @@ void test_dome_page_uses_config_endpoint() {
 // Config pages — SCHEMA key checks
 // ---------------------------------------------------------------------------
 
-void test_general_page_schema_keys() {
-    // Sound settings moved to audio page
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_GENERAL, "'volume'"));
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_GENERAL, "'startup'"));
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_GENERAL, "'rndon'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'goslow'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'mix12'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'auto'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialbaud'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialdelim'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialeol'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'i2cenable'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'myi2c'"));
+void test_retired_general_settings_moved_to_new_homes() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "id=\"goslow\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DRIVE, "id=\"mix12\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"auto\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Autocorrect Gestures"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialbaud'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialdelim'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialeol'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'auxserial3'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'i2cenable'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'myi2c'"));
 }
 
-void test_general_page_eol_has_lf_cr_crlf_options() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialeol'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "LF"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "CR"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "CRLF"));
+void test_serial_ports_page_eol_has_lf_cr_crlf_options() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialeol'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "LF"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "CR"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "CRLF"));
     // Sentinel value 0 must be present for CRLF
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'0'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'0'"));
 }
 
-void test_general_page_delimiter_uses_ascii_char_type() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'serialdelim'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "ascii-char"));
+void test_serial_ports_page_delimiter_uses_ascii_char_type() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialdelim'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "ascii-char"));
 }
 
 void test_estop_present_on_config_pages() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "/api/estop"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO,   "/api/estop"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS,  "/api/estop"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "/api/estop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "/api/estop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO,        "/api/estop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERVOS,       "/api/estop"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR,      "/api/estop"));
 }
 
 void test_wifi_page_schema_keys() {
@@ -669,7 +670,7 @@ void test_serial_ports_page_has_a_maestro_section() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "key: 'maestrodev'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "<code>MA,sub,4</code>"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "<code>;M11</code>"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "|maestroport)$/"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "|maestroport|serialdelim|i2cenable)$/"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "Serial 1 and Serial 2 are both in use"));
 }
 
@@ -706,7 +707,7 @@ void test_power_pages_handle_boards_behind_a_wcb() {
 
 void test_power_page_shows_the_serial_port_and_links_to_its_setting() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "_data.serial_ports[slot-1]"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "<a href=\"/config/serial-ports\">Serial Ports</a>"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "<a href=\"/config/serial-ports\">Serial &amp; I&#178;C</a>"));
 }
 
 void test_audio_page_has_hcr_serial_configuration_toggle() {
@@ -1394,7 +1395,7 @@ void test_home_puts_droid_control_first_on_phones() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "  .card.in-tools{display:none;}"));
     // The quick card comes before the configuration cards.
     const char *quick = strstr(WEB_PAGE_HOME, "card quick");
-    const char *config = strstr(WEB_PAGE_HOME, "href=\"/config/general\"");
+    const char *config = strstr(WEB_PAGE_HOME, "href=\"/config/audio\"");
     TEST_ASSERT_NOT_NULL(quick);
     TEST_ASSERT_NOT_NULL(config);
     TEST_ASSERT_TRUE(quick < config);
@@ -1416,7 +1417,7 @@ void test_home_shows_updated_banner() {
 void test_every_page_keeps_hidden_elements_hidden() {
     struct Page { const char *name; const char *html; };
     const Page pages[] = {
-        {"HOME", WEB_PAGE_HOME}, {"GENERAL", WEB_PAGE_GENERAL},
+        {"HOME", WEB_PAGE_HOME},
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
         {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
         {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DOME", WEB_PAGE_DOME},
@@ -1672,7 +1673,7 @@ void test_diagnostics_labels_snips_controllers() {
 void test_no_embedded_page_mentions_gpio() {
     struct Page { const char *name; const char *html; };
     const Page pages[] = {
-        {"HOME", WEB_PAGE_HOME}, {"GENERAL", WEB_PAGE_GENERAL},
+        {"HOME", WEB_PAGE_HOME},
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
         {"WIFI", WEB_PAGE_WIFI}, {"AUDIO", WEB_PAGE_AUDIO},
         {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DOME", WEB_PAGE_DOME},
@@ -1792,24 +1793,24 @@ void test_serial_ports_page_reloads_config_after_a_save() {
 // input off its usual position. The note is now its own full-width line
 // below the row, so it can't affect the input's placement.
 void test_edit_notes_render_below_the_row_not_beside_the_input() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "'<div class=\"edit-note\" hidden>'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, ".row.has-note { flex-wrap: wrap;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, ".edit-note {"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "flex: 0 0 100%"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'<div class=\"edit-note\" hidden>'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, ".row.has-note { flex-wrap: wrap;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, ".edit-note {"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "flex: 0 0 100%"));
     // Right-aligned so it sits under the input and buttons.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "text-align: right;\n}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "text-align: right;\n}"));
 }
 
 void test_edit_notes_are_not_inside_the_input_container() {
     // The old markup appended the note right after the input, inside .ri.
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_GENERAL, "buildInput(s, val) + note"));
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_GENERAL, "margin-left:.3rem\">' + s.note"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_SERIAL_PORTS, "buildInput(s, val) + note"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_SERIAL_PORTS, "margin-left:.3rem\">' + s.note"));
 }
 
 void test_edit_notes_toggle_with_the_edit_ui() {
     // Shown while editing, hidden again on save/cancel -- same as the input.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "if (note) note.hidden = false;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GENERAL, "if (note) note.hidden = true;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (note) note.hidden = false;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "if (note) note.hidden = true;"));
 }
 
 void test_diagnostics_page_rows_use_board_labels() {
@@ -2193,8 +2194,8 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_home_page_populates_build_strip_ids);
 
     // Config pages — endpoint + back-link
-    RUN_TEST(test_general_page_uses_config_endpoint);
-    RUN_TEST(test_general_page_has_viewport_meta);
+    RUN_TEST(test_serial_ports_page_uses_config_endpoint);
+    RUN_TEST(test_serial_ports_page_has_viewport_meta);
     RUN_TEST(test_wifi_page_uses_config_endpoint);
     RUN_TEST(test_connectivity_page_has_all_sections);
     RUN_TEST(test_connectivity_page_has_xbee_at_command_panel);
@@ -2209,9 +2210,9 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_dome_page_uses_config_endpoint);
 
     // Config pages — SCHEMA keys
-    RUN_TEST(test_general_page_schema_keys);
-    RUN_TEST(test_general_page_eol_has_lf_cr_crlf_options);
-    RUN_TEST(test_general_page_delimiter_uses_ascii_char_type);
+    RUN_TEST(test_retired_general_settings_moved_to_new_homes);
+    RUN_TEST(test_serial_ports_page_eol_has_lf_cr_crlf_options);
+    RUN_TEST(test_serial_ports_page_delimiter_uses_ascii_char_type);
     RUN_TEST(test_estop_present_on_config_pages);
     RUN_TEST(test_wifi_page_schema_keys);
     RUN_TEST(test_audio_page_schema_keys);
