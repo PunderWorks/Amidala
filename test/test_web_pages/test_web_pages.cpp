@@ -12,7 +12,6 @@
 #include "web_pages.h"
 #include "web/web_api.h"
 #include <unity.h>
-#include <deque>
 #include <string.h>
 #include <string>
 #include <zlib.h>
@@ -105,11 +104,13 @@ static std::string expandAssetRefs(const std::string& rawHtml) {
     return out;
 }
 
-static std::deque<std::string> sResolvedPageStorage;
+static std::string sResolvedPageStorage[kWebPageCount];
+static size_t sResolvedPageCount = 0;
 
 static const char* loadResolvedPage(const uint8_t* data, size_t len) {
-    sResolvedPageStorage.push_back(expandAssetRefs(gunzipBytes(data, len)));
-    return sResolvedPageStorage.back().c_str();
+    if (sResolvedPageCount >= kWebPageCount) return "";
+    sResolvedPageStorage[sResolvedPageCount] = expandAssetRefs(gunzipBytes(data, len));
+    return sResolvedPageStorage[sResolvedPageCount++].c_str();
 }
 
 static const char* WEB_PAGE_HOME = nullptr;
