@@ -1027,6 +1027,24 @@ static void handleApiInfo() {
         domeErr = domeErrBuf;
     }
 #endif
+#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
+    const char* domeState = sCtrl->fDomeDrive->stateStr();
+    bool domeHallActive = sCtrl->fDomeDrive->isHallActive();
+    bool domeHomingFailed = sCtrl->fDomeDrive->isHomingFailed();
+#else
+    const char* domeState = nullptr;
+    bool domeHallActive = false;
+    bool domeHomingFailed = false;
+    const char* domeErr = nullptr;
+#endif
+    const int snipsRightBatt = (snips && sCtrl->fSnipsRight.isConnected())
+        ? (int)sCtrl->fSnipsRight.batteryPercent : -1;
+    const int snipsLeftBatt = (snips && sCtrl->fSnipsLeft.isConnected())
+        ? (int)sCtrl->fSnipsLeft.batteryPercent : -1;
+    const bool snipsRightCharging = snips && sCtrl->fSnipsRight.isConnected() &&
+        sCtrl->fSnipsRight.chargeState == Snips::ChargeState::kCharging;
+    const bool snipsLeftCharging = snips && sCtrl->fSnipsLeft.isConnected() &&
+        sCtrl->fSnipsLeft.chargeState == Snips::ChargeState::kCharging;
     sServer.send(200, "application/json",
         buildInfoJson(drive, dome, audio,
                       sCtrl->params.wifiSSID,
@@ -1050,14 +1068,9 @@ static void handleApiInfo() {
                       reset_reason::unexpected(sCtrl->resetReason()),
                       sCtrl->maestroOnMainPort(),
                       sCtrl->isEstopActive(),
-#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-                      sCtrl->fDomeDrive->stateStr(),
-                      sCtrl->fDomeDrive->isHallActive(),
-                      sCtrl->fDomeDrive->isHomingFailed(),
-                      domeErr));
-#else
-                      nullptr, false, false, nullptr));
-#endif
+                      domeState, domeHallActive, domeHomingFailed, domeErr,
+                      snipsRightBatt, snipsLeftBatt,
+                      snipsRightCharging, snipsLeftCharging));
 }
 
 static void handleApiConfigGet() {
@@ -3295,7 +3308,11 @@ static void handleConfigGeneral() {
 static void handleConfigWifi()          { sServer.send_P(200, "text/html", WEB_PAGE_WIFI);            }
 static void handleConfigAudio()         { sServer.send_P(200, "text/html", WEB_PAGE_AUDIO);           }
 static void handleConfigRcRadio()       { sServer.send_P(200, "text/html", WEB_PAGE_RC_RADIO);        }
-static void handleConfigDome()          { sServer.send_P(200, "text/html", WEB_PAGE_DOME);            }
+// Redirect legacy /config/dome bookmarks into the combined Drive Systems page.
+static void handleConfigDome() {
+    sServer.sendHeader("Location", "/config/drive#dome");
+    sServer.send(302, "text/plain", "");
+}
 static void handleConfigDrive()         { sServer.send_P(200, "text/html", WEB_PAGE_DRIVE);           }
 static void handleConfigSerialStrings() { sServer.send_P(200, "text/html", WEB_PAGE_SERIAL_STRINGS);  }
 static void handleConfigServos()        { sServer.send_P(200, "text/html", WEB_PAGE_SERVOS);           }

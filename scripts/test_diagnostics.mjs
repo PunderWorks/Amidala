@@ -92,12 +92,27 @@ test('collectErrors returns empty for healthy droid and reports every fault cond
   assert.ok(titles.includes('Unexpected Restart'));
   assert.ok(titles.includes('CAN Bus Fault'));
   assert.ok(titles.includes('Command Prefix Clash'));
+  // Dome fault links point into the combined Drive Systems page (#dome tab).
+  assert.equal(errs.find((e) => e.title === 'Dome Obstruction Detected').href, '/config/drive#dome');
+  assert.equal(errs.find((e) => e.title === 'Dome Homing Failed').href, '/config/drive#dome');
+  assert.equal(errs.find((e) => e.title === 'Dome Controller Fault').href, '/config/drive#dome');
 
   // Falls back to info.poweralert when /api/power is unavailable.
   const fallback = D.collectErrors({poweralert: {level: 'danger', text: 'Cutoff imminent'}}, null, null, null);
   assert.equal(fallback.length, 1);
   assert.equal(fallback[0].title, 'Power Alert');
   assert.equal(fallback[0].level, 'danger');
+});
+
+test('formatControllerConn formats offline, non-Snips, and Snips battery levels', () => {
+  assert.deepEqual({...D.formatControllerConn(false, true, 80, true)}, {level: 'low', text: 'OFFLINE'});
+  assert.deepEqual({...D.formatControllerConn(false, false, 80, false)}, {level: 'low', text: 'OFFLINE'});
+  assert.deepEqual({...D.formatControllerConn(true, false, 80, false)}, {level: 'high', text: 'CONNECTED'});
+  assert.deepEqual({...D.formatControllerConn(true, true, null, false)}, {level: 'high', text: 'CONNECTED'});
+  assert.deepEqual({...D.formatControllerConn(true, true, 84, false)}, {level: 'high', text: 'CONNECTED — 84%'});
+  assert.deepEqual({...D.formatControllerConn(true, true, 20, false)}, {level: 'warn', text: 'CONNECTED — 20%'});
+  assert.deepEqual({...D.formatControllerConn(true, true, 10, false)}, {level: 'danger', text: 'CONNECTED — 10%'});
+  assert.deepEqual({...D.formatControllerConn(true, true, 8, true)}, {level: 'high', text: 'CONNECTED — 8% (CHARGING)'});
 });
 
 test('summarizePower summarizes seen circuits and handles absent boards', () => {

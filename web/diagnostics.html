@@ -79,6 +79,7 @@ function setLedState(idBase, level, text) {
 
 var DOUT = [];
 var AIN = [];
+var _isSnips = false;
 
 function buildUI(cfg) {
   setPinLabels(cfg);
@@ -124,6 +125,7 @@ function buildUI(cfg) {
   // /api/info's xbee_drive/xbee_dome report the Snips controllers instead
   // when they're the controller type: right drives, left turns the dome.
   var isSnips = !!cfg && Number(cfg.controllertype) === 1;
+  _isSnips = isSnips;
   html += '<div class="section-label">Connectivity</div>';
   html += '<div class="row"><div class="row-label">' + (isSnips ? 'Snips Right' : 'XBee Drive') + '</div>'
         + '<div class="pin-led low" id="conn-xd-led">&#9679;</div>'
@@ -156,8 +158,10 @@ function buildUI(cfg) {
 
 function renderStatus(d, power, network, capi) {
   if (d) {
-    setLedState('conn-xd', d.xbee_drive ? 'high' : 'low', d.xbee_drive ? 'CONNECTED' : 'OFFLINE');
-    setLedState('conn-xo', d.xbee_dome ? 'high' : 'low', d.xbee_dome ? 'CONNECTED' : 'OFFLINE');
+    var xd = DiagnosticsLogic.formatControllerConn(d.xbee_drive, _isSnips, d.snips_right_batt, d.snips_right_charging);
+    var xo = DiagnosticsLogic.formatControllerConn(d.xbee_dome, _isSnips, d.snips_left_batt, d.snips_left_charging);
+    setLedState('conn-xd', xd.level, xd.text);
+    setLedState('conn-xo', xo.level, xo.text);
     setLedState('conn-bt', d.bt_connected ? 'high' : 'low', d.bt_connected ? 'CONNECTED' : 'OFFLINE');
 
     var dp = document.getElementById('dome-pos');
