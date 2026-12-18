@@ -13,7 +13,7 @@
 // actual implementation, not a hand-kept-in-sync copy of it.
 
 #include "arduino_mock.h"
-#include "xbee_at_command.h"
+#include "controllers/xbee_at_command.h"
 
 // Fakes the one external call xbee_at_session.cpp makes -- records every
 // frame it would have sent over SPI so tests can assert on it, and lets a
@@ -48,7 +48,7 @@ class XBeeATSession;
 void xbeeSPISetATSession(XBeeATSession*) {}
 void xbeeSPIPumpATResponsesOnly() {}
 
-#include "../../src/xbee_at_session.cpp"
+#include "../../src/controllers/xbee_at_session.cpp"
 #include <unity.h>
 #include <string.h>
 

@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "arduino_mock.h"
-#include "can_safety.h"
-#include "network_json.h"
+#include "can/can_safety.h"
+#include "web/network_json.h"
 #include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 

@@ -4,7 +4,7 @@
 // ("Serial"); their checksums were computed separately (in Python), not by
 // the code under test.
 
-#include "dps_serial.h"
+#include "power/dps_serial.h"
 #include <unity.h>
 
 using namespace dps;

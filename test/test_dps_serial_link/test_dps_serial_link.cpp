@@ -3,7 +3,7 @@
 // discovery, mapping lines into the power model, and the Power page's
 // operations over serial.
 
-#include "dps_serial_link.h"
+#include "power/dps_serial_link.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>

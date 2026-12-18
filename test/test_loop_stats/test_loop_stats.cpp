@@ -2,7 +2,7 @@
 // Tests for include/loop_stats.h -- main-loop pass timing and Snips
 // uplink/downlink counts behind GET /api/perf.
 
-#include "loop_stats.h"
+#include "core/loop_stats.h"
 #include <unity.h>
 #include <string.h>
 

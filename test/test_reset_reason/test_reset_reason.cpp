@@ -1,7 +1,7 @@
 #include <unity.h>
 #include <string.h>
 
-#include "reset_reason.h"
+#include "core/reset_reason.h"
 
 void setUp() {}
 void tearDown() {}

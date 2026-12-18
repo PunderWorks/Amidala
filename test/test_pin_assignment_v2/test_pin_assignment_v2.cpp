@@ -4,7 +4,7 @@
 // pool is in test_board_v2lite.
 
 #include "arduino_mock.h"
-#include "params.h"
+#include "config/params.h"
 #include "version.h"
 #include <unity.h>
 #include <string.h>

@@ -4,8 +4,8 @@
 // include/config_restore_json.h (the report the web UI shows).
 
 #include "arduino_mock.h"
-#include "config_restore.h"
-#include "config_restore_json.h"
+#include "config/config_restore.h"
+#include "config/config_restore_json.h"
 #include <unity.h>
 
 #include <map>

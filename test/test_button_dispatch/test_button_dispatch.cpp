@@ -9,7 +9,7 @@
 // has no BLE/Arduino dependency and compiles natively as-is.
 
 #include "arduino_mock.h"
-#include "button_dispatch.h"
+#include "buttons/button_dispatch.h"
 #include <unity.h>
 
 void setUp(void) { mock_millis_value = 0; }

@@ -14,8 +14,8 @@
 //   6. serialid==0 means "no serial string" (graceful no-op).
 
 #include "arduino_mock.h"
-#include "params.h"
-#include "core.h"
+#include "config/params.h"
+#include "core/core.h"
 #include <unity.h>
 #include <string.h>
 

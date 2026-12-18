@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "arduino_mock.h"
-#include "can_commands.h"
-#include "can_routes.h"
-#include "network_json.h"
+#include "can/can_commands.h"
+#include "can/can_routes.h"
+#include "web/network_json.h"
 #include "punder_can/static_node.h"
 
 using can_routes::Route;

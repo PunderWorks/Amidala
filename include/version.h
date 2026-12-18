@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "board.h"
+#include "core/board.h"
 
 // Plain C string literals — usable in web_api.h and anywhere F() can't be used
 // The version as numbers (the app descriptor and DroneCAN's GetNodeInfo carry

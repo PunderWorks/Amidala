@@ -3,7 +3,7 @@
 // as Amidala answers them, and when audio.Status goes out.
 
 #include <string>
-#include "can_audio.h"
+#include "can/can_audio.h"
 #include <unity.h>
 
 using namespace can_audio;

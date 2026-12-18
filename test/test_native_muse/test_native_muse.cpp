@@ -4,7 +4,7 @@
 
 #include <string.h>
 #include <initializer_list>
-#include "native_muse.h"
+#include "audio/native_muse.h"
 #include <unity.h>
 
 // Hands out the numbers it's given, in turn, then repeats the last.

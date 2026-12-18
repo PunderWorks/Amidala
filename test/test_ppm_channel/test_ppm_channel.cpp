@@ -9,8 +9,8 @@
 //             independently of private state.
 
 #include "arduino_mock.h"
-#include "pin_config.h"
-#include "ppm_decoder.h"
+#include "config/pin_config.h"
+#include "controllers/ppm_decoder.h"
 #include <unity.h>
 
 // Mapping formula extracted from PPMDecoder::channel():

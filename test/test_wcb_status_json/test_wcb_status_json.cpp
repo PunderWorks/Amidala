@@ -6,7 +6,7 @@
 // headers via WCB_Client.h and can't compile under env:native at all).
 
 #include "arduino_mock.h"
-#include "wcb_status_json.h"
+#include "wcb/wcb_status_json.h"
 #include <string.h>
 #include <unity.h>
 

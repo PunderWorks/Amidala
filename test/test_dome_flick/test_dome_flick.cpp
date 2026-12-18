@@ -3,8 +3,8 @@
 // Snips controller, coasting to a stop under steady friction.
 
 #include "arduino_mock.h"
-#include "dome_flick.h"
-#include "dome_position_math.h"
+#include "dome/dome_flick.h"
+#include "dome/dome_position_math.h"
 #include <unity.h>
 
 using namespace DomeFlick;

@@ -2,7 +2,7 @@
 // Tests for include/analog_percent.h -- a trigger streamed as
 // "<prefix><percent>" commands (DM:PIEPCT / DM:WAVEPCT).
 
-#include "analog_percent.h"
+#include "controllers/analog_percent.h"
 #include <unity.h>
 #include <string.h>
 #include <math.h>

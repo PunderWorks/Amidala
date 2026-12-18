@@ -3,7 +3,7 @@
 // gesture that sends a command declared by a CAPI daughter board.
 
 #include "arduino_mock.h"
-#include "button_capi.h"
+#include "buttons/button_capi.h"
 #include <unity.h>
 #include <string.h>
 

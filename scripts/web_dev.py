@@ -643,10 +643,10 @@ _DEV_CONFIG = os.path.join(_PROJECT_DIR, "test", "fixtures", "dev_config.txt")
 _config = parse_dev_config(_DEV_CONFIG)
 
 # ---------------------------------------------------------------------------
-# Config backup and restore (include/config_restore.h). The mock keeps
+# Config backup and restore (include/config/config_restore.h). The mock keeps
 # config.txt and config.bak in memory, starting from test/fixtures/dev_config.txt.
 # It can't run the firmware's parser, so it checks keys only: a line is
-# accepted if its key (digits dropped) is one src/config.cpp handles.
+# accepted if its key (digits dropped) is one src/config/config.cpp handles.
 # ---------------------------------------------------------------------------
 
 _CONFIG_MAX_BYTES = 64 * 1024   # config_restore::kMaxBytes
@@ -656,7 +656,7 @@ _CONFIG_PROBLEM_TEXT = 47       # config_restore::kProblemTextLen - 1
 
 
 def _config_cpp_keys():
-    with open(os.path.join(_PROJECT_DIR, "src", "config.cpp"), encoding="utf-8") as f:
+    with open(os.path.join(_PROJECT_DIR, "src", "config", "config.cpp"), encoding="utf-8") as f:
         src = f.read()
     keys = {re.sub(r"\d", "", k) for k in re.findall(r'"([A-Za-z][A-Za-z0-9_]*)="', src)}
     # Keys config.cpp hands to a parser in another header (can_routes.h,

@@ -8,7 +8,7 @@
 // actually look at.
 
 #include "arduino_mock.h"
-#include "config_file.h"
+#include "config/config_file.h"
 #include <unity.h>
 #include <string>
 

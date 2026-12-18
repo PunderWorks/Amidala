@@ -4,7 +4,7 @@
 // SnipsRemote::buildDownlinkPacket().
 
 #include "arduino_mock.h"
-#include "snips_downlink.h"
+#include "controllers/snips_downlink.h"
 #include <unity.h>
 #include <string.h>
 

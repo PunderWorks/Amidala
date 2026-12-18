@@ -18,12 +18,12 @@
 //   DomeDriveRoboClaw::setEnable() — motor lock-out
 
 #include "arduino_mock.h"
-#include "dome_position_math.h"
-#include "drive_config.h"
-#include "dome_drive_roboclaw.h"
+#include "dome/dome_position_math.h"
+#include "drive/drive_config.h"
+#include "dome/dome_drive_roboclaw.h"
 // Pull in the implementation so the linker can find DomeDriveRoboClaw methods.
 // test_build_src=no means src/ files are not compiled automatically.
-#include "../../src/dome_drive_roboclaw.cpp"
+#include "../../src/dome/dome_drive_roboclaw.cpp"
 #include <unity.h>
 
 void setUp(void)    { memset(EEPROM.data, 0, sizeof(EEPROM.data)); mock_millis_value = 0; }

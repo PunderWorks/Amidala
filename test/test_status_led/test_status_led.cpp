@@ -1,7 +1,7 @@
 // test_status_led.cpp
 // Tests for include/status_led.h: the V2 STATUS LED's blink pattern.
 
-#include "status_led.h"
+#include "core/status_led.h"
 #include <unity.h>
 #include <initializer_list>
 

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "amidala_command.h"
+#include "console/amidala_command.h"
 
 using amcmd::Command;
 using amcmd::Op;

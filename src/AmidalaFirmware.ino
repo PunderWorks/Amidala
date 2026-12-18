@@ -2,12 +2,12 @@
 // Hardware globals live in src/globals.cpp.
 // Controller logic lives in src/controller.cpp.
 
-#include "debug.h"
-#include "drive_config.h"
-#include "controller.h"
-#include "status_led.h"
-#include "loop_watchdog.h"
-#include "whats_new_store.h"
+#include "console/debug.h"
+#include "drive/drive_config.h"
+#include "core/controller.h"
+#include "core/status_led.h"
+#include "core/loop_watchdog.h"
+#include "core/whats_new_store.h"
 #include <esp_ota_ops.h>
 #include <esp_heap_caps.h>
 

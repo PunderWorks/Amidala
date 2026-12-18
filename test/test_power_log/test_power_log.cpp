@@ -4,8 +4,8 @@
 // the peaks, and their JSON).
 
 #include "arduino_mock.h"
-#include "power_recorder.h"
-#include "power_system.h"
+#include "power/power_recorder.h"
+#include "power/power_system.h"
 #include <map>
 #include <string>
 #include <unity.h>

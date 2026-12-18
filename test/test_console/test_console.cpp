@@ -6,8 +6,8 @@
 // they are not exercised here.  Stubs satisfy the linker.
 
 #include "arduino_mock.h"
-#include "pin_config.h"
-#include "console.h"
+#include "config/pin_config.h"
+#include "console/console.h"
 #include <unity.h>
 #include <string.h>
 

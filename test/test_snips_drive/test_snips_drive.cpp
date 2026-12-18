@@ -4,7 +4,7 @@
 // DomeDrive read.
 
 #include "arduino_mock.h"
-#include "snips_drive.h"
+#include "controllers/snips_drive.h"
 #include <unity.h>
 
 void setUp(void) { mock_millis_value = 0; }

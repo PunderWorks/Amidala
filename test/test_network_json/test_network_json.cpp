@@ -8,7 +8,7 @@
 #include "arduino_mock.h"
 #include <uavcan.protocol.GetNodeInfo.h>
 #include <uavcan.protocol.NodeStatus.h>
-#include "network_json.h"
+#include "web/network_json.h"
 #include "punder_can/static_node.h"
 #include <unity.h>
 

@@ -1,6 +1,6 @@
 #include <unity.h>
 
-#include "motor_guard.h"
+#include "core/motor_guard.h"
 
 using motor_guard::FreezeGuard;
 using motor_guard::TimeoutRefresh;

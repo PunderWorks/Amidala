@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "arduino_mock.h"
-#include "capi_hub.h"
-#include "servo_store.h"
-#include "servos_json.h"
+#include "capi/capi_hub.h"
+#include "servos/servo_store.h"
+#include "servos/servos_json.h"
 #include <unity.h>
 
 void setUp(void) {}

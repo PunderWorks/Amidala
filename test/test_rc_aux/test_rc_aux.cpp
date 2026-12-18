@@ -5,7 +5,7 @@
 // and 32-bit millis() rollover safety.
 
 #include "arduino_mock.h"
-#include "rc_aux.h"
+#include "controllers/rc_aux.h"
 #include <unity.h>
 #include <vector>
 #include <string>

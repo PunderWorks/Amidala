@@ -8,7 +8,7 @@
 // parsed as if it were a real IO sample frame instead of being detected and
 // dropped.
 
-#include "xbee_frame_checksum.h"
+#include "controllers/xbee_frame_checksum.h"
 #include <unity.h>
 
 void setUp(void)    {}

@@ -3,7 +3,7 @@
 // parks/stops the dome when a DroidPowerSense board reports low battery or a
 // cutoff, depending on what each circuit powers.
 
-#include "power_safety_policy.h"
+#include "power/power_safety_policy.h"
 #include <unity.h>
 
 using namespace dps;

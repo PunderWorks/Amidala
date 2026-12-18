@@ -2,7 +2,7 @@
 // Tests for include/drive_speed.h -- the current drive speed cap, kept apart
 // from the configured boot value (params.driveSpeedPct).
 
-#include "drive_speed.h"
+#include "drive/drive_speed.h"
 #include <unity.h>
 
 void setUp(void) {}

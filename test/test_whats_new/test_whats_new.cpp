@@ -3,7 +3,7 @@
 // notice once, and the JSON the update page reads.
 
 #include "arduino_mock.h"
-#include "whats_new.h"
+#include "core/whats_new.h"
 #include <unity.h>
 
 using namespace whats_new;

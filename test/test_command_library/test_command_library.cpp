@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-#include "maestro_command.h"
-#include "amidala_command.h"
+#include "servos/maestro_command.h"
+#include "console/amidala_command.h"
 
 // ---- A small JSON reader -----------------------------------------------------
 

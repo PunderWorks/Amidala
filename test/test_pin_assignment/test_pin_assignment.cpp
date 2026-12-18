@@ -5,7 +5,7 @@
 // to hardware ceilings (Servo<=8, PPM<=1, Hall<=1, Analog only ADC1 pins).
 // Pure logic, no Arduino dependency.
 
-#include "pin_assignment.h"
+#include "config/pin_assignment.h"
 #include <unity.h>
 
 void setUp(void)    {}

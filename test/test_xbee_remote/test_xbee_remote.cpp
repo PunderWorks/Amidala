@@ -9,7 +9,7 @@
 // exercised here.
 
 #include "arduino_mock.h"
-#include "xbee_remote.h"
+#include "controllers/xbee_remote.h"
 #include <unity.h>
 #include <string.h>
 

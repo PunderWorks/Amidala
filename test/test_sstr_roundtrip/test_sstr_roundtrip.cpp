@@ -22,11 +22,11 @@
 // All tests run on the native PlatformIO environment (no hardware required).
 
 #include "arduino_mock.h"   // must come first — defines SD, File, Serial, etc.
-#include "console.h"        // CONSOLE_BUFFER_SIZE
-#include "config.h"         // readConfig<Console>()
-#include "core.h"           // startswith()
-#include "params.h"         // AmidalaParameters
-#include "web_api.h"        // buildFullConfigJson()
+#include "console/console.h"        // CONSOLE_BUFFER_SIZE
+#include "config/config.h"         // readConfig<Console>()
+#include "core/core.h"           // startswith()
+#include "config/params.h"         // AmidalaParameters
+#include "web/web_api.h"        // buildFullConfigJson()
 #include <unity.h>
 #include <string.h>
 #include <string>

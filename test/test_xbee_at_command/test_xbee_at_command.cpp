@@ -3,7 +3,7 @@
 // Request (0x08) frame and parsing the Local AT Command Response (0x88)
 // (issue #213: reading/writing the XBee's own PAN ID / coordinator role).
 
-#include "xbee_at_command.h"
+#include "controllers/xbee_at_command.h"
 #include <unity.h>
 #include <string.h>
 

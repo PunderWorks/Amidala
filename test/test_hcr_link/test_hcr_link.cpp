@@ -6,7 +6,7 @@
 // fall-through behavior that existed before hcrlink did, so adding WCB Native
 // can't change anything for an HCR on Serial0 or on a plain WCB serial port.
 
-#include "hcr_link.h"
+#include "audio/hcr_link.h"
 #include <string>
 #include <utility>
 #include <vector>

@@ -5,7 +5,7 @@
 // means a constant was removed entirely. Both are regressions we want to catch.
 
 #include "arduino_mock.h"
-#include "pin_config.h"
+#include "config/pin_config.h"
 #include <unity.h>
 
 void setUp(void) {}

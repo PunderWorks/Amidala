@@ -1,7 +1,7 @@
 #include <unity.h>
 #include <string.h>
 
-#include "stillness.h"
+#include "core/stillness.h"
 
 using stillness::Tracker;
 using stillness::kSettleMs;

@@ -4,7 +4,7 @@
 // defaults, and native audio compiled out.
 
 #include "arduino_mock.h"
-#include "params.h"
+#include "config/params.h"
 #include "version.h"
 #include <unity.h>
 #include <string.h>

@@ -4,7 +4,7 @@
 // (issue #204), as distinct from the IO Data Sample frames (0x92/0x82,
 // see xbee_io_sample.h) the existing XBee pocket remote uses.
 
-#include "xbee_receive_packet.h"
+#include "controllers/xbee_receive_packet.h"
 #include <unity.h>
 #include <string.h>
 

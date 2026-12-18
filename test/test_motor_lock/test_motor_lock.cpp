@@ -2,7 +2,7 @@
 // Tests for include/motor_lock.h -- what blocks AmidalaController's
 // enableController() (foot drive) and enableDomeController() (dome).
 
-#include "motor_lock.h"
+#include "core/motor_lock.h"
 #include <unity.h>
 
 void setUp(void) {}

@@ -6,7 +6,7 @@
 // self-contained simulator (FakeDblPress) that mirrors the inline code exactly.
 
 #include "arduino_mock.h"
-#include "params.h"
+#include "config/params.h"
 #include <unity.h>
 #include <string.h>
 

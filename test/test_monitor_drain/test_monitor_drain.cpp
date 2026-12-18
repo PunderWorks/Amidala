@@ -14,8 +14,8 @@
 
 #include "arduino_mock.h"
 #define MONITOR_BUF_OWNER
-#include "monitor_buf.h"
-#include "monitor_drain.h"
+#include "console/monitor_buf.h"
+#include "console/monitor_drain.h"
 #include <unity.h>
 
 static void resetBuf() {

@@ -3,8 +3,8 @@
 // (0x10) frame Amidala sends to reply to a Snips controller (issue #204
 // phase 2).
 
-#include "xbee_transmit_frame.h"
-#include "xbee_frame_checksum.h"
+#include "controllers/xbee_transmit_frame.h"
+#include "controllers/xbee_frame_checksum.h"
 #include <unity.h>
 #include <string.h>
 

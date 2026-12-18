@@ -5,7 +5,7 @@
 // Client must never attempt to join the mesh with an incomplete identity.
 
 #include "arduino_mock.h"
-#include "wcb_config_validator.h"
+#include "wcb/wcb_config_validator.h"
 #include <unity.h>
 #include <string.h>
 

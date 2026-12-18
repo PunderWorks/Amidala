@@ -6,8 +6,8 @@
 // selection will be caught here before it reaches the embedded build.
 
 #include "arduino_mock.h"
-#include "drive_config.h"
-#include "drive_modes.h"
+#include "drive/drive_config.h"
+#include "drive/drive_modes.h"
 #include <unity.h>
 
 void setUp(void) {}
