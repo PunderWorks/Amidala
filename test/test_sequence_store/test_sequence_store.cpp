@@ -285,6 +285,82 @@ void test_upsert_rename_delete_and_high_limits() {
   TEST_ASSERT_NOT_NULL(strstr(oneJson.c_str(), "\"index\":29"));
 }
 
+void test_loop_regions_round_trip_validation_and_durations() {
+  const char *src =
+      "seq=CantinaLoop\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Dome\n"
+      "loop=1000|2800|4|Beat\n"
+      "loop=4000|5000|2|Outro\n"
+      "ev=0|0|10000|audio_native|cantina|Cantina\n"
+      "ev=1|1200|300|serial|BEAT_A|Beat A\n"
+      "ev=1|2000|300|serial|BEAT_B|Beat B\n"
+      "ev=1|3000|200|serial|MID|Mid\n"
+      "ev=1|4200|300|serial|OUT|Out\n";
+
+  config_restore::Report rep = SequenceStore::checkText(src, strlen(src));
+  TEST_ASSERT_TRUE(rep.ok());
+
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  store->loadText(src, strlen(src));
+  TEST_ASSERT_EQUAL_UINT8(1, store->count());
+
+  const Sequence &s = store->at(0);
+  TEST_ASSERT_EQUAL_UINT8(2, s.loopCount);
+  TEST_ASSERT_EQUAL_UINT32(1000, s.loops[0].startMs);
+  TEST_ASSERT_EQUAL_UINT32(2800, s.loops[0].endMs);
+  TEST_ASSERT_EQUAL_UINT8(4, s.loops[0].count);
+  TEST_ASSERT_EQUAL_STRING("Beat", s.loops[0].label);
+
+  // Raw timeline ends at 10000 (audio clip), effective wall-clock duration:
+  // loop0 adds (4-1)*1800 = 5400, loop1 adds (2-1)*1000 = 1000.
+  // Loop1 wall end = 4000 + 5400 + 2*1000 = 11400 > 10000.
+  TEST_ASSERT_EQUAL_UINT32(10000, s.timelineDurationMs());
+  TEST_ASSERT_EQUAL_UINT32(11400, s.totalDurationMs());
+
+  // Round-trip through serialize() and check JSON fields
+  String serialized = store->serialize();
+  TEST_ASSERT_NOT_NULL(strstr(serialized.c_str(), "loop=1000|2800|4|Beat\n"));
+  std::unique_ptr<SequenceStore> store2(new SequenceStore());
+  store2->loadText(serialized.c_str(), serialized.length());
+  TEST_ASSERT_EQUAL_STRING(serialized.c_str(), store2->serialize().c_str());
+
+  String oneJson = SequenceStore::buildOneJson(s);
+  TEST_ASSERT_NOT_NULL(strstr(oneJson.c_str(), "\"loops\":[{\"start_ms\":1000,\"end_ms\":2800,\"count\":4,\"label\":\"Beat\"}"));
+  String idxJson = store->buildIndexJson(false, "", 0, 0, "");
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"loop_count\":2"));
+
+  // Rejects overlapping loops, bad span (<100ms), count out of 2..50, and > kMaxLoops
+  const char *overlap =
+      "seq=Bad\n"
+      "loop=1000|2000|2|A\n"
+      "loop=1900|3000|2|B\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(overlap, strlen(overlap)).ok());
+
+  const char *badSpan = "seq=Bad\nloop=1000|1050|2|Tiny\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badSpan, strlen(badSpan)).ok());
+
+  const char *badCount1 = "seq=Bad\nloop=1000|2000|1|One\n";
+  const char *badCount51 = "seq=Bad\nloop=1000|2000|51|Many\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badCount1, strlen(badCount1)).ok());
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badCount51, strlen(badCount51)).ok());
+
+  Sequence capped;
+  strcpy(capped.name, "Cap");
+  for (uint32_t i = 0; i < kMaxLoops; i++) {
+    LoopRegion lp;
+    lp.startMs = i * 500;
+    lp.endMs = i * 500 + 300;
+    lp.count = 2;
+    TEST_ASSERT_TRUE(capped.addLoop(lp));
+  }
+  LoopRegion ninth;
+  ninth.startMs = 10000;
+  ninth.endMs = 10500;
+  ninth.count = 2;
+  TEST_ASSERT_FALSE(capped.addLoop(ninth));
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -295,5 +371,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_parse_single_sequence_clears_out_on_failure);
   RUN_TEST(test_opts_servo_op_and_streaming_io);
   RUN_TEST(test_upsert_rename_delete_and_high_limits);
+  RUN_TEST(test_loop_regions_round_trip_validation_and_durations);
   return UNITY_END();
 }

@@ -344,6 +344,90 @@ void test_servo_op_and_lifecycle_hooks_with_rollover() {
   TEST_ASSERT_EQUAL(0, (int)exec.calls.size());
 }
 
+void test_loop_region_repeats_anim_skips_audio_and_handles_coarse_tick_and_rollover() {
+  const char *txt =
+      "seq=LoopShow\n"
+      "opt=pause_dome|1\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Panels\n"
+      "loop=1000|2000|3|Beat\n"
+      "loop=3000|3500|2|Tag\n"
+      "ev=0|0|5000|audio_native|cantina|Cantina\n"
+      "ev=0|1100|500|audio_emote|0|0|OnceOnly\n"
+      "ev=1|1000|200|serial|A|Beat A\n"
+      "ev=1|1500|200|serial|B|Beat B\n"
+      "ev=1|2200|100|serial|MID|Mid\n"
+      "ev=1|3000|100|serial|TAG|Tag\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  // Fine-grained run across UINT32_MAX rollover mid-loop.
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  uint32_t t0 = 0xFFFFF830u;  // 2000ms before wrap (loop 0 iter 1 wraps!)
+  exec.nowMs = t0;
+  TEST_ASSERT_TRUE(runner->start(seq, t0, exec));
+
+  // Total wall duration: loop0 ends 4000, loop1 [3000..3500] shifts by +2000 -> [5000..5500] x2 -> 6000.
+  TEST_ASSERT_EQUAL_UINT32(6000, runner->totalMs());
+
+  for (uint32_t el = 100; el <= 6100; el += 100) {
+    exec.nowMs = t0 + el;
+    runner->tick(exec.nowMs, exec);
+  }
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
+
+  int cntAudioNat = 0, cntEmote = 0, cntA = 0, cntB = 0, cntMid = 0, cntTag = 0;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "audio_native") cntAudioNat++;
+    if (c.kind == "audio_emote") cntEmote++;
+    if (c.kind == "serial" && c.detail == "A") cntA++;
+    if (c.kind == "serial" && c.detail == "B") cntB++;
+    if (c.kind == "serial" && c.detail == "MID") cntMid++;
+    if (c.kind == "serial" && c.detail == "TAG") cntTag++;
+  }
+  TEST_ASSERT_EQUAL(1, cntAudioNat);
+  TEST_ASSERT_EQUAL(1, cntEmote);   // inside loop, but Track 0 fires ONLY on iteration 0!
+  TEST_ASSERT_EQUAL(3, cntA);
+  TEST_ASSERT_EQUAL(3, cntB);
+  TEST_ASSERT_EQUAL(1, cntMid);
+  TEST_ASSERT_EQUAL(2, cntTag);
+
+  // Coarse tick jumping straight past loop 0 must still fire all 3 passes + MID.
+  exec.calls.clear();
+  exec.nowMs = 1000;
+  TEST_ASSERT_TRUE(runner->start(seq, 1000, exec));
+  exec.nowMs = 5300;  // elapsed = 4300 -> past loop0 (ends wall 4000) and past MID (wall 4200)
+  runner->tick(exec.nowMs, exec);
+  cntA = 0; cntB = 0; cntMid = 0; cntEmote = 0;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "audio_emote") cntEmote++;
+    if (c.kind == "serial" && c.detail == "A") cntA++;
+    if (c.kind == "serial" && c.detail == "B") cntB++;
+    if (c.kind == "serial" && c.detail == "MID") cntMid++;
+  }
+  TEST_ASSERT_EQUAL(1, cntEmote);
+  TEST_ASSERT_EQUAL(3, cntA);
+  TEST_ASSERT_EQUAL(3, cntB);
+  TEST_ASSERT_EQUAL(1, cntMid);
+
+  // Status JSON reports active loop state
+  exec.nowMs = 1000 + 2500;  // inside loop0 iter 1 (tlMs=1500)
+  String st = runner->buildStatusJson(exec.nowMs, false, "");
+  TEST_ASSERT_NOT_NULL(strstr(st.c_str(), "\"timeline_ms\":1500"));
+  TEST_ASSERT_NOT_NULL(strstr(st.c_str(), "\"loop_idx\":0"));
+  TEST_ASSERT_NOT_NULL(strstr(st.c_str(), "\"loop_iter\":1"));
+
+  // Stopping mid-loop resumes dome cleanly
+  runner->stop(StopReason::kUser, &exec);
+  bool sawResume = false;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "dome" && c.detail == "resume:0") sawResume = true;
+  }
+  TEST_ASSERT_TRUE(sawResume);
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -353,5 +437,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_remote_servo_linear_vs_eased_stepped_interpolation);
   RUN_TEST(test_millis_32bit_rollover_across_uint32_max);
   RUN_TEST(test_servo_op_and_lifecycle_hooks_with_rollover);
+  RUN_TEST(test_loop_region_repeats_anim_skips_audio_and_handles_coarse_tick_and_rollover);
   return UNITY_END();
 }

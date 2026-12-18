@@ -681,7 +681,7 @@
 
 .tl-ruler {
   position: relative;
-  height: 30px;
+  height: 36px;
   border-bottom: 1px solid var(--border);
   background: var(--surface2);
   cursor: pointer;
@@ -698,7 +698,7 @@
 }
 .tl-tick-lbl {
   position: absolute;
-  top: 4px;
+  top: 20px;
   left: 4px;
   font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
   color: var(--muted);
@@ -707,6 +707,59 @@
 .tl-lanes {
   position: relative;
 }
+.tl-loop-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(180, 83, 9, 0.10);
+  border-left: 1px dashed var(--seq-dome);
+  border-right: 1px dashed var(--seq-dome);
+  pointer-events: none;
+  z-index: 0;
+}
+.tl-loop-band.selected {
+  background: rgba(180, 83, 9, 0.18);
+  border-left-style: solid;
+  border-right-style: solid;
+}
+.tl-loop-bar {
+  position: absolute;
+  top: 1px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--seq-dome-bg);
+  border: 1px solid var(--seq-dome);
+  border-radius: 4px;
+  color: var(--seq-dome);
+  font: 700 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  cursor: pointer;
+  z-index: 5;
+  overflow: hidden;
+  user-select: none;
+}
+.tl-loop-bar.selected,
+.tl-loop-bar.active-loop {
+  background: var(--seq-dome);
+  color: #fff;
+}
+.tl-loop-lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 8px;
+  pointer-events: none;
+}
+.tl-loop-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+.tl-loop-handle.left { left: 0; }
+.tl-loop-handle.right { right: 0; }
 .tl-lane {
   position: relative;
   height: 54px;

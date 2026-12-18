@@ -8,6 +8,10 @@ var SequenceModel = (function () {
   var MAX_SEQUENCES = 100;
   var MAX_TRACKS = 30; // track 0 = audio, tracks 1..29 = anim
   var MAX_EVENTS = 192;
+  var MAX_LOOPS = 8;
+  var MIN_LOOP_COUNT = 2;
+  var MAX_LOOP_COUNT = 50;
+  var MIN_LOOP_SPAN_MS = 100;
   var MAX_SEQ_NAME = 35;
   var MAX_TRACK_NAME = 28;
   var MAX_LABEL = 36;
@@ -91,6 +95,7 @@ var SequenceModel = (function () {
         { index: 0, kind: 'audio', name: 'Audio' },
         { index: 1, kind: 'anim', name: 'Animation 1' }
       ],
+      loops: [],
       events: []
     };
   }
@@ -220,6 +225,7 @@ var SequenceModel = (function () {
       relax_on_end: !!src.relax_on_end,
       on_stop: sanitizeText(String(src.on_stop || '').trim(), MAX_SEQ_NAME),
       tracks: [],
+      loops: [],
       events: []
     };
     if (out.on_stop && out.on_stop.toLowerCase() === out.name.toLowerCase()) {
@@ -253,6 +259,18 @@ var SequenceModel = (function () {
       });
     }
 
+    var rawLoops = Array.isArray(src.loops) ? src.loops : [];
+    var normLoops = [];
+    rawLoops.forEach(function (l) {
+      var nl = normalizeLoop(l);
+      if (!nl) return;
+      if (normLoops.length >= MAX_LOOPS) return;
+      if (hasLoopOverlap(normLoops, nl.start_ms, nl.end_ms, null)) return;
+      normLoops.push(nl);
+    });
+    normLoops.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    out.loops = normLoops;
+
     var rawEvents = Array.isArray(src.events) ? src.events.slice(0, MAX_EVENTS) : [];
     rawEvents.forEach(function (ev) {
       out.events.push(normalizeEvent(ev, out.tracks.length));
@@ -267,15 +285,150 @@ var SequenceModel = (function () {
     return seq;
   }
 
-  function totalDurationMs(seq) {
-    if (!seq || !Array.isArray(seq.events)) return 0;
+  function normalizeLoop(raw) {
+    if (!raw) return null;
+    var st = clampInt(raw.start_ms, 0, 86400000, -1);
+    var en = clampInt(raw.end_ms, 0, 86400000, -1);
+    if (st < 0 || en <= st || (en - st) < MIN_LOOP_SPAN_MS) return null;
+    var cnt = clampInt(raw.count, MIN_LOOP_COUNT, MAX_LOOP_COUNT, MIN_LOOP_COUNT);
+    var lbl = sanitizeText(raw.label, MAX_LABEL).trim() || ('Loop x' + cnt);
+    return {
+      _id: raw._id || uid(),
+      start_ms: st,
+      end_ms: en,
+      count: cnt,
+      label: lbl
+    };
+  }
+
+  function hasLoopOverlap(loops, startMs, endMs, excludeId) {
+    var arr = Array.isArray(loops) ? loops : [];
+    for (var i = 0; i < arr.length; i++) {
+      var l = arr[i];
+      if (!l || (excludeId && l._id === excludeId)) continue;
+      if (startMs < l.end_ms && endMs > l.start_ms) return true;
+    }
+    return false;
+  }
+
+  function addLoopRegion(seq, startMs, endMs, count, label) {
+    if (!seq) return { ok: false, reason: 'No sequence' };
+    if (!Array.isArray(seq.loops)) seq.loops = [];
+    if (seq.loops.length >= MAX_LOOPS) {
+      return { ok: false, reason: 'Maximum ' + MAX_LOOPS + ' loop regions reached' };
+    }
+    var lp = normalizeLoop({ start_ms: startMs, end_ms: endMs, count: count || 2, label: label || '' });
+    if (!lp) return { ok: false, reason: 'Invalid loop range' };
+    if (hasLoopOverlap(seq.loops, lp.start_ms, lp.end_ms, null)) {
+      return { ok: false, reason: 'Loop regions cannot overlap' };
+    }
+    seq.loops.push(lp);
+    seq.loops.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    return { ok: true, loop: lp };
+  }
+
+  function removeLoopRegion(seq, loopId) {
+    if (!seq || !Array.isArray(seq.loops)) return false;
+    var before = seq.loops.length;
+    seq.loops = seq.loops.filter(function (l) { return l._id !== loopId; });
+    return seq.loops.length !== before;
+  }
+
+  function wallShiftBefore(loops, timelineMs) {
+    var arr = Array.isArray(loops) ? loops : [];
+    var extra = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var l = arr[i];
+      if (l && l.end_ms <= timelineMs) {
+        extra += (l.count - 1) * (l.end_ms - l.start_ms);
+      }
+    }
+    return extra;
+  }
+
+  function wallToTimeline(seq, elapsedMs) {
+    var loops = (seq && Array.isArray(seq.loops)) ? seq.loops : [];
+    var el = Math.max(0, Number(elapsedMs || 0));
+    var priorExtra = 0;
+    for (var i = 0; i < loops.length; i++) {
+      var l = loops[i];
+      var loopWallStart = l.start_ms + priorExtra;
+      var span = l.end_ms - l.start_ms;
+      var loopWallTotal = span * l.count;
+      if (el < loopWallStart) {
+        return { timelineMs: el - priorExtra, loopIndex: -1, loopIter: 0, loopCount: 0 };
+      }
+      if (el < loopWallStart + loopWallTotal) {
+        var into = el - loopWallStart;
+        return {
+          timelineMs: l.start_ms + (into % span),
+          loopIndex: i,
+          loopIter: Math.floor(into / span),
+          loopCount: l.count
+        };
+      }
+      priorExtra += (l.count - 1) * span;
+    }
+    return { timelineMs: Math.max(0, el - priorExtra), loopIndex: -1, loopIter: 0, loopCount: 0 };
+  }
+
+  function timelineDurationMs(seq) {
+    if (!seq) return 0;
     var maxEnd = 0;
-    for (var i = 0; i < seq.events.length; i++) {
-      var ev = seq.events[i];
+    (seq.events || []).forEach(function (ev) {
       var end = (ev.start_ms || 0) + effectiveDurationMs(ev);
+      if (end > maxEnd) maxEnd = end;
+    });
+    (seq.loops || []).forEach(function (l) {
+      if (l && l.end_ms > maxEnd) maxEnd = l.end_ms;
+    });
+    return maxEnd;
+  }
+
+  function totalDurationMs(seq) {
+    if (!seq) return 0;
+    var loops = Array.isArray(seq.loops) ? seq.loops : [];
+    var events = Array.isArray(seq.events) ? seq.events : [];
+    var maxEnd = 0;
+    for (var li = 0; li < loops.length; li++) {
+      var l = loops[li];
+      var lEnd = l.start_ms + wallShiftBefore(loops, l.start_ms) + l.count * (l.end_ms - l.start_ms);
+      if (lEnd > maxEnd) maxEnd = lEnd;
+    }
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      var wallStart = 0;
+      var inLoop = false;
+      for (var j = 0; j < loops.length; j++) {
+        var lj = loops[j];
+        if (ev.start_ms >= lj.start_ms && ev.start_ms < lj.end_ms) {
+          var prior = wallShiftBefore(loops, lj.start_ms);
+          var repOffset = isAudioEvent(ev) ? 0 : (lj.count - 1) * (lj.end_ms - lj.start_ms);
+          wallStart = lj.start_ms + prior + repOffset + (ev.start_ms - lj.start_ms);
+          inLoop = true;
+          break;
+        }
+      }
+      if (!inLoop) {
+        wallStart = (ev.start_ms || 0) + wallShiftBefore(loops, ev.start_ms || 0);
+      }
+      var end = wallStart + effectiveDurationMs(ev);
       if (end > maxEnd) maxEnd = end;
     }
     return maxEnd;
+  }
+
+  function rippleShiftLoops(loops, fromMs, deltaMs) {
+    var pivot = Math.max(0, Math.round(fromMs || 0));
+    var delta = Math.round(deltaMs || 0);
+    return (loops || []).map(function (l) {
+      var copy = Object.assign({}, l);
+      if (copy.start_ms >= pivot) {
+        copy.start_ms = Math.max(0, copy.start_ms + delta);
+        copy.end_ms = Math.max(copy.start_ms + MIN_LOOP_SPAN_MS, copy.end_ms + delta);
+      }
+      return copy;
+    });
   }
 
   function addAnimationTrack(seq, name) {
@@ -491,6 +644,9 @@ var SequenceModel = (function () {
     s.tracks.forEach(function (t) {
       lines.push('track=' + t.index + '|' + (t.kind === 'audio' ? 'audio' : 'anim') + '|' + sanitizeText(t.name, MAX_TRACK_NAME));
     });
+    (s.loops || []).forEach(function (l) {
+      lines.push('loop=' + l.start_ms + '|' + l.end_ms + '|' + l.count + '|' + sanitizeText(l.label, MAX_LABEL));
+    });
     s.events.forEach(function (e) {
       var base = 'ev=' + e.track + '|' + e.start_ms + '|' + e.duration_ms + '|' + e.type + '|';
       var lbl = sanitizeText(e.label, MAX_LABEL);
@@ -553,6 +709,17 @@ var SequenceModel = (function () {
             }
             cur.tracks[ti] = { index: ti, kind: tp[1] === 'audio' ? 'audio' : 'anim', name: tp[2] };
           }
+        }
+      } else if (cur && line.indexOf('loop=') === 0) {
+        var lp = line.slice(5).split('|');
+        if (lp.length === 4) {
+          var nl = normalizeLoop({
+            start_ms: parseInt(lp[0], 10),
+            end_ms: parseInt(lp[1], 10),
+            count: parseInt(lp[2], 10),
+            label: lp[3]
+          });
+          if (nl) cur.loops.push(nl);
         }
       } else if (cur && line.indexOf('ev=') === 0) {
         var p = line.slice(3).split('|');
@@ -948,6 +1115,10 @@ var SequenceModel = (function () {
     MAX_SEQUENCES: MAX_SEQUENCES,
     MAX_TRACKS: MAX_TRACKS,
     MAX_EVENTS: MAX_EVENTS,
+    MAX_LOOPS: MAX_LOOPS,
+    MIN_LOOP_COUNT: MIN_LOOP_COUNT,
+    MAX_LOOP_COUNT: MAX_LOOP_COUNT,
+    MIN_LOOP_SPAN_MS: MIN_LOOP_SPAN_MS,
     MAX_SEQ_NAME: MAX_SEQ_NAME,
     MAX_TRACK_NAME: MAX_TRACK_NAME,
     MAX_LABEL: MAX_LABEL,
@@ -975,7 +1146,15 @@ var SequenceModel = (function () {
     normalizeEvent: normalizeEvent,
     normalizeSequence: normalizeSequence,
     sortEvents: sortEvents,
+    normalizeLoop: normalizeLoop,
+    hasLoopOverlap: hasLoopOverlap,
+    addLoopRegion: addLoopRegion,
+    removeLoopRegion: removeLoopRegion,
+    wallShiftBefore: wallShiftBefore,
+    wallToTimeline: wallToTimeline,
+    timelineDurationMs: timelineDurationMs,
     totalDurationMs: totalDurationMs,
+    rippleShiftLoops: rippleShiftLoops,
     addAnimationTrack: addAnimationTrack,
     renameTrack: renameTrack,
     removeAnimationTrack: removeAnimationTrack,

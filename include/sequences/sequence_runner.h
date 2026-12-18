@@ -123,6 +123,8 @@ public:
     fStartMs = 0;
     fTotalMs = 0;
     fNextEvent = 0;
+    fNextLoop = 0;
+    fLoopIter = 0;
     fRunId = 0;
     fLastStopReason = StopReason::kNone;
     clearRemoteMoves();
@@ -165,6 +167,36 @@ public:
     }
   }
 
+  // Maps elapsed wall-clock ms to timeline ms and active loop state.
+  static void wallToTimeline(const sequence_store::Sequence &seq, uint32_t elapsedMs,
+                             uint32_t &outTimelineMs, int8_t &outLoopIdx, uint8_t &outLoopIter) {
+    uint64_t priorExtra = 0;
+    for (uint8_t i = 0; i < seq.loopCount; i++) {
+      const sequence_store::LoopRegion &l = seq.loops[i];
+      uint64_t loopWallStart = (uint64_t)l.startMs + priorExtra;
+      uint64_t span = (uint64_t)(l.endMs - l.startMs);
+      uint64_t loopWallTotal = span * (uint64_t)l.count;
+      if ((uint64_t)elapsedMs < loopWallStart) {
+        outTimelineMs = (uint32_t)((uint64_t)elapsedMs - priorExtra);
+        outLoopIdx = -1;
+        outLoopIter = 0;
+        return;
+      }
+      if ((uint64_t)elapsedMs < loopWallStart + loopWallTotal) {
+        uint64_t into = (uint64_t)elapsedMs - loopWallStart;
+        outLoopIdx = (int8_t)i;
+        outLoopIter = (uint8_t)(into / span);
+        outTimelineMs = l.startMs + (uint32_t)(into % span);
+        return;
+      }
+      priorExtra += (uint64_t)(l.count - 1u) * span;
+    }
+    uint64_t tl = (uint64_t)elapsedMs > priorExtra ? (uint64_t)elapsedMs - priorExtra : 0;
+    outTimelineMs = tl > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)tl;
+    outLoopIdx = -1;
+    outLoopIter = 0;
+  }
+
   void tick(uint32_t nowMs, Executor &exec) {
     if (!fRunning) return;
     if (exec.isMotionStopped()) {
@@ -179,21 +211,49 @@ public:
     }
 
     uint32_t elapsed = (uint32_t)(nowMs - fStartMs);
+    uint32_t targetTlMs = 0;
+    int8_t targetLoopIdx = -1;
+    uint8_t targetLoopIter = 0;
+    wallToTimeline(fActive, elapsed, targetTlMs, targetLoopIdx, targetLoopIter);
 
-    while (fNextEvent < fActive.eventCount) {
-      const sequence_store::Event &ev = fActive.events[fNextEvent];
-      if (ev.startMs > elapsed) break;
-      fireEvent(ev, nowMs, exec);
-      fNextEvent++;
-      if (exec.isMotionStopped()) {
-        stop(StopReason::kEstop, &exec);
-        return;
+    while (fNextLoop < fActive.loopCount) {
+      const sequence_store::LoopRegion &l = fActive.loops[fNextLoop];
+      const bool targetAfterLoop =
+          (targetLoopIdx < 0 && targetTlMs >= l.endMs) ||
+          (targetLoopIdx > (int8_t)fNextLoop);
+      if (targetAfterLoop) {
+        while (fLoopIter < l.count) {
+          if (!fireEventsUpTo(l.endMs, true, fLoopIter > 0, nowMs, exec)) return;
+          if (fLoopIter + 1 < l.count) {
+            rewindEventsTo(l.startMs);
+          }
+          fLoopIter++;
+        }
+        fNextLoop++;
+        fLoopIter = 0;
+        continue;
       }
+      if (targetLoopIdx == (int8_t)fNextLoop) {
+        while (fLoopIter < targetLoopIter) {
+          if (!fireEventsUpTo(l.endMs, true, fLoopIter > 0, nowMs, exec)) return;
+          rewindEventsTo(l.startMs);
+          fLoopIter++;
+        }
+        if (!fireEventsUpTo(targetTlMs, false, fLoopIter > 0, nowMs, exec)) return;
+        break;
+      }
+      // Target is before loop fNextLoop.
+      if (!fireEventsUpTo(targetTlMs, false, false, nowMs, exec)) return;
+      break;
+    }
+    if (fNextLoop >= fActive.loopCount) {
+      if (!fireEventsUpTo(targetTlMs, false, false, nowMs, exec)) return;
     }
 
     tickRemoteMoves(nowMs, exec);
 
-    if (fNextEvent >= fActive.eventCount && !hasActiveRemoteMove() && elapsed >= fTotalMs) {
+    if (fNextLoop >= fActive.loopCount && fNextEvent >= fActive.eventCount &&
+        !hasActiveRemoteMove() && elapsed >= fTotalMs) {
       stop(StopReason::kCompleted, &exec);
     }
   }
@@ -220,8 +280,15 @@ public:
   }
 
   String buildStatusJson(uint32_t nowMs, bool motionStopped, const char *motorStopWhy) const {
+    uint32_t el = elapsedMs(nowMs);
+    uint32_t tlMs = el;
+    int8_t loopIdx = -1;
+    uint8_t loopIter = 0;
+    if (fRunning) {
+      wallToTimeline(fActive, el, tlMs, loopIdx, loopIter);
+    }
     String json;
-    json.reserve(256);
+    json.reserve(320);
     json += "{\"running\":";
     json += fRunning ? "true" : "false";
     json += ",\"active\":";
@@ -229,7 +296,13 @@ public:
     json += ",\"run_id\":";
     json += String((unsigned)fRunId);
     json += ",\"elapsed_ms\":";
-    json += String((unsigned long)elapsedMs(nowMs));
+    json += String((unsigned long)el);
+    json += ",\"timeline_ms\":";
+    json += String((unsigned long)tlMs);
+    json += ",\"loop_idx\":";
+    json += String((int)loopIdx);
+    json += ",\"loop_iter\":";
+    json += String((unsigned)loopIter);
     json += ",\"total_ms\":";
     json += String((unsigned long)totalMs());
     json += ",\"progress_pct\":";
@@ -479,6 +552,29 @@ private:
     }
   }
 
+  bool fireEventsUpTo(uint32_t limitMs, bool exclusive, bool skipAudio, uint32_t nowMs,
+                      Executor &exec) {
+    while (fNextEvent < fActive.eventCount) {
+      const sequence_store::Event &ev = fActive.events[fNextEvent];
+      if (exclusive ? (ev.startMs >= limitMs) : (ev.startMs > limitMs)) break;
+      if (!skipAudio || ev.track != 0) {
+        fireEvent(ev, nowMs, exec);
+      }
+      fNextEvent++;
+      if (exec.isMotionStopped()) {
+        stop(StopReason::kEstop, &exec);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void rewindEventsTo(uint32_t startMs) {
+    uint8_t idx = 0;
+    while (idx < fActive.eventCount && fActive.events[idx].startMs < startMs) idx++;
+    fNextEvent = idx;
+  }
+
   bool startInternal(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec,
                      bool isCleanup) {
     if (exec.isMotionStopped() || seq.eventCount == 0) return false;
@@ -486,6 +582,7 @@ private:
       stop(StopReason::kReplaced, &exec);
     }
     fActive = seq;
+    fActive.sortLoops();
     fActive.sortEvents();
     fRunning = true;
     fIsCleanupRun = isCleanup;
@@ -494,6 +591,8 @@ private:
     fStartMs = nowMs;
     fTotalMs = fActive.totalDurationMs();
     fNextEvent = 0;
+    fNextLoop = 0;
+    fLoopIter = 0;
     fLastStopReason = StopReason::kNone;
     clearRemoteMoves();
     fRunId++;
@@ -516,6 +615,8 @@ private:
   uint32_t fStartMs = 0;
   uint32_t fTotalMs = 0;
   uint8_t fNextEvent = 0;
+  uint8_t fNextLoop = 0;
+  uint8_t fLoopIter = 0;
   uint8_t fRunId = 0;
   StopReason fLastStopReason = StopReason::kNone;
   RemoteMove fRemoteMoves[kMaxRemoteMoves];

@@ -319,6 +319,34 @@
     return txt;
   }
 
+  function calcSeqWallDuration(seq) {
+    var loops = (seq.loops || []).slice().sort(function (a, b) { return a.start_ms - b.start_ms; });
+    function shiftBefore(ms) {
+      var extra = 0;
+      loops.forEach(function (l) { if (l.end_ms <= ms) extra += (l.count - 1) * (l.end_ms - l.start_ms); });
+      return extra;
+    }
+    var maxEnd = 0;
+    loops.forEach(function (l) {
+      var lEnd = l.start_ms + shiftBefore(l.start_ms) + l.count * (l.end_ms - l.start_ms);
+      if (lEnd > maxEnd) maxEnd = lEnd;
+    });
+    (seq.events || []).forEach(function (ev) {
+      var st = ev.start_ms || 0, ws = 0, inLoop = false;
+      for (var i = 0; i < loops.length; i++) {
+        var l = loops[i];
+        if (st >= l.start_ms && st < l.end_ms) {
+          ws = l.start_ms + shiftBefore(l.start_ms) + (ev.track === 0 ? 0 : (l.count - 1) * (l.end_ms - l.start_ms)) + (st - l.start_ms);
+          inLoop = true;
+          break;
+        }
+      }
+      if (!inLoop) ws = st + shiftBefore(st);
+      if (ws + (ev.duration_ms || 0) > maxEnd) maxEnd = ws + (ev.duration_ms || 0);
+    });
+    return maxEnd;
+  }
+
   function parseSequencesText(text) {
     var seqs = [];
     var cur = null;
@@ -330,6 +358,7 @@
           name: s.slice(4),
           pause_dome: false, home_on_stop: false, relax_on_end: false, on_stop: '',
           tracks: [{ index: 0, kind: 'audio', name: 'Audio' }, { index: 1, kind: 'anim', name: 'Animation 1' }],
+          loops: [],
           events: [],
           duration_ms: 0
         };
@@ -351,6 +380,17 @@
             cur.tracks.push({ index: ni, kind: ni === 0 ? 'audio' : 'anim', name: ni === 0 ? 'Audio' : ('Animation ' + ni) });
           }
           cur.tracks[tidx] = { index: tidx, kind: tp[1], name: tp[2] };
+        }
+      } else if (cur && s.indexOf('loop=') === 0) {
+        var lp = s.slice(5).split('|');
+        if (lp.length === 4) {
+          var lst = parseInt(lp[0], 10) || 0, len = parseInt(lp[1], 10) || 0, lcnt = parseInt(lp[2], 10) || 2;
+          if (len - lst >= 100 && lcnt >= 2 && lcnt <= 50 && cur.loops.length < 8) {
+            if (!cur.loops.some(function (x) { return lst < x.end_ms && len > x.start_ms; })) {
+              cur.loops.push({ start_ms: lst, end_ms: len, count: lcnt, label: lp[3] || ('Loop x' + lcnt) });
+              cur.loops.sort(function (a, b) { return a.start_ms - b.start_ms; });
+            }
+          }
         }
       } else if (cur && s.indexOf('ev=') === 0) {
         var p = s.slice(3).split('|');
@@ -382,10 +422,10 @@
             ev.cmd = p[4];
           }
           cur.events.push(ev);
-          cur.duration_ms = Math.max(cur.duration_ms, ev.start_ms + ev.duration_ms);
         }
       }
     });
+    seqs.forEach(function (sq) { sq.duration_ms = calcSeqWallDuration(sq); });
     return seqs;
   }
 
@@ -398,6 +438,7 @@
       if (s.relax_on_end) lines.push('opt=relax_on_end|1');
       if (s.on_stop) lines.push('opt=on_stop|' + s.on_stop);
       (s.tracks || []).forEach(function (t) { lines.push('track=' + t.index + '|' + t.kind + '|' + t.name); });
+      (s.loops || []).forEach(function (l) { lines.push('loop=' + l.start_ms + '|' + l.end_ms + '|' + l.count + '|' + l.label); });
       (s.events || []).forEach(function (e) {
         var b = 'ev=' + e.track + '|' + e.start_ms + '|' + e.duration_ms + '|' + e.type + '|';
         var lbl = e.label || '';
@@ -428,6 +469,10 @@
       else if (seenSeq && s.indexOf('opt=') === 0 && s.slice(4).split('|').length === 2) {
         good = ['pause_dome', 'home_on_stop', 'relax_on_end', 'on_stop'].indexOf(s.slice(4).split('|')[0]) >= 0;
       } else if (seenSeq && s.indexOf('track=') === 0 && s.slice(6).split('|').length === 3) good = true;
+      else if (seenSeq && s.indexOf('loop=') === 0 && s.slice(5).split('|').length === 4) {
+        var lpp = s.slice(5).split('|');
+        good = (parseInt(lpp[1], 10) - parseInt(lpp[0], 10) >= 100) && parseInt(lpp[2], 10) >= 2 && parseInt(lpp[2], 10) <= 50;
+      }
       else if (seenSeq && s.indexOf('ev=') === 0 && s.slice(3).split('|').length >= 6) {
         var p = s.slice(3).split('|');
         if (s.toUpperCase().indexOf('AM,DRIVE') < 0 && s.toUpperCase().indexOf('AM,SEQ') < 0) {
@@ -1479,7 +1524,9 @@
             sequences: state.sequences.map(function (s) {
               return {
                 name: s.name, duration_ms: s.duration_ms || 0,
-                track_count: (s.tracks || []).length, event_count: (s.events || []).length,
+                track_count: (s.tracks || []).length,
+                loop_count: (s.loops || []).length,
+                event_count: (s.events || []).length,
                 pause_dome: !!s.pause_dome, home_on_stop: !!s.home_on_stop,
                 relax_on_end: !!s.relax_on_end, on_stop: s.on_stop || ''
               };
