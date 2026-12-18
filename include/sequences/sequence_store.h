@@ -3,6 +3,10 @@
 //
 // Plain-text format (one record per line, '#' comments and blank lines ignored):
 //   seq=<name>
+//   opt=pause_dome|1
+//   opt=home_on_stop|1
+//   opt=relax_on_end|1
+//   opt=on_stop|<seqName>
 //   track=<idx>|<audio|anim>|<name>
 //   ev=<track>|<startMs>|<durationMs>|<kind>|<fields...>
 //
@@ -14,6 +18,11 @@
 //   dome|<goto|turn|front|stop|pause|resume>|<arg>|<label>
 //   capi|<board>|<cmd>|<label>
 //   serial|<cmd>|<label>
+//   servo_op|<home|relax>|<board or * or empty>|<label>
+//
+// Tracks and events are stored in lightweight PSRAM-backed dynamic arrays
+// (detail::PsramVec) so 100 sequences x 30 tracks x up to 192 events fit
+// comfortably in ESP32-S3 PSRAM without wasting memory on short sequences.
 //
 // Pure C++ (no Arduino/SD/CAN dependencies) so it compiles and is unit-tested
 // natively alongside config_restore.h.
@@ -27,20 +36,25 @@
 #include <string.h>
 #include <strings.h>
 
+#if defined(ESP32) && !defined(UNIT_TEST)
+#include <esp_heap_caps.h>
+#endif
+
 #include "config/config_restore.h"
 #include "core/json_text.h"
 
 namespace sequence_store {
 
-constexpr uint8_t kMaxSequences = 24;
-constexpr uint8_t kMaxTracks = 8;  // track 0 = Audio, tracks 1..7 = Animation
-constexpr uint8_t kMaxEvents = 64;
+constexpr uint8_t kMaxSequences = 100;
+constexpr uint8_t kMaxTracks = 30;  // track 0 = Audio, tracks 1..29 = Animation
+constexpr uint8_t kMaxEvents = 192;
 constexpr size_t kMaxSeqNameLen = 35;
 constexpr size_t kMaxTrackNameLen = 28;
 constexpr size_t kMaxLabelLen = 36;
 constexpr size_t kMaxArgLen = 80;
 constexpr size_t kMaxBoardLen = 16;
 constexpr size_t kMaxLineLen = 220;
+constexpr size_t kMaxFileBytes = 512 * 1024;
 constexpr uint32_t kDefaultUnknownDurationMs = 3000;
 constexpr uint32_t kDefaultEmoteDurationMs = 1000;
 
@@ -54,9 +68,12 @@ enum class EventType : uint8_t {
   kDome = 4,
   kCapi = 5,
   kSerial = 6,
+  kServoOp = 7,
 };
 
 enum class ServoKind : uint8_t { kAmidala = 0, kCapi = 1, kManual = 2 };
+
+enum class ServoOp : uint8_t { kHome = 0, kRelax = 1 };
 
 enum class EasingKind : uint8_t {
   kLinear = 0,
@@ -100,6 +117,17 @@ inline bool servoKindFromName(const char *s, ServoKind &out) {
   if (strcmp(s, "amidala") == 0) { out = ServoKind::kAmidala; return true; }
   if (strcmp(s, "capi") == 0) { out = ServoKind::kCapi; return true; }
   if (strcmp(s, "manual") == 0) { out = ServoKind::kManual; return true; }
+  return false;
+}
+
+inline const char *servoOpName(ServoOp op) {
+  return op == ServoOp::kRelax ? "relax" : "home";
+}
+
+inline bool servoOpFromName(const char *s, ServoOp &out) {
+  if (!s) return false;
+  if (strcmp(s, "home") == 0) { out = ServoOp::kHome; return true; }
+  if (strcmp(s, "relax") == 0) { out = ServoOp::kRelax; return true; }
   return false;
 }
 
@@ -156,6 +184,7 @@ inline const char *eventTypeName(EventType t) {
     case EventType::kDome: return "dome";
     case EventType::kCapi: return "capi";
     case EventType::kSerial: return "serial";
+    case EventType::kServoOp: return "servo_op";
   }
   return "serial";
 }
@@ -171,7 +200,7 @@ struct Event {
   uint32_t startMs = 0;
   uint32_t durationMs = 0;
   EventType type = EventType::kSerial;
-  uint8_t subKind = 0;   // HCR ch (1=A,2=B), emote (0..4), ServoKind, DomeOp
+  uint8_t subKind = 0;   // HCR ch (1=A,2=B), emote (0..4), ServoKind, DomeOp, ServoOp
   uint8_t subArg = 0;    // emote level (0..1), EasingKind
   int8_t startPct = -1;  // servo: -1 = from current, 0..100
   uint8_t endPct = 0;    // servo: 0..100
@@ -181,70 +210,114 @@ struct Event {
   char label[kMaxLabelLen + 1] = {};
 };
 
-struct Sequence {
-  char name[kMaxSeqNameLen + 1] = {};
-  uint8_t trackCount = 0;
-  Track tracks[kMaxTracks];
-  uint8_t eventCount = 0;
-  Event events[kMaxEvents];
+namespace detail {
+
+inline void *psramAlloc(size_t bytes) {
+  if (bytes == 0) return nullptr;
+#if defined(ESP32) && !defined(UNIT_TEST)
+  void *p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
+  if (p) return p;
+#endif
+  return malloc(bytes);
+}
+
+inline void psramFree(void *p) {
+  if (p) free(p);
+}
+
+// Compact dynamic array for POD structs backed by PSRAM on ESP32.
+// Avoids committing worst-case fixed arrays for every sequence slot.
+template <typename T>
+class PsramVec {
+public:
+  PsramVec() = default;
+  ~PsramVec() { clear(); }
+
+  PsramVec(const PsramVec &other) { copyFrom(other); }
+  PsramVec &operator=(const PsramVec &other) {
+    if (this != &other) {
+      clear();
+      copyFrom(other);
+    }
+    return *this;
+  }
+
+  PsramVec(PsramVec &&other) noexcept
+      : fData(other.fData), fSize(other.fSize), fCap(other.fCap) {
+    other.fData = nullptr;
+    other.fSize = 0;
+    other.fCap = 0;
+  }
+
+  PsramVec &operator=(PsramVec &&other) noexcept {
+    if (this != &other) {
+      clear();
+      fData = other.fData;
+      fSize = other.fSize;
+      fCap = other.fCap;
+      other.fData = nullptr;
+      other.fSize = 0;
+      other.fCap = 0;
+    }
+    return *this;
+  }
 
   void clear() {
-    memset(this, 0, sizeof(*this));
+    psramFree(fData);
+    fData = nullptr;
+    fSize = 0;
+    fCap = 0;
   }
 
-  void ensureDefaultTracks() {
-    if (trackCount == 0) {
-      trackCount = 2;
-      tracks[0].index = 0;
-      tracks[0].kind = TrackKind::kAudio;
-      strcpy(tracks[0].name, "Audio");
-      tracks[1].index = 1;
-      tracks[1].kind = TrackKind::kAnim;
-      strcpy(tracks[1].name, "Animation 1");
-    }
-  }
+  size_t size() const { return fSize; }
+  bool empty() const { return fSize == 0; }
+  T &operator[](size_t i) { return fData[i]; }
+  const T &operator[](size_t i) const { return fData[i]; }
 
-  // Ensures track `idx` exists if valid (0 = audio, 1..kMaxTracks-1 = anim).
-  bool ensureTrackForEvent(uint8_t idx, bool isAudio) {
-    if (idx >= kMaxTracks) return false;
-    if (isAudio && idx != 0) return false;
-    if (!isAudio && idx == 0) return false;
-    if (idx < trackCount) return true;
-    for (uint8_t i = trackCount; i <= idx; i++) {
-      tracks[i].index = i;
-      tracks[i].kind = (i == 0) ? TrackKind::kAudio : TrackKind::kAnim;
-      if (i == 0) strcpy(tracks[i].name, "Audio");
-      else snprintf(tracks[i].name, sizeof(tracks[i].name), "Animation %u", (unsigned)i);
+  bool reserve(size_t newCap) {
+    if (newCap <= fCap) return true;
+    if (newCap > ((size_t)-1) / sizeof(T)) return false;
+    T *buf = static_cast<T *>(psramAlloc(newCap * sizeof(T)));
+    if (!buf) return false;
+    if (fSize > 0 && fData != nullptr) {
+      memcpy(buf, fData, fSize * sizeof(T));
     }
-    trackCount = (uint8_t)(idx + 1);
+    psramFree(fData);
+    fData = buf;
+    fCap = newCap;
     return true;
   }
 
-  // Stable insertion sort by startMs (preserves authoring order for simultaneous events).
-  void sortEvents() {
-    for (uint8_t i = 1; i < eventCount; i++) {
-      Event key = events[i];
-      int j = (int)i - 1;
-      while (j >= 0 && events[j].startMs > key.startMs) {
-        events[j + 1] = events[j];
-        j--;
-      }
-      events[j + 1] = key;
+  bool push_back(const T &val) {
+    if (fSize == fCap) {
+      size_t nextCap = fCap == 0 ? 4 : fCap * 2;
+      if (!reserve(nextCap)) return false;
     }
+    fData[fSize++] = val;
+    return true;
   }
 
-  uint32_t totalDurationMs() const {
-    uint32_t maxEnd = 0;
-    for (uint8_t i = 0; i < eventCount; i++) {
-      uint64_t end = (uint64_t)events[i].startMs + (uint64_t)events[i].durationMs;
-      uint32_t clamped = end > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)end;
-      if (clamped > maxEnd) maxEnd = clamped;
+  bool resize(size_t newSize) {
+    if (newSize > fCap && !reserve(newSize)) return false;
+    for (size_t i = fSize; i < newSize; i++) {
+      fData[i] = T();
     }
-    return maxEnd;
+    fSize = newSize;
+    return true;
   }
+
+private:
+  void copyFrom(const PsramVec &other) {
+    if (other.fSize == 0 || other.fData == nullptr) return;
+    if (!reserve(other.fSize)) return;
+    memcpy(fData, other.fData, other.fSize * sizeof(T));
+    fSize = other.fSize;
+  }
+
+  T *fData = nullptr;
+  size_t fSize = 0;
+  size_t fCap = 0;
 };
-
-namespace detail {
 
 inline void copyStr(char *dst, size_t cap, const char *src) {
   if (!dst || cap == 0 || dst == src) return;
@@ -333,6 +406,98 @@ inline size_t splitPipesFlex(const char *s, char *buf, size_t bufCap, const char
 
 }  // namespace detail
 
+struct Sequence {
+  char name[kMaxSeqNameLen + 1] = {};
+  bool pauseDome = false;
+  bool homeOnStop = false;
+  bool relaxOnEnd = false;
+  char onStop[kMaxSeqNameLen + 1] = {};
+  uint8_t trackCount = 0;
+  detail::PsramVec<Track> tracks;
+  uint8_t eventCount = 0;
+  detail::PsramVec<Event> events;
+
+  void clear() {
+    name[0] = '\0';
+    pauseDome = false;
+    homeOnStop = false;
+    relaxOnEnd = false;
+    onStop[0] = '\0';
+    trackCount = 0;
+    tracks.clear();
+    eventCount = 0;
+    events.clear();
+  }
+
+  void ensureDefaultTracks() {
+    if (trackCount == 0 || tracks.empty()) {
+      tracks.resize(2);
+      trackCount = (uint8_t)tracks.size();
+      if (trackCount >= 1) {
+        tracks[0].index = 0;
+        tracks[0].kind = TrackKind::kAudio;
+        strcpy(tracks[0].name, "Audio");
+      }
+      if (trackCount >= 2) {
+        tracks[1].index = 1;
+        tracks[1].kind = TrackKind::kAnim;
+        strcpy(tracks[1].name, "Animation 1");
+      }
+    }
+  }
+
+  // Ensures track `idx` exists if valid (0 = audio, 1..kMaxTracks-1 = anim).
+  bool ensureTrackForEvent(uint8_t idx, bool isAudio) {
+    if (idx >= kMaxTracks) return false;
+    if (isAudio && idx != 0) return false;
+    if (!isAudio && idx == 0) return false;
+    if (idx < trackCount && idx < tracks.size()) return true;
+    uint8_t oldCount = (uint8_t)tracks.size();
+    if (!tracks.resize((size_t)idx + 1)) return false;
+    for (uint8_t i = oldCount; i <= idx; i++) {
+      tracks[i].index = i;
+      tracks[i].kind = (i == 0) ? TrackKind::kAudio : TrackKind::kAnim;
+      if (i == 0) strcpy(tracks[i].name, "Audio");
+      else snprintf(tracks[i].name, sizeof(tracks[i].name), "Animation %u", (unsigned)i);
+    }
+    trackCount = (uint8_t)tracks.size();
+    return true;
+  }
+
+  bool addEvent(const Event &ev) {
+    if (eventCount >= kMaxEvents) return false;
+    if (!events.push_back(ev)) return false;
+    eventCount = (uint8_t)events.size();
+    return true;
+  }
+
+  // Stable insertion sort by startMs (preserves authoring order for simultaneous events).
+  void sortEvents() {
+    uint8_t n = (uint8_t)events.size();
+    eventCount = n;
+    for (uint8_t i = 1; i < n; i++) {
+      Event key = events[i];
+      int j = (int)i - 1;
+      while (j >= 0 && events[j].startMs > key.startMs) {
+        events[j + 1] = events[j];
+        j--;
+      }
+      events[j + 1] = key;
+    }
+  }
+
+  uint32_t totalDurationMs() const {
+    uint32_t maxEnd = 0;
+    size_t n = events.size();
+    for (size_t i = 0; i < n; i++) {
+      uint64_t end = (uint64_t)events[i].startMs + (uint64_t)events[i].durationMs;
+      uint32_t clamped = end > 0xFFFFFFFFULL ? 0xFFFFFFFFu : (uint32_t)end;
+      if (clamped > maxEnd) maxEnd = clamped;
+    }
+    return maxEnd;
+  }
+};
+
 // Rejects commands that would drive the feet or trigger another sequence
 // recursively (sequences never touch the foot drive, #351).
 inline bool isForbiddenCommand(const char *cmd) {
@@ -346,6 +511,38 @@ inline bool isForbiddenCommand(const char *cmd) {
 inline bool validSeqName(const char *name) {
   if (!name || !name[0]) return false;
   return detail::isSafeText(name, kMaxSeqNameLen);
+}
+
+inline bool parseOptLine(const char *line, const char *seqName, Sequence &out) {
+  if (!line || strncmp(line, "opt=", 4) != 0) return false;
+  char buf[kMaxLineLen + 1];
+  const char *f[3];
+  if (detail::splitPipesFlex(line + 4, buf, sizeof(buf), f, 3) != 2) return false;
+  const char *key = f[0];
+  const char *val = f[1];
+  if (strcmp(key, "pause_dome") == 0) {
+    if (strcmp(val, "1") == 0) { out.pauseDome = true; return true; }
+    if (strcmp(val, "0") == 0) { out.pauseDome = false; return true; }
+    return false;
+  }
+  if (strcmp(key, "home_on_stop") == 0) {
+    if (strcmp(val, "1") == 0) { out.homeOnStop = true; return true; }
+    if (strcmp(val, "0") == 0) { out.homeOnStop = false; return true; }
+    return false;
+  }
+  if (strcmp(key, "relax_on_end") == 0) {
+    if (strcmp(val, "1") == 0) { out.relaxOnEnd = true; return true; }
+    if (strcmp(val, "0") == 0) { out.relaxOnEnd = false; return true; }
+    return false;
+  }
+  if (strcmp(key, "on_stop") == 0) {
+    if (val[0] == '\0') { out.onStop[0] = '\0'; return true; }
+    if (!validSeqName(val)) return false;
+    if (seqName && seqName[0] && strcasecmp(seqName, val) == 0) return false;
+    detail::copyStr(out.onStop, sizeof(out.onStop), val);
+    return true;
+  }
+  return false;
 }
 
 inline bool parseTrackLine(const char *line, Track &out) {
@@ -487,16 +684,30 @@ inline bool parseEventLine(const char *line, Event &out) {
     detail::copyStr(out.label, sizeof(out.label), f[5][0] ? f[5] : f[4]);
     return true;
   }
+  if (strcmp(kind, "servo_op") == 0) {
+    if (nf != 7 || track == 0) return false;
+    ServoOp op;
+    if (!servoOpFromName(f[4], op)) return false;
+    if (!detail::isSafeText(f[5], kMaxBoardLen)) return false;
+    if (!detail::isSafeText(f[6], kMaxLabelLen)) return false;
+    out.type = EventType::kServoOp;
+    out.subKind = (uint8_t)op;
+    detail::copyStr(out.board, sizeof(out.board), f[5]);
+    const char *fallback = op == ServoOp::kRelax ? "Relax Servos" : "Home Servos";
+    detail::copyStr(out.label, sizeof(out.label), f[6][0] ? f[6] : fallback);
+    return true;
+  }
   return false;
 }
 
 class SequenceStore {
 public:
-  SequenceStore() { clear(); }
+  SequenceStore() = default;
 
   void clear() {
+    for (uint8_t i = 0; i < kMaxSequences; i++) fSeqs[i].clear();
     fCount = 0;
-    memset(fSeqs, 0, sizeof(fSeqs));
+    fLoadCur = nullptr;
   }
 
   bool empty() const { return fCount == 0; }
@@ -516,30 +727,76 @@ public:
     return idx >= 0 ? &fSeqs[idx] : nullptr;
   }
 
+  // Adds or replaces one sequence. When `replaceName` is given and exists,
+  // that slot is updated (allowing renames) unless `seq.name` collides with a
+  // different existing slot.
+  bool upsert(const Sequence &seq, const char *replaceName = nullptr) {
+    if (!validSeqName(seq.name)) return false;
+    int existingByNew = findIndex(seq.name);
+    int target = -1;
+    if (replaceName && replaceName[0]) {
+      int existingByOld = findIndex(replaceName);
+      if (existingByOld >= 0) {
+        if (existingByNew >= 0 && existingByNew != existingByOld) return false;
+        target = existingByOld;
+      }
+    }
+    if (target < 0) {
+      if (existingByNew >= 0) {
+        target = existingByNew;
+      } else {
+        if (fCount >= kMaxSequences) return false;
+        target = (int)fCount++;
+      }
+    }
+    fSeqs[target] = seq;
+    fSeqs[target].ensureDefaultTracks();
+    fSeqs[target].sortEvents();
+    return true;
+  }
+
+  bool removeByName(const char *name) {
+    int idx = findIndex(name);
+    if (idx < 0) return false;
+    for (uint8_t i = (uint8_t)idx; i + 1 < fCount; i++) {
+      fSeqs[i] = std::move(fSeqs[i + 1]);
+    }
+    fSeqs[fCount - 1].clear();
+    fCount--;
+    return true;
+  }
+
   static void checkTextInto(const char *text, size_t len, config_restore::Report &out) {
     bool seenSeq = false;
+    char curName[kMaxSeqNameLen + 1] = {};
     uint8_t seqCount = 0;
     uint8_t evCount = 0;
-    config_restore::checkInto(text, len, kMaxLineLen, [&](const char *line) -> bool {
-      if (strncmp(line, "seq=", 4) == 0) {
-        if (!validSeqName(line + 4)) return false;
-        if (seqCount >= kMaxSequences) return false;
-        seenSeq = true;
-        seqCount++;
-        evCount = 0;
-        return true;
-      }
-      if (!seenSeq) return false;
-      Track tr;
-      if (parseTrackLine(line, tr)) return true;
-      Event ev;
-      if (parseEventLine(line, ev)) {
-        if (evCount >= kMaxEvents) return false;
-        evCount++;
-        return true;
-      }
-      return false;
-    }, out);
+    config_restore::checkInto(
+        text, len, kMaxLineLen,
+        [&](const char *line) -> bool {
+          if (strncmp(line, "seq=", 4) == 0) {
+            if (!validSeqName(line + 4)) return false;
+            if (seqCount >= kMaxSequences) return false;
+            seenSeq = true;
+            detail::copyStr(curName, sizeof(curName), line + 4);
+            seqCount++;
+            evCount = 0;
+            return true;
+          }
+          if (!seenSeq) return false;
+          Sequence tmpOpt;
+          if (parseOptLine(line, curName, tmpOpt)) return true;
+          Track tr;
+          if (parseTrackLine(line, tr)) return true;
+          Event ev;
+          if (parseEventLine(line, ev)) {
+            if (evCount >= kMaxEvents) return false;
+            evCount++;
+            return true;
+          }
+          return false;
+        },
+        out, kMaxFileBytes);
   }
 
   static config_restore::Report checkText(const char *text, size_t len) {
@@ -548,40 +805,55 @@ public:
     return out;
   }
 
-  void loadText(const char *text, size_t len) {
+  // Streaming line-by-line load API (for SD files without holding the whole file in RAM).
+  void beginLoad() {
     clear();
-    if (!text || len == 0) return;
-    Sequence *cur = nullptr;
-    forEachContentLine(text, len, [&](const char *buf) -> bool {
-      if (strncmp(buf, "seq=", 4) == 0) {
-        if (!validSeqName(buf + 4)) {
-          cur = nullptr;
-          return true;
-        }
-        int existing = findIndex(buf + 4);
-        if (existing >= 0) {
-          cur = &fSeqs[existing];
-          cur->clear();
-          detail::copyStr(cur->name, sizeof(cur->name), buf + 4);
-          cur->ensureDefaultTracks();
-        } else if (fCount < kMaxSequences) {
-          cur = &fSeqs[fCount++];
-          cur->clear();
-          detail::copyStr(cur->name, sizeof(cur->name), buf + 4);
-          cur->ensureDefaultTracks();
-        } else {
-          cur = nullptr;
-        }
-        return true;
+    fLoadCur = nullptr;
+  }
+
+  void loadLine(const char *buf) {
+    if (!buf) return;
+    while (*buf == ' ' || *buf == '\t') buf++;
+    if (buf[0] == '\0' || buf[0] == '#') return;
+    if (strncmp(buf, "seq=", 4) == 0) {
+      if (!validSeqName(buf + 4)) {
+        fLoadCur = nullptr;
+        return;
       }
-      if (cur) applyBodyLine(*cur, buf);
-      return true;
-    });
+      int existing = findIndex(buf + 4);
+      if (existing >= 0) {
+        fLoadCur = &fSeqs[existing];
+        fLoadCur->clear();
+        detail::copyStr(fLoadCur->name, sizeof(fLoadCur->name), buf + 4);
+        fLoadCur->ensureDefaultTracks();
+      } else if (fCount < kMaxSequences) {
+        fLoadCur = &fSeqs[fCount++];
+        fLoadCur->clear();
+        detail::copyStr(fLoadCur->name, sizeof(fLoadCur->name), buf + 4);
+        fLoadCur->ensureDefaultTracks();
+      } else {
+        fLoadCur = nullptr;
+      }
+      return;
+    }
+    if (fLoadCur) applyBodyLine(*fLoadCur, buf);
+  }
+
+  void finishLoad() {
+    fLoadCur = nullptr;
     for (uint8_t k = 0; k < fCount; k++) fSeqs[k].sortEvents();
   }
 
-  // Parses a single sequence from text (for /api/sequences/preview) directly
-  // into `out`, avoiding allocating a full 246 KB SequenceStore.
+  void loadText(const char *text, size_t len) {
+    beginLoad();
+    if (!text || len == 0) return;
+    forEachContentLine(text, len, [&](const char *buf) -> bool {
+      loadLine(buf);
+      return true;
+    });
+    finishLoad();
+  }
+
   static bool parseSingleSequence(const char *text, size_t len, Sequence &out) {
     out.clear();
     if (!text || len == 0) return false;
@@ -618,17 +890,27 @@ public:
     out += "seq=";
     out += seq.name;
     out += '\n';
-    for (uint8_t t = 0; t < seq.trackCount; t++) {
-      const Track &tr = seq.tracks[t];
-      out += "track=";
-      out += String((unsigned)tr.index);
-      out += '|';
-      out += trackKindName(tr.kind);
-      out += '|';
-      out += tr.name;
+    if (seq.pauseDome) out += "opt=pause_dome|1\n";
+    if (seq.homeOnStop) out += "opt=home_on_stop|1\n";
+    if (seq.relaxOnEnd) out += "opt=relax_on_end|1\n";
+    if (seq.onStop[0]) {
+      out += "opt=on_stop|";
+      out += seq.onStop;
       out += '\n';
     }
-    for (uint8_t i = 0; i < seq.eventCount; i++) {
+    size_t tCount = seq.tracks.size();
+    for (size_t i = 0; i < tCount; i++) {
+      const Track &t = seq.tracks[i];
+      out += "track=";
+      out += String((unsigned)t.index);
+      out += '|';
+      out += trackKindName(t.kind);
+      out += '|';
+      out += t.name;
+      out += '\n';
+    }
+    size_t eCount = seq.events.size();
+    for (size_t i = 0; i < eCount; i++) {
       const Event &e = seq.events[i];
       out += "ev=";
       out += String((unsigned)e.track);
@@ -693,6 +975,13 @@ public:
           out += '|';
           out += e.label;
           break;
+        case EventType::kServoOp:
+          out += servoOpName((ServoOp)e.subKind);
+          out += '|';
+          out += e.board;
+          out += '|';
+          out += e.label;
+          break;
       }
       out += '\n';
     }
@@ -700,9 +989,24 @@ public:
 
   static String serializeSequence(const Sequence &seq) {
     String out;
-    out.reserve(256 + (size_t)seq.eventCount * 80);
+    out.reserve(256 + seq.events.size() * 80);
     appendSequenceText(seq, out);
     return out;
+  }
+
+  // Streams /sequences.txt one sequence at a time to avoid allocating the full file in RAM.
+  template <typename WriteFn>
+  bool writeTo(WriteFn writeChunk) const {
+    static const char kHeader[] = "# Amidala sequences (/sequences.txt)\n";
+    if (!writeChunk(kHeader, sizeof(kHeader) - 1)) return false;
+    String chunk;
+    for (uint8_t i = 0; i < fCount; i++) {
+      chunk = "";
+      chunk.reserve(256 + fSeqs[i].events.size() * 80);
+      appendSequenceText(fSeqs[i], chunk);
+      if (!writeChunk(chunk.c_str(), chunk.length())) return false;
+    }
+    return true;
   }
 
   String serialize() const {
@@ -715,12 +1019,118 @@ public:
     return out;
   }
 
-  String buildJson(bool active, const char *activeName, uint32_t elapsedMs,
-                   uint32_t totalMs, const char *stopReason) const {
-    size_t totalEvents = 0;
-    for (uint8_t i = 0; i < fCount; i++) totalEvents += fSeqs[i].eventCount;
+  static void appendSequenceJson(const Sequence &s, String &json) {
+    json += "{\"name\":";
+    json_text::appendString(json, s.name);
+    json += ",\"duration_ms\":";
+    json += String((unsigned long)s.totalDurationMs());
+    json += ",\"pause_dome\":";
+    json += s.pauseDome ? "true" : "false";
+    json += ",\"home_on_stop\":";
+    json += s.homeOnStop ? "true" : "false";
+    json += ",\"relax_on_end\":";
+    json += s.relaxOnEnd ? "true" : "false";
+    json += ",\"on_stop\":";
+    json_text::appendString(json, s.onStop);
+    json += ",\"tracks\":[";
+    size_t tCount = s.tracks.size();
+    for (size_t t = 0; t < tCount; t++) {
+      if (t) json += ',';
+      json += "{\"index\":";
+      json += String((unsigned)s.tracks[t].index);
+      json += ",\"kind\":\"";
+      json += trackKindName(s.tracks[t].kind);
+      json += "\",\"name\":";
+      json_text::appendString(json, s.tracks[t].name);
+      json += '}';
+    }
+    json += "],\"events\":[";
+    size_t eCount = s.events.size();
+    for (size_t j = 0; j < eCount; j++) {
+      if (j) json += ',';
+      const Event &e = s.events[j];
+      json += "{\"track\":";
+      json += String((unsigned)e.track);
+      json += ",\"start_ms\":";
+      json += String((unsigned long)e.startMs);
+      json += ",\"duration_ms\":";
+      json += String((unsigned long)e.durationMs);
+      json += ",\"type\":\"";
+      json += eventTypeName(e.type);
+      json += "\",\"label\":";
+      json_text::appendString(json, e.label);
+      switch (e.type) {
+        case EventType::kAudioNative:
+          json += ",\"ref\":";
+          json_text::appendString(json, e.text);
+          break;
+        case EventType::kAudioHcrWav:
+          json += ",\"ch\":\"";
+          json += (e.subKind == 2) ? 'B' : 'A';
+          json += "\",\"wav\":";
+          json += String((int)e.intArg);
+          break;
+        case EventType::kAudioHcrEmote:
+          json += ",\"emotion\":";
+          json += String((unsigned)e.subKind);
+          json += ",\"level\":";
+          json += String((unsigned)e.subArg);
+          break;
+        case EventType::kServo:
+          json += ",\"servo_kind\":\"";
+          json += servoKindName((ServoKind)e.subKind);
+          json += "\",\"board\":";
+          json_text::appendString(json, e.board);
+          json += ",\"id\":";
+          json += String((unsigned)(uint16_t)e.intArg);
+          json += ",\"start_pct\":";
+          json += String((int)e.startPct);
+          json += ",\"end_pct\":";
+          json += String((unsigned)e.endPct);
+          json += ",\"easing\":\"";
+          json += easingName((EasingKind)e.subArg);
+          json += '"';
+          break;
+        case EventType::kDome:
+          json += ",\"op\":\"";
+          json += domeOpName((DomeOp)e.subKind);
+          json += "\",\"arg\":";
+          json += String((int)e.intArg);
+          break;
+        case EventType::kCapi:
+          json += ",\"board\":";
+          json_text::appendString(json, e.board);
+          json += ",\"cmd\":";
+          json_text::appendString(json, e.text);
+          break;
+        case EventType::kSerial:
+          json += ",\"cmd\":";
+          json_text::appendString(json, e.text);
+          break;
+        case EventType::kServoOp:
+          json += ",\"op\":\"";
+          json += servoOpName((ServoOp)e.subKind);
+          json += "\",\"board\":";
+          json_text::appendString(json, e.board);
+          break;
+      }
+      json += '}';
+    }
+    json += "]}";
+  }
+
+  static String buildOneJson(const Sequence &s) {
     String json;
-    json.reserve(512 + (size_t)fCount * 160 + totalEvents * 160);
+    json.reserve(256 + s.tracks.size() * 48 + s.events.size() * 160);
+    appendSequenceJson(s, json);
+    return json;
+  }
+
+  // Lightweight index for GET /api/sequences (fits 100 sequences in ~6-10 KB of SRAM).
+  String buildIndexJson(bool active, const char *activeName, uint32_t elapsedMs,
+                        uint32_t totalMs, const char *stopReason) const {
+    String json;
+    json.reserve(256 + (size_t)fCount * 140);
     json += "{\"running\":";
     json += active ? "true" : "false";
     json += ",\"active\":";
@@ -741,90 +1151,52 @@ public:
       json_text::appendString(json, s.name);
       json += ",\"duration_ms\":";
       json += String((unsigned long)s.totalDurationMs());
-      json += ",\"tracks\":[";
-      for (uint8_t t = 0; t < s.trackCount; t++) {
-        if (t) json += ',';
-        json += "{\"index\":";
-        json += String((unsigned)s.tracks[t].index);
-        json += ",\"kind\":\"";
-        json += trackKindName(s.tracks[t].kind);
-        json += "\",\"name\":";
-        json_text::appendString(json, s.tracks[t].name);
-        json += '}';
-      }
-      json += "],\"events\":[";
-      for (uint8_t j = 0; j < s.eventCount; j++) {
-        if (j) json += ',';
-        const Event &e = s.events[j];
-        json += "{\"track\":";
-        json += String((unsigned)e.track);
-        json += ",\"start_ms\":";
-        json += String((unsigned long)e.startMs);
-        json += ",\"duration_ms\":";
-        json += String((unsigned long)e.durationMs);
-        json += ",\"type\":\"";
-        json += eventTypeName(e.type);
-        json += "\",\"label\":";
-        json_text::appendString(json, e.label);
-        switch (e.type) {
-          case EventType::kAudioNative:
-            json += ",\"ref\":";
-            json_text::appendString(json, e.text);
-            break;
-          case EventType::kAudioHcrWav:
-            json += ",\"ch\":\"";
-            json += (e.subKind == 2) ? 'B' : 'A';
-            json += "\",\"wav\":";
-            json += String((int)e.intArg);
-            break;
-          case EventType::kAudioHcrEmote:
-            json += ",\"emotion\":";
-            json += String((unsigned)e.subKind);
-            json += ",\"level\":";
-            json += String((unsigned)e.subArg);
-            break;
-          case EventType::kServo:
-            json += ",\"servo_kind\":\"";
-            json += servoKindName((ServoKind)e.subKind);
-            json += "\",\"board\":";
-            json_text::appendString(json, e.board);
-            json += ",\"id\":";
-            json += String((unsigned)(uint16_t)e.intArg);
-            json += ",\"start_pct\":";
-            json += String((int)e.startPct);
-            json += ",\"end_pct\":";
-            json += String((unsigned)e.endPct);
-            json += ",\"easing\":\"";
-            json += easingName((EasingKind)e.subArg);
-            json += '"';
-            break;
-          case EventType::kDome:
-            json += ",\"op\":\"";
-            json += domeOpName((DomeOp)e.subKind);
-            json += "\",\"arg\":";
-            json += String((int)e.intArg);
-            break;
-          case EventType::kCapi:
-            json += ",\"board\":";
-            json_text::appendString(json, e.board);
-            json += ",\"cmd\":";
-            json_text::appendString(json, e.text);
-            break;
-          case EventType::kSerial:
-            json += ",\"cmd\":";
-            json_text::appendString(json, e.text);
-            break;
-        }
-        json += '}';
-      }
-      json += "]}";
+      json += ",\"track_count\":";
+      json += String((unsigned)s.trackCount);
+      json += ",\"event_count\":";
+      json += String((unsigned)s.eventCount);
+      json += ",\"pause_dome\":";
+      json += s.pauseDome ? "true" : "false";
+      json += ",\"home_on_stop\":";
+      json += s.homeOnStop ? "true" : "false";
+      json += ",\"relax_on_end\":";
+      json += s.relaxOnEnd ? "true" : "false";
+      json += ",\"on_stop\":";
+      json_text::appendString(json, s.onStop);
+      json += '}';
+    }
+    json += "]}";
+    return json;
+  }
+
+  String buildJson(bool active, const char *activeName, uint32_t elapsedMs,
+                   uint32_t totalMs, const char *stopReason) const {
+    size_t totalEvents = 0;
+    for (uint8_t i = 0; i < fCount; i++) totalEvents += fSeqs[i].events.size();
+    String json;
+    json.reserve(512 + (size_t)fCount * 180 + totalEvents * 160);
+    json += "{\"running\":";
+    json += active ? "true" : "false";
+    json += ",\"active\":";
+    json_text::appendString(json, activeName ? activeName : "");
+    json += ",\"elapsed_ms\":";
+    json += String((unsigned long)elapsedMs);
+    json += ",\"total_ms\":";
+    json += String((unsigned long)totalMs);
+    json += ",\"stopped\":";
+    json += (stopReason && stopReason[0]) ? "true" : "false";
+    json += ",\"stop_reason\":";
+    json_text::appendString(json, stopReason ? stopReason : "");
+    json += ",\"sequences\":[";
+    for (uint8_t i = 0; i < fCount; i++) {
+      if (i) json += ',';
+      appendSequenceJson(fSeqs[i], json);
     }
     json += "]}";
     return json;
   }
 
 private:
-  uint8_t fCount = 0;
   template <typename Fn>
   static void forEachContentLine(const char *text, size_t len, Fn fn) {
     char buf[kMaxLineLen + 1];
@@ -850,10 +1222,12 @@ private:
   }
 
   static void applyBodyLine(Sequence &seq, const char *buf) {
+    if (parseOptLine(buf, seq.name, seq)) return;
     Track tr;
     if (parseTrackLine(buf, tr)) {
-      seq.ensureTrackForEvent(tr.index, tr.kind == TrackKind::kAudio);
-      detail::copyStr(seq.tracks[tr.index].name, sizeof(seq.tracks[tr.index].name), tr.name);
+      if (seq.ensureTrackForEvent(tr.index, tr.kind == TrackKind::kAudio)) {
+        detail::copyStr(seq.tracks[tr.index].name, sizeof(seq.tracks[tr.index].name), tr.name);
+      }
       return;
     }
     Event ev;
@@ -862,11 +1236,13 @@ private:
                       ev.type == EventType::kAudioHcrWav ||
                       ev.type == EventType::kAudioHcrEmote);
       if (seq.ensureTrackForEvent(ev.track, isAudio)) {
-        seq.events[seq.eventCount++] = ev;
+        seq.addEvent(ev);
       }
     }
   }
 
+  uint8_t fCount = 0;
+  Sequence *fLoadCur = nullptr;
   Sequence fSeqs[kMaxSequences];
 };
 

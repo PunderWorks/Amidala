@@ -189,3 +189,50 @@ test('isTextEntryElement allows spacebar after clicking buttons, checkboxes, or 
   assert.equal(SM.isTextEntryElement({tagName: 'SELECT'}), true);
   assert.equal(SM.isTextEntryElement({tagName: 'DIV', isContentEditable: true}), true);
 });
+
+test('supports 100/30/192 limits, lifecycle opts, servo_op round-trip, and HCR/servo op assets', () => {
+  assert.equal(SM.MAX_SEQUENCES, 100);
+  assert.equal(SM.MAX_TRACKS, 30);
+  assert.equal(SM.MAX_EVENTS, 192);
+
+  const seq = SM.createEmptySequence('Cleanup Show');
+  seq.pause_dome = true;
+  seq.home_on_stop = true;
+  seq.relax_on_end = true;
+  seq.on_stop = 'Reset All';
+  seq.events = [
+    {track: 1, start_ms: 0, duration_ms: 300, type: 'servo_op', op: 'home', board: 'ASTRO', label: 'Home ASTRO'},
+    {track: 1, start_ms: 800, duration_ms: 300, type: 'servo_op', op: 'relax', board: '*', label: 'Relax All'},
+  ];
+
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^opt=pause_dome\|1$/m);
+  assert.match(txt, /^opt=home_on_stop\|1$/m);
+  assert.match(txt, /^opt=relax_on_end\|1$/m);
+  assert.match(txt, /^opt=on_stop\|Reset All$/m);
+  assert.match(txt, /^ev=1\|0\|300\|servo_op\|home\|ASTRO\|Home ASTRO$/m);
+
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].pause_dome, true);
+  assert.equal(parsed[0].home_on_stop, true);
+  assert.equal(parsed[0].relax_on_end, true);
+  assert.equal(parsed[0].on_stop, 'Reset All');
+  assert.equal(parsed[0].events[0].type, 'servo_op');
+  assert.equal(parsed[0].events[0].op, 'home');
+  assert.equal(parsed[0].events[1].op, 'relax');
+
+  // Self-referencing on_stop is cleared during normalize
+  seq.on_stop = 'cleanup show';
+  assert.equal(SM.normalizeSequence(seq).on_stop, '');
+
+  const aud = SM.buildAudioAssets({audiohw: 'hcr'}, {sounds: []}, {wavs: []});
+  assert.equal(aud.some((a) => a.event.cmd === 'AM,AUDIO,MUSE,OFF'), true);
+  assert.equal(aud.some((a) => a.event.cmd === 'AM,AUDIO,MUSE,ON'), true);
+  assert.equal(aud.some((a) => a.event.cmd === 'AM,AUDIO,STOP'), true);
+
+  const srv = SM.buildServoAssets({boards: [{id: 'ASTRO', servos: []}]});
+  assert.equal(srv.some((a) => a.id === 'srv_op_home_all'), true);
+  assert.equal(srv.some((a) => a.id === 'srv_op_relax_all'), true);
+  assert.equal(srv.some((a) => a.id === 'srv_op_home_ASTRO'), true);
+  assert.equal(srv.some((a) => a.id === 'srv_op_relax_ASTRO'), true);
+});

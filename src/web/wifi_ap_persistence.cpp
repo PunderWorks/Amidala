@@ -126,12 +126,73 @@ void loadServoStore() {
 
 void loadSequenceStore() {
     if (!sCtrl) return;
-    String text;
-    if (!readLimitedFile(config_restore::kSequencesPaths.live, text)) {
-        sCtrl->sequenceStore().clear();
-        return;
+    sequence_store::SequenceStore &store = sCtrl->sequenceStore();
+    store.beginLoad();
+    File f = SD.open(config_restore::kSequencesPaths.live, "r");
+    if (!f) return;
+    char buf[sequence_store::kMaxLineLen + 1];
+    size_t pos = 0;
+    bool overflow = false;
+    while (f.available()) {
+        int ch = f.read();
+        if (ch < 0) break;
+        if (ch == '\r' || ch == '\n') {
+            if (!overflow && pos > 0) {
+                buf[pos] = '\0';
+                store.loadLine(buf);
+            }
+            pos = 0;
+            overflow = false;
+            continue;
+        }
+        if (pos < sequence_store::kMaxLineLen) {
+            buf[pos++] = (char)ch;
+        } else {
+            overflow = true;
+        }
     }
-    sCtrl->sequenceStore().loadText(text.c_str(), text.length());
+    if (!overflow && pos > 0) {
+        buf[pos] = '\0';
+        store.loadLine(buf);
+    }
+    f.close();
+    store.finishLoad();
+}
+
+bool saveSequenceStore() {
+    if (!sCtrl) return false;
+    const sequence_store::SequenceStore &store = sCtrl->sequenceStore();
+    const char *path = config_restore::kSequencesPaths.live;
+    if (store.empty()) {
+        if (SD.exists(path)) return SD.remove(path);
+        return true;
+    }
+    const char *staged = config_restore::kSequencesPaths.staged;
+    if (SD.exists(staged)) SD.remove(staged);
+    File wf = SD.open(staged, "w");
+    if (!wf) return false;
+    bool ok = store.writeTo([&](const char *data, size_t len) -> bool {
+        return wf.write((const uint8_t *)data, len) == len;
+    });
+    wf.close();
+    if (!ok) {
+        SD.remove(staged);
+        return false;
+    }
+    const char *backup = config_restore::kSequencesPaths.backup;
+    if (SD.exists(path)) {
+        if (SD.exists(backup)) SD.remove(backup);
+        if (!SD.rename(path, backup)) {
+            SD.remove(staged);
+            return false;
+        }
+    }
+    if (!SD.rename(staged, path)) {
+        if (SD.exists(backup) && !SD.exists(path)) SD.rename(backup, path);
+        SD.remove(staged);
+        return false;
+    }
+    return true;
 }
 
 bool saveServoStore() {

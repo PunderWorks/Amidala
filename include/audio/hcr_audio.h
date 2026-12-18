@@ -39,6 +39,7 @@ public:
   // Channel is kChannelA or kChannelB; file is the WAV's number.
   virtual void playWav(uint8_t channel, int file) = 0;
   virtual void stopWav(uint8_t channel) = 0;
+  virtual void stopEmote() {}
   virtual uint32_t nowMs() = 0;
   // Blocks for ms (pacing between back-to-back commands).
   virtual void waitMs(uint32_t ms) = 0;
@@ -132,6 +133,11 @@ public:
     if (channel != kChannelA && channel != kChannelB) return false;
     fPort.stopWav(channel);
     return true;
+  }
+  void stopAll() {
+    fPort.stopWav(kChannelA);
+    fPort.stopWav(kChannelB);
+    fPort.stopEmote();
   }
 
   void setVolume(uint8_t wheel, uint8_t volume) override {

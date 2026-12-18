@@ -69,6 +69,15 @@ public:
   void sendSerialCmd(const char *cmd) override {
     calls.push_back({nowMs, "serial", cmd});
   }
+  void homeCapiServos(const char *board) override {
+    calls.push_back({nowMs, "servo_home", board ? board : ""});
+  }
+  void relaxCapiServos(const char *board) override {
+    calls.push_back({nowMs, "servo_relax", board ? board : ""});
+  }
+  void runOnStopSequence(const char *seqName) override {
+    calls.push_back({nowMs, "on_stop", seqName ? seqName : ""});
+  }
 };
 
 void setUp(void) {}
@@ -251,6 +260,90 @@ void test_millis_32bit_rollover_across_uint32_max() {
   TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
 }
 
+void test_servo_op_and_lifecycle_hooks_with_rollover() {
+  const char *txt =
+      "seq=Show\n"
+      "opt=pause_dome|1\n"
+      "opt=home_on_stop|1\n"
+      "opt=relax_on_end|1\n"
+      "opt=on_stop|Reset All\n"
+      "track=1|anim|Main\n"
+      "ev=1|0|300|servo_op|home|ASTRO|Home ASTRO\n"
+      "ev=1|65000|300|servo_op|relax|*|Relax All\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+
+  // Start just before UINT32_MAX so the 60s dome pause refresh crosses wraparound.
+  uint32_t t0 = 0xFFFF8000u;
+  exec.nowMs = t0;
+  TEST_ASSERT_TRUE(runner->start(seq, t0, exec));
+  // Pause dome + t=0 servo_op home
+  TEST_ASSERT_EQUAL(2, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("dome", exec.calls[0].kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("pause:300", exec.calls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("servo_home", exec.calls[1].kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("ASTRO", exec.calls[1].detail.c_str());
+
+  // 60s later (past UINT32_MAX rollover): dome pause refreshed
+  exec.nowMs = t0 + 60000u;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(3, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("pause:300", exec.calls[2].detail.c_str());
+
+  // Normal completion: fires relax op, resumes dome, triggers relaxOnEnd (no homeOnStop / onStop)
+  exec.nowMs = t0 + 65300u;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
+  bool sawResume = false, sawRelaxAll = false, sawOnStop = false;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "dome" && c.detail == "resume:0") sawResume = true;
+    if (c.kind == "servo_relax" && c.detail == "*") sawRelaxAll = true;
+    if (c.kind == "on_stop") sawOnStop = true;
+  }
+  TEST_ASSERT_TRUE(sawResume);
+  TEST_ASSERT_TRUE(sawRelaxAll);
+  TEST_ASSERT_FALSE(sawOnStop);
+
+  // User stop: resumes dome, runs homeOnStop and onStop
+  exec.calls.clear();
+  exec.nowMs = 100;
+  TEST_ASSERT_TRUE(runner->start(seq, 100, exec));
+  runner->stop(StopReason::kUser, &exec);
+  bool sawHomeAll = false;
+  sawResume = false;
+  sawOnStop = false;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "dome" && c.detail == "resume:0") sawResume = true;
+    if (c.kind == "servo_home" && c.detail == "*") sawHomeAll = true;
+    if (c.kind == "on_stop" && c.detail == "Reset All") sawOnStop = true;
+  }
+  TEST_ASSERT_TRUE(sawResume);
+  TEST_ASSERT_TRUE(sawHomeAll);
+  TEST_ASSERT_TRUE(sawOnStop);
+
+  // Cleanup run cannot trigger chained onStop
+  exec.calls.clear();
+  TEST_ASSERT_TRUE(runner->startCleanup(seq, 200, exec));
+  runner->stop(StopReason::kUser, &exec);
+  for (const auto &c : exec.calls) {
+    TEST_ASSERT_TRUE(c.kind != "on_stop");
+  }
+
+  // E-stop skips servo home and onStop
+  exec.calls.clear();
+  TEST_ASSERT_TRUE(runner->start(seq, 300, exec));
+  exec.calls.clear();
+  exec.motionStopped = true;
+  runner->tick(350, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kEstop, runner->lastStopReason());
+  TEST_ASSERT_EQUAL(0, (int)exec.calls.size());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -259,5 +352,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_estop_and_motor_locks_halt_without_firing_due_events);
   RUN_TEST(test_remote_servo_linear_vs_eased_stepped_interpolation);
   RUN_TEST(test_millis_32bit_rollover_across_uint32_max);
+  RUN_TEST(test_servo_op_and_lifecycle_hooks_with_rollover);
   return UNITY_END();
 }

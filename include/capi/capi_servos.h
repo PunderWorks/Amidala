@@ -27,7 +27,7 @@ namespace capi_servos {
 namespace cap = capabilities;
 
 constexpr uint8_t kMaxServosPerBoard = 32;
-constexpr uint8_t kOpQueueSize = 8;
+constexpr uint8_t kOpQueueSize = 24;
 
 struct ServoItem {
   uint8_t index;

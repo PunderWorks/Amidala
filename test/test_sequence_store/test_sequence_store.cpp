@@ -157,6 +157,134 @@ void test_parse_single_sequence_clears_out_on_failure() {
   TEST_ASSERT_EQUAL_UINT8(0, seq->eventCount);
 }
 
+void test_opts_servo_op_and_streaming_io() {
+  const char *src =
+      "seq=Scream\n"
+      "opt=pause_dome|1\n"
+      "opt=home_on_stop|1\n"
+      "opt=relax_on_end|1\n"
+      "opt=on_stop|Reset All\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Servos\n"
+      "ev=1|0|300|servo_op|home|ASTRO|Home ASTRO\n"
+      "ev=1|500|300|servo_op|relax|*|Relax All\n"
+      "seq=Reset All\n"
+      "track=1|anim|Servos\n"
+      "ev=1|0|300|servo_op|home|*|Home All\n";
+
+  config_restore::Report rep = SequenceStore::checkText(src, strlen(src));
+  TEST_ASSERT_TRUE(rep.ok());
+
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  store->loadText(src, strlen(src));
+  TEST_ASSERT_EQUAL_UINT8(2, store->count());
+
+  const Sequence &s = store->at(0);
+  TEST_ASSERT_TRUE(s.pauseDome);
+  TEST_ASSERT_TRUE(s.homeOnStop);
+  TEST_ASSERT_TRUE(s.relaxOnEnd);
+  TEST_ASSERT_EQUAL_STRING("Reset All", s.onStop);
+  TEST_ASSERT_EQUAL_UINT8(2, s.eventCount);
+  TEST_ASSERT_EQUAL(EventType::kServoOp, s.events[0].type);
+  TEST_ASSERT_EQUAL(ServoOp::kHome, (ServoOp)s.events[0].subKind);
+  TEST_ASSERT_EQUAL_STRING("ASTRO", s.events[0].board);
+  TEST_ASSERT_EQUAL(ServoOp::kRelax, (ServoOp)s.events[1].subKind);
+  TEST_ASSERT_EQUAL_STRING("*", s.events[1].board);
+
+  // Self-referencing on_stop is rejected
+  const char *selfRef = "seq=Loop\nopt=on_stop|loop\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(selfRef, strlen(selfRef)).ok());
+
+  // Streaming writeTo -> streaming beginLoad/loadLine/finishLoad round-trip
+  std::string streamed;
+  TEST_ASSERT_TRUE(store->writeTo([&](const char *d, size_t n) {
+    streamed.append(d, n);
+    return true;
+  }));
+
+  std::unique_ptr<SequenceStore> store2(new SequenceStore());
+  store2->beginLoad();
+  size_t pos = 0;
+  while (pos < streamed.size()) {
+    size_t nl = streamed.find('\n', pos);
+    if (nl == std::string::npos) nl = streamed.size();
+    std::string line = streamed.substr(pos, nl - pos);
+    store2->loadLine(line.c_str());
+    pos = nl + 1;
+  }
+  store2->finishLoad();
+  TEST_ASSERT_EQUAL_UINT8(2, store2->count());
+  TEST_ASSERT_EQUAL_STRING(store->serialize().c_str(), store2->serialize().c_str());
+
+  // Index JSON omits full events array and includes metadata
+  String idxJson = store->buildIndexJson(false, "", 0, 0, "");
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"track_count\":2"));
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"event_count\":2"));
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"pause_dome\":true"));
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"on_stop\":\"Reset All\""));
+  TEST_ASSERT_NULL(strstr(idxJson.c_str(), "\"events\":["));
+}
+
+void test_upsert_rename_delete_and_high_limits() {
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  TEST_ASSERT_EQUAL_UINT8(100, kMaxSequences);
+  TEST_ASSERT_EQUAL_UINT8(30, kMaxTracks);
+  TEST_ASSERT_EQUAL_UINT8(192, kMaxEvents);
+
+  // Fill all 100 sequences, verify 101st fails
+  for (int i = 0; i < 100; i++) {
+    Sequence s;
+    snprintf(s.name, sizeof(s.name), "Seq %d", i);
+    s.ensureDefaultTracks();
+    TEST_ASSERT_TRUE(store->upsert(s));
+  }
+  TEST_ASSERT_EQUAL_UINT8(100, store->count());
+  Sequence extra;
+  strcpy(extra.name, "Seq 100");
+  TEST_ASSERT_FALSE(store->upsert(extra));
+
+  // Rename conflict fails
+  Sequence conflict;
+  strcpy(conflict.name, "Seq 1");
+  TEST_ASSERT_FALSE(store->upsert(conflict, "Seq 0"));
+
+  // Delete one, then upsert with 30 tracks and 192 events
+  TEST_ASSERT_TRUE(store->removeByName("seq 0"));
+  TEST_ASSERT_EQUAL_UINT8(99, store->count());
+
+  Sequence big;
+  strcpy(big.name, "Mega");
+  big.ensureTrackForEvent(29, false);
+  TEST_ASSERT_EQUAL_UINT8(30, big.trackCount);
+  for (int i = 0; i < 192; i++) {
+    Event ev;
+    ev.track = (uint8_t)(1 + (i % 29));
+    ev.startMs = (uint32_t)(i * 10);
+    ev.durationMs = 50;
+    ev.type = EventType::kSerial;
+    strcpy(ev.text, "@0T1");
+    strcpy(ev.label, "Step");
+    TEST_ASSERT_TRUE(big.addEvent(ev));
+  }
+  Event over;
+  over.track = 1;
+  TEST_ASSERT_FALSE(big.addEvent(over));
+  TEST_ASSERT_TRUE(store->upsert(big));
+  TEST_ASSERT_EQUAL_UINT8(100, store->count());
+
+  // Rename Mega -> Mega2
+  Sequence renamed = *store->findByName("Mega");
+  strcpy(renamed.name, "Mega2");
+  TEST_ASSERT_TRUE(store->upsert(renamed, "Mega"));
+  TEST_ASSERT_NULL(store->findByName("Mega"));
+  TEST_ASSERT_NOT_NULL(store->findByName("Mega2"));
+  TEST_ASSERT_EQUAL_UINT8(192, store->findByName("Mega2")->eventCount);
+
+  String oneJson = SequenceStore::buildOneJson(*store->findByName("Mega2"));
+  TEST_ASSERT_NOT_NULL(strstr(oneJson.c_str(), "\"name\":\"Mega2\""));
+  TEST_ASSERT_NOT_NULL(strstr(oneJson.c_str(), "\"index\":29"));
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -165,5 +293,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_rejects_malformed_lines_and_track_mismatches);
   RUN_TEST(test_parse_single_sequence_and_build_json);
   RUN_TEST(test_parse_single_sequence_clears_out_on_failure);
+  RUN_TEST(test_opts_servo_op_and_streaming_io);
+  RUN_TEST(test_upsert_rename_delete_and_high_limits);
   return UNITY_END();
 }

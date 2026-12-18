@@ -73,8 +73,9 @@ public:
   // Trigger an emote (emotion + level).
   void playEmote(uint8_t emotion, uint8_t level);
 
-  // Toggle muse (random idle chatter) on/off.
+  // Toggle muse (random idle chatter) on/off, or set it directly.
   void toggleMuse();
+  void setMuse(bool on) { active().setMuse(on); }
 
   // Current muse and mute state, for the Snips controller status screen.
   bool isMusing() const { return active().musing(); }

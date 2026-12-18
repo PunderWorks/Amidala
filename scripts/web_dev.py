@@ -1078,10 +1078,23 @@ def _parse_sequences_text(text):
             continue
         if s.startswith("seq="):
             name = s[4:]
-            cur = {"name": name, "tracks": [{"index": 0, "kind": "audio", "name": "Audio"},
-                                              {"index": 1, "kind": "anim", "name": "Animation 1"}],
+            cur = {"name": name,
+                   "pause_dome": False, "home_on_stop": False, "relax_on_end": False, "on_stop": "",
+                   "tracks": [{"index": 0, "kind": "audio", "name": "Audio"},
+                              {"index": 1, "kind": "anim", "name": "Animation 1"}],
                    "events": [], "duration_ms": 0}
             seqs.append(cur)
+        elif cur and s.startswith("opt="):
+            p = s[4:].split("|")
+            if len(p) == 2:
+                if p[0] == "pause_dome":
+                    cur["pause_dome"] = (p[1] == "1")
+                elif p[0] == "home_on_stop":
+                    cur["home_on_stop"] = (p[1] == "1")
+                elif p[0] == "relax_on_end":
+                    cur["relax_on_end"] = (p[1] == "1")
+                elif p[0] == "on_stop":
+                    cur["on_stop"] = p[1]
         elif cur and s.startswith("track="):
             p = s[6:].split("|")
             if len(p) == 3:
@@ -1103,12 +1116,14 @@ def _parse_sequences_text(text):
                 elif kind == "audio_emote":
                     ev["emotion"] = int(p[4]); ev["level"] = int(p[5])
                     if ev["duration_ms"] == 0:
-                        ev["duration_ms"] = 3000
+                        ev["duration_ms"] = 1000
                 elif kind == "servo" and len(p) >= 11:
                     ev["servo_kind"] = p[4]; ev["board"] = p[5]; ev["id"] = int(p[6])
                     ev["start_pct"] = int(p[7]); ev["end_pct"] = int(p[8]); ev["easing"] = p[9]
                 elif kind == "dome" and len(p) >= 7:
                     ev["op"] = p[4]; ev["arg"] = int(p[5])
+                elif kind == "servo_op" and len(p) >= 7:
+                    ev["op"] = p[4]; ev["board"] = p[5]
                 elif kind == "capi" and len(p) >= 7:
                     ev["board"] = p[4]; ev["cmd"] = p[5]
                 elif kind == "serial":
@@ -1118,8 +1133,33 @@ def _parse_sequences_text(text):
     return seqs
 
 
+def _serialize_sequences_store():
+    lines = ["# Amidala sequences (/sequences.txt)"]
+    for s in _sequences_store:
+        lines.append(f"seq={s['name']}")
+        if s.get("pause_dome"): lines.append("opt=pause_dome|1")
+        if s.get("home_on_stop"): lines.append("opt=home_on_stop|1")
+        if s.get("relax_on_end"): lines.append("opt=relax_on_end|1")
+        if s.get("on_stop"): lines.append(f"opt=on_stop|{s['on_stop']}")
+        for t in s.get("tracks", []):
+            lines.append(f"track={t['index']}|{t['kind']}|{t['name']}")
+        for e in s.get("events", []):
+            base = f"ev={e['track']}|{e['start_ms']}|{e['duration_ms']}|{e['type']}|"
+            lbl = e.get("label", "")
+            k = e["type"]
+            if k == "audio_native": lines.append(f"{base}{e['ref']}|{lbl}")
+            elif k == "audio_hcr": lines.append(f"{base}{e['ch']}|{e['wav']}|{lbl}")
+            elif k == "audio_emote": lines.append(f"{base}{e['emotion']}|{e['level']}|{lbl}")
+            elif k == "servo": lines.append(f"{base}{e['servo_kind']}|{e['board']}|{e['id']}|{e['start_pct']}|{e['end_pct']}|{e['easing']}|{lbl}")
+            elif k == "dome": lines.append(f"{base}{e['op']}|{e['arg']}|{lbl}")
+            elif k == "servo_op": lines.append(f"{base}{e['op']}|{e.get('board','*')}|{lbl}")
+            elif k == "capi": lines.append(f"{base}{e['board']}|{e['cmd']}|{lbl}")
+            else: lines.append(f"{base}{e['cmd']}|{lbl}")
+    return "\n".join(lines) + "\n"
+
+
 def _check_sequences_txt(text):
-    if len(text.encode("utf-8", "replace")) > 64 * 1024:
+    if len(text.encode("utf-8", "replace")) > 512 * 1024:
         return {"ok": False, "canForce": False, "tooBig": True, "outOfMemory": False,
                 "settings": 0, "accepted": 0, "problemCount": 0, "problems": []}
     settings = accepted = problem_count = 0
@@ -1134,12 +1174,14 @@ def _check_sequences_txt(text):
         if s.startswith("seq=") and len(s) > 4:
             seen_seq = True
             good = True
+        elif seen_seq and s.startswith("opt=") and len(s[4:].split("|")) == 2:
+            good = s[4:].split("|")[0] in ("pause_dome", "home_on_stop", "relax_on_end", "on_stop")
         elif seen_seq and s.startswith("track=") and len(s[6:].split("|")) == 3:
             good = True
         elif seen_seq and s.startswith("ev=") and len(s[3:].split("|")) >= 6:
             p = s[3:].split("|")
             if "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
-                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "dome", "capi", "serial")
+                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "dome", "servo_op", "capi", "serial")
         if good:
             accepted += 1
         else:
@@ -1189,10 +1231,15 @@ def _sequences_status_json():
 
 def _sequences_json():
     st = _sequences_status_json()
+    idx = [{"name": s["name"], "duration_ms": s["duration_ms"],
+            "track_count": len(s.get("tracks", [])), "event_count": len(s.get("events", [])),
+            "pause_dome": bool(s.get("pause_dome")), "home_on_stop": bool(s.get("home_on_stop")),
+            "relax_on_end": bool(s.get("relax_on_end")), "on_stop": s.get("on_stop", "")}
+           for s in _sequences_store]
     return {"running": st["running"], "active": st["active"],
             "elapsed_ms": st["elapsed_ms"], "total_ms": st["total_ms"],
             "stopped": st["stopped"], "stop_reason": st["stop_reason"],
-            "sequences": list(_sequences_store)}
+            "sequences": idx}
 
 
 # GET /api/capi (capi_hub.h): daughter boards that speak the Capabilities
@@ -1837,6 +1884,14 @@ class _Handler(SimpleHTTPRequestHandler):
         if path == "/api/sequences":
             self._json(_sequences_json())
             return
+        if path == "/api/sequences/one":
+            name = parse_qs(urlparse(self.path).query).get("name", [""])[0]
+            seq = next((s for s in _sequences_store if s["name"].lower() == name.lower()), None)
+            if not seq:
+                self._text("sequence not found", 404)
+            else:
+                self._json(seq)
+            return
         if path == "/api/sequences/status":
             self._json(_sequences_status_json())
             return
@@ -1974,6 +2029,20 @@ class _Handler(SimpleHTTPRequestHandler):
         self._json(_sounds_json())
 
     # ----------------------------------------------------------------- POST --
+    def do_DELETE(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/sequences/one":
+            name = parse_qs(parsed.query).get("name", [""])[0]
+            idx = next((i for i, s in enumerate(_sequences_store) if s["name"].lower() == name.lower()), -1)
+            if idx < 0:
+                self._text("sequence not found", 404)
+                return
+            _sequences_store.pop(idx)
+            _sequences_files["current"] = _serialize_sequences_store() if _sequences_store else None
+            self._json({"ok": True})
+            return
+        self._text("not found", 404)
+
     def do_POST(self):
         path   = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
@@ -2002,6 +2071,46 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path in ("/api/sequencesfile", "/api/sequencesfile/previous"):
             self._sequences_file_post(path, body)
+            return
+        if path == "/api/sequences/one":
+            seqs = _parse_sequences_text(body)
+            if len(seqs) != 1:
+                self._text("invalid sequence", 400)
+                return
+            seq = seqs[0]
+            replace_name = parse_qs(urlparse(self.path).query).get("replace", [""])[0]
+            target = -1
+            if replace_name:
+                old_idx = next((i for i, s in enumerate(_sequences_store) if s["name"].lower() == replace_name.lower()), -1)
+                new_idx = next((i for i, s in enumerate(_sequences_store) if s["name"].lower() == seq["name"].lower()), -1)
+                if old_idx >= 0:
+                    if new_idx >= 0 and new_idx != old_idx:
+                        self._text("name already exists", 409)
+                        return
+                    target = old_idx
+            if target < 0:
+                existing = next((i for i, s in enumerate(_sequences_store) if s["name"].lower() == seq["name"].lower()), -1)
+                if existing >= 0:
+                    target = existing
+                elif len(_sequences_store) < 100:
+                    _sequences_store.append(seq)
+                    target = len(_sequences_store) - 1
+                else:
+                    self._text("maximum sequences reached", 409)
+                    return
+            _sequences_store[target] = seq
+            _sequences_files["current"] = _serialize_sequences_store()
+            self._json({"ok": True})
+            return
+        if path == "/api/sequences/delete":
+            name = parse_qs(urlparse(self.path).query).get("name", [""])[0] or parse_qs(body).get("name", [""])[0]
+            idx = next((i for i, s in enumerate(_sequences_store) if s["name"].lower() == name.lower()), -1)
+            if idx < 0:
+                self._text("sequence not found", 404)
+                return
+            _sequences_store.pop(idx)
+            _sequences_files["current"] = _serialize_sequences_store() if _sequences_store else None
+            self._json({"ok": True})
             return
         if path == "/api/sequences":
             rep = _check_sequences_txt(body)
