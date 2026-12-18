@@ -32,6 +32,7 @@ void test_action_type_constants() {
     TEST_ASSERT_EQUAL(15, ButtonAction::kDomeMotorToggle);
     TEST_ASSERT_EQUAL(16, ButtonAction::kDriveMode);
     TEST_ASSERT_EQUAL(19, ButtonAction::kRunSequence);
+    TEST_ASSERT_EQUAL(20, ButtonAction::kMuteToggle);
 }
 
 // ---- DomeCmdType sub-command constants --------------------------------------
@@ -417,6 +418,7 @@ void test_print_motor_toggles() {
     assertDescription(ButtonAction::kMotorsToggle, "All Motors On/Off");
     assertDescription(ButtonAction::kDriveMotorsToggle, "Foot Motors On/Off");
     assertDescription(ButtonAction::kDomeMotorToggle, "Dome Motor On/Off");
+    assertDescription(ButtonAction::kMuteToggle, "Toggle Mute");
 }
 
 void test_print_does_not_append_serial_for_serial_action() {

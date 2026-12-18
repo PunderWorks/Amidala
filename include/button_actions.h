@@ -72,7 +72,8 @@ struct ButtonAction {
     kDriveMode = 16,        // Next drive mode (choice 0) or mode 1-3 (drive_modes.h)
     kPlaySound = 17,        // Play a sound or a WAV (button_sound.h): play.code
     kCapiCmd = 18,          // Send a CAPI board command (button_capi.h): capi.slot
-    kRunSequence = 19       // Run a saved timeline sequence (button_sequence.h): seq.slot
+    kRunSequence = 19,      // Run a saved timeline sequence (button_sequence.h): seq.slot
+    kMuteToggle = 20        // Toggle audio mute on/off (no args)
   };
 
   // kPlaySound's source, in play.code's top two bits (button_sound.h).
@@ -230,6 +231,9 @@ struct ButtonAction {
       break;
     case kDomeMotorToggle:
       stream->print(F("Dome Motor On/Off"));
+      break;
+    case kMuteToggle:
+      stream->print(F("Toggle Mute"));
       break;
     case kDriveMode:
       if (drivemode.choice == 0) {

@@ -78,6 +78,7 @@ inline void parseActionFields(AmidalaParameters &params, ButtonAction *b,
     case ButtonAction::kMotorsToggle:
     case ButtonAction::kDriveMotorsToggle:
     case ButtonAction::kDomeMotorToggle:
+    case ButtonAction::kMuteToggle:
       b->serialid = (argcount >= 2) ? args[1] : 0;
       break;
     case ButtonAction::kDomeCmd:

@@ -111,12 +111,17 @@ void AmidalaConsole::process(ButtonAction &button) {
     fController->toggleDomeMotor();
     println(fController->isDomeMotorDisabled() ? "DOME MOTOR OFF (button)" : "DOME MOTOR ON (button)");
     break;
+  case button.kMuteToggle:
+    fController->toggleMute();
+    println("MUTE TOGGLE (button)");
+    break;
   }
   // Play ack emote for non-audio actions when ackon is enabled (a sound
   // would only talk over it)
   if (button.action != ButtonAction::kNone &&
       button.action != ButtonAction::kHCREmote &&
       button.action != ButtonAction::kHCRMuse &&
+      button.action != ButtonAction::kMuteToggle &&
       button.action != ButtonAction::kPlaySound &&
       button.action != ButtonAction::kRunSequence) {
     fController->fAudio.playAck();

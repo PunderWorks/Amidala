@@ -28,8 +28,8 @@
     </select>
   </div>
   <button id="settings-toggle" class="settings-toggle" aria-expanded="false" onclick="toggleSettingsDrawer()">
-    <span>Settings</span>
-    <span id="settings-summary" class="st-summary"></span>
+    <span class="st-icon" aria-hidden="true">&#9881;</span>
+    <span>Controller Settings</span>
     <span class="st-chev">&#9662;</span>
   </button>
 </div>
@@ -249,7 +249,7 @@ function updateRcChannelBars() {
     var lbl = document.getElementById('rc-val-' + c.ch);
     if (lbl) lbl.textContent = d.signal ? (pct + '%') : '—';
     var edLbl = document.getElementById('rc-ed-val-' + c.ch);
-    if (edLbl) edLbl.textContent = d.signal ? (c.val + ' (' + pct + '% · ' + c.us + ' µs)') : 'No PPM signal';
+    if (edLbl) edLbl.textContent = d.signal ? (c.val + ' (' + pct + '% — ' + c.us + ' µs)') : 'No PPM signal';
     var edBar = document.getElementById('rc-ed-bar-' + c.ch);
     if (edBar) edBar.style.width = pct + '%';
   });
@@ -264,14 +264,8 @@ function toggleSettingsDrawer() {
 function renderSettingsDrawer() {
   var t    = Number(_cfg.controllertype || 0);
   var alt  = M.activeAltButton(_cfg, _btPctPicked);
-  var mute = Number(_cfg.mutebutton || 0);
   var ads  = Number(_cfg.altdomestick || 0);
   var dbt  = _cfg.dbtimeout !== undefined ? Number(_cfg.dbtimeout) : 300;
-
-  var summary = t === M.CONTROLLER_TYPE_RC
-    ? 'RC calibration on RC Radio'
-    : 'Alt: ' + (alt ? M.btnNameByNum(_cfg, alt) : 'None') + ' · 2×: ' + (dbt ? dbt + 'ms' : 'Off');
-  document.getElementById('settings-summary').textContent = summary;
 
   var drawer = document.getElementById('settings-drawer');
   var tog    = document.getElementById('settings-toggle');
@@ -288,11 +282,6 @@ function renderSettingsDrawer() {
     h += '<div class="sg-field"><label>Alt Button</label>' +
          '<select name="altbtn" onchange="saveGlobal(\'altbtn\',this.value)">' + opt('0', 'None', alt);
     btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), alt); });
-    h += '</select></div>';
-
-    h += '<div class="sg-field"><label>Mute Button</label>' +
-         '<select name="mutebutton" onchange="saveGlobal(\'mutebutton\',this.value)">' + opt('0', 'None', mute);
-    btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), mute); });
     h += '</select></div>';
   }
 
@@ -355,8 +344,8 @@ function renderButtonsWorkspace() {
   h += '<div class="diag-card">';
   if (paired) {
     h += '<div class="side-seg" role="tablist" aria-label="Controller hand">' +
-         '<button class="side-btn' + (_side === 'left' ? ' active' : '') + '" onclick="setSide(\'left\')"><span class="sb-letter">L</span> Left · Dome</button>' +
-         '<button class="side-btn' + (_side === 'right' ? ' active' : '') + '" onclick="setSide(\'right\')"><span class="sb-letter">R</span> Right · Drive</button>' +
+         '<button class="side-btn' + (_side === 'left' ? ' active' : '') + '" onclick="setSide(\'left\')"><span class="sb-letter">L</span> Left (Dome)</button>' +
+         '<button class="side-btn' + (_side === 'right' ? ' active' : '') + '" onclick="setSide(\'right\')"><span class="sb-letter">R</span> Right (Drive)</button>' +
          '</div>';
   }
 
@@ -381,7 +370,7 @@ function renderButtonsWorkspace() {
     h += '<div class="under-trig-wrap">' +
          '<button id="under-trig-btn" class="under-trig-btn' + (slot >= 0 ? ' mapped' : '') + (_selectedId === 'trigger' ? ' active' : '') + '" ' +
          'onclick="selectControl(\'trigger\', true)"><span class="ut-dot"></span>Trigger (under)' +
-         (trigTag ? '<span class="ut-tag">· ' + escAttr(trigTag) + '</span>' : '') +
+         (trigTag ? '<span class="ut-tag">— ' + escAttr(trigTag) + '</span>' : '') +
          '</button></div>';
   }
 
@@ -404,7 +393,7 @@ function renderButtonsWorkspace() {
               : t === M.CONTROLLER_TYPE_XBEE  ? (_side === 'left' ? 'Left XBee (Dome)'  : 'Right XBee (Drive)')
               : t === M.CONTROLLER_TYPE_BLUETOOTH ? 'Gamepad Controls' : 'RC (PPM) Channels';
   h += '<div class="btn-list-hdr"><div class="btn-list-title">' + escAttr(hdrName) + '</div>' +
-       '<div class="btn-list-sub">' + (_selectedId !== null ? 'Editing selected' : 'All collapsed · click one to edit') + '</div></div>';
+       '<div class="btn-list-sub">' + (_selectedId !== null ? 'Editing selected' : 'Click any control to edit') + '</div></div>';
   h += '<div class="btn-list">';
   items.forEach(function(it) { h += renderButtonRow(it); });
   h += '</div></div>';
@@ -447,8 +436,7 @@ function renderButtonRow(item) {
 
   if (isOpen) {
     h += '<div class="btn-editor">';
-    h += '<div class="ed-top"><span class="ed-pos-note">' + escAttr(item.pos) + '</span>' +
-         '<button class="ed-close" onclick="selectControl(null)">Done &#10005;</button></div>';
+    h += '<div class="ed-top"><span class="ed-pos-note">' + escAttr(item.pos) + '</span></div>';
 
     if (item.kind === 'reserved') {
       h += '<div class="ed-help-note">This stick click starts/ends gesture drawing. <button class="ed-link-btn" onclick="showHashTab(\'gest\')">Edit Gestures &rarr;</button></div>';
@@ -512,12 +500,13 @@ function renderLayerEditors(btnNum, btnLabel) {
 function renderBtnFlags(btnNum) {
   var isAlt  = M.activeAltButton(_cfg, _btPctPicked) === btnNum;
   var isMute = Number(_cfg.mutebutton || 0) === btnNum;
-  return '<div class="ed-flags">' +
+  var h = '<div class="ed-flags">' +
          '<button class="flag-btn' + (isAlt ? ' on' : '') + '" onclick="saveGlobal(\'altbtn\',\'' + (isAlt ? 0 : btnNum) + '\')">' +
-         (isAlt ? '&#10003; Alt Modifier Button' : 'Set as Alt Modifier') + '</button>' +
-         '<button class="flag-btn' + (isMute ? ' on' : '') + '" onclick="saveGlobal(\'mutebutton\',\'' + (isMute ? 0 : btnNum) + '\')">' +
-         (isMute ? '&#10003; Mute Button' : 'Set as Mute Button') + '</button>' +
-         '</div>';
+         (isAlt ? '&#10003; Alt Modifier Button' : 'Set as Alt Modifier') + '</button>';
+  if (isMute) {
+    h += '<button class="flag-btn on" onclick="saveGlobal(\'mutebutton\',\'0\')">&#10005; Clear Legacy Mute Override</button>';
+  }
+  return h + '</div>';
 }
 
 function renderRcLivePanel() {
@@ -539,7 +528,7 @@ function renderRcLivePanel() {
       var swLbl = M.RC_SW_NAMES[Number(a.sw || 0)] || '';
       h += '<button type="button" class="rc-live-ch' + (_selectedId === 'rc-aux-' + i ? ' active' : '') +
            '" onclick="selectControl(\'rc-aux-' + i + '\',true)">' +
-           '<div class="rc-live-top"><span>Ch ' + ch + (swLbl ? ' · ' + escAttr(swLbl) : '') + '</span>' +
+           '<div class="rc-live-top"><span>Ch ' + ch + (swLbl ? ' (' + escAttr(swLbl) + ')' : '') + '</span>' +
            '<span id="rc-val-' + ch + '">' + (sig ? (pct + '%') : '—') + '</span></div>' +
            '<div class="rc-bar-track"><div id="rc-bar-' + ch + '" class="rc-bar-fill" style="width:' + pct + '%"></div></div>' +
            '</button>';
@@ -604,7 +593,7 @@ function renderRcAuxEditor(item) {
 
   h += '<div class="rc-ed-meter"><span>PPM Ch ' + ch + '</span>' +
        '<div class="rc-bar-track"><div id="rc-ed-bar-' + ch + '" class="rc-bar-fill" style="width:' + pct + '%"></div></div>' +
-       '<span id="rc-ed-val-' + ch + '" class="rc-ed-read">' + (sig && cObj ? (cObj.val + ' (' + pct + '% · ' + cObj.us + ' µs)') : 'No PPM signal') + '</span></div>';
+       '<span id="rc-ed-val-' + ch + '" class="rc-ed-read">' + (sig && cObj ? (cObj.val + ' (' + pct + '% — ' + cObj.us + ' µs)') : 'No PPM signal') + '</span></div>';
 
   h += '<div class="inline-grid">';
   h += '<div class="inline-field">Transmitter Switch <select onchange="saveRcAux(' + slot + ',{sw:Number(this.value)})">';
