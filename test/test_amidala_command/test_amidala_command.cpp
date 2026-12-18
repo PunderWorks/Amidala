@@ -421,6 +421,18 @@ void test_parse_and_check_i2c_commands() {
   TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkI2c(c, on).result);
 }
 
+void test_is_dome_console_cmd() {
+  TEST_ASSERT_TRUE(amcmd::isDomeConsoleCmd("dome=home"));
+  TEST_ASSERT_TRUE(amcmd::isDomeConsoleCmd("dome=status"));
+  TEST_ASSERT_TRUE(amcmd::isDomeConsoleCmd("DOME=FRONT"));
+  TEST_ASSERT_TRUE(amcmd::isDomeConsoleCmd("DoMe=+45"));
+  TEST_ASSERT_FALSE(amcmd::isDomeConsoleCmd("dome="));
+  TEST_ASSERT_FALSE(amcmd::isDomeConsoleCmd("dom"));
+  TEST_ASSERT_FALSE(amcmd::isDomeConsoleCmd(""));
+  TEST_ASSERT_FALSE(amcmd::isDomeConsoleCmd(nullptr));
+  TEST_ASSERT_FALSE(amcmd::isDomeConsoleCmd("domespeed=50"));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_is_mine_only_for_the_am_prefix);
@@ -446,5 +458,6 @@ int main(int, char **) {
   RUN_TEST(test_line_reader_drops_an_overlong_line_whole);
   RUN_TEST(test_parse_and_check_seq_commands);
   RUN_TEST(test_parse_and_check_i2c_commands);
+  RUN_TEST(test_is_dome_console_cmd);
   return UNITY_END();
 }

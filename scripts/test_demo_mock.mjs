@@ -259,3 +259,22 @@ test('V2 demo seed has mainSerialLabel, no serial port conflicts, and native aud
   assert.ok(audioEvents.length > 0);
   assert.ok(audioEvents.every((type) => type === 'audio_native'));
 });
+
+test('POST /api/monitor handles dome=status, dome=home, and AM,DOME,90', () => {
+  const eng = DemoMock.createDemoEngine(SEED, makeMemoryStorage());
+
+  assert.equal(eng.handleRequest('POST', '/api/monitor', 'cmd=dome%3Dstatus').status, 200);
+  assert.equal(eng.handleRequest('POST', '/api/monitor', 'cmd=dome%3Dhome').status, 200);
+  const afterHome = JSON.parse(eng.handleRequest('GET', '/api/info').body);
+  assert.equal(afterHome.dome_degrees, 0);
+  assert.equal(afterHome.dome_homed, true);
+
+  assert.equal(eng.handleRequest('POST', '/api/monitor', 'cmd=AM%2CDOME%2C90').status, 200);
+  const afterGo = JSON.parse(eng.handleRequest('GET', '/api/info').body);
+  assert.equal(afterGo.dome_degrees, 90);
+
+  const mon = JSON.parse(eng.handleRequest('GET', '/api/monitor').body);
+  assert.ok(mon.lines.some((l) => l.t.includes('LOG: Dome: 127deg')));
+  assert.ok(mon.lines.some((l) => l.t.includes('LOG: DOME: Homing complete')));
+  assert.ok(mon.lines.some((l) => l.t.includes('LOG: DOME: Go to 90 deg')));
+});

@@ -32,11 +32,15 @@ function closeHelp() {
   });
 }
 
+var _helpScrollX = 0, _helpScrollY = 0;
+
 function toggleHelp(btn, ev) {
   if (ev) ev.stopPropagation();
   var open = btn.getAttribute('aria-expanded') === 'true';
   closeHelp();
   if (open) return;
+  _helpScrollX = window.scrollX;
+  _helpScrollY = window.scrollY;
   var pop = btn.nextElementSibling;
   pop.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -55,8 +59,12 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHelp(); });
 window.addEventListener('scroll', function (e) {
-  // Scrolling a long popover itself keeps it open.
-  if (!(e.target.closest && e.target.closest('.help-pop'))) closeHelp();
+  // Closing on page scroll keeps a fixed popover from drifting off its button;
+  // ignore inner panes (like Monitor's log) and zero-delta scroll events.
+  if ((e.target === document || e.target === document.documentElement) &&
+      (window.scrollX !== _helpScrollX || window.scrollY !== _helpScrollY)) {
+    closeHelp();
+  }
 }, true);
 window.addEventListener('resize', closeHelp);
 
@@ -193,6 +201,56 @@ async function doSave(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 // ------------------------------------------------ schema-driven row builder --
 
 // Display helper for ascii-char type: number → printable char or named label.
@@ -274,6 +332,56 @@ async function doAction(btn) {
   btn.disabled = false;
 }
 
+function _onRangeInput(inp) {
+  var row = inp.closest('.row');
+  var valEl = row.querySelector('.rng-val');
+  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
+  row.querySelectorAll('.rng-preset').forEach(function(b) {
+    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
+  });
+}
+
+function _pickRangePreset(btn) {
+  var row = btn.closest('.row');
+  var inp = row.querySelector('input[type="range"]');
+  if (!inp) return;
+  inp.value = btn.dataset.val;
+  _onRangeInput(inp);
+  _saveRange(inp);
+}
+
+async function _saveRange(inp) {
+  var row = inp.closest('.row');
+  var key = row.dataset.key;
+  var val = String(inp.value);
+  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
+  if (val === prev) return;
+  try {
+    var r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
+    });
+    if (r.ok) {
+      if (_configData) _configData[key] = val;
+      _applyWhenVisibility();
+      _refreshDynamicOptions();
+      if (row.dataset.restart === '1') _flagRestartRequired();
+      if (window._onConfigSaved) window._onConfigSaved(key);
+      inp.dataset.orig = val;
+      showToast('Saved');
+    } else {
+      inp.value = prev;
+      _onRangeInput(inp);
+      showToast('Save failed: ' + await r.text(), true);
+    }
+  } catch(e) {
+    inp.value = prev;
+    _onRangeInput(inp);
+    showToast('Network error', true);
+  }
+}
+
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
 
 function buildRow(s, val, hidden) {
@@ -283,6 +391,29 @@ function buildRow(s, val, hidden) {
       + '<div class="row-label">' + s.label + '</div>'
       + '<button class="be-action" onclick="doAction(this)" data-cmd="' + s.cmd + '" data-endpoint="' + (s.endpoint || '/api/monitor') + '">'
       + (s.btnLabel || 'Send') + '</button>'
+      + '</div>';
+  }
+  if (s.type === 'range') {
+    var minV = s.min !== undefined ? s.min : 0;
+    var maxV = s.max !== undefined ? s.max : 100;
+    var stepV = s.step !== undefined ? s.step : 1;
+    var unit = s.unit || '';
+    var numVal = val === '?' ? minV : val;
+    var presets = (Array.isArray(s.presets) && s.presets.length)
+      ? '<div class="rng-presets">' + s.presets.map(function(p) {
+          var act = String(p.v) === String(numVal) ? ' active' : '';
+          return '<button type="button" class="rng-preset' + act + '" data-val="' + p.v + '" onclick="_pickRangePreset(this)">' + p.l + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="row row-range"' + hiddenAttr + ' data-key="' + (s.key || '') + '" data-type="range" data-restart="' + (s.restart ? '1' : '') + '">'
+      + '<div class="row-label">' + s.label + '</div>'
+      + '<div class="rng-wrap">'
+      + '<div class="rng-bar">'
+      + '<input type="range" min="' + minV + '" max="' + maxV + '" step="' + stepV + '" value="' + numVal + '" data-orig="' + numVal + '" oninput="_onRangeInput(this)" onchange="_saveRange(this)">'
+      + '<span class="rng-val" data-unit="' + unit + '">' + numVal + unit + '</span>'
+      + '</div>'
+      + presets
+      + '</div>'
       + '</div>';
   }
   var disp = dispValue(s, val);
@@ -487,7 +618,7 @@ function buildPage(SCHEMA, endpoint, callback) {
           // this codebase edits the gating key inline from the same page,
           // so there's no live case to react to yet.
           sectionSkip = s.when ? !s.when(d) : false;
-          if (!sectionSkip) html += '<div class="section-label">' + s.section + '</div>';
+          if (!sectionSkip) html += '<div class="section-label">' + s.section + (s.help ? helpTip(s.help, s.helpLabel) : '') + '</div>';
           return;
         }
         if (sectionSkip) return;

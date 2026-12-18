@@ -3149,6 +3149,8 @@ static void handleApiMonitorPost() {
     // Amidala's own commands (AM,DOME,90...) run here, as another board's would.
     if (amcmd::isMine(cmd.c_str()))
         sCtrl->runAmidalaCommand(cmd.c_str(), "Monitor");
+    else if (amcmd::isDomeConsoleCmd(cmd.c_str()))
+        sCtrl->processDomeCommand(cmd.c_str() + 5);
     else if (!sCtrl->fConfig.processConfig(cmd.c_str()))
         monAppend("  (unknown command)", 'i');
 

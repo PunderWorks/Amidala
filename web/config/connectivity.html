@@ -24,18 +24,18 @@ function wifiOn(d) { return d.wifion === 'y'; }
 function wcbOn(d)  { return d.wcbenable === 'y'; }
 
 var SCHEMA = [
-  {section:'XBee Remotes'},
+  {section:'XBee Remotes', help:'Lower 32 bits (SH=0x13A200 omitted) of the paired XBee or Snips remotes. Match PAN ID and encryption across modules below.'},
   {key:'xbr', label:'Right (Drive Remote / Right Snips Controller)', type:'hex', note:'lower 32 bits of XBee address', restart:true},
   {key:'xbl', label:'Left (Dome Remote / Left Snips Controller)',    type:'hex', note:'lower 32 bits of XBee address', restart:true},
-  {section:'WiFi Access Point'},
+  {section:'WiFi Access Point', help:'Amidala hosts its own WiFi network for the web UI and OTA firmware updates.'},
   {key:'wifion',       label:'Enable WiFi AP', type:'bool', restart:true},
   {key:'wifissid',     label:'SSID',           type:'text',     maxlength:32, note:'max 32 chars', when:wifiOn, restart:true},
   {key:'wifipassword', label:'Password',       type:'password', maxlength:64, note:'min 8 chars',  when:wifiOn, restart:true},
   {key:'wifichannel',  label:'Channel',        type:'number', min:1, max:13, when:wifiOn,
     note:'optional — must match the WCB mesh channel if WCB Client is used (mesh channels are 1-11 only)', restart:true},
-  {section:'Bluetooth Controller'},
+  {section:'Bluetooth Controller', help:'Pair an Xbox-style Bluetooth gamepad for single-handed or companion driving.'},
   {key:'btcontrolleron', label:'Enable Bluetooth Controller', type:'bool'},
-  {section:'WCB Client (Mesh Network)'},
+  {section:'WCB Client (Mesh Network)', help:'Joins an ESP-NOW Wireless Control Bus mesh so Amidala can send and receive WCB serial commands wirelessly.'},
   {key:'wcbenable', label:'Enable WCB Client', type:'bool'},
   {key:'wcboct2', label:'MAC Octet 2 (HEX)', type:'hex', maxlength:2, note:'00-FF, must match on all boards', when:wcbOn},
   {key:'wcboct3', label:'MAC Octet 3 (HEX)', type:'hex', maxlength:2, note:'00-FF, must match on all boards', when:wcbOn},
