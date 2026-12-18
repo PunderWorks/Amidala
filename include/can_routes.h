@@ -22,6 +22,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "command_split.h"
+
 namespace can_routes {
 
 constexpr uint8_t kMaxRoutes = 8;
@@ -115,33 +117,18 @@ typedef bool (*SendFn)(void *ctx, uint8_t node, const char *text);
 inline uint8_t routeCommand(const char *cmd, char delim, const Route *routes, uint8_t count, SendFn send,
                             void *ctx, char *rest, size_t restCap) {
   uint8_t sent = 0;
-  size_t out = 0;
-  if (restCap) rest[0] = '\0';
-  const char *p = cmd;
-  while (true) {
-    const char *end = strchr(p, delim);
-    size_t len = end ? (size_t)(end - p) : strlen(p);
-    if (len > 0) {
-      bool viaCan = false;
-      if (len <= kMaxText) {
-        char piece[kMaxText + 1];
-        memcpy(piece, p, len);
-        piece[len] = '\0';
-        const Route *r = match(routes, count, piece);
-        viaCan = r && send(ctx, r->node, piece);
-      }
-      if (viaCan) {
-        sent++;
-      } else if (out + len + (out ? 1 : 0) < restCap) {
-        if (out) rest[out++] = delim;
-        memcpy(rest + out, p, len);
-        out += len;
-        rest[out] = '\0';
-      }
+  cmd_split::routePieces(cmd, delim, rest, restCap, [&](const char *p, size_t len) -> bool {
+    if (len > kMaxText) return false;
+    char piece[kMaxText + 1];
+    memcpy(piece, p, len);
+    piece[len] = '\0';
+    const Route *r = match(routes, count, piece);
+    if (r && send(ctx, r->node, piece)) {
+      sent++;
+      return true;
     }
-    if (!end) break;
-    p = end + 1;
-  }
+    return false;
+  });
   return sent;
 }
 

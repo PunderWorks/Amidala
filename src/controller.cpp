@@ -70,52 +70,10 @@ static T& allocInPSRAM(bool zeroInit, Args&&... args) {
   return *new (mem) T(static_cast<Args&&>(args)...);
 }
 
-static AmidalaParameters& allocParamsInPSRAM() {
-  return allocInPSRAM<AmidalaParameters>(true);
-}
-
-// The same for the DroidPowerSense state (dps::PowerSystem, ~4 KB): it would
-// otherwise add that much to internal SRAM, whose exhaustion has already
-// broken WiFi once. Its constructor initializes every field, so no memset.
-static dps::PowerSystem& allocPowerInPSRAM() {
-  return allocInPSRAM<dps::PowerSystem>(false);
-}
-
-// The recorder's graph history (~20 KB).
-static dps::PowerRecorder& allocRecorderInPSRAM(dps::LogStore& store, const RecentCommands& cmds,
-                                                const dps::MotionSource& motion) {
-  return allocInPSRAM<dps::PowerRecorder>(false, store, cmds, motion);
-}
-
-// And the serial links' line buffers (~400 bytes).
-static dps::DpsSerialLinks& allocDpsSerialInPSRAM(dps::PowerSystem& sys) {
-  return allocInPSRAM<dps::DpsSerialLinks>(false, sys);
-}
-
 #if AMIDALA_HAS_CAN
-// And the CAN link, with libcanard's 4 KB pool.
-// Amidala's DroneCAN node (~9 KB: libcanard's pool, the node table).
-static punder_can::AmidalaNode& allocCanNodeInPSRAM() {
-  return allocInPSRAM<punder_can::AmidalaNode>(false);
-}
-
-static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
-  return allocInPSRAM<dps::DpsCanLink>(false, sys);
-}
-
 // A staged firmware image for another board (up to 4 MB) lives in PSRAM.
 static void* psramRealloc(void* ptr, size_t size) {
   return heap_caps_realloc(ptr, size, MALLOC_CAP_SPIRAM);
-}
-
-static CanUpdate& allocCanUpdateInPSRAM() {
-  return allocInPSRAM<CanUpdate>(false, psramRealloc, heap_caps_free);
-}
-#endif
-
-#if AMIDALA_HAS_NATIVE_AUDIO
-static SoundLibrary& allocSoundsInPSRAM() {
-  return allocInPSRAM<SoundLibrary>(false);
 }
 #endif
 
@@ -124,23 +82,23 @@ AmidalaController::AmidalaController()
       fHCR(&SERIAL, HCR_BAUD_RATE),
       fDriveStick(this), fDomeStick(this),
       fSnipsRight(this, SnipsRemote::kRight), fSnipsLeft(this, SnipsRemote::kLeft),
-      params(allocParamsInPSRAM()),
+      params(allocInPSRAM<AmidalaParameters>(true)),
 #ifdef RDH_SERIAL
       fAutoDome(RDH_SERIAL),
 #endif
       fPPMDecoder(PPMIN_PIN, params.getRadioChannelCount()),
-      fPower(allocPowerInPSRAM()),
-      fDpsSerial(allocDpsSerialInPSRAM(fPower)),
+      fPower(allocInPSRAM<dps::PowerSystem>(false)),
+      fDpsSerial(allocInPSRAM<dps::DpsSerialLinks>(false, fPower)),
 #if AMIDALA_HAS_CAN
-      fCanNode(allocCanNodeInPSRAM()),
-      fDpsCan(allocDpsCanInPSRAM(fPower)),
-      fCanUpdate(allocCanUpdateInPSRAM()),
+      fCanNode(allocInPSRAM<punder_can::AmidalaNode>(false)),
+      fDpsCan(allocInPSRAM<dps::DpsCanLink>(false, fPower)),
+      fCanUpdate(allocInPSRAM<CanUpdate>(false, psramRealloc, heap_caps_free)),
       fCanCommands(allocInPSRAM<CanCommands>(false)),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
-      fSounds(allocSoundsInPSRAM()),
+      fSounds(allocInPSRAM<SoundLibrary>(false)),
 #endif
-      fRecorder(allocRecorderInPSRAM(fPowerLogStore, fCommands, fMotion)),
+      fRecorder(allocInPSRAM<dps::PowerRecorder>(false, fPowerLogStore, fCommands, fMotion)),
       fBindingEval(allocInPSRAM<SnipsBindings::Evaluator>(false)) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
   // declaration in controller.h and the "new" calls in setup() below. This
@@ -825,6 +783,20 @@ bool AmidalaController::sendMaestroPacket(void *ctx, const maestro::Packet &pack
 static MonDrainState sSerial0Mon;
 static bool sSerial0MonReady = false;
 
+template <typename PortT, typename ChunkFn>
+static void drainBoundedSerial(PortT &port, ChunkFn onChunk) {
+  char buf[64];
+  // Bounded per loop, so a flood can't starve everything else.
+  for (int round = 0; round < 8; round++) {
+    int n = port.available();
+    if (n <= 0) break;
+    if (n > (int)sizeof(buf)) n = sizeof(buf);
+    n = port.read((uint8_t *)buf, n);
+    if (n <= 0) break;
+    onChunk(buf, (size_t)n);
+  }
+}
+
 void AmidalaController::pollDpsWcb(uint32_t nowMs) {
   if (!dpsReadsSerial0()) return;
   if (!sSerial0MonReady) {
@@ -833,21 +805,14 @@ void AmidalaController::pollDpsWcb(uint32_t nowMs) {
   }
   monDrainSeedLabel(sSerial0Mon);
   bool flushed = false;
-  char buf[64];
-  // Bounded per loop, so a flood can't starve everything else.
-  for (int round = 0; round < 8; round++) {
-    int n = SERIAL.available();
-    if (n <= 0) break;
-    if (n > (int)sizeof(buf)) n = sizeof(buf);
-    n = SERIAL.read((uint8_t *)buf, n);
-    if (n <= 0) break;
-    fDpsSerial.feedWcb(buf, (size_t)n, nowMs);
-    for (int i = 0; i < n; i++) {
+  drainBoundedSerial(SERIAL, [&](const char *buf, size_t n) {
+    fDpsSerial.feedWcb(buf, n, nowMs);
+    for (size_t i = 0; i < n; i++) {
       feedMainPort((uint8_t)buf[i]);
       monDrainSeedLabel(sSerial0Mon);
       if (monDrainByte(sSerial0Mon, (uint8_t)buf[i], nowMs)) flushed = true;
     }
-  }
+  });
   if (!flushed) monDrainSilenceCheck(sSerial0Mon, nowMs);
 }
 
@@ -856,16 +821,9 @@ void AmidalaController::pollDpsSerial(uint32_t nowMs) {
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
     HardwareSerial *port = fDpsTx[i].port;
     if (!port) continue;
-    char buf[64];
-    // Bounded per loop, so a flood can't starve everything else.
-    for (int round = 0; round < 8; round++) {
-      int n = port->available();
-      if (n <= 0) break;
-      if (n > (int)sizeof(buf)) n = sizeof(buf);
-      n = port->read((uint8_t *)buf, n);
-      if (n <= 0) break;
-      fDpsSerial.feed(i + 1, buf, (size_t)n, nowMs);
-    }
+    drainBoundedSerial(*port, [&](const char *buf, size_t n) {
+      fDpsSerial.feed(i + 1, buf, n, nowMs);
+    });
   }
   fDpsSerial.tick(nowMs);
 }
@@ -1185,6 +1143,7 @@ void AmidalaController::animate() {
     xbeeSPIReceiveAll(remote, sizeof(remote) / sizeof(remote[0]));
 
     bool stickActive = false;
+    const uint32_t xbeeNow = millis();
     for (unsigned i = 0; i < sizeof(remote) / sizeof(remote[0]); i++) {
       auto r = remote[i];
       if (r->type == r->kXBee) {
@@ -1197,9 +1156,7 @@ void AmidalaController::animate() {
           DEBUG_PRINTLN(r->y);
         }
 #endif
-        if (r->isPacketTimedOut(millis(), params.fst))
-          r->type = r->kFailsafe;
-        r->update();
+        r->tickFailsafe(xbeeNow, params.fst);
       }
     }
     (void)stickActive;

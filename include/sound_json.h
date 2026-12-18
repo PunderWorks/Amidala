@@ -13,7 +13,7 @@
 #pragma once
 
 #include <stdio.h>
-#include "monitor_buf.h"
+#include "json_text.h"
 #include "sound_library.h"
 
 inline String buildSoundsJson(const SoundLibrary *lib) {
@@ -31,7 +31,7 @@ inline String buildSoundsJson(const SoundLibrary *lib) {
   for (uint16_t i = 0; i < lib->folderCount(); i++) {
     if (i) json += ',';
     json += '"';
-    monJsonAppendEscaped(json, lib->folderAt(i));
+    json_text::appendEscaped(json, lib->folderAt(i));
     json += '"';
   }
   json += "],\"sounds\":[";
@@ -39,9 +39,9 @@ inline String buildSoundsJson(const SoundLibrary *lib) {
     const SoundEntry &e = lib->at(i);
     if (i) json += ',';
     json += "{\"folder\":\"";
-    monJsonAppendEscaped(json, e.folder);
+    json_text::appendEscaped(json, e.folder);
     json += "\",\"name\":\"";
-    monJsonAppendEscaped(json, e.name);
+    json_text::appendEscaped(json, e.name);
     snprintf(buf, sizeof(buf), "\",\"format\":\"%s\",\"bytes\":%lu,\"duration_ms\":", soundFormatName(e.format),
              (unsigned long)e.bytes);
     json += buf;

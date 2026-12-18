@@ -34,7 +34,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "monitor_buf.h"
+#include "json_text.h"
 #include "punder_can/bus_monitor.h"
 #include "punder_can/node.h"
 #include "can_update.h"
@@ -129,7 +129,7 @@ inline void appendUpdate(String &json, const CanUpdate &u) {
            punder_can::Updater::resultName(up.result()), (unsigned)up.target(), (unsigned long)up.sent(),
            (unsigned long)up.size(), up.handedOff() ? "true" : "false");
   json += buf;
-  monJsonAppendEscaped(json, up.refusal());
+  json_text::appendEscaped(json, up.refusal());
   json += "\",\"image\":";
   const StagedImage &img = u.image();
   if (!img.ready()) {
@@ -141,7 +141,7 @@ inline void appendUpdate(String &json, const CanUpdate &u) {
   memcpy(board, d.board, punder_can::AppDescriptor::kBoardLen);
   board[punder_can::AppDescriptor::kBoardLen] = 0;
   json += "{\"board\":\"";
-  monJsonAppendEscaped(json, board);
+  json_text::appendEscaped(json, board);
   snprintf(buf, sizeof(buf), "\",\"hw\":\"%u.%u-%u.%u\",\"sw\":\"%u.%u.%u\",\"vcs\":\"%08lx\",\"size\":%lu}}",
            (unsigned)d.hwMajor, (unsigned)d.hwMinorMin, (unsigned)d.hwMajor, (unsigned)d.hwMinorMax,
            (unsigned)d.swMajor, (unsigned)d.swMinor, (unsigned)d.swPatch, (unsigned long)d.vcsCommit,
@@ -163,7 +163,7 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
            (unsigned)node.nodeId());
   json += buf;
   json += "\"bus\":{\"state\":\"";
-  monJsonAppendEscaped(json, info.busState ? info.busState : "off");
+  json_text::appendEscaped(json, info.busState ? info.busState : "off");
   json += "\"";
   if (info.bus) {
     const punder_can::BusStats &s = *info.bus;
@@ -188,7 +188,7 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
     json += buf;
     if (n->info == punder_can::NodeInfo::Info::kKnown || n->refreshing) {
       json += ",\"name\":\"";
-      monJsonAppendEscaped(json, n->name);
+      json_text::appendEscaped(json, n->name);
       snprintf(buf, sizeof(buf), "\",\"sw\":\"%u.%u\",\"vcs\":\"%08lx\",\"hw\":\"%u.%u\"", (unsigned)n->swMajor,
                (unsigned)n->swMinor, (unsigned long)n->vcsCommit, (unsigned)n->hwMajor, (unsigned)n->hwMinor);
       json += buf;

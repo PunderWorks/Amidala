@@ -98,6 +98,16 @@ public:
     return (uint32_t)(nowMs - lastPacket) > timeoutMs;
   }
 
+  // Runs per-tick packet failsafe transition and update() when active or
+  // connected. Returns true if update() ran (i.e. remote was live or closing).
+  bool tickFailsafe(uint32_t nowMs, uint32_t failsafeMs) {
+    const bool live = (type == kXBee);
+    if (!live && !isConnected()) return false;
+    if (live && isPacketTimedOut(nowMs, failsafeMs)) type = kFailsafe;
+    update();
+    return true;
+  }
+
   void update() {
     Event evt = {};
     State prev = state;

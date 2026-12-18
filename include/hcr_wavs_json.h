@@ -12,7 +12,7 @@
 
 #include <stdio.h>
 #include "hcr_wav_list.h"
-#include "monitor_buf.h"
+#include "json_text.h"
 
 inline String buildHcrWavsJson(const HcrWavList *list) {
   String json;
@@ -30,7 +30,7 @@ inline String buildHcrWavsJson(const HcrWavList *list) {
     const HcrWav &w = list->at(i);
     snprintf(buf, sizeof(buf), "%s{\"n\":%d,\"ms\":%ld,\"name\":\"", i ? "," : "", w.number, w.durationMs);
     json += buf;
-    monJsonAppendEscaped(json, w.name);
+    json_text::appendEscaped(json, w.name);
     json += "\"}";
   }
   json += "]}";

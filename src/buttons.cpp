@@ -11,6 +11,18 @@ static int findSerialStringById(AmidalaParameters &params, uint16_t id) {
   return -1;
 }
 
+static void triggerSerialString(AmidalaController *ctrl, uint16_t serialId, const char *tag) {
+  AmidalaParameters &params = ctrl->params;
+  int idx = findSerialStringById(params, serialId);
+  if (idx < 0) return;
+  DEBUG_PRINT(tag);
+  DEBUG_PRINTLN(params.Str[idx].str);
+  ctrl->sendSerialString(params.Str[idx].str);
+  ctrl->noteCommandSent(params.Str[idx].name);
+  if (!params.isSstrUtility(idx + 1))
+    ctrl->fSequences.start(params.Str[idx].name, millis());
+}
+
 void AmidalaConsole::process(ButtonAction &button) {
   AmidalaParameters &params = fController->params;
   switch (button.action) {
@@ -47,18 +59,9 @@ void AmidalaConsole::process(ButtonAction &button) {
     }
     break;
   }
-  case button.kSerialStr: {
-    int idx = findSerialStringById(params, button.serialid);
-    if (idx >= 0) {
-      DEBUG_PRINT("SERIAL: ");
-      DEBUG_PRINTLN(params.Str[idx].str);
-      fController->sendSerialString(params.Str[idx].str);
-      fController->noteCommandSent(params.Str[idx].name);
-      if (!params.isSstrUtility(idx + 1))
-        fController->fSequences.start(params.Str[idx].name, millis());
-    }
+  case button.kSerialStr:
+    triggerSerialString(fController, button.serialid, "SERIAL: ");
     break;
-  }
   case button.kCapiCmd: {
     const CapiCmdRef *r = button_capi::ref(params, button);
     if (r) {
@@ -130,15 +133,7 @@ void AmidalaConsole::process(ButtonAction &button) {
   if (button.action != ButtonAction::kSerialStr &&
       button.action != ButtonAction::kI2CStr &&
       button.serialid != 0) {
-    int idx = findSerialStringById(params, button.serialid);
-    if (idx >= 0) {
-      DEBUG_PRINT("SERIAL (side-effect): ");
-      DEBUG_PRINTLN(params.Str[idx].str);
-      fController->sendSerialString(params.Str[idx].str);
-      fController->noteCommandSent(params.Str[idx].name);
-      if (!params.isSstrUtility(idx + 1))
-        fController->fSequences.start(params.Str[idx].name, millis());
-    }
+    triggerSerialString(fController, button.serialid, "SERIAL (side-effect): ");
   }
 }
 

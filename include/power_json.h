@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include "json_text.h"
 #include "power_model.h"
 #include "power_manager.h"
 #include "power_peaks.h"
@@ -19,15 +20,7 @@ namespace dps {
 // Text the board controls (preset and parameter names) goes into the JSON
 // as a string, so quote it safely.
 inline void appendJsonString(String &json, const char *s) {
-  json += "\"";
-  char buf[8];
-  for (const char *p = s ? s : ""; *p; p++) {
-    unsigned char ch = (unsigned char)*p;
-    if (ch == '"' || ch == '\\') { buf[0] = '\\'; buf[1] = (char)ch; buf[2] = '\0'; json += buf; }
-    else if (ch < 0x20) { snprintf(buf, sizeof(buf), "\\u%04x", ch); json += buf; }
-    else { buf[0] = (char)ch; buf[1] = '\0'; json += buf; }
-  }
-  json += "\"";
+  json_text::appendString(json, s);
 }
 
 inline void appendJsonInt(String &json, const char *key, int32_t v) {

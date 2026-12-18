@@ -140,11 +140,6 @@ function load() {
   });
 }
 
-function esc(s) {
-  return String(s === undefined || s === null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function renderCatList() {
   document.getElementById('cat-list').innerHTML = _cats.map(function(c){
     return '<option value="' + esc(c.name) + '">';

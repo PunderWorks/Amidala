@@ -145,9 +145,7 @@ private:
     BTScanPolicy fScanPolicy;
 
     AmidalaController* fDriver;
-    struct {
-        ButtonLongPress l3, triangle, circle, cross, square, l1, r1, l2, r2;
-    } fLongPress;
+    ButtonLongPress fLongPress[9];
 
     // Analog trigger travel (0-255) at or above which l2/r2 count as
     // "pressed" for dispatch purposes -- half pull, chosen since there's no

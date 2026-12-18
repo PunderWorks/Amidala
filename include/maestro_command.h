@@ -31,6 +31,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "command_split.h"
 #include "maestro_protocol.h"
 
 namespace maestro {
@@ -144,44 +145,34 @@ constexpr size_t kMaxPiece = 32;
 inline RouteResult route(const char *cmd, char delim, uint8_t defaultDevice, SendFn send, void *ctx,
                          char *rest, size_t restCap) {
   RouteResult r;
-  size_t out = 0;
-  if (restCap) rest[0] = '\0';
-  const char *p = cmd;
-  while (true) {
-    const char *end = strchr(p, delim);
-    size_t len = end ? (size_t)(end - p) : strlen(p);
-    if (len > 0) {
-      Parse result = Parse::kNotMaestro;
-      Packet packet;
-      if (len >= 2 && p[0] == 'M' && p[1] == 'A') {
-        char piece[kMaxPiece + 1];
-        if (len <= kMaxPiece) {
-          memcpy(piece, p, len);
-          piece[len] = '\0';
-          result = parse(piece, defaultDevice, &packet);
-        } else {
-          // Too long to be well formed; still a Maestro command if it
-          // starts like one.
-          const char *q = p + 2;
-          while (q < p + len && *q >= '0' && *q <= '9') q++;
-          if (q < p + len && *q == ',') result = Parse::kBad;
-        }
-      }
-      if (result == Parse::kOk) {
-        if (send(ctx, packet)) r.sent++;
-        else r.bad++;
-      } else if (result == Parse::kBad) {
-        r.bad++;
-      } else if (out + len + (out ? 1 : 0) < restCap) {
-        if (out) rest[out++] = delim;
-        memcpy(rest + out, p, len);
-        out += len;
-        rest[out] = '\0';
+  cmd_split::routePieces(cmd, delim, rest, restCap, [&](const char *p, size_t len) -> bool {
+    Parse result = Parse::kNotMaestro;
+    Packet packet;
+    if (len >= 2 && p[0] == 'M' && p[1] == 'A') {
+      char piece[kMaxPiece + 1];
+      if (len <= kMaxPiece) {
+        memcpy(piece, p, len);
+        piece[len] = '\0';
+        result = parse(piece, defaultDevice, &packet);
+      } else {
+        // Too long to be well formed; still a Maestro command if it
+        // starts like one.
+        const char *q = p + 2;
+        while (q < p + len && *q >= '0' && *q <= '9') q++;
+        if (q < p + len && *q == ',') result = Parse::kBad;
       }
     }
-    if (!end) break;
-    p = end + 1;
-  }
+    if (result == Parse::kOk) {
+      if (send(ctx, packet)) r.sent++;
+      else r.bad++;
+      return true;
+    }
+    if (result == Parse::kBad) {
+      r.bad++;
+      return true;
+    }
+    return false;
+  });
   return r;
 }
 

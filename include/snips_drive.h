@@ -84,12 +84,7 @@ inline void markShutDown(XBeePocketRemote *remote) {
 // A remote that markShutDown() already made failsafe still gets one more
 // update() while it's connected, which is what runs onDisconnect().
 inline void tick(XBeePocketRemote *remote, uint32_t failsafeMs, uint32_t nowMs) {
-  const bool live = remote->type == XBeePocketRemote::kXBee;
-  if (!live && !remote->isConnected()) return;
-  if (live && nowMs - remote->lastPacket > failsafeMs) {
-    remote->type = XBeePocketRemote::kFailsafe;
-  }
-  remote->update();
+  remote->tickFailsafe(nowMs, failsafeMs);
 }
 
 }  // namespace SnipsDrive

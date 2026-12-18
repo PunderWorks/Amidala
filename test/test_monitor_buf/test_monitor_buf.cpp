@@ -238,6 +238,17 @@ void test_json_escape_result_is_parseable_json() {
     TEST_ASSERT_EQUAL_STRING("bad\\u0007\\\"", out.c_str());
 }
 
+void test_json_text_handles_nullptr_del_and_quoted_wrap() {
+    String q;
+    json_text::appendString(q, nullptr);
+    TEST_ASSERT_EQUAL_STRING("\"\"", q.c_str());
+
+    String full;
+    char raw[] = {'a', '"', '\\', '\n', '\r', '\t', (char)0x02, (char)0x7f, '\0'};
+    json_text::appendString(full, raw);
+    TEST_ASSERT_EQUAL_STRING("\"a\\\"\\\\\\n\\r\\t\\u0002\\u007f\"", full.c_str());
+}
+
 // ---- main -------------------------------------------------------------------
 
 int main(int argc, char **argv) {
@@ -263,6 +274,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_json_escape_passes_through_plain_text);
     RUN_TEST(test_json_escape_named_control_chars);
     RUN_TEST(test_json_escape_arbitrary_control_byte_uses_unicode_escape);
+    RUN_TEST(test_json_escape_result_is_parseable_json);
+    RUN_TEST(test_json_text_handles_nullptr_del_and_quoted_wrap);
+    return UNITY_END();
     RUN_TEST(test_json_escape_result_is_parseable_json);
 
     return UNITY_END();

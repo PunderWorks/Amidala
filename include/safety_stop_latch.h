@@ -17,6 +17,8 @@
 // comment on why DriveController/DomeController::notify() are stubbed there).
 #pragma once
 
+#include <stdint.h>
+
 class SafetyStopLatch {
 public:
     SafetyStopLatch() : fTripped(false) {}
@@ -39,3 +41,20 @@ public:
 private:
     bool fTripped;
 };
+
+enum class LagFailsafeAction : uint8_t { kOk, kStop, kDisconnect, kRecovered };
+
+// Shared 3-tier lag safety-stop state machine used by DriveController and
+// DomeController::notify(): > 5000 ms disconnects + stops, > 500 ms stops,
+// otherwise recovers once if previously tripped.
+inline LagFailsafeAction evaluateLagFailsafe(uint32_t lagMs, SafetyStopLatch &latch) {
+    if (lagMs > 5000u) {
+        latch.trip();
+        return LagFailsafeAction::kDisconnect;
+    }
+    if (lagMs > 500u) {
+        latch.trip();
+        return LagFailsafeAction::kStop;
+    }
+    return latch.recover() ? LagFailsafeAction::kRecovered : LagFailsafeAction::kOk;
+}

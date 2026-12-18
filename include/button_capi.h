@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "button_slot_pool.h"
 #include "params.h"
 
 namespace button_capi {
@@ -57,46 +58,32 @@ inline const CapiCmdRef *ref(const AmidalaParameters &p, const ButtonAction &b) 
 }
 
 inline void markUsed(const AmidalaParameters &p, bool used[kCapiCmdSlots]) {
-  for (uint8_t i = 0; i < kCapiCmdSlots; i++) used[i] = false;
-  const ButtonAction *layers[] = {p.B, p.LB, p.AB, p.DB};
-  for (const ButtonAction *layer : layers)
-    for (unsigned i = 0; i < MAX_BUTTONS; i++)
-      if (isCapi(layer[i]) && layer[i].capi.slot < kCapiCmdSlots) used[layer[i].capi.slot] = true;
-  for (unsigned i = 0; i < MAX_GESTURES; i++)
-    if (isCapi(p.G[i].action) && p.G[i].action.capi.slot < kCapiCmdSlots) used[p.G[i].action.capi.slot] = true;
+  button_slot_pool::markUsed<kCapiCmdSlots>(
+      p, used, [](const ButtonAction &b) { return isCapi(b); },
+      [](const ButtonAction &b) { return b.capi.slot; });
 }
 
 inline int acquire(AmidalaParameters &p, const char *board, const char *cmd) {
-  for (uint8_t i = 0; i < kCapiCmdSlots; i++) {
-    if (strcmp(p.capiCmdRefs[i].board, board) == 0 && strcmp(p.capiCmdRefs[i].cmd, cmd) == 0)
-      return i;
-  }
-  bool used[kCapiCmdSlots];
-  markUsed(p, used);
-  for (uint8_t i = 0; i < kCapiCmdSlots; i++) {
-    if (!used[i]) {
-      strcpy(p.capiCmdRefs[i].board, board);
-      strcpy(p.capiCmdRefs[i].cmd, cmd);
-      return i;
-    }
-  }
-  return -1;
+  return button_slot_pool::acquire<kCapiCmdSlots>(
+      p,
+      [board, cmd](AmidalaParameters &params) {
+        for (uint8_t i = 0; i < kCapiCmdSlots; i++) {
+          if (strcmp(params.capiCmdRefs[i].board, board) == 0 &&
+              strcmp(params.capiCmdRefs[i].cmd, cmd) == 0)
+            return (int)i;
+        }
+        return -1;
+      },
+      [board, cmd](AmidalaParameters &params, uint8_t i) {
+        strcpy(params.capiCmdRefs[i].board, board);
+        strcpy(params.capiCmdRefs[i].cmd, cmd);
+      },
+      [](const ButtonAction &b) { return isCapi(b); },
+      [](const ButtonAction &b) { return b.capi.slot; });
 }
 
-enum class Parse : uint8_t { kOk, kBad, kFull };
-
-inline const char *readUint(const char *s, uint32_t max, uint32_t &out) {
-  uint32_t v = 0;
-  const char *start = s;
-  while (*s >= '0' && *s <= '9') {
-    v = v * 10 + (uint32_t)(*s - '0');
-    if (v > max) return nullptr;
-    s++;
-  }
-  if (s == start) return nullptr;
-  out = v;
-  return s;
-}
+using Parse = button_slot_pool::Parse;
+using button_slot_pool::readUint;
 
 // Sets `b` from what follows "18," ("<serialid>,<board>,<cmd>"). `b` is
 // cleared first and stays cleared (kNone) if the text is refused.
@@ -117,10 +104,7 @@ inline Parse parse(AmidalaParameters &p, ButtonAction &b, const char *args) {
   if (!validBoard(board)) return Parse::kBad;
 
   const char *cmdSrc = comma + 1;
-  size_t cn = strlen(cmdSrc);
-  while (cn && (cmdSrc[cn - 1] == '\r' || cmdSrc[cn - 1] == '\n' ||
-                cmdSrc[cn - 1] == ' ' || cmdSrc[cn - 1] == '\t'))
-    cn--;
+  size_t cn = button_slot_pool::trimmedLength(cmdSrc);
   if (cn >= kCapiCmdLen) return Parse::kBad;
   char cmd[kCapiCmdLen];
   memcpy(cmd, cmdSrc, cn);

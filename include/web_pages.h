@@ -8,7 +8,8 @@ static const char WEB_PAGE_HOME[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -19,19 +20,8 @@ static const char WEB_PAGE_HOME[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -52,9 +42,12 @@ static const char WEB_PAGE_HOME[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -405,7 +398,8 @@ static const char WEB_PAGE_CONFIG_CONNECTIVITY[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -416,19 +410,8 @@ static const char WEB_PAGE_CONFIG_CONNECTIVITY[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -449,9 +432,12 @@ static const char WEB_PAGE_CONFIG_CONNECTIVITY[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -864,6 +850,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -1002,11 +1011,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -1020,21 +1025,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -1078,17 +1069,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -1182,56 +1165,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -1958,10 +1891,6 @@ function setXbeeCoordinator() {
 var _scanning  = false;
 var _scanTimer = null;
 
-function escHtml(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function refreshBTStatus() {
   fetch('/api/bt/status').then(function(r) {
     if (!r.ok) return;
@@ -2128,7 +2057,8 @@ static const char WEB_PAGE_AUDIO[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -2139,19 +2069,8 @@ static const char WEB_PAGE_AUDIO[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -2172,9 +2091,12 @@ static const char WEB_PAGE_AUDIO[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -2587,6 +2509,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -2725,11 +2670,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -2743,21 +2684,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -2801,17 +2728,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -2905,56 +2824,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -3338,7 +3207,8 @@ static const char WEB_PAGE_RC_RADIO[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -3349,19 +3219,8 @@ static const char WEB_PAGE_RC_RADIO[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -3382,9 +3241,12 @@ static const char WEB_PAGE_RC_RADIO[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -3797,6 +3659,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -3935,11 +3820,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -3953,21 +3834,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -4011,17 +3878,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -4115,56 +3974,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -4495,7 +4304,8 @@ static const char WEB_PAGE_DRIVE[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -4506,19 +4316,8 @@ static const char WEB_PAGE_DRIVE[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -4539,9 +4338,12 @@ static const char WEB_PAGE_DRIVE[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -4982,6 +4784,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -5120,11 +4945,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -5138,21 +4959,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -5196,17 +5003,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -5300,56 +5099,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -5696,10 +5445,6 @@ function opt(v, label, sel) {
   return '<option value="' + v + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + label + '</option>';
 }
 
-function escAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function load() {
   return fetch('/api/config')
     .then(function(r) { return r.json(); })
@@ -5715,11 +5460,7 @@ function load() {
 }
 
 function apiPost(key, value) {
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
-  }).then(function(r) {
+  postConfig(key, value).then(function(r) {
     if (r.ok) {
       showToast('Saved');
       load();
@@ -5851,7 +5592,8 @@ static const char WEB_PAGE_SERIAL_STRINGS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -5862,19 +5604,8 @@ static const char WEB_PAGE_SERIAL_STRINGS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -5895,9 +5626,12 @@ static const char WEB_PAGE_SERIAL_STRINGS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -6981,6 +6715,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -7119,11 +6876,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -7137,21 +6890,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -7195,17 +6934,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -7299,56 +7030,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -8568,11 +8249,6 @@ function load() {
   });
 }
 
-function esc(s) {
-  return String(s === undefined || s === null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function renderCatList() {
   document.getElementById('cat-list').innerHTML = _cats.map(function(c){
     return '<option value="' + esc(c.name) + '">';
@@ -9067,7 +8743,8 @@ static const char WEB_PAGE_GADGETS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -9078,19 +8755,8 @@ static const char WEB_PAGE_GADGETS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -9111,9 +8777,12 @@ static const char WEB_PAGE_GADGETS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -9553,6 +9222,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -9691,11 +9383,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -9709,21 +9397,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -9767,17 +9441,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -9871,56 +9537,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -10391,16 +10007,8 @@ function render() {
   document.getElementById('main').innerHTML = h;
 }
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function apiPost(key, value, cb) {
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
-  }).then(function(r) {
+  postConfig(key, value).then(function(r) {
     if (r.ok) {
       showToast('Saved');
       fetch('/api/config').then(function(r2) { return r2.json(); }).then(function(d) {
@@ -10443,7 +10051,8 @@ static const char WEB_PAGE_SERVOS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -10454,19 +10063,8 @@ static const char WEB_PAGE_SERVOS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -10487,9 +10085,12 @@ static const char WEB_PAGE_SERVOS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -11041,7 +10642,6 @@ main{max-width:920px;margin:0 auto}
   .sv-slider{flex:1;min-width:120px}
   .sv-slider input[type=range]{flex:1;width:auto}
   .sv-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .sv-edit-grid label.sv-wide{grid-column:span 2}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -11083,6 +10683,29 @@ function _toggleTheme() {
   localStorage.setItem('amidala-theme', t);
   var btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
+}
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
 }
 
 // ----------------------------------------------------------------- help ---
@@ -11223,11 +10846,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -11241,21 +10860,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -11299,17 +10904,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -11403,56 +11000,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -12742,7 +12289,8 @@ static const char WEB_PAGE_PINS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -12753,19 +12301,8 @@ static const char WEB_PAGE_PINS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -12786,9 +12323,12 @@ static const char WEB_PAGE_PINS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -13206,6 +12746,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -13344,11 +12907,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -13362,21 +12921,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -13420,17 +12965,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -13524,56 +13061,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -13979,7 +13466,8 @@ static const char WEB_PAGE_SERIAL_PORTS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -13990,19 +13478,8 @@ static const char WEB_PAGE_SERIAL_PORTS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -14023,9 +13500,12 @@ static const char WEB_PAGE_SERIAL_PORTS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -14438,6 +13918,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -14576,11 +14079,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -14594,21 +14093,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -14652,17 +14137,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -14756,56 +14233,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -15386,7 +14813,8 @@ static const char WEB_PAGE_CONTROLLERS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -15397,19 +14825,8 @@ static const char WEB_PAGE_CONTROLLERS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -15430,9 +14847,12 @@ static const char WEB_PAGE_CONTROLLERS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -17579,6 +16999,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -17717,11 +17160,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -17735,21 +17174,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -17793,17 +17218,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -17897,56 +17314,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -19450,11 +18817,6 @@ var _rcTimer = null;
 var _rcChannels = null;
 var _svgCache = { snips: '', xbee: '', gamepad: '', frsky: '' };
 
-function escAttr(s) {
-  return String(s === undefined || s === null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function loadControllerSvgs() {
   var keys = ['snips', 'xbee', 'gamepad', 'frsky'];
   return Promise.all(keys.map(function(k) {
@@ -19513,11 +18875,7 @@ function loadSequences() {
 }
 
 function apiPost(key, value, cb) {
-  fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
-  }).then(function(r) {
+  postConfig(key, value).then(function(r) {
     if (r.ok) {
       showToast('Saved');
       fetch('/api/config').then(function(r2) { return r2.json(); }).then(function(d) {
@@ -20725,7 +20083,8 @@ static const char WEB_PAGE_DROID_CONTROL[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -20736,19 +20095,8 @@ static const char WEB_PAGE_DROID_CONTROL[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -20769,9 +20117,12 @@ static const char WEB_PAGE_DROID_CONTROL[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -21236,6 +20587,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -21374,11 +20748,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -21392,21 +20762,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -21450,17 +20806,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -21554,56 +20902,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -22142,10 +21440,6 @@ function renderDome() {
   startDomePoll();
 }
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function renderSequences() {
   var sstr = _cfg.sstr || [];
   var seqs = (_seqData && _seqData.sequences) || [];
@@ -22359,7 +21653,8 @@ static const char WEB_PAGE_SAFETY[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -22370,19 +21665,8 @@ static const char WEB_PAGE_SAFETY[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -22403,9 +21687,12 @@ static const char WEB_PAGE_SAFETY[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -22836,6 +22123,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -22974,11 +22284,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -22992,21 +22298,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -23050,17 +22342,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -23154,56 +22438,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -23509,10 +22743,6 @@ var _edKey  = null; // 'estop' or 'resume'
 var _edIdx  = -1;
 var _isNew  = false;
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
 function renderList(arr, listKey, containerId) {
   var h = '';
   if (arr.length === 0 && !(_isNew && _edKey === listKey)) {
@@ -23663,7 +22893,8 @@ static const char WEB_PAGE_POWER[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -23674,19 +22905,8 @@ static const char WEB_PAGE_POWER[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -23707,9 +22927,12 @@ static const char WEB_PAGE_POWER[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -24228,6 +23451,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -24366,11 +23612,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -24384,21 +23626,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -24442,17 +23670,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -24546,56 +23766,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -25530,7 +24700,8 @@ static const char WEB_PAGE_SOUNDS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -25541,19 +24712,8 @@ static const char WEB_PAGE_SOUNDS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -25574,9 +24734,12 @@ static const char WEB_PAGE_SOUNDS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -26050,6 +25213,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -26188,11 +25374,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -26206,21 +25388,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -26264,17 +25432,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -26368,56 +25528,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -27361,7 +26471,8 @@ static const char WEB_PAGE_SEQUENCES[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -27372,19 +26483,8 @@ static const char WEB_PAGE_SEQUENCES[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -27405,9 +26505,12 @@ static const char WEB_PAGE_SEQUENCES[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -28977,6 +28080,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -29115,11 +28241,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -29133,21 +28255,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -29191,17 +28299,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -29295,56 +28395,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -32117,7 +31167,8 @@ static const char WEB_PAGE_NETWORK[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -32128,19 +31179,8 @@ static const char WEB_PAGE_NETWORK[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -32161,9 +31201,12 @@ static const char WEB_PAGE_NETWORK[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -32736,6 +31779,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -32874,11 +31940,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -32892,21 +31954,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -32950,17 +31998,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -33054,56 +32094,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -33561,12 +32551,6 @@ var CapiBoards = (function () {
 // The CAN bus: Amidala's own node (on/off, its ID), the bus's state, and
 // every other board it has heard, from GET /api/network.
 
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
-}
-
 // Short names for the boards we make; anything else shows its full name.
 var KNOWN = {
   'com.punderworks.droidpowersense': 'DroidPowerSense',
@@ -33825,7 +32809,8 @@ static const char WEB_PAGE_POWER_CIRCUIT[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -33836,19 +32821,8 @@ static const char WEB_PAGE_POWER_CIRCUIT[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -33869,9 +32843,12 @@ static const char WEB_PAGE_POWER_CIRCUIT[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -34409,6 +33386,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -34547,11 +33547,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -34565,21 +33561,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -34623,17 +33605,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -34727,56 +33701,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -35637,7 +34561,8 @@ static const char WEB_PAGE_MONITOR[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -35648,19 +34573,8 @@ static const char WEB_PAGE_MONITOR[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -35681,9 +34595,12 @@ static const char WEB_PAGE_MONITOR[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -36185,6 +35102,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -36323,11 +35263,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -36341,21 +35277,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -36399,17 +35321,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -36503,56 +35417,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -37077,7 +35941,8 @@ static const char WEB_PAGE_UPDATE[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -37088,19 +35953,8 @@ static const char WEB_PAGE_UPDATE[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -37121,9 +35975,12 @@ static const char WEB_PAGE_UPDATE[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -37618,6 +36475,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -37756,11 +36636,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -37774,21 +36650,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -37832,17 +36694,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -37936,56 +36790,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -38285,12 +37089,6 @@ fetch('/api/info').then(function(r){return r.json();}).then(function(d){
 
 var RELEASES = 'https://github.com/PunderWorks/Amidala/releases';
 
-function escHtml(s) {
-  return String(s).replace(/[&<>"]/g, function(c) {
-    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
-  });
-}
-
 // Just enough Markdown for release notes: headings, bullets, paragraphs,
 // **bold**, `code` and (#123) PR links. Escaped first, so only these tags
 // can come out.
@@ -38452,7 +37250,8 @@ static const char WEB_PAGE_BACKUP[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -38463,19 +37262,8 @@ static const char WEB_PAGE_BACKUP[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -38496,9 +37284,12 @@ static const char WEB_PAGE_BACKUP[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -39013,6 +37804,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -39151,11 +37965,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -39169,21 +37979,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -39227,17 +38023,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -39331,56 +38119,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -39670,239 +38408,49 @@ function _refreshDynamicOptions() {
 </script>
 <script>
 var MAX_BYTES = 64 * 1024;  // config_restore::kMaxBytes
-var lastText = null;  // the file last sent, for Restore Anyway
 var droidName = 'amidala';
 var currentSsid = '';
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, function(c) {
-    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
-  });
-}
+fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
+  currentSsid = d.wifissid || '';
+  if (currentSsid) droidName = currentSsid;
+}).catch(function() {});
 
-function loadInfo() {
-  fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
-    currentSsid = d.wifissid || '';
-    if (currentSsid) droidName = currentSsid;
-  }).catch(function() {});
-  fetch('/api/configfile/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
-    document.getElementById('download-btn').disabled = !d.current;
-    document.getElementById('previous-btn').disabled = !d.previous;
-    document.getElementById('previous-note').textContent = d.previous
-      ? 'Swaps the two back, then restarts. Doing it again swaps them again.'
-      : 'Nothing to restore yet: there’s a previous config.txt only after a restore.';
-  }).catch(function() {
-    document.getElementById('previous-note').textContent = 'Couldn’t check the SD card.';
-  });
-}
-
-// ---- download ----
-
-function backupFileName() {
-  var name = droidName.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'amidala';
-  var d = new Date();
-  var pad = function(n) { return (n < 10 ? '0' : '') + n; };
-  return name + '-config-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.txt';
-}
-
-function downloadBackup() {
-  fetch('/api/configfile', { cache: 'no-store' }).then(function(r) {
-    if (!r.ok) throw new Error('There’s no config.txt on the SD card.');
-    return r.blob();
-  }).then(function(blob) {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = backupFileName();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
-  }).catch(function(e) {
-    showToast(e.message || 'Download failed', true);
-  });
-}
-
-// ---- restore ----
-
-var fileInput = document.getElementById('restore-file');
-var restoreBtn = document.getElementById('restore-btn');
-var prog = document.getElementById('prog');
-var progLabel = document.getElementById('prog-label');
-
-fileInput.onchange = function() {
-  restoreBtn.disabled = !fileInput.files.length;
-  document.getElementById('problems').hidden = true;
-};
-
-function setPhase(label, pct, busy) {
-  progLabel.textContent = label;
-  prog.value = pct;
-  prog.classList.toggle('busy', !!busy);
-}
-
-function showForm() {
-  document.getElementById('restore-form').hidden = false;
-  document.getElementById('restore-prog').hidden = true;
-}
-
-// The backup's Wi-Fi name, if it sets one: after a restart the droid comes
-// back on that network, not necessarily this one.
 function ssidIn(text) {
   var m = /^[ \t]*wifissid=(.*?)[ \t]*$/m.exec(text);
   return m ? m[1] : null;
 }
 
-function showProblems(rep) {
-  var box = document.getElementById('problems');
-  var html;
-  if (rep.tooBig) {
-    html = '<strong>Not restored:</strong> that file is too big to be a config.txt.';
-  } else if (rep.outOfMemory) {
-    html = '<strong>Not restored:</strong> Amidala didn’t have the memory to check it. Try again.';
-  } else if (!rep.settings) {
-    html = '<strong>Not restored:</strong> that file has no settings in it.';
-  } else {
-    var n = rep.problemCount;
-    html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
-      + (n === 1 ? ' wasn’t' : ' weren’t') + ' accepted, so nothing was changed.<ul>'
-      + rep.problems.map(function(p) {
-          var why = p.why === 'tooLong' ? ' (too long)' : '';
-          return '<li>Line ' + p.line + why + ': <code>' + esc(p.text) + '</code></li>';
-        }).join('')
-      + (n > rep.problems.length ? '<li>…and ' + (n - rep.problems.length) + ' more</li>' : '')
-      + '</ul>';
-    // An old backup can have settings this firmware no longer has; loading
-    // skips lines it doesn't take, so the rest can still be restored.
-    if (rep.canForce) {
-      html += '<div class="note">Loading skips lines it doesn’t accept. If these are settings this '
-        + 'firmware doesn’t have (from an older or newer version), the rest can still be restored.</div>'
-        + '<button class="danger-btn" onclick="restoreAnyway()">Restore Anyway</button>';
-    }
-  }
-  box.innerHTML = html;
-  box.hidden = false;
-}
-
-restoreBtn.onclick = function() {
-  var file = fileInput.files[0];
-  if (!file) return;
-  if (file.size > MAX_BYTES) {
-    showProblems({tooBig: true});
-    return;
-  }
-  file.text().then(function(text) {
-    if (!confirm('Replace every setting with this backup’s and restart the droid?')) return;
-    startRestore(text);
-  });
-};
-
-function restoreAnyway() {
-  if (lastText === null) return;
-  if (!confirm('Restore it without the lines listed, and restart the droid?')) return;
-  startRestore(lastText, true);
-}
-
-function startRestore(text, force) {
-  lastText = text;
-  document.getElementById('problems').hidden = true;
-  document.getElementById('restore-form').hidden = true;
-  document.getElementById('restore-prog').hidden = false;
-  setPhase('Uploading…', 0, false);
-  var newSsid = ssidIn(text);
-
-  var xhr = new XMLHttpRequest();
-  xhr.upload.onprogress = function(e) {
-    if (e.lengthComputable) setPhase('Uploading…', Math.round(e.loaded / e.total * 50), false);
-  };
-  xhr.upload.onload = function() { setPhase('Checking…', 60, true); };
-  xhr.onload = function() {
-    var rep = null;
-    try { rep = JSON.parse(xhr.responseText); } catch (e) {}
-    if (xhr.status === 200) {
-      onRestarting(newSsid);
-      return;
-    }
-    showForm();
-    if (rep) showProblems(rep);
-    else if (xhr.status === 409) showToast('Not restored yet: ' + xhr.responseText, true);
-    else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
-  };
-  xhr.onerror = function() {
-    showForm();
-    showToast('Upload failed — check the connection and try again.', true);
-  };
-  xhr.open('POST', '/api/configfile' + (force ? '?force=1' : ''));
-  xhr.setRequestHeader('Content-Type', 'text/plain');
-  xhr.send(text);
-}
-
-function onRestarting(newSsid) {
-  setPhase('Restarting…', 80, true);
-  var moved = newSsid !== null && newSsid !== currentSsid;
-  setTimeout(function() {
-    waitForRestart(function() {
-      setPhase('Reconnected: restored', 100, false);
-      showToast('Backup restored');
-      setTimeout(function() { location.reload(); }, 1200);
-    }, function() {
-      setPhase(moved
-        ? 'Restarted on the backup’s Wi-Fi, “' + newSsid + '”. Join it, then reload this page.'
-        : 'Still restarting — check the board, or reload manually.', 80, false);
-    });
-  }, 3000);
-}
-
-// ---- restore previous ----
-
-function restorePrevious() {
-  if (!confirm('Put back the settings from before the last restore and restart the droid?')) return;
-  var btn = document.getElementById('previous-btn');
-  btn.disabled = true;
-  btn.textContent = 'Restarting…';
-  fetch('/api/configfile/previous', { method: 'POST' }).then(function(r) {
-    if (r.ok) {
-      setTimeout(function() {
-        waitForRestart(function() { location.reload(); }, function() {
-          btn.textContent = 'Still restarting…';
-          document.getElementById('previous-note').textContent =
-            'If those settings use other Wi-Fi, join it, then reload this page.';
-        });
-      }, 3000);
-      return;
-    }
-    return r.text().then(function(t) {
-      btn.disabled = false;
-      btn.textContent = 'Restore Previous';
-      showToast((r.status === 409 ? 'Not restored yet: ' : 'Restore failed: ') + t, true);
-    });
-  }).catch(function() {
-    btn.disabled = false;
-    btn.textContent = 'Restore Previous';
-    showToast('Couldn’t reach the droid', true);
-  });
-}
-
-loadInfo();
-
-// ---- servos.txt & sequences.txt backup & restore (#359 part 2, #351) ----
-
 function setupTxtBackup(opts) {
-  var p = opts.prefix;
+  var pre = opts.prefix ? opts.prefix + '-' : '';
   var lastText = null;
-  var fileInput = document.getElementById(p + '-restore-file');
-  var restoreBtn = document.getElementById(p + '-restore-btn');
-  var prog = document.getElementById(p + '-prog');
-  var progLabel = document.getElementById(p + '-prog-label');
+  var fileInput = document.getElementById(pre + 'restore-file');
+  var restoreBtn = document.getElementById(pre + 'restore-btn');
+  var prog = document.getElementById(pre + 'prog');
+  var progLabel = document.getElementById(pre + 'prog-label');
+
+  function el(suffix) { return document.getElementById(pre + suffix); }
+
+  function setPhase(label, pct, busy) {
+    progLabel.textContent = label;
+    prog.value = pct;
+    prog.classList.toggle('busy', !!busy);
+  }
+
+  function showForm() {
+    el('restore-form').hidden = false;
+    el('restore-prog').hidden = true;
+  }
 
   function loadTxtInfo() {
     fetch(opts.endpoint + '/info', { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(d) {
-      document.getElementById(p + '-download-btn').disabled = !d.current;
-      document.getElementById(p + '-previous-btn').disabled = !d.previous;
-      document.getElementById(p + '-previous-note').textContent = d.previous
-        ? 'Swaps the two back and reloads immediately without restarting.'
+      el('download-btn').disabled = !d.current;
+      el('previous-btn').disabled = !d.previous;
+      el('previous-note').textContent = d.previous
+        ? opts.hasPrevNote
         : 'Nothing to restore yet: there\u2019s a previous ' + opts.filename + ' only after a restore.';
     }).catch(function() {
-      document.getElementById(p + '-previous-note').textContent = 'Couldn\u2019t check the SD card.';
+      el('previous-note').textContent = 'Couldn\u2019t check the SD card.';
     });
   }
 
@@ -39915,7 +38463,7 @@ function setupTxtBackup(opts) {
 
   function downloadBackup() {
     fetch(opts.endpoint, { cache: 'no-store' }).then(function(r) {
-      if (!r.ok) throw new Error('There\u2019s no ' + opts.filename + ' on the SD card yet.');
+      if (!r.ok) throw new Error('There\u2019s no ' + opts.filename + ' on the SD card' + (opts.restarts ? '.' : ' yet.'));
       return r.blob();
     }).then(function(blob) {
       var a = document.createElement('a');
@@ -39931,12 +38479,14 @@ function setupTxtBackup(opts) {
   }
 
   function showProblems(rep) {
-    var box = document.getElementById(p + '-problems');
+    var box = el('problems');
     var html;
     if (rep.tooBig) {
       html = '<strong>Not restored:</strong> that file is too big to be a ' + opts.filename + '.';
+    } else if (opts.restarts && rep.outOfMemory) {
+      html = '<strong>Not restored:</strong> Amidala didn\u2019t have the memory to check it. Try again.';
     } else if (!rep.settings) {
-      html = '<strong>Not restored:</strong> that file has no ' + opts.noun + ' entries in it.';
+      html = '<strong>Not restored:</strong> that file has no ' + opts.emptyNoun + ' in it.';
     } else {
       var n = rep.problemCount;
       html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
@@ -39948,48 +38498,72 @@ function setupTxtBackup(opts) {
         + (n > rep.problems.length ? '<li>\u2026and ' + (n - rep.problems.length) + ' more</li>' : '')
         + '</ul>';
       if (rep.canForce) {
-        html += '<div class="note">Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.</div>'
-          + '<button class="danger-btn" id="' + p + '-force-btn">Restore Anyway</button>';
+        html += '<div class="note">' + opts.forceNote + '</div>'
+          + '<button class="danger-btn" id="' + pre + 'force-btn">Restore Anyway</button>';
       }
     }
     box.innerHTML = html;
     box.hidden = false;
-    var fbtn = document.getElementById(p + '-force-btn');
+    var fbtn = el('force-btn');
     if (fbtn) fbtn.onclick = function() {
-      if (lastText !== null && confirm('Restore ' + opts.filename + ' without the invalid lines?')) {
-        startRestore(lastText, true);
-      }
+      if (lastText !== null && confirm(opts.confirmForce)) startRestore(lastText, true);
     };
+  }
+
+  function onRestarting(newSsid) {
+    setPhase('Restarting\u2026', 80, true);
+    var moved = newSsid !== null && newSsid !== currentSsid;
+    setTimeout(function() {
+      waitForRestart(function() {
+        setPhase('Reconnected: restored', 100, false);
+        showToast('Backup restored');
+        setTimeout(function() { location.reload(); }, 1200);
+      }, function() {
+        setPhase(moved
+          ? 'Restarted on the backup\u2019s Wi-Fi, \u201c' + newSsid + '\u201d. Join it, then reload this page.'
+          : 'Still restarting \u2014 check the board, or reload manually.', 80, false);
+      });
+    }, 3000);
   }
 
   function startRestore(text, force) {
     lastText = text;
-    document.getElementById(p + '-problems').hidden = true;
-    document.getElementById(p + '-restore-form').hidden = true;
-    document.getElementById(p + '-restore-prog').hidden = false;
-    progLabel.textContent = 'Uploading\u2026';
-    prog.value = 30;
-    prog.classList.add('busy');
+    el('problems').hidden = true;
+    el('restore-form').hidden = true;
+    el('restore-prog').hidden = false;
+    var newSsid = opts.restarts ? ssidIn(text) : null;
+    if (opts.restarts) setPhase('Uploading\u2026', 0, false);
+    else setPhase('Uploading\u2026', 30, true);
 
     var xhr = new XMLHttpRequest();
+    if (opts.restarts) {
+      xhr.upload.onprogress = function(e) {
+        if (e.lengthComputable) setPhase('Uploading\u2026', Math.round(e.loaded / e.total * 50), false);
+      };
+      xhr.upload.onload = function() { setPhase('Checking\u2026', 60, true); };
+    }
     xhr.onload = function() {
       prog.classList.remove('busy');
-      document.getElementById(p + '-restore-form').hidden = false;
-      document.getElementById(p + '-restore-prog').hidden = true;
-      var rep = null;
-      try { rep = JSON.parse(xhr.responseText); } catch (e) {}
       if (xhr.status === 200) {
-        showToast(opts.restoredMsg);
-        loadTxtInfo();
+        if (opts.restarts) {
+          onRestarting(newSsid);
+        } else {
+          showForm();
+          showToast(opts.restoredMsg);
+          loadTxtInfo();
+        }
         return;
       }
+      showForm();
+      var rep = null;
+      try { rep = JSON.parse(xhr.responseText); } catch (e) {}
       if (rep) showProblems(rep);
+      else if (opts.restarts && xhr.status === 409) showToast('Not restored yet: ' + xhr.responseText, true);
       else showToast('Restore failed: ' + (xhr.responseText || xhr.status), true);
     };
     xhr.onerror = function() {
       prog.classList.remove('busy');
-      document.getElementById(p + '-restore-form').hidden = false;
-      document.getElementById(p + '-restore-prog').hidden = true;
+      showForm();
       showToast('Upload failed \u2014 check the connection and try again.', true);
     };
     xhr.open('POST', opts.endpoint + (force ? '?force=1' : ''));
@@ -39999,7 +38573,7 @@ function setupTxtBackup(opts) {
 
   fileInput.onchange = function() {
     restoreBtn.disabled = !fileInput.files.length;
-    document.getElementById(p + '-problems').hidden = true;
+    el('problems').hidden = true;
   };
 
   restoreBtn.onclick = function() {
@@ -40010,36 +38584,87 @@ function setupTxtBackup(opts) {
       return;
     }
     file.text().then(function(text) {
-      if (!confirm('Replace ' + opts.filename + ' with this backup?')) return;
+      if (!confirm(opts.confirmReplace)) return;
       startRestore(text);
     });
   };
 
   function restorePrevious() {
-    if (!confirm('Put back the previous ' + opts.filename + '?')) return;
+    if (!confirm(opts.confirmPrev)) return;
+    var btn = el('previous-btn');
+    if (opts.restarts) {
+      btn.disabled = true;
+      btn.textContent = 'Restarting\u2026';
+    }
     fetch(opts.endpoint + '/previous', { method: 'POST' }).then(function(r) {
       if (r.ok) {
-        showToast(opts.prevMsg);
-        loadTxtInfo();
+        if (opts.restarts) {
+          setTimeout(function() {
+            waitForRestart(function() { location.reload(); }, function() {
+              btn.textContent = 'Still restarting\u2026';
+              el('previous-note').textContent =
+                'If those settings use other Wi-Fi, join it, then reload this page.';
+            });
+          }, 3000);
+        } else {
+          showToast(opts.prevMsg);
+          loadTxtInfo();
+        }
         return;
       }
-      return r.text().then(function(t) { showToast(t || 'Restore failed', true); });
-    }).catch(function() { showToast('Couldn\u2019t reach the droid', true); });
+      return r.text().then(function(t) {
+        if (opts.restarts) {
+          btn.disabled = false;
+          btn.textContent = 'Restore Previous';
+          showToast((r.status === 409 ? 'Not restored yet: ' : 'Restore failed: ') + t, true);
+        } else {
+          showToast(t || 'Restore failed', true);
+        }
+      });
+    }).catch(function() {
+      if (opts.restarts) {
+        btn.disabled = false;
+        btn.textContent = 'Restore Previous';
+      }
+      showToast('Couldn\u2019t reach the droid', true);
+    });
   }
 
   loadTxtInfo();
-  return { download: downloadBackup, restorePrevious: restorePrevious };
+  return { download: downloadBackup, restorePrevious: restorePrevious, showProblems: showProblems };
 }
 
+var _cfgBackup = setupTxtBackup({
+  prefix: '', endpoint: '/api/configfile', filename: 'config.txt',
+  slug: 'config', emptyNoun: 'settings', restarts: true,
+  hasPrevNote: 'Swaps the two back, then restarts. Doing it again swaps them again.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. If these are settings this firmware doesn\u2019t have (from an older or newer version), the rest can still be restored.',
+  confirmReplace: 'Replace every setting with this backup\u2019s and restart the droid?',
+  confirmForce: 'Restore it without the lines listed, and restart the droid?',
+  confirmPrev: 'Put back the settings from before the last restore and restart the droid?'
+});
 var _svBackup = setupTxtBackup({
   prefix: 'sv', endpoint: '/api/servosfile', filename: 'servos.txt',
-  slug: 'servos', noun: 'servo', restoredMsg: 'Servos restored', prevMsg: 'Previous servos restored'
+  slug: 'servos', emptyNoun: 'servo entries', restoredMsg: 'Servos restored', prevMsg: 'Previous servos restored',
+  hasPrevNote: 'Swaps the two back and reloads immediately without restarting.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.',
+  confirmReplace: 'Replace servos.txt with this backup?',
+  confirmForce: 'Restore servos.txt without the invalid lines?',
+  confirmPrev: 'Put back the previous servos.txt?'
 });
 var _sqBackup = setupTxtBackup({
   prefix: 'sq', endpoint: '/api/sequencesfile', filename: 'sequences.txt',
-  slug: 'sequences', noun: 'sequence', restoredMsg: 'Sequences restored', prevMsg: 'Previous sequences restored'
+  slug: 'sequences', emptyNoun: 'sequence entries', restoredMsg: 'Sequences restored', prevMsg: 'Previous sequences restored',
+  hasPrevNote: 'Swaps the two back and reloads immediately without restarting.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.',
+  confirmReplace: 'Replace sequences.txt with this backup?',
+  confirmForce: 'Restore sequences.txt without the invalid lines?',
+  confirmPrev: 'Put back the previous sequences.txt?'
 });
 
+function downloadBackup() { _cfgBackup.download(); }
+function restorePrevious() { _cfgBackup.restorePrevious(); }
+function showProblems(rep) { _cfgBackup.showProblems(rep); }
 function downloadServosBackup() { _svBackup.download(); }
 function restorePreviousServos() { _svBackup.restorePrevious(); }
 function downloadSequencesBackup() { _sqBackup.download(); }
@@ -40055,7 +38680,8 @@ static const char WEB_PAGE_DIAGNOSTICS[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -40066,19 +38692,8 @@ static const char WEB_PAGE_DIAGNOSTICS[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -40099,9 +38714,12 @@ static const char WEB_PAGE_DIAGNOSTICS[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -40550,6 +39168,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -40688,11 +39329,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -40706,21 +39343,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -40764,17 +39387,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -40868,56 +39483,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';
@@ -41465,10 +40030,6 @@ function _refreshDynamicOptions() {
 // DOUT pin becomes a 5th servo instead), so a fixed 4/2-row layout would
 // go stale -- or just be wrong -- the moment someone reassigns one.
 
-function escHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function setLedState(idBase, level, text) {
   var led = document.getElementById(idBase + '-led');
   var st  = document.getElementById(idBase + '-st');
@@ -41681,7 +40242,8 @@ static const char WEB_PAGE_DEBUGGING[] = R"html(<!DOCTYPE html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
 <script>
 (function(){
-  function show(){
+  var timer=null;
+  function showDebug(){
     if(document.getElementById('debugmode-badge'))return;
     var b=document.createElement('div');
     b.id='debugmode-badge';
@@ -41692,19 +40254,8 @@ static const char WEB_PAGE_DEBUGGING[] = R"html(<!DOCTYPE html>
     b.textContent='\u26a0 DEBUG MODE ACTIVE \u2014 LOGGING TO SD';
     document.body.appendChild(b);
   }
-  function check(){
-    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(d){ if(d&&d.debugmode) show(); }).catch(function(){});
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
-  else check();
-})();
-</script>
-<script>
-(function(){
-  if(location.pathname.indexOf('/power')===0)return;
-  var timer=null;
-  function show(d){
+  function showPower(d){
+    if(location.pathname.indexOf('/power')===0)return;
     var a=d.poweralert,b=document.getElementById('power-banner');
     if(!a&&!d.powerstop){if(b)b.remove();return;}
     if(!b){
@@ -41725,9 +40276,12 @@ static const char WEB_PAGE_DEBUGGING[] = R"html(<!DOCTYPE html>
   function check(){
     fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
       .then(function(d){
-        if(!d||!d.power_seen)return;
-        show(d);
-        if(!timer)timer=setInterval(check,3000);
+        if(!d)return;
+        if(d.debugmode)showDebug();
+        if(d.power_seen&&location.pathname.indexOf('/power')!==0){
+          showPower(d);
+          if(!timer)timer=setInterval(check,3000);
+        }
       }).catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',check);
@@ -42165,6 +40719,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -42303,11 +40880,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -42321,21 +40894,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -42379,17 +40938,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -42483,56 +41034,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';

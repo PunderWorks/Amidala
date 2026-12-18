@@ -63,10 +63,6 @@
 // DOUT pin becomes a 5th servo instead), so a fixed 4/2-row layout would
 // go stale -- or just be wrong -- the moment someone reassigns one.
 
-function escHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function setLedState(idBase, level, text) {
   var led = document.getElementById(idBase + '-led');
   var st  = document.getElementById(idBase + '-st');

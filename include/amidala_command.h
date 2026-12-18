@@ -43,6 +43,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "command_split.h"
 #include "motor_lock.h"
 
 namespace amcmd {
@@ -431,12 +432,7 @@ typedef void (*RunFn)(void *ctx, const char *piece);
 
 inline uint8_t route(const char *cmd, char delim, RunFn run, void *ctx, char *rest, size_t restCap) {
   uint8_t mine = 0;
-  size_t out = 0;
-  if (restCap) rest[0] = '\0';
-  const char *p = cmd;
-  while (true) {
-    const char *end = strchr(p, delim);
-    size_t len = end ? (size_t)(end - p) : strlen(p);
+  cmd_split::routePieces(cmd, delim, rest, restCap, [&](const char *p, size_t len) -> bool {
     if (len >= 3 && upper(p[0]) == 'A' && upper(p[1]) == 'M' && p[2] == ',') {
       char piece[kMaxLine + 1];
       if (len > kMaxLine) len = kMaxLine;  // still Amidala's, and refused as such
@@ -444,15 +440,10 @@ inline uint8_t route(const char *cmd, char delim, RunFn run, void *ctx, char *re
       piece[len] = '\0';
       run(ctx, piece);
       mine++;
-    } else if (len > 0 && out + len + (out ? 1 : 0) < restCap) {
-      if (out) rest[out++] = delim;
-      memcpy(rest + out, p, len);
-      out += len;
-      rest[out] = '\0';
+      return true;
     }
-    if (!end) break;
-    p = end + 1;
-  }
+    return false;
+  });
   return mine;
 }
 

@@ -74,6 +74,60 @@ inline bool updateConfigFile(const char* key, const char* value) {
 }
 
 // ---------------------------------------------------------------------------
+// rewriteConfigSection — strip all uncommented lines matching any prefix in
+// `prefixes[0..prefixCount)` from /config.txt and insert `newBlock` (if
+// non-empty) immediately before the last `#END` marker (or append at EOF).
+// When `/config.txt` does not exist, returns false if `!createIfMissing`,
+// else creates `#START\n#END\n`. Returns false only on SD write failure.
+// ---------------------------------------------------------------------------
+inline bool rewriteConfigSection(const char* const* prefixes, size_t prefixCount,
+                                 const String& newBlock, bool createIfMissing = true) {
+    const char* path = "/config.txt";
+    File f = SD.open(path, "r");
+    String out;
+    out.reserve(8192);
+    if (f) {
+        while (f.available()) {
+            String line = f.readStringUntil('\n');
+            if (line.endsWith("\r")) line.remove(line.length() - 1);
+            bool drop = false;
+            if (!line.startsWith("#") && !line.startsWith("//")) {
+                for (size_t i = 0; i < prefixCount; i++) {
+                    if (line.startsWith(prefixes[i])) {
+                        drop = true;
+                        break;
+                    }
+                }
+            }
+            if (!drop) {
+                out += line;
+                out += '\n';
+            }
+        }
+        f.close();
+    } else if (!createIfMissing) {
+        return false;
+    } else {
+        out = "#START\n#END\n";
+    }
+
+    if (!newBlock.isEmpty()) {
+        int endIdx = out.lastIndexOf("#END");
+        if (endIdx >= 0)
+            out = out.substring(0, endIdx) + newBlock + out.substring(endIdx);
+        else
+            out += newBlock;
+    }
+
+    SD.remove(path);
+    File wf = SD.open(path, "w");
+    if (!wf) return false;
+    wf.print(out);
+    wf.close();
+    return true;
+}
+
+// ---------------------------------------------------------------------------
 // ensureConfigDefaults — append "key=value" to /config.txt for any scalar
 // setting that isn't already present, using its current (already-defaulted)
 // value from params.

@@ -16,6 +16,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "button_slot_pool.h"
 #include "params.h"
 
 namespace button_sequence {
@@ -42,48 +43,30 @@ inline const char *ref(const AmidalaParameters &p, const ButtonAction &b) {
 }
 
 inline void markUsed(const AmidalaParameters &p, bool used[kSeqRefSlots]) {
-  for (uint8_t i = 0; i < kSeqRefSlots; i++) used[i] = false;
-  const ButtonAction *layers[] = {p.B, p.LB, p.AB, p.DB};
-  for (const ButtonAction *layer : layers)
-    for (unsigned i = 0; i < MAX_BUTTONS; i++)
-      if (isSequence(layer[i]) && layer[i].seq.slot < kSeqRefSlots) used[layer[i].seq.slot] = true;
-  for (unsigned i = 0; i < MAX_GESTURES; i++)
-    if (isSequence(p.G[i].action) && p.G[i].action.seq.slot < kSeqRefSlots)
-      used[p.G[i].action.seq.slot] = true;
+  button_slot_pool::markUsed<kSeqRefSlots>(
+      p, used, [](const ButtonAction &b) { return isSequence(b); },
+      [](const ButtonAction &b) { return b.seq.slot; });
 }
 
 inline int acquire(AmidalaParameters &p, const char *name) {
-  for (uint8_t i = 0; i < kSeqRefSlots; i++) {
-    if (strcasecmp(p.seqRefs[i], name) == 0) {
-      strcpy(p.seqRefs[i], name);
-      return i;
-    }
-  }
-  bool used[kSeqRefSlots];
-  markUsed(p, used);
-  for (uint8_t i = 0; i < kSeqRefSlots; i++) {
-    if (!used[i]) {
-      strcpy(p.seqRefs[i], name);
-      return i;
-    }
-  }
-  return -1;
+  return button_slot_pool::acquire<kSeqRefSlots>(
+      p,
+      [name](AmidalaParameters &params) {
+        for (uint8_t i = 0; i < kSeqRefSlots; i++) {
+          if (strcasecmp(params.seqRefs[i], name) == 0) {
+            strcpy(params.seqRefs[i], name);
+            return (int)i;
+          }
+        }
+        return -1;
+      },
+      [name](AmidalaParameters &params, uint8_t i) { strcpy(params.seqRefs[i], name); },
+      [](const ButtonAction &b) { return isSequence(b); },
+      [](const ButtonAction &b) { return b.seq.slot; });
 }
 
-enum class Parse : uint8_t { kOk, kBad, kFull };
-
-inline const char *readUint(const char *s, uint32_t max, uint32_t &out) {
-  uint32_t v = 0;
-  const char *start = s;
-  while (*s >= '0' && *s <= '9') {
-    v = v * 10 + (uint32_t)(*s - '0');
-    if (v > max) return nullptr;
-    s++;
-  }
-  if (s == start) return nullptr;
-  out = v;
-  return s;
-}
+using Parse = button_slot_pool::Parse;
+using button_slot_pool::readUint;
 
 // Sets `b` from what follows "19," ("<serialid>,<name>"). `b` is cleared first
 // and stays cleared (kNone) if the text is refused.
@@ -95,8 +78,7 @@ inline Parse parse(AmidalaParameters &p, ButtonAction &b, const char *args) {
   s++;
   while (*s == ' ') s++;
 
-  size_t n = strlen(s);
-  while (n && (s[n - 1] == '\r' || s[n - 1] == '\n' || s[n - 1] == ' ' || s[n - 1] == '\t')) n--;
+  size_t n = button_slot_pool::trimmedLength(s);
   if (n == 0 || n >= kSeqRefLen) return Parse::kBad;
 
   char name[kSeqRefLen];

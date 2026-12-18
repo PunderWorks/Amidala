@@ -437,23 +437,6 @@ void BTGamepad::_dispatchButtons(const State& prev)
     // (see pocket_remote_buttons.h). The sticks still work as a guest.
     if (!btGamepadOwnsButtons(fDriver->params.controllertype == CONTROLLER_TYPE_SNIPS)) return;
 
-    bool down_triangle = !prev.button.triangle && state.button.triangle;
-    bool down_circle   = !prev.button.circle   && state.button.circle;
-    bool down_cross    = !prev.button.cross    && state.button.cross;
-    bool down_square   = !prev.button.square   && state.button.square;
-    bool down_l3       = !prev.button.l3       && state.button.l3;
-    bool down_l1       = !prev.button.l1       && state.button.l1;
-    bool down_r1       = !prev.button.r1       && state.button.r1;
-
-    bool up_triangle = prev.button.triangle && !state.button.triangle;
-    bool up_circle   = prev.button.circle   && !state.button.circle;
-    bool up_cross    = prev.button.cross    && !state.button.cross;
-    bool up_square   = prev.button.square   && !state.button.square;
-    bool up_l3       = prev.button.l3       && !state.button.l3;
-    bool up_l1       = prev.button.l1       && !state.button.l1;
-    bool up_r1       = prev.button.r1       && !state.button.r1;
-    bool up_r3       = prev.button.r3       && !state.button.r3;
-
     // A trigger streaming percent commands (params.btpct) isn't a button.
     bool l2Button = fDriver->params.btpct[0][0] == '\0';
     bool r2Button = fDriver->params.btpct[1][0] == '\0';
@@ -461,70 +444,49 @@ void BTGamepad::_dispatchButtons(const State& prev)
     bool heldR2 = r2Button && state.analog.button.r2 >= kTriggerPressThreshold;
     bool prevHeldL2 = l2Button && prev.analog.button.l2 >= kTriggerPressThreshold;
     bool prevHeldR2 = r2Button && prev.analog.button.r2 >= kTriggerPressThreshold;
-    bool down_l2 = !prevHeldL2 && heldL2;
-    bool down_r2 = !prevHeldR2 && heldR2;
-    bool up_l2   = prevHeldL2 && !heldL2;
-    bool up_r2   = prevHeldR2 && !heldR2;
 
-    // update() returns the (possibly long-press-suppressed) `up` by value
-    // rather than mutating a bool& -- see button_dispatch.h -- so overwrite
-    // the up_* locals from the result the same way the old in-place mutation
-    // did, since the mute-button check below relies on suppression too.
-    uint32_t now = millis();
-    auto rTriangle = fLongPress.triangle.update(down_triangle, up_triangle, state.button.triangle, now, DEFAULT_LONG_PRESS_MS);
-    auto rCircle   = fLongPress.circle.update(down_circle,   up_circle,   state.button.circle,   now, DEFAULT_LONG_PRESS_MS);
-    auto rCross    = fLongPress.cross.update(down_cross,    up_cross,    state.button.cross,    now, DEFAULT_LONG_PRESS_MS);
-    auto rSquare   = fLongPress.square.update(down_square,   up_square,   state.button.square,   now, DEFAULT_LONG_PRESS_MS);
-    auto rL3       = fLongPress.l3.update(down_l3,       up_l3,       state.button.l3,       now, DEFAULT_LONG_PRESS_MS);
-    auto rL1       = fLongPress.l1.update(down_l1,       up_l1,       state.button.l1,       now, DEFAULT_LONG_PRESS_MS);
-    auto rR1       = fLongPress.r1.update(down_r1,       up_r1,       state.button.r1,       now, DEFAULT_LONG_PRESS_MS);
-    auto rL2       = fLongPress.l2.update(down_l2,       up_l2,       heldL2,                now, DEFAULT_LONG_PRESS_MS);
-    auto rR2       = fLongPress.r2.update(down_r2,       up_r2,       heldR2,                now, DEFAULT_LONG_PRESS_MS);
-    up_triangle = rTriangle.up; bool long_triangle = rTriangle.longUp;
-    up_circle   = rCircle.up;   bool long_circle   = rCircle.longUp;
-    up_cross    = rCross.up;    bool long_cross    = rCross.longUp;
-    up_square   = rSquare.up;   bool long_square   = rSquare.longUp;
-    up_l3       = rL3.up;       bool long_l3       = rL3.longUp;
-    up_l1       = rL1.up;       bool long_l1       = rL1.longUp;
-    up_r1       = rR1.up;       bool long_r1       = rR1.longUp;
-    up_l2       = rL2.up;       bool long_l2       = rL2.longUp;
-    up_r2       = rR2.up;       bool long_r2       = rR2.longUp;
+    struct BtnState {
+        uint8_t num;
+        bool prevHeld;
+        bool held;
+    };
+    const BtnState btns[9] = {
+        { 1, prev.button.triangle, state.button.triangle },
+        { 2, prev.button.circle,   state.button.circle   },
+        { 3, prev.button.cross,    state.button.cross    },
+        { 4, prev.button.square,   state.button.square   },
+        { 5, prev.button.l3,       state.button.l3       },
+        {10, prev.button.l1,       state.button.l1       },
+        {11, prevHeldL2,           heldL2                },
+        {12, prev.button.r1,       state.button.r1       },
+        {13, prevHeldR2,           heldR2                },
+    };
 
     int altbtn = fDriver->params.altbtn;
-    if (altbtn >= 1 && altbtn <= 5) {
-        bool held = (altbtn == 1) ? state.button.triangle :
-                    (altbtn == 2) ? state.button.circle   :
-                    (altbtn == 3) ? state.button.cross    :
-                    (altbtn == 4) ? state.button.square   : state.button.l3;
-        fDriver->setAltHeld(AltSource::BTGamepad, held);
-    } else if (altbtn >= 10 && altbtn <= 13) {
-        bool held = (altbtn == 10) ? state.button.l1 :
-                    (altbtn == 11) ? heldL2           :
-                    (altbtn == 12) ? state.button.r1  : heldR2;
-        fDriver->setAltHeld(AltSource::BTGamepad, held);
+    for (const BtnState& b : btns) {
+        if (altbtn == b.num) {
+            fDriver->setAltHeld(AltSource::BTGamepad, b.held);
+            break;
+        }
     }
     bool altHeld = fDriver->isAltHeld();
 
-#define BT_DISPATCH(name, num) \
-    dispatchButtonPress(*fDriver, num, up_##name, long_##name, altbtn, altHeld, \
-                        fDriver->params.mutebutton);
-
-    BT_DISPATCH(triangle, 1)
-    BT_DISPATCH(circle,   2)
-    BT_DISPATCH(cross,    3)
-    BT_DISPATCH(square,   4)
-    BT_DISPATCH(l3,       5)
-    BT_DISPATCH(l1,       10)
-    BT_DISPATCH(l2,       11)
-    BT_DISPATCH(r1,       12)
-    BT_DISPATCH(r2,       13)
-#undef BT_DISPATCH
+    uint32_t now = millis();
+    for (size_t i = 0; i < 9; i++) {
+        const BtnState& b = btns[i];
+        bool down = !b.prevHeld && b.held;
+        bool up   = b.prevHeld  && !b.held;
+        auto res  = fLongPress[i].update(down, up, b.held, now, DEFAULT_LONG_PRESS_MS);
+        dispatchButtonPress(*fDriver, b.num, res.up, res.longUp, altbtn, altHeld,
+                            fDriver->params.mutebutton);
+    }
 
     // R3 (dome-side stick click) is not a configurable button -- it drives
     // gesture drawing directly, exactly like a physical dome remote's own
     // reserved stick click. Safe to call unconditionally every tick (see
     // feedGestureInput()'s own doc comment); no face-button taps folded in
     // since BT has no separate dome-side face-button set to redirect.
+    bool up_r3 = prev.button.r3 && !state.button.r3;
     fDriver->fDomeStick.feedGestureInput(up_r3, state.analog.stick.rx, state.analog.stick.ry,
                                           false, false, false, false);
 }

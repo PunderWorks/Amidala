@@ -5,27 +5,39 @@
 // String already being visible (Arduino's, or arduino_mock.h's in tests).
 #pragma once
 
-#include <stdio.h>
+#include <stdint.h>
 
 namespace json_text {
 
-inline void appendString(String &json, const char *s) {
-  json += '"';
-  char buf[8];
+template <typename StringT>
+inline void appendEscaped(StringT &json, const char *s) {
+  static const char *const kHex = "0123456789abcdef";
   for (const char *p = s ? s : ""; *p; p++) {
-    unsigned char ch = (unsigned char)*p;
+    uint8_t ch = (uint8_t)*p;
     if (ch == '"' || ch == '\\') {
       json += '\\';
       json += (char)ch;
     } else if (ch == '\n') {
       json += "\\n";
+    } else if (ch == '\r') {
+      json += "\\r";
+    } else if (ch == '\t') {
+      json += "\\t";
     } else if (ch < 0x20 || ch == 0x7f) {
-      snprintf(buf, sizeof(buf), "\\u%04x", ch);
-      json += buf;
+      char esc[7] = "\\u0000";
+      esc[4] = kHex[(ch >> 4) & 0xF];
+      esc[5] = kHex[ch & 0xF];
+      json += esc;
     } else {
       json += (char)ch;
     }
   }
+}
+
+template <typename StringT>
+inline void appendString(StringT &json, const char *s) {
+  json += '"';
+  appendEscaped(json, s);
   json += '"';
 }
 

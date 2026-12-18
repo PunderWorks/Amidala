@@ -12,6 +12,29 @@ function _toggleTheme() {
   if (btn) btn.textContent = t === 'dark' ? '☀' : '☾';
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var esc = escHtml, escAttr = escHtml;
+
+function postConfig(key, value) {
+  return fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value)
+  });
+}
+
+function _afterConfigSave(row, key, val) {
+  if (_configData) _configData[key] = val;
+  _applyWhenVisibility();
+  _refreshDynamicOptions();
+  if (row && row.dataset.restart === '1') _flagRestartRequired();
+  if (window._onConfigSaved) window._onConfigSaved(key);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long
@@ -150,11 +173,7 @@ async function doSave(btn) {
     val = val.length > 0 ? String(val.charCodeAt(0)) : '0';
   }
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
       var dv = row.querySelector('.rv');
       if (rt === 'bool' || rt === 'select') {
@@ -168,21 +187,7 @@ async function doSave(btn) {
         var fmtFn = row.dataset.fmt;
         dv.textContent = (fmtFn && window[fmtFn]) ? window[fmtFn](val) : val;
       }
-      // Keep the tracked config snapshot in sync and re-evaluate any other
-      // rows whose when: predicate depends on this key, so toggling e.g. a
-      // bool field immediately shows/hides its dependent fields without a
-      // full page reload.
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      // Optional page-defined hook for keys whose "needs restart" status is
-      // stateful rather than a fixed schema property (e.g. WCB identity
-      // fields only need a restart if the mesh client is already running --
-      // see connectivity.html's refreshWCBStatus()). A plain restart:true
-      // flag can't express that, so the page re-checks its own server-side
-      // status endpoint here instead of waiting for the next full page load.
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       // The saved value must stick: update dataset.orig to it (so a future
       // Cancel reverts to this, not the pre-edit value) and close the edit
       // UI directly -- NOT via doCancel(), which would revert inp.value
@@ -226,17 +231,9 @@ async function _saveRange(inp) {
   var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
   if (val === prev) return;
   try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
+    var r = await postConfig(key, val);
     if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
+      _afterConfigSave(row, key, val);
       inp.dataset.orig = val;
       showToast('Saved');
     } else {
@@ -330,56 +327,6 @@ async function doAction(btn) {
   }
   btn.textContent = prev;
   btn.disabled = false;
-}
-
-function _onRangeInput(inp) {
-  var row = inp.closest('.row');
-  var valEl = row.querySelector('.rng-val');
-  if (valEl) valEl.textContent = inp.value + (valEl.dataset.unit || '');
-  row.querySelectorAll('.rng-preset').forEach(function(b) {
-    b.classList.toggle('active', String(b.dataset.val) === String(inp.value));
-  });
-}
-
-function _pickRangePreset(btn) {
-  var row = btn.closest('.row');
-  var inp = row.querySelector('input[type="range"]');
-  if (!inp) return;
-  inp.value = btn.dataset.val;
-  _onRangeInput(inp);
-  _saveRange(inp);
-}
-
-async function _saveRange(inp) {
-  var row = inp.closest('.row');
-  var key = row.dataset.key;
-  var val = String(inp.value);
-  var prev = inp.dataset.orig !== undefined ? inp.dataset.orig : val;
-  if (val === prev) return;
-  try {
-    var r = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(val)
-    });
-    if (r.ok) {
-      if (_configData) _configData[key] = val;
-      _applyWhenVisibility();
-      _refreshDynamicOptions();
-      if (row.dataset.restart === '1') _flagRestartRequired();
-      if (window._onConfigSaved) window._onConfigSaved(key);
-      inp.dataset.orig = val;
-      showToast('Saved');
-    } else {
-      inp.value = prev;
-      _onRangeInput(inp);
-      showToast('Save failed: ' + await r.text(), true);
-    }
-  } catch(e) {
-    inp.value = prev;
-    _onRangeInput(inp);
-    showToast('Network error', true);
-  }
 }
 
 var _pencil = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 l0.5-3.5 L15 6 l3 3 L7.5 19.5 Z"/><line x1="13.5" y1="7.5" x2="16.5" y2="10.5"/></svg>';

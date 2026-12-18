@@ -474,7 +474,7 @@ void test_json_escapes_line_text() {
   FakeParser p;
   Report r = checkText("say=\"hi\\there\"\tnow\n", p);
   TEST_ASSERT_TRUE(strstr(buildReportJson(r).c_str(),
-                          "\"text\":\"say=\\\"hi\\\\there\\\"\\u0009now\"") != nullptr);
+                          "\"text\":\"say=\\\"hi\\\\there\\\"\\tnow\"") != nullptr);
 }
 
 void test_checkInto_resets_reused_report() {

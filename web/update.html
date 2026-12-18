@@ -113,12 +113,6 @@ fetch('/api/info').then(function(r){return r.json();}).then(function(d){
 
 var RELEASES = 'https://github.com/PunderWorks/Amidala/releases';
 
-function escHtml(s) {
-  return String(s).replace(/[&<>"]/g, function(c) {
-    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
-  });
-}
-
 // Just enough Markdown for release notes: headings, bullets, paragraphs,
 // **bold**, `code` and (#123) PR links. Escaped first, so only these tags
 // can come out.

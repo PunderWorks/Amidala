@@ -1438,21 +1438,20 @@ void test_backup_page_downloads_and_restores() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/backup\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DEBUGGING, "href=\"/backup\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "href=\"/\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "fetch('/api/configfile'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "endpoint: '/api/configfile'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "fetch(opts.endpoint,"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "a.download = backupFileName();"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "xhr.open('POST', '/api/configfile' + (force ? '?force=1' : ''));"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "xhr.open('POST', opts.endpoint + (force ? '?force=1' : ''));"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "xhr.setRequestHeader('Content-Type', 'text/plain');"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "if (rep.canForce)"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/configfile/info"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "fetch('/api/configfile/previous', { method: 'POST' })"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "opts.endpoint + '/info'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "fetch(opts.endpoint + '/previous', { method: 'POST' })"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "waitForRestart("));
     // The problem text is from the file: escaped before it's shown.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "esc(p.text)"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "esc(pr.text)"));
     // Servos & Sequences backup/restore (/servos.txt, /sequences.txt) endpoints live on the same page.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/servosfile"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "/api/sequencesfile"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "opts.endpoint + '/info'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "opts.endpoint + '/previous'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "endpoint: '/api/servosfile'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_BACKUP, "endpoint: '/api/sequencesfile'"));
 }
 
 // One reconnect poll, in edit.js, for the restart banner, the update page

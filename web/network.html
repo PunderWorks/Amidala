@@ -85,12 +85,6 @@
 // The CAN bus: Amidala's own node (on/off, its ID), the bus's state, and
 // every other board it has heard, from GET /api/network.
 
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
-}
-
 // Short names for the boards we make; anything else shows its full name.
 var KNOWN = {
   'com.punderworks.droidpowersense': 'DroidPowerSense',

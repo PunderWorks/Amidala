@@ -29,7 +29,7 @@ static void see(PowerModel &m, PowerSafetyPolicy &p, uint8_t circuit, uint16_t f
 void test_json_string_escaping() {
   String s;
   appendJsonString(s, "a\"b\\c\nd<");
-  TEST_ASSERT_EQUAL_STRING("\"a\\\"b\\\\c\\u000ad<\"", s.c_str());
+  TEST_ASSERT_EQUAL_STRING("\"a\\\"b\\\\c\\nd<\"", s.c_str());
   String n;
   appendJsonString(n, nullptr);
   TEST_ASSERT_EQUAL_STRING("\"\"", n.c_str());
