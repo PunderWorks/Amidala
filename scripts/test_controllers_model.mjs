@@ -86,12 +86,13 @@ test('actToVal maps all firmware action types identically', () => {
   assert.equal(M.actToVal({t: 17, x: 2, y: 3}), '17,2,3');
   assert.equal(M.actToVal({t: 18, b: 'MARC', c: 'OPEN_ALL'}), '18,0,MARC,OPEN_ALL');
   assert.equal(M.actToVal({t: 19, n: 'Cantina Wave'}), '19,0,Cantina Wave');
+  assert.equal(M.actToVal({t: 20}), '20');
 });
 
 test('activeAltButton and btnNameByNum respect controller type boundaries', () => {
   const snipsCfg = makeCfg({controllertype: M.CONTROLLER_TYPE_SNIPS, altbtn: 12});
   assert.equal(M.activeAltButton(snipsCfg), 12);
-  assert.equal(M.btnNameByNum(snipsCfg, 12), 'Left · Macro 4');
+  assert.equal(M.btnNameByNum(snipsCfg, 12), 'Left — Macro 4');
 
   const btCfg = makeCfg({controllertype: M.CONTROLLER_TYPE_BLUETOOTH, altbtn: 12, btl2pct: 'DM:PIEPCT'});
   assert.equal(M.activeAltButton(btCfg), 12);
@@ -122,6 +123,7 @@ test('buildActionCatalog groups commands, sequences, sounds, board cmds, and dro
   assert.ok(items.some((x) => x.val === '17,0,0,music/001Cantina' && x.cat === 'Sounds'));
   assert.ok(items.some((x) => x.val === '18,0,MARC,OPEN_ALL' && x.cat === 'Board Cmds'));
   assert.ok(items.some((x) => x.val === '14' && x.label === 'Foot Motors On/Off' && x.cat === 'Droid'));
+  assert.ok(items.some((x) => x.val === '20' && x.label === 'Toggle Mute' && x.cat === 'Droid'));
 
   // HCR mode encodes channel B when selected + adds emotes
   const hcrItems = M.buildActionCatalog(makeCfg({audiohw: 'hcr'}), null, SND_WAVS, CAPI_BOARDS, SEQUENCES, 'B');
@@ -152,6 +154,11 @@ test('describeAction surfaces SoundAction, CapiAction, and SequenceAction warnin
   const healthyCapi = M.describeAction({t: 18, b: 'MARC', c: 'OPEN_ALL'}, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true);
   assert.equal(healthyCapi.why, '');
   assert.match(healthyCapi.note, /Open All Panels/);
+
+  const muteAct = M.describeAction({t: 20}, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true);
+  assert.equal(muteAct.val, '20');
+  assert.equal(muteAct.label, 'Toggle Mute');
+  assert.equal(muteAct.cat, 'Droid');
 });
 
 test('bind helpers and itemSummary handle Snips trigger and Bluetooth Send Percent', () => {
@@ -164,9 +171,14 @@ test('bind helpers and itemSummary handle Snips trigger and Bluetooth Send Perce
     '0,0,6,0,0,100,0,DM:PIEPCT,DM:WAVEPCT');
   assert.equal(M.findSnipsTriggerSlot(makeCfg().snips_bindings, 1), 1);
 
+  assert.equal(M.SNIPS_ITEMS.right[0].ctl, 'bumper');
+  assert.equal(M.SNIPS_ITEMS.right[1].id, 'trigger');
+  assert.equal(M.SNIPS_ITEMS.left[0].ctl, 'bumper');
+  assert.equal(M.SNIPS_ITEMS.left[1].id, 'trigger');
+
   const cfg = makeCfg();
   cfg.buttons[25].p = {t: 19, n: 'Cantina Wave'}; // virtual button for slot 1 (btn 26)
-  const leftTrig = M.SNIPS_ITEMS.left[0];
+  const leftTrig = M.SNIPS_ITEMS.left.find((it) => it.id === 'trigger');
   const trigSum = M.itemSummary(leftTrig, cfg, {}, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true);
   assert.equal(trigSum.mapped, true);
   assert.equal(trigSum.chips.length, 2);
@@ -207,9 +219,9 @@ test('RC aux switch items, button names, and summaries follow rcchn and rc_aux',
   assert.equal(items8[4].ctl, 'sh');
   assert.equal(items8[5].ctl, 'sa');
   assert.equal(M.btnNameByNum(rc8, 1), 'SH (Ch 7)');
-  assert.equal(M.btnNameByNum(rc8, 4), 'SA (Ch 8) · Low');
-  assert.equal(M.btnNameByNum(rc8, 5), 'SA (Ch 8) · Mid');
-  assert.equal(M.btnNameByNum(rc8, 6), 'SA (Ch 8) · High');
+  assert.equal(M.btnNameByNum(rc8, 4), 'SA (Ch 8) — Low');
+  assert.equal(M.btnNameByNum(rc8, 5), 'SA (Ch 8) — Mid');
+  assert.equal(M.btnNameByNum(rc8, 6), 'SA (Ch 8) — High');
 
   const sMom = M.itemSummary(items8[4], rc8, {}, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true);
   assert.equal(sMom.mapped, true);

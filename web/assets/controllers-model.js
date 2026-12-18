@@ -39,6 +39,7 @@ var ControllersModel = (function () {
 
   var SNIPS_ITEMS = {
     right: [
+      { id: 7,  ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 'trigger', kind: 'snips-trigger', side: 0, ctl: 'trigger-under', name: 'Trigger (under)', pos: 'Underside analog finger trigger' },
       { id: 1,  ctl: 'macro1',     name: 'Macro 1',     pos: 'Face top-left' },
       { id: 2,  ctl: 'macro2',     name: 'Macro 2',     pos: 'Face top-center' },
@@ -46,7 +47,6 @@ var ControllersModel = (function () {
       { id: 4,  ctl: 'macro4',     name: 'Macro 4',     pos: 'Face bottom-left' },
       { id: 5,  ctl: 'macro5',     name: 'Macro 5',     pos: 'Face bottom-center' },
       { id: 6,  ctl: 'macro6',     name: 'Macro 6',     pos: 'Face bottom-right' },
-      { id: 7,  ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 8,  ctl: 'stick',      name: 'Stick Click', pos: 'Press center thumbstick' },
       { id: 21, ctl: 'left-up',    name: 'Left Up',     pos: 'Upper-left edge rocker' },
       { id: 22, ctl: 'left-down',  name: 'Left Down',   pos: 'Lower-left edge rocker' },
@@ -54,6 +54,7 @@ var ControllersModel = (function () {
       { id: 24, ctl: 'right-down', name: 'Right Down',  pos: 'Lower-right edge rocker' }
     ],
     left: [
+      { id: 15, ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 'trigger', kind: 'snips-trigger', side: 1, ctl: 'trigger-under', name: 'Trigger (under)', pos: 'Underside analog finger trigger' },
       { id: 9,  ctl: 'macro1',     name: 'Macro 1',     pos: 'Face top-left' },
       { id: 10, ctl: 'macro2',     name: 'Macro 2',     pos: 'Face top-center' },
@@ -61,7 +62,6 @@ var ControllersModel = (function () {
       { id: 12, ctl: 'macro4',     name: 'Macro 4',     pos: 'Face bottom-left' },
       { id: 13, ctl: 'macro5',     name: 'Macro 5',     pos: 'Face bottom-center' },
       { id: 14, ctl: 'macro6',     name: 'Macro 6',     pos: 'Face bottom-right' },
-      { id: 15, ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 17, ctl: 'left-up',    name: 'Left Up',     pos: 'Upper-left edge rocker' },
       { id: 18, ctl: 'left-down',  name: 'Left Down',   pos: 'Lower-left edge rocker' },
       { id: 19, ctl: 'right-up',   name: 'Right Up',    pos: 'Upper-right edge rocker' },
@@ -158,8 +158,8 @@ var ControllersModel = (function () {
         slot: i,
         ch: 7 + i,
         ctl: RC_SW_CTLS[swIdx] || '',
-        name: (swName ? swName + ' · ' : '') + 'Aux Ch ' + (7 + i),
-        pos: 'PPM Channel ' + (7 + i) + (swName ? ' · Switch ' + swName : '')
+        name: (swName ? swName + ' — ' : '') + 'Aux Ch ' + (7 + i),
+        pos: 'PPM Channel ' + (7 + i) + (swName ? ' (Switch ' + swName + ')' : '')
       });
     }
     return items;
@@ -250,7 +250,7 @@ var ControllersModel = (function () {
       var snipsPool = SNIPS_ITEMS.right.concat(SNIPS_ITEMS.left);
       for (var i = 0; i < snipsPool.length; i++) {
         if (snipsPool[i].id === num) {
-          var sSide = (SNIPS_RIGHT_BUTTONS.indexOf(num) >= 0) ? 'Right · ' : 'Left · ';
+          var sSide = (SNIPS_RIGHT_BUTTONS.indexOf(num) >= 0) ? 'Right — ' : 'Left — ';
           return sSide + snipsPool[i].name;
         }
       }
@@ -260,7 +260,7 @@ var ControllersModel = (function () {
       var xPool = XBEE_ITEMS.right.concat(XBEE_ITEMS.left);
       for (var j = 0; j < xPool.length; j++) {
         if (xPool[j].id === num) {
-          return (num <= 5 ? 'Right · ' : 'Left · ') + xPool[j].name;
+          return (num <= 5 ? 'Right — ' : 'Left — ') + xPool[j].name;
         }
       }
     } else if (t === CONTROLLER_TYPE_RC && num >= 1 && num <= RC_AUX_COUNT * 3) {
@@ -271,9 +271,9 @@ var ControllersModel = (function () {
       var swName = RC_SW_NAMES[Number(a.sw || 0)] || '';
       var prefix = swName ? (swName + ' (Ch ' + (7 + slot) + ')') : ('RC Ch ' + (7 + slot));
       if (m === 1) return prefix;
-      if (m === 2) return prefix + ' · ' + (pos === 0 ? 'Low' : 'High');
-      if (m === 3) return prefix + ' · ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
-      return prefix + ' · Pos ' + (pos + 1);
+      if (m === 2) return prefix + ' — ' + (pos === 0 ? 'Low' : 'High');
+      if (m === 3) return prefix + ' — ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
+      return prefix + ' — Pos ' + (pos + 1);
     }
     return 'Button ' + num;
   }
@@ -292,6 +292,7 @@ var ControllersModel = (function () {
     if (act.t === 14) return '14';
     if (act.t === 15) return '15';
     if (act.t === 16) return '16,' + (act.x || 0);
+    if (act.t === 20) return '20';
     if (d.SoundAction && act.t === d.SoundAction.TYPE) {
       var src = d.SoundAction.source(act);
       if (src === d.SoundAction.NATIVE) return d.SoundAction.nativeValue(act.r || '');
@@ -390,6 +391,7 @@ var ControllersModel = (function () {
       var mode = act.x ? ('Drive Mode: ' + driveMode(cfg, act.x).name) : 'Next Drive Mode';
       return { val: val, label: mode, cat: 'Droid', note: 'Drive Modes', why: '' };
     }
+    if (act.t === 20) return { val: '20', label: 'Toggle Mute', cat: 'Droid', note: 'Audio mute', why: '' };
     if (d.SoundAction && d.SoundAction.isSound(act)) {
       var src = d.SoundAction.source(act);
       var sLabel;
@@ -424,7 +426,7 @@ var ControllersModel = (function () {
       var desc = cObj && cObj.desc ? String(cObj.desc).trim() : '';
       return {
         val: val,
-        label: (bid ? bid + ' · ' : '') + (desc ? (cmd + ' — ' + desc) : cmd),
+        label: (bid ? bid + ': ' : '') + (desc ? (cmd + ' — ' + desc) : cmd),
         cat: 'Board Cmds',
         note: d.CapiAction.note(capiBoards, bid, cmd),
         why: d.CapiAction.why(capiBoards, bid, cmd)
@@ -579,6 +581,7 @@ var ControllersModel = (function () {
     items.push({ val: '10,0,0', label: 'Volume Down',         cat: 'Droid', group: 'Value Adjust', meta: '-' + vStep + '%' });
     items.push({ val: '10,1,1', label: 'Alt Volume Up',       cat: 'Droid', group: 'Value Adjust', meta: 'Alt' });
     items.push({ val: '10,0,1', label: 'Alt Volume Down',     cat: 'Droid', group: 'Value Adjust', meta: 'Alt' });
+    items.push({ val: '20',     label: 'Toggle Mute',         cat: 'Droid', group: 'Value Adjust', meta: 'Mute' });
     items.push({ val: '11,1',   label: 'Drive Throttle Up',   cat: 'Droid', group: 'Value Adjust', meta: '+' + tStep + '%' });
     items.push({ val: '11,0',   label: 'Drive Throttle Down', cat: 'Droid', group: 'Value Adjust', meta: '-' + tStep + '%' });
 

@@ -115,6 +115,10 @@ void test_legacy_kservo_and_kdout_config_lines_load_as_none() {
   TEST_ASSERT_EQUAL(ButtonAction::kRunSequence, sP.G[2].action.action);
   TEST_ASSERT_EQUAL(7, sP.G[2].action.serialid);
   TEST_ASSERT_EQUAL_STRING("Scream", button_sequence::ref(sP, sP.G[2].action));
+
+  // New kMuteToggle (20) on button
+  TEST_ASSERT_TRUE(button_config::parseButtonLine("4,20", sP, sP.B));
+  TEST_ASSERT_EQUAL(ButtonAction::kMuteToggle, sP.B[3].action);
 }
 
 int main(int argc, char **argv) {

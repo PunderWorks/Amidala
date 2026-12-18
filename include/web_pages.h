@@ -18119,23 +18119,28 @@ footer a:hover { opacity: 1; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
   color: var(--text);
-  border-radius: 6px;
-  padding: .42rem .75rem;
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .08em;
-  transition: border-color .15s, color .15s, background .15s;
+  border-radius: 7px;
+  padding: .5rem .9rem;
+  font: 600 12px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .04em;
+  transition: border-color .15s, color .15s, background .15s, box-shadow .15s;
 }
-.settings-toggle:hover, .settings-toggle[aria-expanded="true"] {
+.settings-toggle:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
-.settings-toggle .st-summary {
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: .04em;
+.settings-toggle[aria-expanded="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 8px var(--ctl-glow);
+}
+.settings-toggle .st-icon {
+  font-size: 13px;
+  line-height: 1;
 }
 .settings-toggle .st-chev {
   font-size: 10px;
@@ -18199,8 +18204,33 @@ footer a:hover { opacity: 1; }
 .settings-foot a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---- Tabs ---- */
-.tabs { margin-top: 2px; }
-.tabs .tab { max-width: 180px; }
+.tabs {
+  margin-top: 14px;
+  padding: 4px;
+  gap: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.tabs .tab {
+  max-width: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: .6rem .9rem;
+  font-weight: 600;
+  color: var(--muted);
+  transition: color .15s, background .15s, border-color .15s, box-shadow .15s;
+}
+.tabs .tab:hover:not(.active) {
+  color: var(--text);
+  background: var(--surface);
+}
+.tabs .tab.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px var(--ctl-glow);
+}
 
 /* ---- Workspace ---- */
 .workspace-wrap { padding-top: 18px; }
@@ -18615,12 +18645,12 @@ footer a:hover { opacity: 1; }
 .sum-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
+  gap: 6px;
+  padding: 3px 8px;
   border-radius: 4px;
   background: var(--chip-bg);
   border: 1px solid var(--border);
-  font-size: .72rem;
+  font-size: .78rem;
   color: var(--text);
   max-width: 240px;
   overflow: hidden;
@@ -18628,9 +18658,9 @@ footer a:hover { opacity: 1; }
   white-space: nowrap;
 }
 .sum-chip b {
-  color: var(--muted);
-  font: 600 9px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .06em;
+  color: var(--accent);
+  font: 700 11px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: .05em;
   text-transform: uppercase;
 }
 .sum-chip.is-analog { background: var(--pill-bg); border-color: var(--pill-border); }
@@ -18666,15 +18696,6 @@ footer a:hover { opacity: 1; }
   text-transform: uppercase;
   color: var(--muted);
 }
-.ed-close {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font: 600 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
-}
-.ed-close:hover { border-color: var(--accent); color: var(--accent); }
 
 .lyr-block { display: flex; flex-direction: column; gap: 3px; }
 .lyr-edit-row {
@@ -19252,8 +19273,8 @@ footer a:hover { opacity: 1; }
     </select>
   </div>
   <button id="settings-toggle" class="settings-toggle" aria-expanded="false" onclick="toggleSettingsDrawer()">
-    <span>Settings</span>
-    <span id="settings-summary" class="st-summary"></span>
+    <span class="st-icon" aria-hidden="true">&#9881;</span>
+    <span>Controller Settings</span>
     <span class="st-chev">&#9662;</span>
   </button>
 </div>
@@ -20918,6 +20939,7 @@ var ControllersModel = (function () {
 
   var SNIPS_ITEMS = {
     right: [
+      { id: 7,  ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 'trigger', kind: 'snips-trigger', side: 0, ctl: 'trigger-under', name: 'Trigger (under)', pos: 'Underside analog finger trigger' },
       { id: 1,  ctl: 'macro1',     name: 'Macro 1',     pos: 'Face top-left' },
       { id: 2,  ctl: 'macro2',     name: 'Macro 2',     pos: 'Face top-center' },
@@ -20925,7 +20947,6 @@ var ControllersModel = (function () {
       { id: 4,  ctl: 'macro4',     name: 'Macro 4',     pos: 'Face bottom-left' },
       { id: 5,  ctl: 'macro5',     name: 'Macro 5',     pos: 'Face bottom-center' },
       { id: 6,  ctl: 'macro6',     name: 'Macro 6',     pos: 'Face bottom-right' },
-      { id: 7,  ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 8,  ctl: 'stick',      name: 'Stick Click', pos: 'Press center thumbstick' },
       { id: 21, ctl: 'left-up',    name: 'Left Up',     pos: 'Upper-left edge rocker' },
       { id: 22, ctl: 'left-down',  name: 'Left Down',   pos: 'Lower-left edge rocker' },
@@ -20933,6 +20954,7 @@ var ControllersModel = (function () {
       { id: 24, ctl: 'right-down', name: 'Right Down',  pos: 'Lower-right edge rocker' }
     ],
     left: [
+      { id: 15, ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 'trigger', kind: 'snips-trigger', side: 1, ctl: 'trigger-under', name: 'Trigger (under)', pos: 'Underside analog finger trigger' },
       { id: 9,  ctl: 'macro1',     name: 'Macro 1',     pos: 'Face top-left' },
       { id: 10, ctl: 'macro2',     name: 'Macro 2',     pos: 'Face top-center' },
@@ -20940,7 +20962,6 @@ var ControllersModel = (function () {
       { id: 12, ctl: 'macro4',     name: 'Macro 4',     pos: 'Face bottom-left' },
       { id: 13, ctl: 'macro5',     name: 'Macro 5',     pos: 'Face bottom-center' },
       { id: 14, ctl: 'macro6',     name: 'Macro 6',     pos: 'Face bottom-right' },
-      { id: 15, ctl: 'bumper',     name: 'Bumper',      pos: 'Top front edge' },
       { id: 17, ctl: 'left-up',    name: 'Left Up',     pos: 'Upper-left edge rocker' },
       { id: 18, ctl: 'left-down',  name: 'Left Down',   pos: 'Lower-left edge rocker' },
       { id: 19, ctl: 'right-up',   name: 'Right Up',    pos: 'Upper-right edge rocker' },
@@ -21037,8 +21058,8 @@ var ControllersModel = (function () {
         slot: i,
         ch: 7 + i,
         ctl: RC_SW_CTLS[swIdx] || '',
-        name: (swName ? swName + ' · ' : '') + 'Aux Ch ' + (7 + i),
-        pos: 'PPM Channel ' + (7 + i) + (swName ? ' · Switch ' + swName : '')
+        name: (swName ? swName + ' — ' : '') + 'Aux Ch ' + (7 + i),
+        pos: 'PPM Channel ' + (7 + i) + (swName ? ' (Switch ' + swName + ')' : '')
       });
     }
     return items;
@@ -21129,7 +21150,7 @@ var ControllersModel = (function () {
       var snipsPool = SNIPS_ITEMS.right.concat(SNIPS_ITEMS.left);
       for (var i = 0; i < snipsPool.length; i++) {
         if (snipsPool[i].id === num) {
-          var sSide = (SNIPS_RIGHT_BUTTONS.indexOf(num) >= 0) ? 'Right · ' : 'Left · ';
+          var sSide = (SNIPS_RIGHT_BUTTONS.indexOf(num) >= 0) ? 'Right — ' : 'Left — ';
           return sSide + snipsPool[i].name;
         }
       }
@@ -21139,7 +21160,7 @@ var ControllersModel = (function () {
       var xPool = XBEE_ITEMS.right.concat(XBEE_ITEMS.left);
       for (var j = 0; j < xPool.length; j++) {
         if (xPool[j].id === num) {
-          return (num <= 5 ? 'Right · ' : 'Left · ') + xPool[j].name;
+          return (num <= 5 ? 'Right — ' : 'Left — ') + xPool[j].name;
         }
       }
     } else if (t === CONTROLLER_TYPE_RC && num >= 1 && num <= RC_AUX_COUNT * 3) {
@@ -21150,9 +21171,9 @@ var ControllersModel = (function () {
       var swName = RC_SW_NAMES[Number(a.sw || 0)] || '';
       var prefix = swName ? (swName + ' (Ch ' + (7 + slot) + ')') : ('RC Ch ' + (7 + slot));
       if (m === 1) return prefix;
-      if (m === 2) return prefix + ' · ' + (pos === 0 ? 'Low' : 'High');
-      if (m === 3) return prefix + ' · ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
-      return prefix + ' · Pos ' + (pos + 1);
+      if (m === 2) return prefix + ' — ' + (pos === 0 ? 'Low' : 'High');
+      if (m === 3) return prefix + ' — ' + (pos === 0 ? 'Low' : pos === 1 ? 'Mid' : 'High');
+      return prefix + ' — Pos ' + (pos + 1);
     }
     return 'Button ' + num;
   }
@@ -21171,6 +21192,7 @@ var ControllersModel = (function () {
     if (act.t === 14) return '14';
     if (act.t === 15) return '15';
     if (act.t === 16) return '16,' + (act.x || 0);
+    if (act.t === 20) return '20';
     if (d.SoundAction && act.t === d.SoundAction.TYPE) {
       var src = d.SoundAction.source(act);
       if (src === d.SoundAction.NATIVE) return d.SoundAction.nativeValue(act.r || '');
@@ -21269,6 +21291,7 @@ var ControllersModel = (function () {
       var mode = act.x ? ('Drive Mode: ' + driveMode(cfg, act.x).name) : 'Next Drive Mode';
       return { val: val, label: mode, cat: 'Droid', note: 'Drive Modes', why: '' };
     }
+    if (act.t === 20) return { val: '20', label: 'Toggle Mute', cat: 'Droid', note: 'Audio mute', why: '' };
     if (d.SoundAction && d.SoundAction.isSound(act)) {
       var src = d.SoundAction.source(act);
       var sLabel;
@@ -21303,7 +21326,7 @@ var ControllersModel = (function () {
       var desc = cObj && cObj.desc ? String(cObj.desc).trim() : '';
       return {
         val: val,
-        label: (bid ? bid + ' · ' : '') + (desc ? (cmd + ' — ' + desc) : cmd),
+        label: (bid ? bid + ': ' : '') + (desc ? (cmd + ' — ' + desc) : cmd),
         cat: 'Board Cmds',
         note: d.CapiAction.note(capiBoards, bid, cmd),
         why: d.CapiAction.why(capiBoards, bid, cmd)
@@ -21458,6 +21481,7 @@ var ControllersModel = (function () {
     items.push({ val: '10,0,0', label: 'Volume Down',         cat: 'Droid', group: 'Value Adjust', meta: '-' + vStep + '%' });
     items.push({ val: '10,1,1', label: 'Alt Volume Up',       cat: 'Droid', group: 'Value Adjust', meta: 'Alt' });
     items.push({ val: '10,0,1', label: 'Alt Volume Down',     cat: 'Droid', group: 'Value Adjust', meta: 'Alt' });
+    items.push({ val: '20',     label: 'Toggle Mute',         cat: 'Droid', group: 'Value Adjust', meta: 'Mute' });
     items.push({ val: '11,1',   label: 'Drive Throttle Up',   cat: 'Droid', group: 'Value Adjust', meta: '+' + tStep + '%' });
     items.push({ val: '11,0',   label: 'Drive Throttle Down', cat: 'Droid', group: 'Value Adjust', meta: '-' + tStep + '%' });
 
@@ -21811,7 +21835,7 @@ function updateRcChannelBars() {
     var lbl = document.getElementById('rc-val-' + c.ch);
     if (lbl) lbl.textContent = d.signal ? (pct + '%') : '—';
     var edLbl = document.getElementById('rc-ed-val-' + c.ch);
-    if (edLbl) edLbl.textContent = d.signal ? (c.val + ' (' + pct + '% · ' + c.us + ' µs)') : 'No PPM signal';
+    if (edLbl) edLbl.textContent = d.signal ? (c.val + ' (' + pct + '% — ' + c.us + ' µs)') : 'No PPM signal';
     var edBar = document.getElementById('rc-ed-bar-' + c.ch);
     if (edBar) edBar.style.width = pct + '%';
   });
@@ -21826,14 +21850,8 @@ function toggleSettingsDrawer() {
 function renderSettingsDrawer() {
   var t    = Number(_cfg.controllertype || 0);
   var alt  = M.activeAltButton(_cfg, _btPctPicked);
-  var mute = Number(_cfg.mutebutton || 0);
   var ads  = Number(_cfg.altdomestick || 0);
   var dbt  = _cfg.dbtimeout !== undefined ? Number(_cfg.dbtimeout) : 300;
-
-  var summary = t === M.CONTROLLER_TYPE_RC
-    ? 'RC calibration on RC Radio'
-    : 'Alt: ' + (alt ? M.btnNameByNum(_cfg, alt) : 'None') + ' · 2×: ' + (dbt ? dbt + 'ms' : 'Off');
-  document.getElementById('settings-summary').textContent = summary;
 
   var drawer = document.getElementById('settings-drawer');
   var tog    = document.getElementById('settings-toggle');
@@ -21850,11 +21868,6 @@ function renderSettingsDrawer() {
     h += '<div class="sg-field"><label>Alt Button</label>' +
          '<select name="altbtn" onchange="saveGlobal(\'altbtn\',this.value)">' + opt('0', 'None', alt);
     btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), alt); });
-    h += '</select></div>';
-
-    h += '<div class="sg-field"><label>Mute Button</label>' +
-         '<select name="mutebutton" onchange="saveGlobal(\'mutebutton\',this.value)">' + opt('0', 'None', mute);
-    btns.forEach(function(i) { h += opt(String(i), M.btnNameByNum(_cfg, i), mute); });
     h += '</select></div>';
   }
 
@@ -21917,8 +21930,8 @@ function renderButtonsWorkspace() {
   h += '<div class="diag-card">';
   if (paired) {
     h += '<div class="side-seg" role="tablist" aria-label="Controller hand">' +
-         '<button class="side-btn' + (_side === 'left' ? ' active' : '') + '" onclick="setSide(\'left\')"><span class="sb-letter">L</span> Left · Dome</button>' +
-         '<button class="side-btn' + (_side === 'right' ? ' active' : '') + '" onclick="setSide(\'right\')"><span class="sb-letter">R</span> Right · Drive</button>' +
+         '<button class="side-btn' + (_side === 'left' ? ' active' : '') + '" onclick="setSide(\'left\')"><span class="sb-letter">L</span> Left (Dome)</button>' +
+         '<button class="side-btn' + (_side === 'right' ? ' active' : '') + '" onclick="setSide(\'right\')"><span class="sb-letter">R</span> Right (Drive)</button>' +
          '</div>';
   }
 
@@ -21943,7 +21956,7 @@ function renderButtonsWorkspace() {
     h += '<div class="under-trig-wrap">' +
          '<button id="under-trig-btn" class="under-trig-btn' + (slot >= 0 ? ' mapped' : '') + (_selectedId === 'trigger' ? ' active' : '') + '" ' +
          'onclick="selectControl(\'trigger\', true)"><span class="ut-dot"></span>Trigger (under)' +
-         (trigTag ? '<span class="ut-tag">· ' + escAttr(trigTag) + '</span>' : '') +
+         (trigTag ? '<span class="ut-tag">— ' + escAttr(trigTag) + '</span>' : '') +
          '</button></div>';
   }
 
@@ -21966,7 +21979,7 @@ function renderButtonsWorkspace() {
               : t === M.CONTROLLER_TYPE_XBEE  ? (_side === 'left' ? 'Left XBee (Dome)'  : 'Right XBee (Drive)')
               : t === M.CONTROLLER_TYPE_BLUETOOTH ? 'Gamepad Controls' : 'RC (PPM) Channels';
   h += '<div class="btn-list-hdr"><div class="btn-list-title">' + escAttr(hdrName) + '</div>' +
-       '<div class="btn-list-sub">' + (_selectedId !== null ? 'Editing selected' : 'All collapsed · click one to edit') + '</div></div>';
+       '<div class="btn-list-sub">' + (_selectedId !== null ? 'Editing selected' : 'Click any control to edit') + '</div></div>';
   h += '<div class="btn-list">';
   items.forEach(function(it) { h += renderButtonRow(it); });
   h += '</div></div>';
@@ -22009,8 +22022,7 @@ function renderButtonRow(item) {
 
   if (isOpen) {
     h += '<div class="btn-editor">';
-    h += '<div class="ed-top"><span class="ed-pos-note">' + escAttr(item.pos) + '</span>' +
-         '<button class="ed-close" onclick="selectControl(null)">Done &#10005;</button></div>';
+    h += '<div class="ed-top"><span class="ed-pos-note">' + escAttr(item.pos) + '</span></div>';
 
     if (item.kind === 'reserved') {
       h += '<div class="ed-help-note">This stick click starts/ends gesture drawing. <button class="ed-link-btn" onclick="showHashTab(\'gest\')">Edit Gestures &rarr;</button></div>';
@@ -22074,12 +22086,13 @@ function renderLayerEditors(btnNum, btnLabel) {
 function renderBtnFlags(btnNum) {
   var isAlt  = M.activeAltButton(_cfg, _btPctPicked) === btnNum;
   var isMute = Number(_cfg.mutebutton || 0) === btnNum;
-  return '<div class="ed-flags">' +
+  var h = '<div class="ed-flags">' +
          '<button class="flag-btn' + (isAlt ? ' on' : '') + '" onclick="saveGlobal(\'altbtn\',\'' + (isAlt ? 0 : btnNum) + '\')">' +
-         (isAlt ? '&#10003; Alt Modifier Button' : 'Set as Alt Modifier') + '</button>' +
-         '<button class="flag-btn' + (isMute ? ' on' : '') + '" onclick="saveGlobal(\'mutebutton\',\'' + (isMute ? 0 : btnNum) + '\')">' +
-         (isMute ? '&#10003; Mute Button' : 'Set as Mute Button') + '</button>' +
-         '</div>';
+         (isAlt ? '&#10003; Alt Modifier Button' : 'Set as Alt Modifier') + '</button>';
+  if (isMute) {
+    h += '<button class="flag-btn on" onclick="saveGlobal(\'mutebutton\',\'0\')">&#10005; Clear Legacy Mute Override</button>';
+  }
+  return h + '</div>';
 }
 
 function renderRcLivePanel() {
@@ -22101,7 +22114,7 @@ function renderRcLivePanel() {
       var swLbl = M.RC_SW_NAMES[Number(a.sw || 0)] || '';
       h += '<button type="button" class="rc-live-ch' + (_selectedId === 'rc-aux-' + i ? ' active' : '') +
            '" onclick="selectControl(\'rc-aux-' + i + '\',true)">' +
-           '<div class="rc-live-top"><span>Ch ' + ch + (swLbl ? ' · ' + escAttr(swLbl) : '') + '</span>' +
+           '<div class="rc-live-top"><span>Ch ' + ch + (swLbl ? ' (' + escAttr(swLbl) + ')' : '') + '</span>' +
            '<span id="rc-val-' + ch + '">' + (sig ? (pct + '%') : '—') + '</span></div>' +
            '<div class="rc-bar-track"><div id="rc-bar-' + ch + '" class="rc-bar-fill" style="width:' + pct + '%"></div></div>' +
            '</button>';
@@ -22166,7 +22179,7 @@ function renderRcAuxEditor(item) {
 
   h += '<div class="rc-ed-meter"><span>PPM Ch ' + ch + '</span>' +
        '<div class="rc-bar-track"><div id="rc-ed-bar-' + ch + '" class="rc-bar-fill" style="width:' + pct + '%"></div></div>' +
-       '<span id="rc-ed-val-' + ch + '" class="rc-ed-read">' + (sig && cObj ? (cObj.val + ' (' + pct + '% · ' + cObj.us + ' µs)') : 'No PPM signal') + '</span></div>';
+       '<span id="rc-ed-val-' + ch + '" class="rc-ed-read">' + (sig && cObj ? (cObj.val + ' (' + pct + '% — ' + cObj.us + ' µs)') : 'No PPM signal') + '</span></div>';
 
   h += '<div class="inline-grid">';
   h += '<div class="inline-field">Transmitter Switch <select onchange="saveRcAux(' + slot + ',{sw:Number(this.value)})">';

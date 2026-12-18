@@ -2235,6 +2235,15 @@ void test_controllers_page_has_visual_svgs_settings_and_picker() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "M.filterActionCatalog"));
 }
 
+void test_controllers_page_polishes_tabs_settings_and_adds_toggle_mute() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Toggle Mute"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "Controller Settings"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (act.t === 20) return '20';"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "font: 700 11px/1"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "Set as Mute Button"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "Done &#10005;"));
+}
+
 void test_sequences_page_has_editor_deck_ripple_and_unsaved_guard() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/sequences\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"unsaved-dialog\""));
@@ -2510,6 +2519,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_controllers_page_offers_dome_flick);
     RUN_TEST(test_controllers_page_analog_tab_follows_the_alt_button);
     RUN_TEST(test_controllers_page_has_visual_svgs_settings_and_picker);
+    RUN_TEST(test_controllers_page_polishes_tabs_settings_and_adds_toggle_mute);
     RUN_TEST(test_commands_page_has_categories_rail_and_editor_modal);
     RUN_TEST(test_long_help_is_behind_popovers);
     RUN_TEST(test_audio_page_offers_the_native_player);
