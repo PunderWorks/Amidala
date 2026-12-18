@@ -52,12 +52,14 @@ public:
   // is active and still under its size cap.
   void writeLine(const char* text, char cls) {
     if (!fEnabled || fCapped || !fFile) return;
-    String line = String(cls) + " " + text;
-    fBytesWritten += fFile.println(line);
+    fBytesWritten += fFile.print(cls);
+    fBytesWritten += fFile.print(' ');
+    fBytesWritten += fFile.println(text ? text : "");
     fFile.flush();
     if (fBytesWritten >= fMaxBytes) {
       fFile.println("*** log file size limit reached; further output discarded until debug mode is toggled off and back on ***");
       fFile.flush();
+      fFile.close();
       fCapped = true;
     }
   }
@@ -68,6 +70,7 @@ public:
 
 private:
   void startSession() {
+    if (fFile) fFile.close();
     SD.mkdir(DEBUG_LOG_DIR);
     uint32_t index = nextIndex();
     char path[40];

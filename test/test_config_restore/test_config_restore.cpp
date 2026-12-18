@@ -477,6 +477,37 @@ void test_json_escapes_line_text() {
                           "\"text\":\"say=\\\"hi\\\\there\\\"\\u0009now\"") != nullptr);
 }
 
+void test_checkInto_resets_reused_report() {
+  FakeParser p;
+  Report r;
+  // First check hits a bad line and a problem.
+  const char *badCfg = "bad=1\ndomespeed=2\n";
+  checkInto(badCfg, strlen(badCfg), 200,
+            [&p](const char *line) { return p(line); }, r);
+  TEST_ASSERT_FALSE(r.ok());
+  TEST_ASSERT_EQUAL_UINT32(1, r.problemCount);
+  TEST_ASSERT_EQUAL_UINT32(2, r.settings);
+  TEST_ASSERT_EQUAL_UINT32(1, r.accepted);
+
+  // Second check hits tooBig.
+  std::string huge(config_restore::kMaxBytes + 1, 'a');
+  checkInto(huge.c_str(), huge.size(), 200,
+            [&p](const char *line) { return p(line); }, r);
+  TEST_ASSERT_TRUE(r.tooBig);
+  TEST_ASSERT_FALSE(r.ok());
+
+  // Reusing the same Report on a clean config must clear all prior state.
+  checkInto("domespeed=3\n", 12, 200,
+            [&p](const char *line) { return p(line); }, r);
+  TEST_ASSERT_TRUE(r.ok());
+  TEST_ASSERT_FALSE(r.tooBig);
+  TEST_ASSERT_FALSE(r.outOfMemory);
+  TEST_ASSERT_EQUAL_UINT32(0, r.problemCount);
+  TEST_ASSERT_EQUAL(0, r.shown);
+  TEST_ASSERT_EQUAL_UINT32(1, r.settings);
+  TEST_ASSERT_EQUAL_UINT32(1, r.accepted);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_good_file_is_ok);
@@ -519,5 +550,6 @@ int main(int, char **) {
   RUN_TEST(test_json_header_holds_the_largest_counts);
   RUN_TEST(test_json_marks_too_long_and_too_big);
   RUN_TEST(test_json_escapes_line_text);
+  RUN_TEST(test_checkInto_resets_reused_report);
   return UNITY_END();
 }

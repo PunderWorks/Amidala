@@ -1276,6 +1276,30 @@ void test_full_config_json_reports_drive_modes() {
     TEST_ASSERT_FALSE(contains(buildFullConfigJson(p, "[]", 0, 90).c_str(), "drivemodecur"));
 }
 
+void test_full_config_json_overloads_emit_complete_valid_json() {
+    AmidalaParameters p = makeParams();
+    p.driveSpeedPct = 55;
+    for (uint8_t i = 0; i < drive_modes::kCount; i++) p.driveModes[i] = drive_modes::defaultMode(i);
+    String twoArg = buildFullConfigJson(p, "[{\"id\":1}]");
+    TEST_ASSERT_TRUE(twoArg.startsWith("{"));
+    TEST_ASSERT_TRUE(twoArg.endsWith("}"));
+    TEST_ASSERT_TRUE(contains(twoArg.c_str(), "\"gadgets_cfg\":[{\"id\":1}]}"));
+
+    String fiveArg = buildFullConfigJson(p, "[]", 4, 75, 2);
+    TEST_ASSERT_TRUE(fiveArg.startsWith("{"));
+    TEST_ASSERT_TRUE(fiveArg.endsWith("}"));
+    TEST_ASSERT_TRUE(contains(fiveArg.c_str(), "\"gadgets_cfg\":[],\"sstr_user_cnt\":4,\"drivespeedcur\":75,\"drivemodecur\":2}"));
+
+    String info = buildInfoJson("pwm", "roboclaw", "native", "amidala", "192.168.4.1",
+                                12, 65000, true, false, false, true, 180,
+                                nullptr, nullptr, true, false, false, nullptr,
+                                "power on", false, false, false, nullptr, false, false, nullptr,
+                                85, -1, true, false);
+    TEST_ASSERT_TRUE(info.startsWith("{"));
+    TEST_ASSERT_TRUE(info.endsWith("}"));
+    TEST_ASSERT_TRUE(contains(info.c_str(), "\"snips_right_batt\":85,\"snips_left_batt\":null"));
+}
+
 // Drive speed and modes live on the Foot Drive page; the Controllers page
 // keeps the Drive Mode button actions and points there.
 void test_drive_page_has_drive_modes() {
@@ -2484,6 +2508,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_drive_page_shows_boot_and_current_drive_speed);
     RUN_TEST(test_drive_page_has_center_stick_setting);
     RUN_TEST(test_full_config_json_reports_drive_modes);
+    RUN_TEST(test_full_config_json_overloads_emit_complete_valid_json);
     RUN_TEST(test_drive_page_has_drive_modes);
     RUN_TEST(test_backup_page_downloads_and_restores);
     RUN_TEST(test_restart_polling_is_shared);

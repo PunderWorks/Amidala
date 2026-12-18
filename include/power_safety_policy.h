@@ -107,6 +107,7 @@ public:
       break;
     case kEventLowBattRecovered:
       fCircuit[circuit - 1].criticalActive = false;
+      fCircuit[circuit - 1].criticalExpired = false;
       break;
     case kEventOvercurrentCutoff:
     case kEventLowBattCutoff:
@@ -121,6 +122,12 @@ public:
   }
 
   PolicyActions tick(uint32_t nowMs, DomeParkStatus dome) {
+    for (uint8_t i = 0; i < kCircuitCount; i++) {
+      if (fCircuit[i].criticalActive && !fCircuit[i].criticalExpired &&
+          reached(nowMs, fCircuit[i].criticalDeadlineMs)) {
+        fCircuit[i].criticalExpired = true;
+      }
+    }
     PolicyActions a;
     if (fWantDriveStop && !fDriveStopped) {
       a.stopDrive = true;
@@ -177,8 +184,8 @@ public:
     if (!valid(circuit)) return -1;
     const Circuit &c = fCircuit[circuit - 1];
     if (!c.criticalActive) return -1;
-    int32_t left = (int32_t)(c.criticalDeadlineMs - nowMs);
-    return left > 0 ? left : 0;
+    if (c.criticalExpired || reached(nowMs, c.criticalDeadlineMs)) return 0;
+    return (int32_t)(c.criticalDeadlineMs - nowMs);
   }
 
 private:
@@ -189,6 +196,7 @@ private:
     uint16_t flags = 0;
     uint16_t countdownHintS = 0;
     bool criticalActive = false;
+    bool criticalExpired = false;
     uint32_t criticalDeadlineMs = 0;
   };
 
@@ -205,8 +213,12 @@ private:
   void lowBattCritical(uint8_t circuit, uint16_t countdownS, uint32_t nowMs) {
     Circuit &c = fCircuit[circuit - 1];
     uint32_t deadline = nowMs + (uint32_t)countdownS * 1000u;
-    // The first report wins unless a later one is sooner: never extend.
-    if (!c.criticalActive || reached(c.criticalDeadlineMs, deadline)) c.criticalDeadlineMs = deadline;
+    // The first report wins unless a later one is sooner: never extend, and
+    // never revive an already-expired critical countdown past rollover.
+    if (!c.criticalActive || (!c.criticalExpired && reached(c.criticalDeadlineMs, deadline))) {
+      c.criticalDeadlineMs = deadline;
+      c.criticalExpired = false;
+    }
     c.criticalActive = true;
     uint8_t mask = c.powers;
     if (!powersStopDrive(mask) && !powersStopDome(mask)) return;
@@ -214,7 +226,7 @@ private:
     if (powersStopDrive(mask)) fWantDriveStop = true;
     if (powersStopDome(mask)) {
       uint32_t parkBy = c.criticalDeadlineMs - kDomeMarginMs;
-      if (countdownS * 1000u <= kDomeMarginMs) parkBy = nowMs;
+      if (c.criticalExpired || countdownS * 1000u <= kDomeMarginMs) parkBy = nowMs;
       if (!fWantDomePark || reached(fParkDeadlineMs, parkBy)) fParkDeadlineMs = parkBy;
       fWantDomePark = true;
     }

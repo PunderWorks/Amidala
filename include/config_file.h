@@ -94,115 +94,136 @@ inline bool updateConfigFile(const char* key, const char* value) {
 // Returns false only on SD read/write failure; true (including when nothing
 // was missing) otherwise.
 // ---------------------------------------------------------------------------
-inline bool ensureConfigDefaults(const AmidalaParameters& params) {
-    struct DefaultableConfigKey {
-        const char* key;  // includes trailing '='
-        String value;
-    };
-    auto fmtBool = [](bool b) { return String(b ? "y" : "n"); };
-    auto fmtHex2 = [](uint8_t v) {
+namespace config_file_detail {
+inline void appendDefaultVal(unsigned idx, const AmidalaParameters& params, String& out) {
+    auto fmtHex2 = [&out](uint8_t v) {
         char buf[3];
         snprintf(buf, sizeof(buf), "%02X", v);
-        return String(buf);
+        out += buf;
     };
-    auto fmtMode = [&params](uint8_t i) {
+    switch (idx) {
+    case 0:  out += String(params.controllertype); break;
+    case 1:  out += String(params.volumeChA); break;
+    case 2:  out += String(params.volumeChB); break;
+    case 3:  out += params.auxserial3 ? "y" : "n"; break;
+    case 4:  out += String(params.domedecelzone); break;
+    case 5:  out += params.domeimu ? "y" : "n"; break;
+    case 6:  out += params.domeerrlog ? "y" : "n"; break;
+    case 7:  out += params.drivecenter ? "y" : "n"; break;
+    case 8:  out += params.wifion ? "y" : "n"; break;
+    case 9:  out += params.wifiSSID; break;
+    case 10: out += params.wifiPassword; break;
+    case 11: out += String(params.wifichannel); break;
+    case 12: out += params.debugmode ? "y" : "n"; break;
+    case 13: out += params.i2cenable ? "y" : "n"; break;
+    case 14: out += params.btcontrolleron ? "y" : "n"; break;
+    case 15: out += params.btaddr; break;
+    case 16: out += params.btpct[0]; break;
+    case 17: out += params.btpct[1]; break;
+    case 18: out += params.btaltpct[0]; break;
+    case 19: out += params.btaltpct[1]; break;
+    case 20: out += params.wcbenable ? "y" : "n"; break;
+    case 21: fmtHex2(params.wcboct2); break;
+    case 22: fmtHex2(params.wcboct3); break;
+    case 23: out += params.wcbpassword; break;
+    case 24: out += String(params.wcbquantity); break;
+    case 25: out += String(params.wcbid); break;
+    case 26: out += String(params.outboundserial); break;
+    case 27: out += String(params.hcrlink); break;
+    case 28: out += String(params.dps1powers); break;
+    case 29: out += String(params.dps2powers); break;
+    case 30: out += params.powerlog ? "y" : "n"; break;
+    case 31: out += String(params.powerloginterval); break;
+    case 32: out += String(params.powerlogmaxkb); break;
+    case 33: out += params.can ? "y" : "n"; break;
+    case 34: out += String(params.cannode); break;
+    case 35: out += params.dpscan ? "y" : "n"; break;
+    case 36: out += String(params.mutebutton); break;
+    case 37: out += String(params.flicktop); break;
+    case 38: out += String(params.flickfriction); break;
+    case 39: out += String(params.b9); break;
+    case 40: out += String(params.dbtimeout); break;
+    case 41: out += String(params.gesturetimeout); break;
+    case 42: case 43: case 44: {
         char buf[40];
-        drive_modes::format(params.driveModes[i], buf, sizeof(buf));
-        return String(buf);
+        drive_modes::format(params.driveModes[idx - 42], buf, sizeof(buf));
+        out += buf;
+        break;
+    }
+    case 45: out += String(params.driveModeBoot); break;
+    case 46: out += serialPortToString(params.domeSerialPort); break;
+    case 47: out += serialPortToString(params.driveSerialPort); break;
+    case 48: out += optionalSerialPortToString(params.dpsPort[0]); break;
+    case 49: out += optionalSerialPortToString(params.dpsPort[1]); break;
+    case 50: out += String(params.dpsBaud[0]); break;
+    case 51: out += String(params.dpsBaud[1]); break;
+    case 52: out += params.dpsWcb[0]; break;
+    case 53: out += params.dpsWcb[1]; break;
+    case 54: out += optionalSerialPortToString(params.maestroPort); break;
+    case 55: out += String(params.maestroBaud); break;
+    case 56: out += String(params.maestroDev); break;
+    default: break;
+    }
+}
+}  // namespace config_file_detail
+
+inline bool ensureConfigDefaults(const AmidalaParameters& params) {
+    static const char* const kKeys[] = {
+        "controllertype=", "volumeChA=", "volumeChB=", "auxserial3=",
+        "domedecelzone=", "domeimu=", "domeerrlog=", "drivecenter=",
+        "wifion=", "wifissid=", "wifipassword=", "wifichannel=",
+        "debugmode=", "i2cenable=", "btcontrolleron=", "btaddr=",
+        "btl2pct=", "btr2pct=", "btl2altpct=", "btr2altpct=",
+        "wcbenable=", "wcboct2=", "wcboct3=", "wcbpassword=",
+        "wcbquantity=", "wcbid=", "outboundserial=", "hcrlink=",
+        "dps1powers=", "dps2powers=", "powerlog=", "powerloginterval=",
+        "powerlogmaxkb=", "can=", "cannode=", "dpscan=",
+        "mutebutton=", "flicktop=", "flickfriction=", "b9=",
+        "dbtimeout=", "gesturetimeout=", "drivemode1=", "drivemode2=",
+        "drivemode3=", "drivemodeboot=", "domeserialport=", "driveserialport=",
+        "dpsport1=", "dpsport2=", "dpsbaud1=", "dpsbaud2=",
+        "dpswcb1=", "dpswcb2=", "maestroport=", "maestrobaud=",
+        "maestrodev=",
     };
-    const DefaultableConfigKey keys[] = {
-        {"controllertype=", String(params.controllertype)},
-        {"volumeChA=",      String(params.volumeChA)},
-        {"volumeChB=",      String(params.volumeChB)},
-        {"auxserial3=",     fmtBool(params.auxserial3)},
-        {"domedecelzone=",  String(params.domedecelzone)},
-        {"domeimu=",        fmtBool(params.domeimu)},
-        {"domeerrlog=",     fmtBool(params.domeerrlog)},
-        {"drivecenter=",    fmtBool(params.drivecenter)},
-        {"wifion=",         fmtBool(params.wifion)},
-        {"wifissid=",       String(params.wifiSSID)},
-        {"wifipassword=",   String(params.wifiPassword)},
-        {"wifichannel=",    String(params.wifichannel)},
-        {"debugmode=",      fmtBool(params.debugmode)},
-        {"i2cenable=",      fmtBool(params.i2cenable)},
-        {"btcontrolleron=", fmtBool(params.btcontrolleron)},
-        {"btaddr=",         String(params.btaddr)},
-        {"btl2pct=",        String(params.btpct[0])},
-        {"btr2pct=",        String(params.btpct[1])},
-        {"btl2altpct=",     String(params.btaltpct[0])},
-        {"btr2altpct=",     String(params.btaltpct[1])},
-        {"wcbenable=",      fmtBool(params.wcbenable)},
-        {"wcboct2=",        fmtHex2(params.wcboct2)},
-        {"wcboct3=",        fmtHex2(params.wcboct3)},
-        {"wcbpassword=",    String(params.wcbpassword)},
-        {"wcbquantity=",    String(params.wcbquantity)},
-        {"wcbid=",          String(params.wcbid)},
-        {"outboundserial=", String(params.outboundserial)},
-        {"hcrlink=",        String(params.hcrlink)},
-        {"dps1powers=",     String(params.dps1powers)},
-        {"dps2powers=",     String(params.dps2powers)},
-        {"powerlog=",       fmtBool(params.powerlog)},
-        {"powerloginterval=", String(params.powerloginterval)},
-        {"powerlogmaxkb=",  String(params.powerlogmaxkb)},
-        {"can=",            fmtBool(params.can)},
-        {"cannode=",        String(params.cannode)},
-        {"dpscan=",         fmtBool(params.dpscan)},
-        {"mutebutton=",     String(params.mutebutton)},
-        {"flicktop=",       String(params.flicktop)},
-        {"flickfriction=",  String(params.flickfriction)},
-        {"b9=",             String(params.b9)},
-        {"dbtimeout=",      String(params.dbtimeout)},
-        {"gesturetimeout=", String(params.gesturetimeout)},
-        {"drivemode1=",     fmtMode(0)},
-        {"drivemode2=",     fmtMode(1)},
-        {"drivemode3=",     fmtMode(2)},
-        {"drivemodeboot=",  String(params.driveModeBoot)},
-        {"domeserialport=",  String(serialPortToString(params.domeSerialPort))},
-        {"driveserialport=", String(serialPortToString(params.driveSerialPort))},
-        {"dpsport1=",        String(optionalSerialPortToString(params.dpsPort[0]))},
-        {"dpsport2=",        String(optionalSerialPortToString(params.dpsPort[1]))},
-        {"dpsbaud1=",        String(params.dpsBaud[0])},
-        {"dpsbaud2=",        String(params.dpsBaud[1])},
-        {"dpswcb1=",         String(params.dpsWcb[0])},
-        {"dpswcb2=",         String(params.dpsWcb[1])},
-        {"maestroport=",     String(optionalSerialPortToString(params.maestroPort))},
-        {"maestrobaud=",     String(params.maestroBaud)},
-        {"maestrodev=",      String(params.maestroDev)},
-    };
-    constexpr unsigned kNumKeys = sizeof(keys) / sizeof(keys[0]);
-    // One pin<N>role= line per pin in this board's pool (pin_assignment.h).
-    String pinKeys[kAssignablePinCount];
-    for (uint8_t i = 0; i < kAssignablePinCount; i++)
-        pinKeys[i] = "pin" + String(kAssignablePins[i]) + "role=";
+    constexpr unsigned kNumKeys = sizeof(kKeys) / sizeof(kKeys[0]);
 
     File f = SD.open("/config.txt", "r");
     if (!f) return false;
 
     bool present[kNumKeys] = {};
     bool pinPresent[kAssignablePinCount] = {};
+    char pbuf[20];
     while (f.available()) {
         String line = f.readStringUntil('\n');
         if (line.endsWith("\r")) line.remove(line.length() - 1);
         if (line.startsWith("#") || line.startsWith("//")) continue;
         for (unsigned i = 0; i < kNumKeys; i++) {
-            if (!present[i] && line.startsWith(keys[i].key))
+            if (!present[i] && line.startsWith(kKeys[i]))
                 present[i] = true;
         }
         for (uint8_t i = 0; i < kAssignablePinCount; i++) {
-            if (!pinPresent[i] && line.startsWith(pinKeys[i]))
-                pinPresent[i] = true;
+            if (pinPresent[i]) continue;
+            snprintf(pbuf, sizeof(pbuf), "pin%urole=", (unsigned)kAssignablePins[i]);
+            if (line.startsWith(pbuf)) pinPresent[i] = true;
         }
     }
     f.close();
 
     String toAdd;
     for (unsigned i = 0; i < kNumKeys; i++) {
-        if (!present[i])
-            toAdd += String(keys[i].key) + keys[i].value + "\n";
+        if (!present[i]) {
+            toAdd += kKeys[i];
+            config_file_detail::appendDefaultVal(i, params, toAdd);
+            toAdd += '\n';
+        }
     }
     for (uint8_t i = 0; i < kAssignablePinCount; i++) {
-        if (!pinPresent[i])
-            toAdd += pinKeys[i] + pinRoleToString(params.pinRole[i]) + "\n";
+        if (!pinPresent[i]) {
+            snprintf(pbuf, sizeof(pbuf), "pin%urole=", (unsigned)kAssignablePins[i]);
+            toAdd += pbuf;
+            toAdd += pinRoleToString(params.pinRole[i]);
+            toAdd += '\n';
+        }
     }
     if (toAdd.length() == 0) return true;  // nothing missing
 

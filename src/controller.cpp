@@ -62,44 +62,45 @@ static void beginSerialPort(SerialPortId id, uint32_t baud) {
 // so memset before placement-new runs (AmidalaParameters::init(), called
 // via getRadioChannelCount() below, also memsets on first use -- this just
 // covers the window before that first call).
+template <typename T, typename... Args>
+static T& allocInPSRAM(bool zeroInit, Args&&... args) {
+  void* mem = heap_caps_malloc(sizeof(T), MALLOC_CAP_SPIRAM);
+  if (!mem) mem = malloc(sizeof(T));
+  if (zeroInit && mem) memset(mem, 0, sizeof(T));
+  return *new (mem) T(static_cast<Args&&>(args)...);
+}
+
 static AmidalaParameters& allocParamsInPSRAM() {
-  void* mem = heap_caps_malloc(sizeof(AmidalaParameters), MALLOC_CAP_SPIRAM);
-  memset(mem, 0, sizeof(AmidalaParameters));
-  return *new (mem) AmidalaParameters();
+  return allocInPSRAM<AmidalaParameters>(true);
 }
 
 // The same for the DroidPowerSense state (dps::PowerSystem, ~4 KB): it would
 // otherwise add that much to internal SRAM, whose exhaustion has already
 // broken WiFi once. Its constructor initializes every field, so no memset.
 static dps::PowerSystem& allocPowerInPSRAM() {
-  void* mem = heap_caps_malloc(sizeof(dps::PowerSystem), MALLOC_CAP_SPIRAM);
-  return *new (mem) dps::PowerSystem();
+  return allocInPSRAM<dps::PowerSystem>(false);
 }
 
 // The recorder's graph history (~20 KB).
 static dps::PowerRecorder& allocRecorderInPSRAM(dps::LogStore& store, const RecentCommands& cmds,
                                                 const dps::MotionSource& motion) {
-  void* mem = heap_caps_malloc(sizeof(dps::PowerRecorder), MALLOC_CAP_SPIRAM);
-  return *new (mem) dps::PowerRecorder(store, cmds, motion);
+  return allocInPSRAM<dps::PowerRecorder>(false, store, cmds, motion);
 }
 
 // And the serial links' line buffers (~400 bytes).
 static dps::DpsSerialLinks& allocDpsSerialInPSRAM(dps::PowerSystem& sys) {
-  void* mem = heap_caps_malloc(sizeof(dps::DpsSerialLinks), MALLOC_CAP_SPIRAM);
-  return *new (mem) dps::DpsSerialLinks(sys);
+  return allocInPSRAM<dps::DpsSerialLinks>(false, sys);
 }
 
 #if AMIDALA_HAS_CAN
 // And the CAN link, with libcanard's 4 KB pool.
 // Amidala's DroneCAN node (~9 KB: libcanard's pool, the node table).
 static punder_can::AmidalaNode& allocCanNodeInPSRAM() {
-  void* mem = heap_caps_malloc(sizeof(punder_can::AmidalaNode), MALLOC_CAP_SPIRAM);
-  return *new (mem) punder_can::AmidalaNode();
+  return allocInPSRAM<punder_can::AmidalaNode>(false);
 }
 
 static dps::DpsCanLink& allocDpsCanInPSRAM(dps::PowerSystem& sys) {
-  void* mem = heap_caps_malloc(sizeof(dps::DpsCanLink), MALLOC_CAP_SPIRAM);
-  return *new (mem) dps::DpsCanLink(sys);
+  return allocInPSRAM<dps::DpsCanLink>(false, sys);
 }
 
 // A staged firmware image for another board (up to 4 MB) lives in PSRAM.
@@ -108,15 +109,13 @@ static void* psramRealloc(void* ptr, size_t size) {
 }
 
 static CanUpdate& allocCanUpdateInPSRAM() {
-  void* mem = heap_caps_malloc(sizeof(CanUpdate), MALLOC_CAP_SPIRAM);
-  return *new (mem) CanUpdate(psramRealloc, heap_caps_free);
+  return allocInPSRAM<CanUpdate>(false, psramRealloc, heap_caps_free);
 }
 #endif
 
 #if AMIDALA_HAS_NATIVE_AUDIO
 static SoundLibrary& allocSoundsInPSRAM() {
-  void* mem = heap_caps_malloc(sizeof(SoundLibrary), MALLOC_CAP_SPIRAM);
-  return *new (mem) SoundLibrary();
+  return allocInPSRAM<SoundLibrary>(false);
 }
 #endif
 
@@ -136,11 +135,13 @@ AmidalaController::AmidalaController()
       fCanNode(allocCanNodeInPSRAM()),
       fDpsCan(allocDpsCanInPSRAM(fPower)),
       fCanUpdate(allocCanUpdateInPSRAM()),
+      fCanCommands(allocInPSRAM<CanCommands>(false)),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
       fSounds(allocSoundsInPSRAM()),
 #endif
-      fRecorder(allocRecorderInPSRAM(fPowerLogStore, fCommands, fMotion)) {
+      fRecorder(allocRecorderInPSRAM(fPowerLogStore, fCommands, fMotion)),
+      fBindingEval(allocInPSRAM<SnipsBindings::Evaluator>(false)) {
   // fTankDrive/fDomeDrive are NOT constructed here (issue #147) -- see their
   // declaration in controller.h and the "new" calls in setup() below. This
   // constructor runs at C++ global static-init time (AmidalaController is a

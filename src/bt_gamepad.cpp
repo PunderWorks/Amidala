@@ -8,6 +8,7 @@
 #include <BLERemoteService.h>
 #include <BLERemoteCharacteristic.h>
 #include <BLEAdvertisedDevice.h>
+#include <new>
 
 // HID service / characteristic UUIDs (Bluetooth SIG assigned)
 static BLEUUID HID_SERVICE_UUID((uint16_t)0x1812);
@@ -24,19 +25,11 @@ class ScanCallbacks : public BLEAdvertisedDeviceCallbacks {
         bool isHID = dev.haveServiceUUID() && dev.isAdvertisingService(HID_SERVICE_UUID);
         if (!isHID) return;
 
-        const char* addr = dev.getAddress().toString().c_str();
-        const char* name = dev.haveName() ? dev.getName().c_str() : "";
+        String addrStr = dev.getAddress().toString();
+        String nameStr = dev.haveName() ? dev.getName() : String();
         int rssi = dev.getRSSI();
 
-        sInstance->_onScanResult(addr, name, rssi);
-
-        // If we want this specific device or any HID device, stop and connect.
-        const char* target = sInstance->connectedAddr()[0] == '\0'
-                                 ? nullptr
-                                 : sInstance->connectedAddr();
-        bool matches = !target || strcasecmp(addr, target) == 0;
-        // (we actually compare fTargetAddr — use the public accessor on a future
-        //  refactor; for now let animate() decide after scan.)
+        sInstance->_onScanResult(addrStr.c_str(), nameStr.c_str(), rssi);
     }
 };
 
@@ -64,11 +57,9 @@ static void notifyCallback(BLERemoteCharacteristic*, uint8_t* data, size_t len, 
 BTGamepad gBTGamepad;
 
 BTGamepad::BTGamepad() :
-    fScanning(false),
-    fScanDone(false),
-    fDoConnect(false),
-    fConnecting(false),
     fScanResultCount(0),
+    fScanResults(nullptr),
+    fClient(nullptr),
     fDriver(nullptr)
 {
     fTargetAddr[0]    = '\0';
@@ -85,19 +76,26 @@ void BTGamepad::setup()
 {
     // Idempotent: may be called again if the controller is re-enabled at
     // runtime without a reboot.
-    if (sInstance == this) return;
+    if (fInitialized.load()) return;
     sInstance = this;
     BLEDevice::init("Amidala");
+    fInitialized.store(true);
 }
 
 void BTGamepad::startScan()
 {
-    if (fScanning) return;
+    if (!fInitialized.load()) setup();
+    if (fScanning.load()) return;
+    if (!fScanResults) {
+        fScanResults = new (std::nothrow) BTScanResult[BT_SCAN_MAX_RESULTS];
+        if (!fScanResults) return;
+    }
     fScanDone        = false;
     fScanResultCount = 0;
     fScanning        = true;
 
     BLEScan* scan = BLEDevice::getScan();
+    scan->clearResults();
     scan->setAdvertisedDeviceCallbacks(&sScanCallbacks, false);
     scan->setActiveScan(true);
     scan->setInterval(100);
@@ -131,9 +129,16 @@ void BTGamepad::forget()
 
 void BTGamepad::disable()
 {
-    if (fScanning) {
-        BLEDevice::getScan()->stop();
-        fScanning = false;
+    if (fInitialized.load()) {
+        BLEScan* scan = BLEDevice::getScan();
+        if (fScanning.load()) {
+            scan->stop();
+            fScanning = false;
+        }
+        scan->clearResults();
+        if (fClient && fClient->isConnected()) {
+            fClient->disconnect();
+        }
     }
     fConnectedAddr[0] = '\0';
     fConnecting = false;
@@ -147,13 +152,22 @@ void BTGamepad::animate()
 {
     _streamTriggers(fConnected);
     if (fConnected) return;
+    if (!fInitialized.load()) return;
     uint32_t now = millis();
+
+    if (fDoConnect.exchange(false)) {
+        if (fTargetAddr[0] != '\0' && !fConnecting.load()) {
+            _attemptConnect();
+            if (!fConnected) fScanPolicy.onReconnectFailed();
+        }
+        return;
+    }
 
     if (fScanPolicy.isPairing()) {
         // Explicit, user-requested discovery -- bounded by a timeout so we
         // never scan for "any" device indefinitely.
         if (!fScanPolicy.pairingActive(now)) return;
-        if (!fScanning) startScan();
+        if (!fScanning.load()) startScan();
         return;
     }
 
@@ -161,7 +175,7 @@ void BTGamepad::animate()
     // reconnect to an already-paired target, and back off if it can't be
     // found (e.g. powered off or dead battery) so we don't keep the BLE
     // radio busy indefinitely.
-    if (fTargetAddr[0] == '\0' || fConnecting) return;
+    if (fTargetAddr[0] == '\0' || fConnecting.load()) return;
     if (!fScanPolicy.reconnectDue(now)) return;
 
     _attemptConnect();
@@ -189,23 +203,29 @@ void BTGamepad::_streamTriggers(bool live)
 void BTGamepad::_attemptConnect()
 {
     // Defensive only -- animate() never reaches here without a target.
-    if (fTargetAddr[0] == '\0') return;
+    if (fTargetAddr[0] == '\0' || !fInitialized.load()) return;
 
     fConnecting = true;
     BLEAddress bleAddr(fTargetAddr);
-    BLEClient* client = BLEDevice::createClient();
-    client->setClientCallbacks(&sClientCallbacks);
+    if (!fClient) {
+        fClient = BLEDevice::createClient();
+        if (!fClient) {
+            fConnecting = false;
+            return;
+        }
+        fClient->setClientCallbacks(&sClientCallbacks);
+    }
 
-    if (!client->connect(bleAddr)) {
-        client->disconnect();
+    if (!fClient->connect(bleAddr)) {
+        fClient->disconnect();
         fConnecting = false;
         return;
     }
-    client->setMTU(517);
+    fClient->setMTU(517);
 
-    BLERemoteService* hid = client->getService(HID_SERVICE_UUID);
+    BLERemoteService* hid = fClient->getService(HID_SERVICE_UUID);
     if (!hid) {
-        client->disconnect();
+        fClient->disconnect();
         fConnecting = false;
         return;
     }
@@ -213,15 +233,17 @@ void BTGamepad::_attemptConnect()
     // Subscribe to all HID Report characteristics (there can be multiple).
     bool gotOne = false;
     auto* chars = hid->getCharacteristics();
-    for (auto& [uuid, ch] : *chars) {
-        if (ch->getUUID().equals(HID_REPORT_UUID) && ch->canNotify()) {
-            ch->registerForNotify(notifyCallback);
-            gotOne = true;
+    if (chars) {
+        for (auto& [uuid, ch] : *chars) {
+            if (ch->getUUID().equals(HID_REPORT_UUID) && ch->canNotify()) {
+                ch->registerForNotify(notifyCallback);
+                gotOne = true;
+            }
         }
     }
 
     if (!gotOne) {
-        client->disconnect();
+        fClient->disconnect();
         fConnecting = false;
         return;
     }
@@ -253,7 +275,7 @@ void BTGamepad::_onDisconnected()
 
 void BTGamepad::_onScanResult(const char* addr, const char* name, int rssi)
 {
-    if (fScanResultCount >= BT_SCAN_MAX_RESULTS) return;
+    if (!fScanResults || fScanResultCount >= BT_SCAN_MAX_RESULTS) return;
     BTScanResult& r = fScanResults[fScanResultCount++];
     strncpy(r.addr, addr, sizeof(r.addr) - 1);
     r.addr[sizeof(r.addr) - 1] = '\0';
@@ -274,12 +296,9 @@ void BTGamepad::_onScanResult(const char* addr, const char* name, int rssi)
 
 void BTGamepad::_onScanDone()
 {
+    BLEDevice::getScan()->clearResults();
     fScanning = false;
     fScanDone = true;
-    if (fDoConnect) {
-        fDoConnect = false;
-        _attemptConnect();
-    }
 }
 
 // Parse a raw HID input report into JoystickController state.

@@ -403,6 +403,7 @@ private:
     // ---- Hall sensor --------------------------------------------------------
 
     volatile bool     fHallTriggered      = false;
+    volatile bool     fHallEverTriggered  = false;
     volatile uint32_t fHallLastTriggerMs  = 0;
     // Commanded speed at the ISR's true trigger instant, snapshotted
     // alongside fHallLastTriggerMs -- processHallTrigger() uses this (not

@@ -31,10 +31,14 @@ public:
     delete[] fLastChannel;
   }
 
+  PPMDecoder(const PPMDecoder &) = delete;
+  PPMDecoder &operator=(const PPMDecoder &) = delete;
+
   void init() {
     fPass = 0;
     fPinState = LOW;
     fCurrent = fChannelCount;
+    fRisingTime = 0;
     memset(fChannel,     0, fChannelCount * sizeof(uint16_t));
     memset(fLastChannel, 0, fChannelCount * sizeof(uint16_t));
   }
@@ -113,7 +117,7 @@ private:
   unsigned fPass;
   unsigned fCurrent;
   unsigned fChannelCount;
-  uint32_t fRisingTime;
+  uint32_t fRisingTime = 0;
   uint16_t *fChannel;
   uint16_t *fLastChannel;
 

@@ -1777,15 +1777,15 @@ public:
 };
 }  // namespace
 
-config_restore::Report AmidalaConfig::checkConfigText(const char *text,
-                                                      size_t len) {
-  // A zeroed scratch copy, in PSRAM like the live one (it's ~70 KB). The
+void AmidalaConfig::checkConfigText(const char *text, size_t len,
+                                    config_restore::Report &out) {
+  // A zeroed scratch copy, in PSRAM like the live one. The
   // handlers only write fields here, so it never needs params.init().
   void *mem = heap_caps_calloc(1, sizeof(AmidalaParameters), MALLOC_CAP_SPIRAM);
   if (mem == nullptr) {
-    config_restore::Report r;
-    r.outOfMemory = true;
-    return r;
+    out = config_restore::Report();
+    out.outOfMemory = true;
+    return;
   }
   AmidalaParameters *scratch = new (mem) AmidalaParameters();
   NullPrint quiet;
@@ -1796,12 +1796,19 @@ config_restore::Report AmidalaConfig::checkConfigText(const char *text,
   // As at boot: file order isn't dependency order, so conflict checks wait
   // for the validate*() sweeps the restart runs.
   fLoadingConfigFile = true;
-  config_restore::Report r = config_restore::check(
+  config_restore::checkInto(
       text, len, CONSOLE_BUFFER_SIZE - 1,
-      [this](const char *line) { return processConfig(line); });
+      [this](const char *line) { return processConfig(line); }, out);
   fLoadingConfigFile = savedLoading;
   fOutput = savedOutput;
   fScratch = nullptr;
+  scratch->~AmidalaParameters();
   heap_caps_free(mem);
+}
+
+config_restore::Report AmidalaConfig::checkConfigText(const char *text,
+                                                      size_t len) {
+  config_restore::Report r;
+  checkConfigText(text, len, r);
   return r;
 }

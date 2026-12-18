@@ -4,6 +4,7 @@
 
 #include "monitor_buf.h"
 #include "version.h"
+#include <new>
 
 WCBClientController *WCBClientController::sInstance = nullptr;
 
@@ -11,11 +12,16 @@ void WCBClientController::onCommandBridge(uint8_t senderID, const char *command)
     // Runs on the ESP-NOW/WiFi receive task -- do the absolute minimum here
     // (library docs are explicit about this) and defer everything else to
     // poll(), called from the main loop task.
-    if (sInstance) sInstance->fRxQueue.push(senderID, command);
+    if (sInstance && sInstance->fRxQueue) sInstance->fRxQueue->push(senderID, command);
+}
+
+WCBClientController::~WCBClientController() {
+    delete fRxQueue;
+    fRxQueue = nullptr;
 }
 
 void WCBClientController::begin(const AmidalaParameters &params, Print &out) {
-    if (!params.wcbenable) return;
+    if (fClient || !params.wcbenable) return;
 
     WCBConfigValidation v = WCBConfigValidator::validate(params);
     if (!v.ok) {
@@ -25,6 +31,11 @@ void WCBClientController::begin(const AmidalaParameters &params, Print &out) {
         return;
     }
 
+    if (!fRxQueue) fRxQueue = new (std::nothrow) WCBRxQueue();
+    if (!fRxQueue) {
+        out.println(F("WCB Client: out of memory allocating RX queue."));
+        return;
+    }
     sInstance = this;
     fClient = new WCB_Client(params.wcboct2, params.wcboct3, params.wcbpassword,
                               params.wcbquantity, params.wcbid,
@@ -63,12 +74,14 @@ void WCBClientController::poll(const AmidalaParameters &params) {
     // is selected, but there's no point tagging inbound mesh traffic into
     // the ring buffer while the feature itself is off.
     WCBRxMessage msg;
-    while (fRxQueue.pop(&msg)) {
-        if (fSink) fSink(fSinkCtx, msg.senderID, msg.command);
-        if (params.wcbenable) {
-            char line[WCB_RX_CMD_LEN + 16];
-            snprintf(line, sizeof(line), "MESH: [%u] %s", msg.senderID, msg.command);
-            monAppend(line, 'r');
+    if (fRxQueue) {
+        while (fRxQueue->pop(&msg)) {
+            if (fSink) fSink(fSinkCtx, msg.senderID, msg.command);
+            if (params.wcbenable) {
+                char line[WCB_RX_CMD_LEN + 16];
+                snprintf(line, sizeof(line), "MESH: [%u] %s", msg.senderID, msg.command);
+                monAppend(line, 'r');
+            }
         }
     }
 

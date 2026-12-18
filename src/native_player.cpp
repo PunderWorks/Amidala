@@ -109,16 +109,23 @@ public:
                      .din = I2S_GPIO_UNUSED,
                      .invert_flags = {.mclk_inv = false, .bclk_inv = false, .ws_inv = false}},
     };
-    if (i2s_channel_init_std_mode(fTx, &std) != ESP_OK || i2s_channel_enable(fTx) != ESP_OK) return false;
+    if (i2s_channel_init_std_mode(fTx, &std) != ESP_OK) return cleanup();
+    if (i2s_channel_enable(fTx) != ESP_OK) return cleanup();
+    fTxEnabled = true;
     fRate = 44100;
 
     fRequests = xQueueCreate(4, sizeof(Request));
-    fWav = (drwav *)heap_caps_malloc(sizeof(drwav), MALLOC_CAP_SPIRAM);
-    fMp3 = (drmp3 *)heap_caps_malloc(sizeof(drmp3), MALLOC_CAP_SPIRAM);
-    if (!fRequests || !fWav || !fMp3) return false;
+    fWav = (drwav *)allocBuffer(sizeof(drwav));
+    fMp3 = (drmp3 *)allocBuffer(sizeof(drmp3));
+    fDecoded = (int16_t *)allocBuffer(sizeof(int16_t) * kBlockFrames * 2);
+    fOut = (int16_t *)allocBuffer(sizeof(int16_t) * kBlockFrames * 2);
+    if (!fRequests || !fWav || !fMp3 || !fDecoded || !fOut) return cleanup();
     // Core 0, away from loop(); above loop()'s priority so the DAC never
-    // starves, and it blocks on the DMA buffer most of the time.
-    return xTaskCreatePinnedToCore(taskMain, "audio", 8192, this, 3, nullptr, 0) == pdPASS;
+    // starves, and it blocks on the DMA buffer most of the time. 10 KB stack
+    // leaves comfortable margin under dr_wav's ~4.4 KB frames + SD/FATFS.
+    if (xTaskCreatePinnedToCore(taskMain, "audio", 10240, this, 3, nullptr, 0) != pdPASS)
+      return cleanup();
+    return true;
   }
 
   bool start(const char *path) override {
@@ -161,9 +168,11 @@ private:
       if (xQueueReceive(fRequests, &r, portMAX_DELAY) != pdTRUE) continue;
       if (!r.play || r.gen != fGen.load()) continue;  // already replaced or stopped
       play(r);
-      if (!fReportedStack) {  // once, for the bench: how close the stack came to full
+      unsigned hwm = (unsigned)uxTaskGetStackHighWaterMark(nullptr);
+      if (!fReportedStack || hwm < fMinStackHighWater) {  // log lowest margin seen on bench
         fReportedStack = true;
-        Serial.printf("[Audio] player stack: %u bytes never used\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+        fMinStackHighWater = hwm;
+        Serial.printf("[Audio] player stack: %u bytes never used\n", hwm);
       }
       // Finished on its own: nothing newer has been asked for.
       uint32_t expected = r.gen;
@@ -230,14 +239,42 @@ private:
   }
 
   void writeSilence() {
-    memset(fOut, 0, sizeof(fOut));
+    constexpr size_t kOutBytes = sizeof(int16_t) * kBlockFrames * 2;
+    memset(fOut, 0, kOutBytes);
     for (size_t i = 0; i < kTailBlocks; i++) {
       size_t written = 0;
-      i2s_channel_write(fTx, fOut, sizeof(fOut), &written, portMAX_DELAY);
+      i2s_channel_write(fTx, fOut, kOutBytes, &written, portMAX_DELAY);
     }
   }
 
+  static void *allocBuffer(size_t sz) {
+    void *p = heap_caps_malloc(sz, MALLOC_CAP_SPIRAM);
+    return p ? p : malloc(sz);
+  }
+
+  bool cleanup() {
+    if (fTx) {
+      if (fTxEnabled) {
+        i2s_channel_disable(fTx);
+        fTxEnabled = false;
+      }
+      i2s_del_channel(fTx);
+      fTx = nullptr;
+    }
+    if (fRequests) {
+      vQueueDelete(fRequests);
+      fRequests = nullptr;
+    }
+    if (fWav) { heap_caps_free(fWav); fWav = nullptr; }
+    if (fMp3) { heap_caps_free(fMp3); fMp3 = nullptr; }
+    if (fDecoded) { heap_caps_free(fDecoded); fDecoded = nullptr; }
+    if (fOut) { heap_caps_free(fOut); fOut = nullptr; }
+    return false;
+  }
+
   bool fReportedStack = false;
+  unsigned fMinStackHighWater = 0;
+  bool fTxEnabled = false;
   i2s_chan_handle_t fTx = nullptr;
   uint32_t fRate = 0;
   QueueHandle_t fRequests = nullptr;
@@ -246,8 +283,8 @@ private:
   std::atomic<int32_t> fGain{0};
   drwav *fWav = nullptr;
   drmp3 *fMp3 = nullptr;
-  int16_t fDecoded[kBlockFrames * 2];
-  int16_t fOut[kBlockFrames * 2];
+  int16_t *fDecoded = nullptr;
+  int16_t *fOut = nullptr;
 };
 
 I2sPlayer sPlayer;

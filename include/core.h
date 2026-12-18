@@ -14,7 +14,7 @@
 #endif
 
 #ifndef MAX_SERIAL_STRINGS
-#define MAX_SERIAL_STRINGS 500
+#define MAX_SERIAL_STRINGS 255
 #endif
 
 #ifndef MAX_GESTURES

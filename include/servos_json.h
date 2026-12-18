@@ -33,7 +33,7 @@ inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
                     const servo_store::ServoStore &store) {
   const char *why = stopReason(lock);
   String json;
-  json.reserve(2048);
+  json.reserve(4096);
   json += "{\"stopped\":";
   json += (*why) ? "true" : "false";
   json += ",\"stop_reason\":";

@@ -136,6 +136,7 @@ public:
   // Stops reading, e.g. when the HCR stops being the audio board.
   void reset() {
     fWavs.clear();
+    fWavs.shrink_to_fit();
     fTruncated = false;
     fState = kIdle;
   }

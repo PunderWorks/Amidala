@@ -1,12 +1,13 @@
 #pragma once
 
+#include <atomic>
 #include "ReelTwo.h"
-#include "core/SetupEvent.h"
-#include "core/AnimatedEvent.h"
 #include "JoystickController.h"
 #include "analog_percent.h"
 #include "bt_scan_policy.h"
 #include "button_dispatch.h"
+
+class BLEClient;
 
 // Maximum number of devices returned by a BLE scan.
 #define BT_SCAN_MAX_RESULTS 10
@@ -61,7 +62,7 @@ class AmidalaController;
 // A trigger with a percent command set (params.btpct, btl2pct/btr2pct) is
 // an analog control instead of a button: animate() streams its travel as
 // <prefix><0-100> (analog_percent.h), and it's left out of button dispatch.
-class BTGamepad : public JoystickController, public SetupEvent, public AnimatedEvent
+class BTGamepad : public JoystickController
 {
 public:
     BTGamepad();
@@ -85,9 +86,10 @@ public:
     // UI's "scan for devices" action -- never triggered automatically for an
     // unpaired gamepad, see requestPairing().
     void startScan();
-    bool isScanRunning() const { return fScanning; }
-    bool scanComplete()  const { return fScanDone; }
-    int  getScanResultCount() const { return fScanResultCount; }
+    bool isInitialized() const { return fInitialized.load(); }
+    bool isScanRunning() const { return fScanning.load(); }
+    bool scanComplete()  const { return fScanDone.load(); }
+    int  getScanResultCount() const { return fScanResults ? fScanResultCount : 0; }
     const BTScanResult* getScanResults() const { return fScanResults; }
 
     // --- Pairing -------------------------------------------------------------
@@ -115,10 +117,10 @@ public:
 
     const char* connectedAddr() const { return fConnectedAddr; }
 
-    // --- Framework -----------------------------------------------------------
+    // --- Lifecycle -----------------------------------------------------------
 
-    virtual void setup()   override;
-    virtual void animate() override;
+    void setup();
+    void animate();
 
     // Internal: called from BLE task/callback context (must be public).
     void _onConnected(const char* addr);
@@ -130,13 +132,15 @@ public:
 private:
     char fTargetAddr[18];     // desired device addr ("" = any)
     char fConnectedAddr[18];  // addr of currently connected device
-    bool fScanning;
-    bool fScanDone;
-    bool fDoConnect;          // set from scan callback, consumed in animate()
-    bool fConnecting;
+    std::atomic<bool> fInitialized{false};
+    std::atomic<bool> fScanning{false};
+    std::atomic<bool> fScanDone{false};
+    std::atomic<bool> fDoConnect{false};  // set from scan callback, consumed in animate()
+    std::atomic<bool> fConnecting{false};
 
-    int          fScanResultCount;
-    BTScanResult fScanResults[BT_SCAN_MAX_RESULTS];
+    int           fScanResultCount;
+    BTScanResult* fScanResults = nullptr;
+    BLEClient*    fClient = nullptr;
 
     BTScanPolicy fScanPolicy;
 

@@ -191,12 +191,14 @@ struct EventEntry {
 
 struct CircuitState {
   // Link bookkeeping: last time each link delivered anything, and which node
-  // or slot. 0 = never.
+  // or slot.
   uint32_t lastCanMs = 0;
   uint32_t lastSerialMs = 0;
   uint8_t canNode = 0;
   uint8_t serialSlot = 0;
   bool everSeen = false;
+  bool hasCan = false;
+  bool hasSerial = false;
   // Set when two boards on the same link claim this circuit (a jumper
   // mistake); holds until kOfflineMs after the last clash.
   bool conflictActive = false;
@@ -399,9 +401,9 @@ public:
   bool onlineVia(uint8_t circuitId, LinkType type, uint32_t nowMs) const {
     const CircuitState *c = circuit(circuitId);
     if (!c) return false;
-    uint32_t last = (type == LinkType::kCan) ? c->lastCanMs
-                  : (type == LinkType::kSerial) ? c->lastSerialMs : 0;
-    return last != 0 && age(nowMs, last) < kOfflineMs;
+    if (type == LinkType::kCan) return c->hasCan && age(nowMs, c->lastCanMs) < kOfflineMs;
+    if (type == LinkType::kSerial) return c->hasSerial && age(nowMs, c->lastSerialMs) < kOfflineMs;
+    return false;
   }
 
   // Milliseconds since `then`. A time slightly ahead of now (touch() stores
@@ -459,21 +461,22 @@ private:
   CircuitState *touch(uint8_t circuitId, LinkRef link, uint32_t nowMs) {
     CircuitState *c = circuit(circuitId);
     if (!c) return nullptr;
-    if (nowMs == 0) nowMs = 1;  // 0 means "never" in lastCanMs/lastSerialMs
     if (c->conflictActive && age(nowMs, c->conflictAtMs) >= kOfflineMs)
       c->conflictActive = false;
     if (link.type == LinkType::kCan) {
-      if (c->lastCanMs != 0 && c->canNode != link.id && age(nowMs, c->lastCanMs) < kOfflineMs) {
+      if (c->hasCan && c->canNode != link.id && age(nowMs, c->lastCanMs) < kOfflineMs) {
         c->conflictActive = true;
         c->conflictAtMs = nowMs;
       }
+      c->hasCan = true;
       c->lastCanMs = nowMs;
       c->canNode = link.id;
     } else if (link.type == LinkType::kSerial) {
-      if (c->lastSerialMs != 0 && c->serialSlot != link.id && age(nowMs, c->lastSerialMs) < kOfflineMs) {
+      if (c->hasSerial && c->serialSlot != link.id && age(nowMs, c->lastSerialMs) < kOfflineMs) {
         c->conflictActive = true;
         c->conflictAtMs = nowMs;
       }
+      c->hasSerial = true;
       c->lastSerialMs = nowMs;
       c->serialSlot = link.id;
     } else {
