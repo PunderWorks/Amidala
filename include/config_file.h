@@ -86,9 +86,7 @@ inline bool updateConfigFile(const char* key, const char* value) {
 //
 // Deliberately excludes repeatable/list-style keys (b=, lb=, ab=, db=, g=,
 // sstr=, sb=, gadget=, cat=, estopstr=, resumestr=, f=) since "0 or more of
-// these" has no single sensible default line to add, and domespmin=/
-// domespmax=, whose config.txt parsing is currently commented out in
-// AmidalaConfig::processConfig() (not a working option yet).
+// these" has no single sensible default line to add.
 // Keep this list in sync with the scalar keys processConfig() understands.
 //
 // Returns false only on SD read/write failure; true (including when nothing
@@ -141,27 +139,26 @@ inline void appendDefaultVal(unsigned idx, const AmidalaParameters& params, Stri
     case 36: out += String(params.mutebutton); break;
     case 37: out += String(params.flicktop); break;
     case 38: out += String(params.flickfriction); break;
-    case 39: out += String(params.b9); break;
-    case 40: out += String(params.dbtimeout); break;
-    case 41: out += String(params.gesturetimeout); break;
-    case 42: case 43: case 44: {
+    case 39: out += String(params.dbtimeout); break;
+    case 40: out += String(params.gesturetimeout); break;
+    case 41: case 42: case 43: {
         char buf[40];
-        drive_modes::format(params.driveModes[idx - 42], buf, sizeof(buf));
+        drive_modes::format(params.driveModes[idx - 41], buf, sizeof(buf));
         out += buf;
         break;
     }
-    case 45: out += String(params.driveModeBoot); break;
-    case 46: out += serialPortToString(params.domeSerialPort); break;
-    case 47: out += serialPortToString(params.driveSerialPort); break;
-    case 48: out += optionalSerialPortToString(params.dpsPort[0]); break;
-    case 49: out += optionalSerialPortToString(params.dpsPort[1]); break;
-    case 50: out += String(params.dpsBaud[0]); break;
-    case 51: out += String(params.dpsBaud[1]); break;
-    case 52: out += params.dpsWcb[0]; break;
-    case 53: out += params.dpsWcb[1]; break;
-    case 54: out += optionalSerialPortToString(params.maestroPort); break;
-    case 55: out += String(params.maestroBaud); break;
-    case 56: out += String(params.maestroDev); break;
+    case 44: out += String(params.driveModeBoot); break;
+    case 45: out += serialPortToString(params.domeSerialPort); break;
+    case 46: out += serialPortToString(params.driveSerialPort); break;
+    case 47: out += optionalSerialPortToString(params.dpsPort[0]); break;
+    case 48: out += optionalSerialPortToString(params.dpsPort[1]); break;
+    case 49: out += String(params.dpsBaud[0]); break;
+    case 50: out += String(params.dpsBaud[1]); break;
+    case 51: out += params.dpsWcb[0]; break;
+    case 52: out += params.dpsWcb[1]; break;
+    case 53: out += optionalSerialPortToString(params.maestroPort); break;
+    case 54: out += String(params.maestroBaud); break;
+    case 55: out += String(params.maestroDev); break;
     default: break;
     }
 }
@@ -178,7 +175,7 @@ inline bool ensureConfigDefaults(const AmidalaParameters& params) {
         "wcbquantity=", "wcbid=", "outboundserial=", "hcrlink=",
         "dps1powers=", "dps2powers=", "powerlog=", "powerloginterval=",
         "powerlogmaxkb=", "can=", "cannode=", "dpscan=",
-        "mutebutton=", "flicktop=", "flickfriction=", "b9=",
+        "mutebutton=", "flicktop=", "flickfriction=",
         "dbtimeout=", "gesturetimeout=", "drivemode1=", "drivemode2=",
         "drivemode3=", "drivemodeboot=", "domeserialport=", "driveserialport=",
         "dpsport1=", "dpsport2=", "dpsbaud1=", "dpsbaud2=",

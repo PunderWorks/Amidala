@@ -18,7 +18,6 @@ import re
 PAGES = [
     ("index.html",              "WEB_PAGE_HOME"),
     ("config/connectivity.html", "WEB_PAGE_CONFIG_CONNECTIVITY"),
-    ("config/wifi.html",        "WEB_PAGE_WIFI"),
     ("config/audio.html",       "WEB_PAGE_AUDIO"),
     ("config/rc-radio.html",    "WEB_PAGE_RC_RADIO"),
     ("config/drive.html",           "WEB_PAGE_DRIVE"),
@@ -38,7 +37,6 @@ PAGES = [
     ("monitor.html",                "WEB_PAGE_MONITOR"),
     ("update.html",                 "WEB_PAGE_UPDATE"),
     ("backup.html",                 "WEB_PAGE_BACKUP"),
-    ("config/coming-soon.html",     "WEB_PAGE_COMING_SOON"),
     ("diagnostics.html",            "WEB_PAGE_DIAGNOSTICS"),
     ("debugging.html",              "WEB_PAGE_DEBUGGING"),
 ]

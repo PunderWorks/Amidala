@@ -5,8 +5,8 @@
 //
 // The constructor, setup(), animate(), emergencyStop(), and domeEmergencyStop()
 // are declared here and defined in src/controller.cpp — they reference
-// servoDispatch, panservo, and tiltservo, which are globals defined in
-// src/globals.cpp (accessed via extern declarations in controller.cpp).
+// servoDispatch, which is a global defined in src/globals.cpp (accessed via
+// extern declaration in controller.cpp).
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "drive_config.h"
@@ -91,7 +91,6 @@ private:
 #include "audio.h"
 #include "config.h"
 #include "console.h"
-#include "jevois_console.h"
 #include "rdh_serial.h"
 #include "xbee_remote.h"
 #include "motor_lock.h"
@@ -526,9 +525,6 @@ public:
   AmidalaWiFiAP fWiFiAP;
   WCBClientController fWCB;
   HCRVocalizer fHCR;
-#ifdef EXPERIMENTAL_JEVOIS_STEERING
-  JevoisConsole fJevois;
-#endif
   DriveController fDriveStick;
   DomeController fDomeStick;
   XBeePocketRemote *remote[2] = {&fDriveStick, &fDomeStick};
@@ -591,24 +587,6 @@ public:
 #elif DOME_DRIVE == DOME_DRIVE_ROBOCLAW
   DomeDriveRoboClaw* fDomeDrive = nullptr;
 #endif
-
-  bool checkSel2Mode() {
-#ifdef SEL2_PIN
-    static bool sSel2Mode;
-    if (digitalRead(SEL2_PIN) == LOW) {
-      if (!sSel2Mode) {
-        sSel2Mode = true;
-      }
-      return true;
-    }
-    if (sSel2Mode) {
-      sSel2Mode = false;
-    }
-    return false;
-#else
-    return false;
-#endif
-  }
 
   unsigned getDomeMode() {
 #ifdef RDH_SERIAL
@@ -703,24 +681,7 @@ public:
 
   bool getDomeIMU() { return params.domeimu; }
 
-  void setDomeHome(unsigned pos) {
-#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-    // No-op: the RoboClaw drive derives home from the hall sensor trigger.
-    (void)pos;
-#elif defined(RDH_SERIAL)
-    fAutoDome.setDomeHomePosition(pos);
-#else
-    (void)pos;
-#endif
-  }
-
   unsigned getVolume() { return params.volume; }
-
-  void setTargetSteering(TargetSteering *steering) {
-#ifdef DRIVE_SYSTEM
-    fTankDrive->setTargetSteering(steering);
-#endif
-  }
 
   // No-op while an e-stop or foot-motors-off is in effect (see
   // motor_lock.h), so a reconnecting remote or a recovered safety stop
@@ -798,14 +759,6 @@ public:
       uint8_t gpio = nthPinWithRole(params.pinRole, PinRoleType::kDout, pin - 1);
       digitalWrite(gpio, state ? HIGH : LOW);
     }
-  }
-
-  bool getDigitalPin(int pin) {
-    uint8_t doutCount = countPinsWithRole(params.pinRole, PinRoleType::kDout);
-    if (pin >= 1 && (uint8_t)pin <= doutCount) {
-      return params.D[pin - 1].state;
-    }
-    return false;
   }
 
   bool loadConfig() {
@@ -931,16 +884,14 @@ public:
   uint16_t rcLiveNorm(unsigned ch) const { return ch < 16 ? fRcLiveNorm[ch] : 500; }
   uint16_t rcLiveRaw(unsigned ch) const { return ch < 16 ? fRcLiveRaw[ch] : 0; }
 
-  // Defined in src/controller.cpp — references servoDispatch, panservo,
-  // and tiltservo (extern declared in that translation unit).
+  // Defined in src/controller.cpp — references servoDispatch (extern declared
+  // in that translation unit).
   virtual void setup() override;
 
   // Defined in src/controller.cpp — references servoDispatch global.
   virtual void animate() override;
 
 private:
-  // DriveController and DomeController call setDriveThrottle/setDomeThrottle,
-  // which are intentionally private to all other callers.
   void executeDomeAction(uint8_t subcmd, int arg);
   friend class DriveController;
   friend class DomeController;
@@ -958,7 +909,6 @@ private:
   uint16_t fRcLiveNorm[16] = {};
   uint16_t fRcLiveRaw[16] = {};
   bool fRcSignalLive = false;
-  bool fMinimal = true;
   bool fI2CBegun = false;
   AltHold fAltHold;
   bool fMuteBtnPending = false;
@@ -1091,34 +1041,4 @@ private:
   bool fDriveActiveIndicator = false;
   bool fDomeActiveIndicator = false;
   sequence_runner::Runner *fSeqRunner = nullptr;
-  float fDomeThrottle = 0;
-  float fDriveThrottle = 0;
-
-  inline float getDomeThrottle() { return fDomeThrottle; }
-
-  inline void setDomeThrottle(float throttle) { fDomeThrottle = throttle; }
-
-  inline float getDriveThrottle() { return fDriveThrottle; }
-
-  inline void setDriveThrottle(float throttle) { fDriveThrottle = throttle; }
-
-  void setDomeHomePosition() {
-#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-    fDomeDrive->startHoming();
-#elif defined(RDH_SERIAL)
-    fAutoDome.setDomeHomePosition();
-#endif
-  }
-
-  void toggleRandomDome() {
-#if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
-    if (fDomeDrive->isHomed())
-        fDomeDrive->toggleRandomMode();
-    else
-        fDomeDrive->disableAutoMode();
-#elif defined(RDH_SERIAL)
-    fAutoDome.toggleRandomDome();
-#endif
-  }
-
 };

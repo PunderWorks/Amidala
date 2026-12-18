@@ -15,11 +15,6 @@ void AmidalaConsole::printServoPos(uint16_t num) {
   }
 }
 
-void AmidalaConsole::setServo() {
-  // Not supported
-  println(F("Invalid"));
-}
-
 void AmidalaConfig::applyServoConfig(unsigned num, uint16_t minpulse,
                                      uint16_t maxpulse, float neutral) {
   // Pins aren't contiguous once independently reassignable (issue #133) --

@@ -26,9 +26,6 @@ void AmidalaConsole::processLongButton(unsigned) {}
 size_t AmidalaConsole::write(uint8_t) { return 1; }
 size_t AmidalaConsole::write(const uint8_t *, size_t n) { return n; }
 void AmidalaConsole::printServoPos(uint16_t) {}
-void AmidalaConsole::setServo() {}
-void AmidalaConsole::setDigitalOut() {}
-void AmidalaConsole::outputString() {}
 void AmidalaConsole::showXBEE() {}
 void AmidalaConsole::printVersion() {}
 void AmidalaConsole::printHelp() {}

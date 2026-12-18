@@ -50,7 +50,6 @@ static AmidalaParameters makeParams() {
     p.hcrlink = 1;
     p.debugmode = true;
     p.mutebutton = 4;
-    p.b9 = 's';
     p.dbtimeout = 275;
     p.gesturetimeout = 900;
     // Distinct from defaultPinRoles() so tests can confirm ensureConfigDefaults()
@@ -163,14 +162,14 @@ void test_appends_missing_string_key_with_current_value() {
     TEST_ASSERT_TRUE(got.find("wifipassword=hunter2pass") != std::string::npos);
 }
 
-void test_appends_missing_char_key() {
-    seedFile("volumeChA=1\nvolumeChB=2\nauxserial3=n\ndomedecelzone=5\ndomeimu=y\n"
-             "wifion=n\nwifissid=other\nwifipassword=otherpass\n"
-             "btcontrolleron=n\nbtaddr=\nmutebutton=0\ndbtimeout=300\n");  // b9= missing
-    AmidalaParameters p = makeParams();  // b9 = 's'
+void test_legacy_dropped_keys_preserved_and_b9_not_appended() {
+    seedFile("acktype=a\nb9=n\nackgest=252\nslowgest=858\ndomegest=\nvolumeChA=1\n");
+    AmidalaParameters p = makeParams();
     TEST_ASSERT_TRUE(ensureConfigDefaults(p));
     std::string got = configTxt();
-    TEST_ASSERT_TRUE(got.find("b9=s") != std::string::npos);
+    // Pre-existing legacy lines remain untouched, and dropped b9= is not added.
+    TEST_ASSERT_TRUE(got.find("acktype=a\nb9=n\n") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("b9=", got.find("volumeChA=")) == std::string::npos);
 }
 
 void test_appends_all_when_file_has_none_of_the_keys() {
@@ -204,7 +203,6 @@ void test_appends_all_when_file_has_none_of_the_keys() {
     TEST_ASSERT_TRUE(got.find("outboundserial=1") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("hcrlink=1") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("mutebutton=4") != std::string::npos);
-    TEST_ASSERT_TRUE(got.find("b9=s") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("dbtimeout=275") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("gesturetimeout=900") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("pin1role=servo") != std::string::npos);
@@ -286,7 +284,7 @@ int main(int argc, char** argv) {
     RUN_TEST(test_appends_missing_bool_key_as_y_or_n);
     RUN_TEST(test_appends_missing_int_key_with_current_value);
     RUN_TEST(test_appends_missing_string_key_with_current_value);
-    RUN_TEST(test_appends_missing_char_key);
+    RUN_TEST(test_legacy_dropped_keys_preserved_and_b9_not_appended);
     RUN_TEST(test_appends_all_when_file_has_none_of_the_keys);
 
     RUN_TEST(test_does_not_overwrite_existing_value);

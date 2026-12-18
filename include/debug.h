@@ -11,7 +11,7 @@
 // #define USE_POCKET_REMOTE_DEBUG
 // #define USE_PPM_DEBUG
 // #define USE_MOTOR_DEBUG
-// #define USE_DOME_DEBUG
+// #define DOME_DEBUG
 // #define USE_VOLUME_WHEEL_DEBUG
 // #define USE_SERVO_DEBUG
 // #define USE_VERBOSE_SERVO_DEBUG

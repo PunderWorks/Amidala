@@ -214,10 +214,6 @@ void AmidalaController::setup() {
   fConsole.init(this);
   fConfig.init(this);
 
-#ifdef EXPERIMENTAL_JEVOIS_STEERING
-  fJevois.init(this);
-#endif
-
   fConsole.println(F("Reading Config File"));
   bool configLoaded = loadConfig();
   fConsole.setMinimal(!configLoaded);
@@ -347,7 +343,6 @@ void AmidalaController::setup() {
   // port opened above.
   applyMaestroPort();
 #ifdef SERIAL
-  sendSerialString(params.serialinit);
   fAudio.init(this);
 #endif
   // After auxserial3: a power board on Serial2 takes it over.
@@ -467,15 +462,6 @@ void AmidalaController::setup() {
     if (fXBeeAT.isBusy()) fXBeeAT.abort();
   }
 
-#ifdef STATUS_J1_PIN
-  pinMode(STATUS_J1_PIN, OUTPUT);
-  pinMode(STATUS_J2_PIN, OUTPUT);
-  pinMode(STATUS_S1_PIN, OUTPUT);
-  pinMode(STATUS_S2_PIN, OUTPUT);
-  pinMode(STATUS_S3_PIN, OUTPUT);
-  pinMode(STATUS_S4_PIN, OUTPUT);
-#endif
-
   // Pins are derived from params.pinRole (issue #133) -- validatePinAssignments()
   // above already guaranteed these are mutually consistent and within the
   // assignable pool. Counts per role type are however many pool pins
@@ -496,9 +482,6 @@ void AmidalaController::setup() {
     pinMode(ppmPin, INPUT);
   }
 
-#ifdef SEL2_PIN
-  pinMode(SEL2_PIN, INPUT_PULLUP);
-#endif
   for (uint8_t i = 1; i <= doutCount; i++) {
     setDigitalPin(i, false);
   }
@@ -1047,9 +1030,6 @@ void AmidalaController::animate() {
     fWiFiAP.handle();
   checkDoublePressPending();
   fConsole.process();
-#ifdef EXPERIMENTAL_JEVOIS_STEERING
-  fJevois.process();
-#endif
 #ifdef RDH_SERIAL
   fAutoDome.process();
 #endif
@@ -1242,15 +1222,6 @@ void AmidalaController::reportRemoteFailsafe(unsigned index, bool failsafe, bool
   fConsole.print(index + 1);
   fConsole.print(F(" FS "));
   fConsole.println(failsafe ? F("ON") : F("OFF"));
-  if (index == 0) {
-#ifdef STATUS_J1_PIN
-    digitalWrite(STATUS_J1_PIN, failsafe ? LOW : HIGH);
-#endif
-  } else if (index == 1) {
-#ifdef STATUS_J2_PIN
-    digitalWrite(STATUS_J2_PIN, failsafe ? LOW : HIGH);
-#endif
-  }
   *notice = failsafe;
 }
 
