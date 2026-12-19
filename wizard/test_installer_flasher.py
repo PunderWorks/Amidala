@@ -13,7 +13,20 @@ import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
 FLASHER = os.path.join(HERE, 'firmware-installer', 'flasher.js')
+INSTALLER_HTML = os.path.join(HERE, 'firmware-installer', 'index.html')
+MATRIX_YML = os.path.join(REPO, '.github', 'workflows', 'build-firmware-matrix.yml')
+
+
+def select_options(html, select_id):
+    m = re.search(
+        r'<select\s+id="' + re.escape(select_id) + r'">(.*?)</select>',
+        html,
+        re.DOTALL,
+    )
+    assert m, f'missing <select id="{select_id}">'
+    return re.findall(r'<option\s+value="([^"]+)"', m.group(1))
 
 
 def read(path):
@@ -51,6 +64,57 @@ class FlasherUsesTheBundlesApi(unittest.TestCase):
         reset = self.flasher.find('loader.hardReset(')
         self.assertNotEqual(write, -1)
         self.assertGreater(reset, write, 'flasher.js must call loader.hardReset() after writeFlash()')
+
+
+class InstallerAndMatrixStayInSync(unittest.TestCase):
+    def setUp(self):
+        self.html = read(INSTALLER_HTML)
+        self.flasher = read(FLASHER)
+        self.matrix = read(MATRIX_YML)
+
+    def test_board_selector_matches_v2_and_v2lite(self):
+        boards = select_options(self.html, 'sel-board')
+        self.assertEqual(boards, ['v2', 'v2lite'])
+        self.assertNotIn('n16r8', boards)
+
+    def test_flasher_board_flash_mb_matches_selector(self):
+        m = re.search(r'const\s+BOARD_FLASH_MB\s*=\s*\{([^}]+)\}', self.flasher)
+        self.assertIsNotNone(m, 'missing BOARD_FLASH_MB in flasher.js')
+        pairs = re.findall(r'(\w+)\s*:\s*(\d+)', m.group(1))
+        mapping = {k: int(v) for k, v in pairs}
+        self.assertEqual(mapping, {'v2': 16, 'v2lite': 16})
+
+    def test_matrix_boards_drive_and_dome_match_installer(self):
+        bm = re.search(r'board:\s*\[([^\]]+)\]', self.matrix)
+        self.assertIsNotNone(bm, 'missing matrix.board list')
+        matrix_boards = [
+            re.sub(r'^esp32s3-', '', b.strip())
+            for b in bm.group(1).split(',')
+            if b.strip()
+        ]
+        self.assertEqual(matrix_boards, select_options(self.html, 'sel-board'))
+
+        drive_block = re.search(r'\n        drive:\n((?:          - .*\n)+)', self.matrix)
+        dome_block = re.search(r'\n        dome:\n((?:          - .*\n)+)', self.matrix)
+        self.assertIsNotNone(drive_block, 'missing matrix.drive list')
+        self.assertIsNotNone(dome_block, 'missing matrix.dome list')
+        matrix_drives = re.findall(r'slug:\s*(\w+)', drive_block.group(1))
+        matrix_domes = re.findall(r'slug:\s*(\w+)', dome_block.group(1))
+
+        self.assertEqual(sorted(matrix_drives), sorted(select_options(self.html, 'sel-drive')))
+        self.assertEqual(sorted(matrix_domes), sorted(select_options(self.html, 'sel-dome')))
+
+    def test_matrix_uploads_factory_and_ota_and_installer_fetches_factory(self):
+        self.assertIn('firmware.factory.bin', self.matrix)
+        self.assertIn('factory_name="${base}-factory.bin"', self.matrix)
+        self.assertIn('firmware.bin', self.matrix)
+        self.assertIn('ota_name="${base}-ota.bin"', self.matrix)
+        self.assertIn('steps.rename.outputs.factory_filename', self.matrix)
+        self.assertIn('steps.rename.outputs.ota_filename', self.matrix)
+        self.assertIn(
+            'const filename = `amidala-${board}-drive_${drive}-dome_${dome}-factory.bin`;',
+            self.html,
+        )
 
 
 if __name__ == '__main__':

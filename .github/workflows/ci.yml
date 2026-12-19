@@ -52,6 +52,7 @@ jobs:
               - '.github/workflows/ci.yml'
             installer:
               - 'wizard/**'
+              - '.github/workflows/build-firmware-matrix.yml'
               - '.github/workflows/ci.yml'
 
       - name: List the PCB versions to check
