@@ -38,6 +38,8 @@
     '/api/capi/register',
     '/api/capi/forget',
     '/api/capi/reread',
+    '/api/capi/wifiap',
+    '/api/capi/sys',
     '/api/capi/commands',
     '/api/servos',
     '/api/servos/move',
@@ -958,7 +960,7 @@
         var d = clone(b);
         d.registered = reg;
         d.capsRead = reg;
-        if (!reg) { d.type = ''; d.caps = []; d.prefixes = []; d.unsaved = false; }
+        if (!reg) { d.type = ''; d.caps = []; d.prefixes = []; d.unsaved = false; d.wifiAp = null; }
         boards.push(d);
       });
       var byPfx = {};
@@ -1982,6 +1984,43 @@
             if (state.capiRegistered.indexOf(cid) < 0) return textRes('that board isn’t registered', 404);
             if (cOp === 'forget') state.capiRegistered = state.capiRegistered.filter(function (x) { return x !== cid; });
           }
+          return textRes('OK');
+        }
+        if (path === '/api/capi/wifiap') {
+          var wid = query.id || '';
+          var onStr = query.on || '';
+          if (onStr !== '1' && onStr !== '0' && onStr !== 'true' && onStr !== 'false') {
+            return textRes('on must be 1 or 0', 400);
+          }
+          var wOn = (onStr === '1' || onStr === 'true');
+          var wb = state.capiBoards.find(function (x) {
+            return x.id === wid && state.capiRegistered.indexOf(wid) >= 0;
+          });
+          if (!wb || !wb.wifiAp || !wb.wifiAp.controllable || wb.status !== 'reporting') {
+            return textRes('board doesn’t support Wi-Fi AP control or isn’t reporting', 409);
+          }
+          wb.wifiAp.known = true;
+          wb.wifiAp.state = wOn ? 'on' : 'off';
+          wb.wifiAp.ip = wOn ? '192.168.4.1' : '';
+          wb.wifiAp.error = '';
+          return textRes('OK');
+        }
+        if (path === '/api/capi/sys') {
+          var sid = query.id || '';
+          var sop = query.op || '';
+          if (sop !== 'save' && sop !== 'reset' && sop !== 'reboot' && sop !== 'stop') {
+            return textRes('unknown system command', 400);
+          }
+          var sb = state.capiBoards.find(function (x) {
+            return x.id === sid && state.capiRegistered.indexOf(sid) >= 0;
+          });
+          var hasSys = sb && sb.caps.some(function (c) { return c.name === 'SYS'; });
+          if (!sb || !hasSys || sb.status !== 'reporting') {
+            return textRes('board doesn’t support system commands or isn’t reporting', 409);
+          }
+          if (sop === 'save') sb.unsaved = false;
+          else if (sop === 'reset') sb.unsaved = true;
+          else if (sop === 'reboot' && sb.wifiAp) { sb.wifiAp.state = 'off'; sb.wifiAp.ip = ''; }
           return textRes('OK');
         }
         if (path.indexOf('/api/servos/') === 0) return handleServosPost(path, params, query);

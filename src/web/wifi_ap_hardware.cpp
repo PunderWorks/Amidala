@@ -71,6 +71,46 @@ static void handleApiCapiBoard(CapiOp op) {
     sServer.send(200, "text/plain", "OK");
 }
 
+// POST /api/capi/wifiap?id=ID&on=1|0 (or true|false)
+static void handleApiCapiWifiAp() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String id = sServer.arg("id");
+    String onStr = sServer.arg("on");
+    bool on = false;
+    if (onStr == "1" || onStr == "true") on = true;
+    else if (onStr == "0" || onStr == "false") on = false;
+    else {
+        sServer.send(400, "text/plain", "on must be 1 or 0");
+        return;
+    }
+    if (!sCtrl->capi().setWifiAp(id.c_str(), on, millis())) {
+        sServer.send(409, "text/plain", "board doesn't support Wi-Fi AP control or isn't reporting");
+        return;
+    }
+    sServer.send(200, "text/plain", "OK");
+}
+
+// POST /api/capi/sys?id=ID&op=save|reset|reboot|stop
+static void handleApiCapiSys() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String id = sServer.arg("id");
+    String op = sServer.arg("op");
+    capabilities::Verb verb;
+    if (op == "save") verb = capabilities::Verb::kSave;
+    else if (op == "reset") verb = capabilities::Verb::kReset;
+    else if (op == "reboot") verb = capabilities::Verb::kReboot;
+    else if (op == "stop") verb = capabilities::Verb::kStop;
+    else {
+        sServer.send(400, "text/plain", "unknown system command");
+        return;
+    }
+    if (!sCtrl->capi().queueSysOp(id.c_str(), verb, millis())) {
+        sServer.send(409, "text/plain", "board doesn't support system commands or isn't reporting");
+        return;
+    }
+    sServer.send(200, "text/plain", "OK");
+}
+
 #if AMIDALA_HAS_CAN
 // POST /api/network/image (a file upload): stages a firmware image for a
 // board on CAN (can_update.h). The upload handler takes the chunks, then
@@ -710,6 +750,8 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/capi/register", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kRegister); });
     sServer.on("/api/capi/forget", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kForget); });
     sServer.on("/api/capi/reread", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kReread); });
+    sServer.on("/api/capi/wifiap", HTTP_POST, handleApiCapiWifiAp);
+    sServer.on("/api/capi/sys", HTTP_POST, handleApiCapiSys);
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);
