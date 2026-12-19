@@ -30,6 +30,7 @@
 #include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
 #include "buttons/button_axis.h"
+#include "buttons/button_light.h"
 #include "buttons/button_servo_toggle.h"
 #include "controllers/xbee_at_command.h"
 #include "controllers/xbee_link_key.h"

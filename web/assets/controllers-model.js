@@ -39,6 +39,7 @@ var ControllersModel = (function () {
   var TYPE_SERVO_TOGGLE       = 21;
   var TYPE_SEQ_TOGGLE         = 22;
   var TYPE_AXIS_CMD           = 23;
+  var TYPE_LIGHT_CMD          = 24;
   var BIND_SOURCE_RATE_Z      = 5;
   var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
 
@@ -409,6 +410,7 @@ var ControllersModel = (function () {
     if (act.t === TYPE_SERVO_TOGGLE && act.tg) return '21,0,' + act.tg;
     if (act.t === TYPE_SEQ_TOGGLE && act.o && act.cl) return '22,0,' + act.o + '|' + act.cl;
     if (act.t === TYPE_AXIS_CMD && act.ax) return '23,0,' + act.ax;
+    if (act.t === TYPE_LIGHT_CMD && act.lt) return '24,0,' + act.lt;
     if (d.SoundAction && act.t === d.SoundAction.TYPE) {
       var src = d.SoundAction.source(act);
       if (src === d.SoundAction.NATIVE) return d.SoundAction.nativeValue(act.r || '');
@@ -495,7 +497,36 @@ var ControllersModel = (function () {
     return { label: lbl, note: 'AXIS v1', why: why };
   }
 
-  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData, axesData) {
+  function describeLightSpec(spec, lightsData) {
+    var s = String(spec || '');
+    var parts = s.split(':');
+    if (parts.length < 3) return { label: 'Light ' + s, note: 'Light', why: 'Invalid light action.' };
+    var bid = parts[0];
+    var idxRaw = parts[1];
+    var op = parts[2];
+    var zName = idxRaw === '*' ? 'All Zones' : ('Zone #' + idxRaw);
+    var why = '';
+    var board = null;
+    var boards = (lightsData && lightsData.boards) || [];
+    boards.forEach(function (b) { if (b && b.id === bid) board = b; });
+    if (lightsData && boards.length && !board) why = 'Board ' + bid + ' has no LIGHT capability or is offline.';
+    var zone = null;
+    if (board && idxRaw !== '*') {
+      var idx = parseInt(idxRaw, 10);
+      (board.zones || []).forEach(function (z) { if (z && z.index === idx) zone = z; });
+      if (zone && zone.label) zName = zone.label;
+      else if (board.loaded && !zone) why = 'Zone #' + idxRaw + ' not found on ' + bid + '.';
+    }
+    var lbl = bid + ' ' + zName;
+    if (op === 'toggle') lbl = 'Toggle ' + bid + ' ' + zName;
+    else if (op === 'power') lbl = bid + ' ' + zName + ' ' + (parts[3] === '1' ? 'On' : 'Off');
+    else if (op === 'bright') lbl = bid + ' ' + zName + ' ' + (parts[3] || 0) + '%';
+    else if (op === 'color') lbl = bid + ' ' + zName + ' #' + String(parts[3] || '').toUpperCase();
+    else if (op === 'mode') lbl = bid + ' ' + zName + ' ' + (String(parts[3]).toUpperCase() === 'R' ? 'Random Mode' : ('Mode ' + parts[3]));
+    return { label: lbl, note: 'LIGHT v1', why: why };
+  }
+
+  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData, axesData, lightsData) {
     var d = resolveDeps(deps);
     if (!act || !act.t) return { val: '0', label: '— None —', cat: '', note: '', why: '' };
     var val = actToVal(act, d);
@@ -552,6 +583,10 @@ var ControllersModel = (function () {
     if (act.t === TYPE_AXIS_CMD) {
       var axd = describeAxisSpec(act.ax || '', axesData);
       return { val: val, label: axd.label, cat: 'Axes', note: axd.note, why: axd.why };
+    }
+    if (act.t === TYPE_LIGHT_CMD) {
+      var ltd = describeLightSpec(act.lt || '', lightsData);
+      return { val: val, label: ltd.label, cat: 'Lights', note: ltd.note, why: ltd.why };
     }
     if (act.t === TYPE_SEQ_TOGGLE) {
       var openName = act.o || '';
@@ -630,7 +665,7 @@ var ControllersModel = (function () {
     return (ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(1)) + ' s';
   }
 
-  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps, servosData, axesData) {
+  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps, servosData, axesData, lightsData) {
     var d = resolveDeps(deps);
     var items = [];
     var hw = (cfg && cfg.audiohw) || 'none';
@@ -736,6 +771,42 @@ var ControllersModel = (function () {
           val: '23,0,' + b.id + ':*:stop',
           label: 'Stop All ' + b.id + ' Axes',
           cat: 'Axes', group: grp, meta: b.id
+        });
+      });
+    }
+
+    // 1d. Lights (CAPI LIGHT v1)
+    if (lightsData && Array.isArray(lightsData.boards)) {
+      lightsData.boards.forEach(function (b) {
+        if (!b || !b.id || !Array.isArray(b.zones) || !b.zones.length) return;
+        var grp = b.name ? (b.id + ' \u2014 ' + b.name) : b.id;
+        items.push({
+          val: '24,0,' + b.id + ':*:toggle',
+          label: 'Toggle All ' + b.id + ' Lights',
+          cat: 'Lights', group: grp, meta: b.id
+        });
+        items.push({
+          val: '24,0,' + b.id + ':*:power:0',
+          label: 'Blackout ' + b.id,
+          cat: 'Lights', group: grp, meta: b.id
+        });
+        b.zones.forEach(function (z) {
+          if (!z) return;
+          var name = z.label || ('Zone #' + z.index);
+          if (z.canPower) {
+            items.push({
+              val: '24,0,' + b.id + ':' + z.index + ':toggle',
+              label: 'Toggle ' + name,
+              cat: 'Lights', group: grp, meta: b.id + ' #' + z.index
+            });
+          }
+          if (z.canMode && z.canRandom) {
+            items.push({
+              val: '24,0,' + b.id + ':' + z.index + ':mode:R',
+              label: name + ' Random Mode',
+              cat: 'Lights', group: grp, meta: b.id + ' #' + z.index
+            });
+          }
         });
       });
     }
@@ -876,7 +947,7 @@ var ControllersModel = (function () {
              (it.meta && it.meta.toLowerCase().indexOf(q) >= 0) ||
              it.cat.toLowerCase().indexOf(q) >= 0;
     });
-    var cats = ['All', 'Commands', 'Sequences', 'Servos', 'Axes', 'Sounds', 'Board Cmds', 'Droid'];
+    var cats = ['All', 'Commands', 'Sequences', 'Servos', 'Axes', 'Lights', 'Sounds', 'Board Cmds', 'Droid'];
     var counts = {};
     cats.forEach(function (c) {
       counts[c] = c === 'All' ? matched.length : matched.filter(function (it) { return it.cat === c; }).length;
@@ -892,7 +963,7 @@ var ControllersModel = (function () {
     return btn ? btn[lyr] : null;
   }
 
-  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData, axesData) {
+  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData, axesData, lightsData) {
     var d = resolveDeps(deps);
     var chips = [];
     if (!item || !cfg) return { mapped: false, chips: chips };
@@ -909,7 +980,7 @@ var ControllersModel = (function () {
               : (BIND_TARGETS[t] || 'Analog');
       if (t > 0) chips.push({ tag: 'Analog', label: tag, analog: true });
       if (t === BIND_TARGET_BUTTON) {
-        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
+        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData, lightsData);
         if (vp.val !== '0') chips.push({ tag: 'Press', label: vp.label, warn: !!vp.why });
       }
       return { mapped: t > 0, chips: chips };
@@ -939,7 +1010,7 @@ var ControllersModel = (function () {
       if (mode === 1) {
         [['p', 'Press'], ['l', 'Long'], ['d', '2×']].forEach(function (ly) {
           if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
-          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
+          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData, lightsData);
           if (dc.val !== '0') chips.push({ tag: ly[1], label: dc.label, warn: !!dc.why });
         });
         if (!chips.length) chips.push({ tag: 'Momentary', label: 'No action yet', analog: true });
@@ -947,7 +1018,7 @@ var ControllersModel = (function () {
       }
       var posTags = mode === 2 ? [['Low', 0], ['High', 1]] : [['Low', 0], ['Mid', 1], ['High', 2]];
       posTags.forEach(function (pt) {
-        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
+        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData, lightsData);
         if (dp.val !== '0') chips.push({ tag: pt[0], label: dp.label, warn: !!dp.why });
       });
       if (!chips.length) {
@@ -967,7 +1038,7 @@ var ControllersModel = (function () {
       if (ly[0] === 'p' && (alt === n || mute === n)) return;
       if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
       if (ly[0] === 'a' && !alt) return;
-      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
+      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData, lightsData);
       if (desc.val !== '0') {
         chips.push({ tag: ly[1], label: desc.label, warn: !!desc.why });
       }

@@ -11,6 +11,8 @@
   --seq-servo-bg: rgba(143, 45, 59, 0.14);
   --seq-axis: #1d4ed8;
   --seq-axis-bg: rgba(29, 78, 216, 0.14);
+  --seq-light: #b45309;
+  --seq-light-bg: rgba(217, 119, 6, 0.15);
   --seq-dome: #b45309;
   --seq-dome-bg: rgba(180, 83, 9, 0.15);
   --seq-capi: #6d28d9;
@@ -34,6 +36,8 @@
     --seq-servo-bg: rgba(207, 100, 112, 0.20);
     --seq-axis: #60a5fa;
     --seq-axis-bg: rgba(96, 165, 250, 0.17);
+    --seq-light: #fbbf24;
+    --seq-light-bg: rgba(251, 191, 36, 0.16);
     --seq-dome: #fbbf24;
     --seq-dome-bg: rgba(251, 191, 36, 0.16);
     --seq-capi: #a78bfa;
@@ -884,6 +888,7 @@
 .tl-clip.clip-audio { background: var(--seq-audio-bg); border-color: var(--seq-audio); color: var(--text); }
 .tl-clip.clip-servo { background: var(--seq-servo-bg); border-color: var(--seq-servo); color: var(--text); }
 .tl-clip.clip-axis  { background: var(--seq-axis-bg);  border-color: var(--seq-axis);  color: var(--text); }
+.tl-clip.clip-light { background: var(--seq-light-bg); border-color: var(--seq-light); color: var(--text); }
 .tl-clip.clip-dome  { background: var(--seq-dome-bg);  border-color: var(--seq-dome);  color: var(--text); }
 .tl-clip.clip-capi  { background: var(--seq-capi-bg);  border-color: var(--seq-capi);  color: var(--text); }
 .tl-clip.clip-serial{ background: var(--seq-serial-bg);border-color: var(--seq-serial);color: var(--text); }
@@ -987,6 +992,7 @@
 .kind-pill.clip-audio  { background: var(--seq-audio-bg);  border-color: var(--seq-audio);  color: var(--text); }
 .kind-pill.clip-servo  { background: var(--seq-servo-bg);  border-color: var(--seq-servo);  color: var(--text); }
 .kind-pill.clip-axis   { background: var(--seq-axis-bg);   border-color: var(--seq-axis);   color: var(--text); }
+.kind-pill.clip-light  { background: var(--seq-light-bg);  border-color: var(--seq-light);  color: var(--text); }
 .kind-pill.clip-dome   { background: var(--seq-dome-bg);   border-color: var(--seq-dome);   color: var(--text); }
 .kind-pill.clip-capi   { background: var(--seq-capi-bg);   border-color: var(--seq-capi);   color: var(--text); }
 .kind-pill.clip-serial { background: var(--seq-serial-bg); border-color: var(--seq-serial); color: var(--text); }

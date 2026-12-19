@@ -204,6 +204,12 @@ var SequenceModel = (function () {
       var aTgt = (ev.index === '*' || ev.index === 255) ? 'All' : ('#' + ev.index);
       return sanitizeText(aVerb + ' ' + (ev.board || 'AXIS') + ' ' + aTgt, MAX_LABEL);
     }
+    if (ev.type === 'light') {
+      var lop = ev.op || 'power';
+      var lVerb = lop === 'bright' ? 'Dim' : lop === 'color' ? 'Color' : lop === 'mode' ? 'Mode' : (Number(ev.value) ? 'On' : 'Off');
+      var lTgt = (ev.index === '*' || ev.index === 255) ? 'All' : ('#' + ev.index);
+      return sanitizeText(lVerb + ' ' + (ev.board || 'LIGHT') + ' ' + lTgt, MAX_LABEL);
+    }
     if (ev.type === 'capi') {
       return sanitizeText((ev.board ? ev.board + ': ' : '') + (ev.cmd || ''), MAX_LABEL) || 'Board Cmd';
     }
@@ -286,6 +292,27 @@ var SequenceModel = (function () {
       ev.speed = (ev.speed === null || ev.speed === undefined || ev.speed === '' || Number(ev.speed) < 0)
         ? null : clampInt(ev.speed, 0, 100, 0);
       if (ev.duration_ms === 0) ev.duration_ms = (ev.op === 'stop') ? 300 : 1200;
+    } else if (ev.type === 'light') {
+      var lOps = { power: 1, bright: 1, color: 1, mode: 1 };
+      ev.op = lOps[ev.op] ? ev.op : 'power';
+      ev.board = sanitizeText(ev.board || '', MAX_BOARD);
+      if (ev.index === '*' || ev.index === 255) {
+        ev.index = (ev.op === 'mode') ? 0 : '*';
+      } else {
+        ev.index = clampInt(ev.index, 0, 254, 0);
+      }
+      if (ev.op === 'power') {
+        ev.value = (ev.value === 0 || ev.value === '0' || ev.value === false) ? 0 : 1;
+      } else if (ev.op === 'bright') {
+        ev.value = clampInt(ev.value, 0, 100, 100);
+      } else if (ev.op === 'color') {
+        var hx = String(ev.value || 'FFFFFF').replace(/^#/, '').toUpperCase();
+        ev.value = /^[0-9A-F]{6}$/.test(hx) ? hx : 'FFFFFF';
+      } else if (ev.op === 'mode') {
+        if (String(ev.value).toUpperCase() === 'R' || ev.value === -1) ev.value = 'R';
+        else ev.value = clampInt(ev.value, 0, 254, 0);
+      }
+      if (ev.duration_ms === 0) ev.duration_ms = 500;
     } else if (ev.type === 'capi') {
       ev.board = sanitizeText(ev.board, MAX_BOARD);
       ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
@@ -841,6 +868,12 @@ var SequenceModel = (function () {
         var axSpd = (e.speed === null || e.speed === undefined || e.speed < 0) ? -1 : clampInt(e.speed, 0, 100, 0);
         lines.push(base + sanitizeText(e.board || '', MAX_BOARD) + '|' + axIdx + '|' + e.op + '|' +
           clampInt(e.value, -2147483648, 2147483647, 0) + '|' + axSpd + '|' + lbl);
+      } else if (e.type === 'light') {
+        var ltIdx = (e.index === '*' || e.index === 255) ? '*' : clampInt(e.index, 0, 254, 0);
+        var ltVal = e.op === 'color' ? String(e.value || 'FFFFFF').replace(/^#/, '').toUpperCase()
+                  : e.op === 'mode' && String(e.value).toUpperCase() === 'R' ? 'R'
+                  : String(clampInt(e.value, 0, e.op === 'power' ? 1 : (e.op === 'bright' ? 100 : 254), 0));
+        lines.push(base + sanitizeText(e.board || '', MAX_BOARD) + '|' + ltIdx + '|' + e.op + '|' + ltVal + '|' + lbl);
       } else if (e.type === 'capi') {
         lines.push(base + sanitizeText(e.board, MAX_BOARD) + '|' + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
       } else {
@@ -942,6 +975,13 @@ var SequenceModel = (function () {
             ev.value = parseInt(p[7], 10);
             var parsedSpd = parseInt(p[8], 10);
             ev.speed = (isNaN(parsedSpd) || parsedSpd < 0) ? null : parsedSpd;
+          } else if (kind === 'light' && p.length === 9) {
+            ev.board = p[4];
+            ev.index = p[5] === '*' ? '*' : parseInt(p[5], 10);
+            ev.op = p[6];
+            if (ev.op === 'color') ev.value = String(p[7]).replace(/^#/, '').toUpperCase();
+            else if (ev.op === 'mode' && String(p[7]).toUpperCase() === 'R') ev.value = 'R';
+            else ev.value = parseInt(p[7], 10);
           } else if (kind === 'capi' && p.length === 7) {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial' && p.length >= 6) {
@@ -1008,6 +1048,13 @@ var SequenceModel = (function () {
       if (ev.op === 'vel') return aLabel + ' vel ' + ev.value;
       if (ev.op === 'home') return 'Home ' + aLabel;
       return 'Stop ' + aLabel;
+    }
+    if (ev.type === 'light') {
+      var lLabel = (ev.board || 'LIGHT') + ' ' + ((ev.index === '*' || ev.index === 255) ? 'All' : ('#' + ev.index));
+      if (ev.op === 'power') return lLabel + ' ' + (Number(ev.value) ? 'On' : 'Off');
+      if (ev.op === 'bright') return lLabel + ' ' + ev.value + '%';
+      if (ev.op === 'color') return lLabel + ' #' + String(ev.value || 'FFFFFF').replace(/^#/, '').toUpperCase();
+      return lLabel + ' ' + (String(ev.value).toUpperCase() === 'R' ? 'Random' : ('Mode ' + ev.value));
     }
     if (ev.type === 'capi') return (ev.board ? ev.board + ' · ' : '') + (ev.cmd || '');
     return ev.cmd || '';
@@ -1454,6 +1501,119 @@ var SequenceModel = (function () {
     return out;
   }
 
+  function buildLightAssets(lightsPayload) {
+    var out = [];
+    var boards = (lightsPayload && lightsPayload.boards) || [];
+    boards.forEach(function (b) {
+      if (!b || !b.id) return;
+      var zones = b.zones || [];
+      if (zones.length) {
+        out.push({
+          id: 'light_all_off_' + b.id,
+          category: 'light',
+          kindLabel: 'Blackout',
+          label: 'Blackout ' + b.id,
+          badge: 'OFF',
+          event: {
+            track: 1, duration_ms: 300, type: 'light', board: b.id,
+            index: '*', op: 'power', value: 0,
+            label: sanitizeText('Blackout ' + b.id, MAX_LABEL)
+          }
+        });
+      }
+      zones.forEach(function (z) {
+        if (!z) return;
+        var name = z.label || ('Zone ' + z.index);
+        if (z.canPower) {
+          out.push({
+            id: 'light_on_' + b.id + '_' + z.index,
+            category: 'light',
+            kindLabel: 'Light On',
+            label: name + ' On',
+            badge: b.id,
+            event: {
+              track: 1, duration_ms: 300, type: 'light', board: b.id,
+              index: z.index, op: 'power', value: 1,
+              label: sanitizeText(name + ' On', MAX_LABEL)
+            }
+          });
+          out.push({
+            id: 'light_off_' + b.id + '_' + z.index,
+            category: 'light',
+            kindLabel: 'Light Off',
+            label: name + ' Off',
+            badge: b.id,
+            event: {
+              track: 1, duration_ms: 300, type: 'light', board: b.id,
+              index: z.index, op: 'power', value: 0,
+              label: sanitizeText(name + ' Off', MAX_LABEL)
+            }
+          });
+        }
+        if (z.canBright) {
+          out.push({
+            id: 'light_bright_' + b.id + '_' + z.index,
+            category: 'light',
+            kindLabel: 'Light Bright',
+            label: name + ' Brightness',
+            badge: b.id,
+            event: {
+              track: 1, duration_ms: 400, type: 'light', board: b.id,
+              index: z.index, op: 'bright', value: z.brightness != null ? z.brightness : 100,
+              label: sanitizeText(name + ' Bright', MAX_LABEL)
+            }
+          });
+        }
+        if (z.canColor) {
+          var hx = String(z.color || 'FFFFFF').replace(/^#/, '').toUpperCase();
+          out.push({
+            id: 'light_color_' + b.id + '_' + z.index,
+            category: 'light',
+            kindLabel: 'Light Color',
+            label: name + ' Color',
+            badge: b.id,
+            event: {
+              track: 1, duration_ms: 400, type: 'light', board: b.id,
+              index: z.index, op: 'color', value: /^[0-9A-F]{6}$/.test(hx) ? hx : 'FFFFFF',
+              label: sanitizeText(name + ' Color', MAX_LABEL)
+            }
+          });
+        }
+        if (z.canMode) {
+          var modes = z.modes || [];
+          var firstMode = modes.length ? modes[0].index : 0;
+          out.push({
+            id: 'light_mode_' + b.id + '_' + z.index,
+            category: 'light',
+            kindLabel: 'Light Mode',
+            label: name + ' Mode',
+            badge: b.id,
+            event: {
+              track: 1, duration_ms: 500, type: 'light', board: b.id,
+              index: z.index, op: 'mode', value: firstMode,
+              label: sanitizeText(name + ' Mode', MAX_LABEL)
+            }
+          });
+          if (z.canRandom) {
+            out.push({
+              id: 'light_rand_' + b.id + '_' + z.index,
+              category: 'light',
+              kindLabel: 'Light Random',
+              label: name + ' Random Mode',
+              badge: 'RND',
+              event: {
+                track: 1, duration_ms: 500, type: 'light', board: b.id,
+                index: z.index, op: 'mode', value: 'R',
+                label: sanitizeText(name + ' Random', MAX_LABEL)
+              }
+            });
+          }
+        }
+      });
+    });
+    return out;
+  }
+
   function buildTimingAssets() {
     return [{
       id: 'timing_loop',
@@ -1536,6 +1696,7 @@ var SequenceModel = (function () {
     buildAudioAssets: buildAudioAssets,
     buildServoAssets: buildServoAssets,
     buildAxisAssets: buildAxisAssets,
+    buildLightAssets: buildLightAssets,
     buildDomeAssets: buildDomeAssets,
     buildCapiAssets: buildCapiAssets,
     buildSerialAssets: buildSerialAssets,

@@ -60,6 +60,12 @@
     '/api/axes/home',
     '/api/axes/stop',
     '/api/axes/refresh',
+    '/api/lights',
+    '/api/lights/power',
+    '/api/lights/bright',
+    '/api/lights/color',
+    '/api/lights/mode',
+    '/api/lights/refresh',
     '/api/network',
     '/api/network/image',
     '/api/network/clear',
@@ -271,6 +277,18 @@
     return { t: 23, x: 0, ax: spec };
   }
 
+  function lightAction(text) {
+    var idx = text.indexOf(',');
+    if (idx < 0) return null;
+    var sid = parseInt(text.slice(0, idx), 10);
+    if (isNaN(sid)) return null;
+    var spec = text.slice(idx + 1).trim();
+    var parts = spec.split(':');
+    if (parts.length < 3 || spec.length >= 40 || !parts[0]) return null;
+    if (['toggle', 'power', 'bright', 'color', 'mode'].indexOf(parts[2]) < 0) return null;
+    return { t: 24, x: 0, lt: spec };
+  }
+
   function webAction(value) {
     var s = String(value || '');
     if (s.indexOf('17,') === 0) return soundAction(s.slice(3));
@@ -279,6 +297,7 @@
     if (s.indexOf('21,') === 0) return servoToggleAction(s.slice(3));
     if (s.indexOf('22,') === 0) return seqToggleAction(s.slice(3));
     if (s.indexOf('23,') === 0) return axisAction(s.slice(3));
+    if (s.indexOf('24,') === 0) return lightAction(s.slice(3));
     var nums = (s && s !== '0') ? s.split(',').filter(Boolean).map(function (x) { return parseInt(x, 10) || 0; }) : [0];
     var t = nums[0] || 0;
     var act = { t: t };
@@ -526,6 +545,13 @@
             ev.value = parseInt(p[7], 10) || 0;
             var axSpd = parseInt(p[8], 10);
             ev.speed = (isNaN(axSpd) || axSpd < 0) ? null : axSpd;
+          } else if (kind === 'light' && p.length === 9) {
+            ev.board = p[4];
+            ev.index = p[5] === '*' ? '*' : (parseInt(p[5], 10) || 0);
+            ev.op = p[6];
+            if (ev.op === 'color') ev.value = String(p[7]).replace(/^#/, '').toUpperCase();
+            else if (ev.op === 'mode' && String(p[7]).toUpperCase() === 'R') ev.value = 'R';
+            else ev.value = parseInt(p[7], 10) || 0;
           } else if (kind === 'capi' && p.length >= 7) {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial' && p.length >= 6) {
@@ -1091,6 +1117,66 @@
       });
       if (!state.capiAxisOp) state.capiAxisOp = {};
       state.capiAxisOp[bid] = { seq: seq, ok: true, reason: '', error: '' };
+      return jsonRes({ ok: true, seq: seq });
+    }
+
+    function lightsJson() {
+      var regSet = {};
+      state.capiRegistered.forEach(function (id) { regSet[id] = true; });
+      var boards = [];
+      state.capiBoards.forEach(function (b) {
+        if (!regSet[b.id]) return;
+        if (b.link === 'can' && state.config.can !== 'y') return;
+        if (!b.caps.some(function (c) { return c.name === 'LIGHT'; })) return;
+        var list = (state.capiLights && state.capiLights[b.id]) || [];
+        boards.push({
+          id: b.id, name: b.name, status: b.status, link: b.link, node: b.node,
+          loaded: true, loading: false,
+          lastOp: (state.capiLightOp && state.capiLightOp[b.id]) || { seq: 0, ok: true, reason: '', error: '' },
+          zones: clone(list)
+        });
+      });
+      return { boards: boards };
+    }
+
+    function handleLightsPost(path, params, query) {
+      var op = path.split('/').pop();
+      var arg = function (k, d) {
+        if (params && params[k] !== undefined) return String(params[k]);
+        if (query && query[k] !== undefined) return String(query[k]);
+        return d === undefined ? '' : d;
+      };
+      var bid = arg('board');
+      if (!state.capiLights || !state.capiLights[bid] || state.capiRegistered.indexOf(bid) < 0) {
+        return textRes('board isn’t ready', 409);
+      }
+      if (op === 'refresh') return jsonRes({ ok: true });
+      state.capiLightSeq = (state.capiLightSeq || 1);
+      var seq = state.capiLightSeq++;
+      var list = state.capiLights[bid];
+      var idxStr = arg('index', '*');
+      var targets = idxStr === '*' ? list : list.filter(function (z) { return z.index === parseInt(idxStr, 10); });
+      if (!targets.length) return textRes('invalid zone index', 400);
+      targets.forEach(function (z) {
+        if (op === 'power') {
+          z.state = parseInt(arg('on', '1'), 10) ? 'on' : 'off';
+        } else if (op === 'bright') {
+          z.brightness = Math.max(0, Math.min(100, parseInt(arg('value', '100'), 10) || 0));
+          if (z.brightness > 0 && z.state === 'off') z.state = 'on';
+        } else if (op === 'color') {
+          z.color = arg('color', 'FFFFFF').replace(/^#/, '').toUpperCase().slice(0, 6);
+        } else if (op === 'mode') {
+          var ms = arg('mode', '0');
+          if (String(ms).toUpperCase() === 'R') {
+            z.mode = ((z.mode || 0) + 1) % Math.max(1, z.modeCount || 1);
+          } else {
+            z.mode = parseInt(ms, 10) || 0;
+          }
+          if (z.state === 'off') z.state = 'on';
+        }
+      });
+      if (!state.capiLightOp) state.capiLightOp = {};
+      state.capiLightOp[bid] = { seq: seq, ok: true, reason: '', error: '' };
       return jsonRes({ ok: true, seq: seq });
     }
 
@@ -1758,6 +1844,7 @@
         if (path === '/api/capi/commands') return jsonRes(capiCommandsJson());
         if (path === '/api/servos') return jsonRes(servosJson());
         if (path === '/api/axes') return jsonRes(axesJson());
+        if (path === '/api/lights') return jsonRes(lightsJson());
         if (path === '/api/power') return jsonRes(dpsSnapshot());
         if (path === '/api/power/history') {
           return jsonRes(dpsHistoryJson(parseInt(query.c || '1', 10) || 1, parseInt(query.range || '1800', 10) || 1800));
@@ -2127,6 +2214,7 @@
         }
         if (path.indexOf('/api/servos/') === 0) return handleServosPost(path, params, query);
         if (path.indexOf('/api/axes/') === 0) return handleAxesPost(path, params, query);
+        if (path.indexOf('/api/lights/') === 0) return handleLightsPost(path, params, query);
         if (path === '/api/network/image') {
           if (canUpdateJson().busy) return textRes('an update is running', 409);
           var imgSize = (meta && meta.size) || String(bodyStr || '').length || 320000;

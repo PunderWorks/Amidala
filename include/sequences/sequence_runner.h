@@ -153,6 +153,10 @@ public:
                            int32_t value, bool hasSpeed, uint8_t speed) {
     (void)board; (void)index; (void)op; (void)value; (void)hasSpeed; (void)speed;
   }
+  virtual void runCapiLight(const char *board, uint8_t index, sequence_store::LightOp op,
+                            int32_t value) {
+    (void)board; (void)index; (void)op; (void)value;
+  }
   virtual void log(const char *msg) { (void)msg; }
   virtual uint32_t randomUint32() { return 0; }
 };
@@ -663,6 +667,12 @@ private:
         bool hasSpd = ev.axisSpeed >= 0;
         exec.runCapiAxis(ev.board, (uint8_t)ev.intArg, op, ev.axisValue, hasSpd,
                          hasSpd ? (uint8_t)ev.axisSpeed : 0);
+        break;
+      }
+      case sequence_store::EventType::kLight: {
+        // Lights are not motion — fire even while MotorLock stops motion.
+        auto op = (sequence_store::LightOp)ev.subKind;
+        exec.runCapiLight(ev.board, (uint8_t)ev.intArg, op, ev.lightValue);
         break;
       }
     }

@@ -76,6 +76,14 @@ struct AxisCmdRef {
   char spec[kAxisCmdSpecLen];
 };
 
+// CAPI LIGHT v1 command specs that kLightCmd actions send, kept in
+// params.lightCmdRefs (button_light.h): identical specs share a slot.
+static const uint8_t kLightCmdSlots = 32;
+static const uint8_t kLightCmdSpecLen = 40;
+struct LightCmdRef {
+  char spec[kLightCmdSpecLen];
+};
+
 struct ButtonAction {
   enum {
     kNone      = 0,
@@ -100,7 +108,8 @@ struct ButtonAction {
     kMuteToggle = 20,       // Toggle audio mute on/off (no args)
     kServoToggle = 21,      // Toggle a servo or named servo group 0%/100% (button_servo_toggle.h)
     kSeqToggle = 22,        // Toggle between an open and close sequence pair (button_seq_toggle.h)
-    kAxisCmd = 23           // Send a CAPI AXIS v1 command (button_axis.h)
+    kAxisCmd = 23,          // Send a CAPI AXIS v1 command (button_axis.h)
+    kLightCmd = 24          // Send a CAPI LIGHT v1 command (button_light.h)
   };
 
   // kPlaySound's source, in play.code's top two bits (button_sound.h).
@@ -176,6 +185,9 @@ struct ButtonAction {
     struct {
       uint8_t slot;      // index into params.axisCmdRefs (button_axis.h)
     } axiscmd;
+    struct {
+      uint8_t slot;      // index into params.lightCmdRefs (button_light.h)
+    } lightcmd;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).

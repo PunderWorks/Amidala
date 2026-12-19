@@ -521,6 +521,46 @@ void test_axis_events_round_trip_json_and_validation() {
   TEST_ASSERT_FALSE(SequenceStore::checkText(badVel, strlen(badVel)).ok());
 }
 
+void test_light_events_round_trip_json_and_validation() {
+  const char *src =
+      "seq=Lights\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Lights\n"
+      "ev=1|0|300|light|PERI|*|power|1|All On\n"
+      "ev=1|400|400|light|PERI|0|bright|75|Dim Ring\n"
+      "ev=1|900|400|light|PERI|0|color|0A84FF|Blue Ring\n"
+      "ev=1|1400|500|light|PERI|0|mode|R|Random\n"
+      "ev=1|2000|500|light|PERI|0|mode|2|\n";
+
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  store->loadText(src, strlen(src));
+  const Sequence &s = store->at(0);
+  TEST_ASSERT_EQUAL_UINT8(5, s.eventCount);
+  TEST_ASSERT_EQUAL(EventType::kLight, s.events[0].type);
+  TEST_ASSERT_EQUAL(LightOp::kPower, (LightOp)s.events[0].subKind);
+  TEST_ASSERT_EQUAL_INT16(255, s.events[0].intArg);
+  TEST_ASSERT_EQUAL_INT32(1, s.events[0].lightValue);
+  TEST_ASSERT_EQUAL_INT32(75, s.events[1].lightValue);
+  TEST_ASSERT_EQUAL_INT32(0x0A84FF, s.events[2].lightValue);
+  TEST_ASSERT_EQUAL_INT32(-1, s.events[3].lightValue);
+  TEST_ASSERT_EQUAL_INT32(2, s.events[4].lightValue);
+
+  String ser = store->serialize();
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|0|300|light|PERI|*|power|1|All On\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|900|400|light|PERI|0|color|0A84FF|Blue Ring\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|1400|500|light|PERI|0|mode|R|Random\n"));
+
+  String j = SequenceStore::buildOneJson(s);
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"type\":\"light\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"value\":\"0A84FF\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"value\":\"R\""));
+
+  const char *badWild = "seq=Bad\nev=1|0|300|light|PERI|*|mode|1|Nope\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badWild, strlen(badWild)).ok());
+  const char *badColor = "seq=Bad\nev=1|0|300|light|PERI|0|color|GGGGGG|Nope\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badColor, strlen(badColor)).ok());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -536,5 +576,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_servo_group_randomization_round_trip_json_and_validation);
   RUN_TEST(test_serial_events_preserve_pipe_delimiter_in_command);
   RUN_TEST(test_axis_events_round_trip_json_and_validation);
+  RUN_TEST(test_light_events_round_trip_json_and_validation);
   return UNITY_END();
 }

@@ -10,6 +10,7 @@
 #include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
 #include "buttons/button_axis.h"
+#include "buttons/button_light.h"
 #include "buttons/button_servo_toggle.h"
 #include "buttons/button_sound.h"
 #include "config/params.h"
@@ -52,6 +53,10 @@ inline void parseActionFields(AmidalaParameters &params, ButtonAction *b,
   }
   if (type == ButtonAction::kAxisCmd) {
     button_axis::parse(params, *b, restAfterType ? restAfterType : "");
+    return;
+  }
+  if (type == ButtonAction::kLightCmd) {
+    button_light::parse(params, *b, restAfterType ? restAfterType : "");
     return;
   }
 

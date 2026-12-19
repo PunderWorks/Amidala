@@ -304,6 +304,25 @@ public:
     }
   }
 
+  void runCapiLight(const char *board, uint8_t index, sequence_store::LightOp op,
+                    int32_t value) override {
+    uint32_t now = millis();
+    switch (op) {
+      case sequence_store::LightOp::kPower:
+        ctrl.capi().queueLightPower(board, index, value != 0, now);
+        break;
+      case sequence_store::LightOp::kBright:
+        ctrl.capi().queueLightBright(board, index, (uint8_t)value, now);
+        break;
+      case sequence_store::LightOp::kColor:
+        ctrl.capi().queueLightColor(board, index, (uint32_t)value & 0xFFFFFFu, now);
+        break;
+      case sequence_store::LightOp::kMode:
+        ctrl.capi().queueLightMode(board, index, value < 0 ? 0 : (uint8_t)value, value < 0, now);
+        break;
+    }
+  }
+
   void homeCapiServos(const char *board) override {
     capi_hub::Hub &hub = ctrl.capi();
     uint32_t now = millis();
@@ -557,6 +576,37 @@ bool AmidalaController::runAxisButton(uint8_t slot, const char *spec) {
       return hub.queueAxisHome(sp.board, sp.index, now) != 0;
     case button_axis::Op::kStop:
       return hub.queueAxisStop(sp.board, sp.index, now) != 0;
+    default:
+      return false;
+  }
+}
+
+bool AmidalaController::runLightButton(uint8_t slot, const char *spec) {
+  if (slot >= kLightCmdSlots || !spec) return false;
+  button_light::Spec sp;
+  if (!button_light::parseSpec(spec, sp)) return false;
+  uint32_t now = millis();
+  capi_hub::Hub &hub = capi();
+  switch (sp.op) {
+    case button_light::Op::kToggle: {
+      bool toOn = !fLightToggleState.isOpen(slot);
+      int bi = hub.find(sp.board);
+      if (bi >= 0 && sp.index != capabilities::kAllItems) {
+        const capi_lights::LightItem *z = hub.lights((uint8_t)bi).findByIndex(sp.index);
+        if (z) toOn = (z->state == capabilities::LightState::kOff);
+      }
+      if (hub.queueLightPower(sp.board, sp.index, toOn, now) == 0) return false;
+      fLightToggleState.set(slot, toOn);
+      return true;
+    }
+    case button_light::Op::kPower:
+      return hub.queueLightPower(sp.board, sp.index, sp.value != 0, now) != 0;
+    case button_light::Op::kBright:
+      return hub.queueLightBright(sp.board, sp.index, sp.value, now) != 0;
+    case button_light::Op::kColor:
+      return hub.queueLightColor(sp.board, sp.index, sp.color, now) != 0;
+    case button_light::Op::kMode:
+      return hub.queueLightMode(sp.board, sp.index, sp.value, sp.randomMode, now) != 0;
     default:
       return false;
   }
