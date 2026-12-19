@@ -34,8 +34,9 @@
     redoStack: []
   };
 
-  var _assets = { audio: [], servo: [], axis: [], dome: [], capi: [], library: [], serial: [], timing: [] };
+  var _assets = { audio: [], servo: [], axis: [], light: [], dome: [], capi: [], library: [], serial: [], timing: [] };
   var _axesData = null;
+  var _lightsData = null;
   var _cfg = {};
   var _dragAsset = null;
   var _playRaf = null;
@@ -270,7 +271,8 @@
       fetch('/api/hcr/wavs', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/servos', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/capi/commands', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
-      fetch('/api/axes', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; })
+      fetch('/api/axes', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch('/api/lights', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; })
     ]).then(function (res) {
       var seqPayload = res[0] || {};
       _cfg = res[1] || {};
@@ -279,6 +281,7 @@
       var servosData = res[4] || {};
       var capiCmdsData = res[5] || {};
       _axesData = res[6] || {};
+      _lightsData = res[7] || {};
 
       _state.index = seqPayload.sequences || [];
       _state.stoppedBySafety = !!seqPayload.stopped;
@@ -288,6 +291,7 @@
       _assets.audio = SM.buildAudioAssets(_cfg, soundsData, hcrData);
       _assets.servo = SM.buildServoAssets(servosData);
       _assets.axis = SM.buildAxisAssets(_axesData);
+      _assets.light = SM.buildLightAssets(_lightsData);
       _assets.dome = SM.buildDomeAssets();
       _assets.capi = SM.buildCapiAssets(capiCmdsData);
       _assets.library = (window.COMMAND_LIBRARY && window.CommandPicker)
@@ -902,6 +906,7 @@
     if (SM.isAudioType(type)) return 'clip-audio';
     if (type === 'servo' || type === 'servo_op' || type === 'servo_group') return 'clip-servo';
     if (type === 'axis') return 'clip-axis';
+    if (type === 'light') return 'clip-light';
     if (type === 'dome') return 'clip-dome';
     if (type === 'capi') return 'clip-capi';
     return 'clip-serial';
@@ -1474,7 +1479,7 @@
       h += '<div class="field"><label for="f-track">Track</label><select id="f-track" class="sb-select">' + trackOpts + '</select></div>';
     }
 
-    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'axis' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
+    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'axis' || ev.type === 'light' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
       h += '<div class="field"><label for="f-dur">Duration (sec)</label><input id="f-dur" type="number" class="sb-input" min="0.1" max="3600" step="0.1" value="' + (SM.effectiveDurationMs(ev) / 1000).toFixed(2) + '"></div>';
     } else {
       h += '<div class="field"><label>Duration</label><div class="sb-input" style="opacity:.75">' + SM.formatTime(SM.effectiveDurationMs(ev)) + ' (WAV)</div></div>';
@@ -1576,6 +1581,43 @@
       }
       if (ev.op === 'move' || ev.op === 'rel') {
         h += '<div class="field"><label for="f-ax-spd">Speed % (optional)</label><input id="f-ax-spd" type="number" class="sb-input" min="0" max="100" placeholder="default" value="' + (ev.speed != null ? ev.speed : '') + '"></div>';
+      }
+    } else if (ev.type === 'light') {
+      var ltMeta = null;
+      ((_lightsData && _lightsData.boards) || []).forEach(function (b) {
+        if (b.id !== ev.board) return;
+        (b.zones || []).forEach(function (z) { if (z.index === ev.index) ltMeta = z; });
+      });
+      h += '<div class="field"><label for="f-lt-board">Board</label><input id="f-lt-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board || '') + '"></div>';
+      h += '<div class="field"><label for="f-lt-idx">Zone (* = all)</label><input id="f-lt-idx" class="sb-input" value="' + escHtml(ev.index === '*' ? '*' : String(ev.index)) + '"></div>';
+      h += '<div class="field"><label for="f-lt-op">Light Action</label><select id="f-lt-op" class="sb-select">' +
+        '<option value="power"' + (ev.op === 'power' ? ' selected' : '') + '>Power (on/off)</option>' +
+        '<option value="bright"' + (ev.op === 'bright' ? ' selected' : '') + '>Brightness (0–100%)</option>' +
+        '<option value="color"' + (ev.op === 'color' ? ' selected' : '') + '>RGB Color</option>' +
+        '<option value="mode"' + (ev.op === 'mode' ? ' selected' : '') + '>Mode</option></select></div>';
+      if (ev.op === 'power') {
+        h += '<div class="field"><label for="f-lt-val">State</label><select id="f-lt-val" class="sb-select">' +
+          '<option value="1"' + (Number(ev.value) ? ' selected' : '') + '>On</option>' +
+          '<option value="0"' + (!Number(ev.value) ? ' selected' : '') + '>Off (Blackout)</option></select></div>';
+      } else if (ev.op === 'bright') {
+        h += '<div class="field"><label for="f-lt-val">Brightness %</label><input id="f-lt-val" type="number" class="sb-input" min="0" max="100" value="' + (ev.value != null ? ev.value : 100) + '"></div>';
+      } else if (ev.op === 'color') {
+        var ltHex = String(ev.value || 'FFFFFF').replace(/^#/, '').toUpperCase();
+        h += '<div class="field"><label for="f-lt-color">Color</label><input id="f-lt-color" type="color" class="sb-input" style="height:2.1rem;padding:2px" value="#' + escHtml(/^[0-9A-F]{6}$/.test(ltHex) ? ltHex : 'FFFFFF') + '"></div>';
+      } else if (ev.op === 'mode') {
+        var modes = (ltMeta && Array.isArray(ltMeta.modes)) ? ltMeta.modes : [];
+        if (modes.length) {
+          h += '<div class="field"><label for="f-lt-val">Mode</label><select id="f-lt-val" class="sb-select">';
+          modes.forEach(function (m) {
+            h += '<option value="' + m.index + '"' + (String(ev.value) === String(m.index) ? ' selected' : '') + '>' + escHtml(m.label || ('Mode ' + m.index)) + '</option>';
+          });
+          if (ltMeta.canRandom) {
+            h += '<option value="R"' + (String(ev.value).toUpperCase() === 'R' ? ' selected' : '') + '>Random</option>';
+          }
+          h += '</select></div>';
+        } else {
+          h += '<div class="field"><label for="f-lt-val">Mode (0–254 or R)</label><input id="f-lt-val" class="sb-input" value="' + escHtml(String(ev.value != null ? ev.value : 0)) + '"></div>';
+        }
       }
     } else if (ev.type === 'capi') {
       h += '<div class="field"><label for="f-capi-board">Board</label><input id="f-capi-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board) + '"></div>';
@@ -1828,6 +1870,48 @@
           pushUndo();
           var v = this.value.trim();
           ev.speed = v === '' ? null : (parseInt(v, 10) || 0);
+          ev = SM.normalizeEvent(ev, seq.tracks.length);
+          setDirty(true);
+          renderTimelineAndViews();
+        };
+      }
+    }
+    if ($('f-lt-board')) {
+      $('f-lt-board').onchange = function () {
+        pushUndo();
+        ev.board = SM.sanitizeText(this.value, SM.MAX_BOARD);
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-lt-idx').onchange = function () {
+        pushUndo();
+        var v = this.value.trim();
+        ev.index = v === '*' ? '*' : (parseInt(v, 10) || 0);
+        ev = SM.normalizeEvent(ev, seq.tracks.length);
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-lt-op').onchange = function () {
+        pushUndo();
+        ev.op = this.value;
+        ev = SM.normalizeEvent(ev, seq.tracks.length);
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      if ($('f-lt-val')) {
+        $('f-lt-val').onchange = function () {
+          pushUndo();
+          var v = String(this.value).trim();
+          ev.value = (ev.op === 'mode' && v.toUpperCase() === 'R') ? 'R' : (parseInt(v, 10) || 0);
+          ev = SM.normalizeEvent(ev, seq.tracks.length);
+          setDirty(true);
+          renderTimelineAndViews();
+        };
+      }
+      if ($('f-lt-color')) {
+        $('f-lt-color').onchange = function () {
+          pushUndo();
+          ev.value = String(this.value || 'FFFFFF').replace(/^#/, '').toUpperCase();
           ev = SM.normalizeEvent(ev, seq.tracks.length);
           setDirty(true);
           renderTimelineAndViews();

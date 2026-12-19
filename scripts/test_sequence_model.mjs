@@ -484,3 +484,38 @@ test('axis events round-trip, summarize, and build bin assets', () => {
   assert.equal(parsed[0].events[1].speed, null);
   assert.match(SM.clipSummary(parsed[0].events[0]), /PERI #0 → 100 @60%/);
 });
+
+test('light events round-trip, summarize, and build bin assets', () => {
+  const lightsPayload = {
+    boards: [{
+      id: 'PERI',
+      zones: [{
+        index: 0, label: 'Top Ring', state: 'on', brightness: 80, color: '0A84FF',
+        mode: 0, modeCount: 2,
+        canPower: true, canBright: true, canColor: true, canMode: true, canRandom: true,
+        modes: [{ index: 0, label: 'Solid' }, { index: 1, label: 'Scan' }],
+      }],
+    }],
+  };
+  const assets = SM.buildLightAssets(lightsPayload);
+  assert.equal(assets.length, 7); // blackout + on + off + bright + color + mode + random
+  assert.equal(assets[0].category, 'light');
+  assert.ok(assets[0].label && assets[0].kindLabel && assets[0].badge);
+
+  const seq = SM.createEmptySequence('LightShow');
+  seq.events = [
+    { track: 1, start_ms: 0, duration_ms: 300, type: 'light', board: 'PERI', index: '*', op: 'power', value: 0, label: 'Blackout' },
+    { track: 1, start_ms: 400, duration_ms: 400, type: 'light', board: 'PERI', index: 0, op: 'color', value: '#0a84ff', label: 'Blue Ring' },
+    { track: 1, start_ms: 900, duration_ms: 500, type: 'light', board: 'PERI', index: 0, op: 'mode', value: 'R', label: 'Rand Ring' },
+  ];
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^ev=1\|0\|300\|light\|PERI\|\*\|power\|0\|Blackout$/m);
+  assert.match(txt, /^ev=1\|400\|400\|light\|PERI\|0\|color\|0A84FF\|Blue Ring$/m);
+  assert.match(txt, /^ev=1\|900\|500\|light\|PERI\|0\|mode\|R\|Rand Ring$/m);
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].events[0].index, '*');
+  assert.equal(parsed[0].events[1].value, '0A84FF');
+  assert.equal(parsed[0].events[2].value, 'R');
+  assert.match(SM.clipSummary(parsed[0].events[1]), /#0A84FF/);
+  assert.match(SM.clipSummary(parsed[0].events[2]), /Random/);
+});

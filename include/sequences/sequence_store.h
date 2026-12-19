@@ -20,6 +20,7 @@
 //   servo_op|<home|relax>|<board or * or empty>|<label>
 //   servo_group|<groupName>|<startPct:-1..100>|<endPct:0..100>|<easing>|<staggerMs:0..5000>|<label>
 //   axis|<board>|<index or *>|<move|rel|vel|home|stop>|<value:int32>|<speed:-1..100>|<label>
+//   light|<board>|<index or *>|<power|bright|color|mode>|<value>|<label>
 //
 // Tracks and events are stored in lightweight PSRAM-backed dynamic arrays
 // (detail::PsramVec) so 100 sequences x 30 tracks x up to 192 events fit
@@ -76,7 +77,52 @@ enum class EventType : uint8_t {
   kServoOp = 7,
   kServoGroup = 8,
   kAxis = 9,
+  kLight = 10,
 };
+
+enum class LightOp : uint8_t {
+  kPower = 0,
+  kBright = 1,
+  kColor = 2,
+  kMode = 3,
+};
+
+inline const char *lightOpName(LightOp op) {
+  switch (op) {
+    case LightOp::kPower: return "power";
+    case LightOp::kBright: return "bright";
+    case LightOp::kColor: return "color";
+    case LightOp::kMode: return "mode";
+  }
+  return "power";
+}
+
+inline bool lightOpFromName(const char *s, LightOp &out) {
+  if (!s) return false;
+  if (strcmp(s, "power") == 0) { out = LightOp::kPower; return true; }
+  if (strcmp(s, "bright") == 0) { out = LightOp::kBright; return true; }
+  if (strcmp(s, "color") == 0) { out = LightOp::kColor; return true; }
+  if (strcmp(s, "mode") == 0) { out = LightOp::kMode; return true; }
+  return false;
+}
+
+inline bool parseHexColor24(const char *s, uint32_t &out) {
+  if (!s) return false;
+  if (s[0] == '#') s++;
+  if (strlen(s) != 6) return false;
+  uint32_t val = 0;
+  for (size_t i = 0; i < 6; i++) {
+    char c = s[i];
+    int d = -1;
+    if (c >= '0' && c <= '9') d = c - '0';
+    else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+    else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+    if (d < 0) return false;
+    val = (val << 4) | (uint32_t)d;
+  }
+  out = val;
+  return true;
+}
 
 enum class AxisOp : uint8_t {
   kMove = 0,
@@ -241,6 +287,7 @@ inline const char *eventTypeName(EventType t) {
     case EventType::kServoOp: return "servo_op";
     case EventType::kServoGroup: return "servo_group";
     case EventType::kAxis: return "axis";
+    case EventType::kLight: return "light";
   }
   return "serial";
 }
@@ -275,6 +322,7 @@ struct Event {
   uint16_t randSpeedMs = 0;     // subset: max slow-drift ms (0 = fixed dur); flutter: leg ms (0 = 200)
   int32_t axisValue = 0;        // axis: MOVE target, REL delta, or VEL speed (-100..100)
   int8_t axisSpeed = -1;        // axis: optional speed override 0..100 (-1 = omitted)
+  int32_t lightValue = 0;       // light: power 0|1, bright 0..100, color 0..0xFFFFFF, mode 0..254 or -1 (R)
   char board[kMaxBoardLen + 1] = {};
   char text[kMaxArgLen + 1] = {};
   char label[kMaxLabelLen + 1] = {};
@@ -956,6 +1004,53 @@ inline bool parseEventLine(const char *line, Event &out) {
     }
     return true;
   }
+  if (strcmp(kind, "light") == 0) {
+    if (nf != 9 || track == 0) return false;
+    if (!f[4][0] || !detail::isSafeText(f[4], kMaxBoardLen)) return false;
+    uint32_t idx = 0;
+    if (strcmp(f[5], "*") == 0) {
+      idx = 255;
+    } else if (!detail::parseUintRange(f[5], 0, 254, idx)) {
+      return false;
+    }
+    LightOp op;
+    if (!lightOpFromName(f[6], op)) return false;
+    if (op == LightOp::kMode && idx == 255) return false;
+    int32_t val = 0;
+    if (op == LightOp::kPower) {
+      uint32_t u = 0;
+      if (!detail::parseUintRange(f[7], 0, 1, u)) return false;
+      val = (int32_t)u;
+    } else if (op == LightOp::kBright) {
+      uint32_t u = 0;
+      if (!detail::parseUintRange(f[7], 0, 100, u)) return false;
+      val = (int32_t)u;
+    } else if (op == LightOp::kColor) {
+      uint32_t rgb = 0;
+      if (!parseHexColor24(f[7], rgb)) return false;
+      val = (int32_t)rgb;
+    } else if (op == LightOp::kMode) {
+      if (strcmp(f[7], "R") == 0 || strcmp(f[7], "r") == 0) {
+        val = -1;
+      } else {
+        uint32_t m = 0;
+        if (!detail::parseUintRange(f[7], 0, 254, m)) return false;
+        val = (int32_t)m;
+      }
+    }
+    if (!detail::isSafeText(f[8], kMaxLabelLen)) return false;
+    out.type = EventType::kLight;
+    out.subKind = (uint8_t)op;
+    out.intArg = (int16_t)idx;
+    out.lightValue = val;
+    detail::copyStr(out.board, sizeof(out.board), f[4]);
+    if (f[8][0]) {
+      detail::copyStr(out.label, sizeof(out.label), f[8]);
+    } else {
+      snprintf(out.label, sizeof(out.label), "%s light %s", f[4], lightOpName(op));
+    }
+    return true;
+  }
   return false;
 }
 
@@ -1306,6 +1401,28 @@ public:
           out += '|';
           out += e.label;
           break;
+        case EventType::kLight: {
+          auto lop = (LightOp)e.subKind;
+          out += e.board;
+          out += '|';
+          if (e.intArg == 255) out += '*';
+          else out += String((int)e.intArg);
+          out += '|';
+          out += lightOpName(lop);
+          out += '|';
+          if (lop == LightOp::kColor) {
+            char hex[8];
+            snprintf(hex, sizeof(hex), "%06X", (unsigned)((uint32_t)e.lightValue & 0xFFFFFFu));
+            out += hex;
+          } else if (lop == LightOp::kMode && e.lightValue < 0) {
+            out += 'R';
+          } else {
+            out += String((long)e.lightValue);
+          }
+          out += '|';
+          out += e.label;
+          break;
+        }
       }
       out += '\n';
     }
@@ -1486,6 +1603,27 @@ public:
           json += ",\"speed\":";
           json += e.axisSpeed >= 0 ? String((int)e.axisSpeed) : String("null");
           break;
+        case EventType::kLight: {
+          auto lop = (LightOp)e.subKind;
+          json += ",\"board\":";
+          json_text::appendString(json, e.board);
+          json += ",\"index\":";
+          if (e.intArg == 255) json += "\"*\"";
+          else json += String((int)e.intArg);
+          json += ",\"op\":\"";
+          json += lightOpName(lop);
+          json += "\",\"value\":";
+          if (lop == LightOp::kColor) {
+            char hex[8];
+            snprintf(hex, sizeof(hex), "%06X", (unsigned)((uint32_t)e.lightValue & 0xFFFFFFu));
+            json_text::appendString(json, hex);
+          } else if (lop == LightOp::kMode && e.lightValue < 0) {
+            json += "\"R\"";
+          } else {
+            json += String((long)e.lightValue);
+          }
+          break;
+        }
       }
       json += '}';
     }

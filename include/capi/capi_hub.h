@@ -30,6 +30,7 @@
 
 #include "capi/capi_axes.h"
 #include "capi/capi_commands.h"
+#include "capi/capi_lights.h"
 #include "capi/capi_servos.h"
 #include "core/json_text.h"
 
@@ -131,6 +132,9 @@ enum class InFlight : uint8_t {
   kServoOp,
   kAxisList,
   kAxisOp,
+  kLightList,
+  kLightModes,
+  kLightOp,
   kCmdList,
   kWifiApStatus,
   kWifiApSet,
@@ -163,6 +167,7 @@ struct BoardExtra {
   bool wantCaps;       // send CAPS? when the board is free
   bool wantServoList;  // send SERVO,LIST? when the board is free
   bool wantAxisList;   // send AXIS,LIST? when the board is free
+  bool wantLightList;  // send LIGHT,LIST? when the board is free
   bool wantCmdList;    // send CMD,LIST? when the board is free
   bool wantSysOp;      // send SYS,<sysOpVerb> when the board is free
   cap::Verb sysOpVerb;
@@ -245,6 +250,10 @@ public:
         sendNextAxisOp(i, nowMs);
         continue;
       }
+      if (fLights[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendNextLightOp(i, nowMs);
+        continue;
+      }
       if (fServos[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendNextServoOp(i, nowMs);
         continue;
@@ -256,6 +265,17 @@ public:
       if (x.wantAxisList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendAxisList(i, nowMs);
         continue;
+      }
+      if (x.wantLightList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendLightList(i, nowMs);
+        continue;
+      }
+      if (x.capsRead && fLights[i].loaded() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        uint8_t modeZone = 0;
+        if (fLights[i].nextUnloadedModesZone(modeZone)) {
+          sendLightModes(i, modeZone, nowMs);
+          continue;
+        }
       }
       if (x.wantCmdList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendCmdList(i, nowMs);
@@ -304,6 +324,7 @@ public:
     fExtra[i].wantCaps = false;
     fExtra[i].wantServoList = false;
     fExtra[i].wantAxisList = false;
+    fExtra[i].wantLightList = false;
     fExtra[i].wantCmdList = false;
     fExtra[i].wantSysOp = false;
     fExtra[i].prefixCount = 0;
@@ -311,6 +332,7 @@ public:
     fExtra[i].wifiAp.clear();
     fServos[i].clear();
     fAxes[i].clear();
+    fLights[i].clear();
     fCommands[i].clear();
     fRegistryChanged = true;
     syncClashLogs();
@@ -492,6 +514,7 @@ public:
   const BoardExtra &extra(uint8_t i) const { return fExtra[i]; }
   const capi_servos::BoardServos &servos(uint8_t i) const { return fServos[i]; }
   const capi_axes::BoardAxes &axes(uint8_t i) const { return fAxes[i]; }
+  const capi_lights::BoardLights &lights(uint8_t i) const { return fLights[i]; }
   int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
   bool hasCapability(uint8_t i, const char *name) const {
     return capabilityVersion(i, name) != 0;
@@ -663,6 +686,84 @@ public:
       appendLinkAndNode(json, b, x);
       json += ',';
       fAxes[i].appendJsonFields(json);
+      json += '}';
+    }
+    json += ']';
+  }
+
+  // ---- Lights (LIGHT v1) ----
+
+  bool requestLightList(const char *boardId, uint32_t nowMs) {
+    int i = lightTarget(boardId);
+    if (i < 0) return false;
+    fExtra[i].wantLightList = true;
+    tick(nowMs);
+    return true;
+  }
+
+  uint32_t queueLightPower(const char *boardId, uint8_t index, bool on, uint32_t nowMs) {
+    int i = lightTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_lights::PendingOp op = {};
+    op.verb = cap::Verb::kPower;
+    op.index = index;
+    op.value = on ? 1 : 0;
+    return enqueueLightOp(i, op, nowMs);
+  }
+
+  uint32_t queueLightBright(const char *boardId, uint8_t index, uint8_t pct, uint32_t nowMs) {
+    if (pct > 100) return 0;
+    int i = lightTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_lights::PendingOp op = {};
+    op.verb = cap::Verb::kBright;
+    op.index = index;
+    op.value = pct;
+    return enqueueLightOp(i, op, nowMs);
+  }
+
+  uint32_t queueLightColor(const char *boardId, uint8_t index, uint32_t rgb, uint32_t nowMs) {
+    int i = lightTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_lights::PendingOp op = {};
+    op.verb = cap::Verb::kColor;
+    op.index = index;
+    op.color = rgb & 0xFFFFFFu;
+    return enqueueLightOp(i, op, nowMs);
+  }
+
+  uint32_t queueLightMode(const char *boardId, uint8_t index, uint8_t mode, bool randomMode,
+                          uint32_t nowMs) {
+    int i = lightTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    capi_lights::PendingOp op = {};
+    op.verb = cap::Verb::kMode;
+    op.index = index;
+    op.value = mode;
+    op.randomMode = randomMode;
+    return enqueueLightOp(i, op, nowMs);
+  }
+
+  // Writes a JSON array of every registered board that has the LIGHT capability.
+  void appendLightsBoardsJson(String &json) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "LIGHT") && fLights[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ',';
+      fLights[i].appendJsonFields(json);
       json += '}';
     }
     json += ']';
@@ -935,6 +1036,7 @@ private:
     if (change == cap::BoardChange::kSettings && x.registered) {
       if (hasCapability(board, "SERVO")) x.wantServoList = true;
       if (hasCapability(board, "AXIS")) x.wantAxisList = true;
+      if (hasCapability(board, "LIGHT")) x.wantLightList = true;
       if (hasCapability(board, "CMD")) x.wantCmdList = true;
     }
     if (change == cap::BoardChange::kReflashed) log("%s was reflashed (%s)", b.id, b.firmware);
@@ -959,6 +1061,12 @@ private:
       fAxes[board].finishList(false);
     } else if (x.inFlight == InFlight::kAxisOp) {
       fAxes[board].finishOp(false, cap::ErrorReason::kUnknown, true);
+    } else if (x.inFlight == InFlight::kLightList) {
+      fLights[board].finishList(false);
+    } else if (x.inFlight == InFlight::kLightModes) {
+      fLights[board].finishModes(false);
+    } else if (x.inFlight == InFlight::kLightOp) {
+      fLights[board].finishOp(false, cap::ErrorReason::kUnknown, true);
     } else if (x.inFlight == InFlight::kCmdList) {
       fCommands[board].finishList(false);
     } else if (x.inFlight == InFlight::kWifiApSet) {
@@ -1016,6 +1124,21 @@ private:
         x.opOk = false;
         x.opReason = reply.reason;
       }
+    } else if (x.inFlight == InFlight::kLightList) {
+      if (reply.capability == cap::Capability::kLight && reply.kind == cap::ReplyKind::kRecord) {
+        fLights[board].addRecord(reply.light);
+      }
+    } else if (x.inFlight == InFlight::kLightModes) {
+      if (reply.capability == cap::Capability::kLight && reply.kind == cap::ReplyKind::kMode) {
+        fLights[board].addMode(reply.lightMode);
+      }
+    } else if (x.inFlight == InFlight::kLightOp) {
+      if (reply.kind == cap::ReplyKind::kOk) {
+        x.opOk = true;
+      } else if (reply.kind == cap::ReplyKind::kError) {
+        x.opOk = false;
+        x.opReason = reply.reason;
+      }
     } else if (x.inFlight == InFlight::kCmdList) {
       if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kRecord) {
         fCommands[board].addRecord(reply.command);
@@ -1051,6 +1174,8 @@ private:
         else fServos[board].clear();
         if (hasCapability(board, "AXIS")) x.wantAxisList = true;
         else fAxes[board].clear();
+        if (hasCapability(board, "LIGHT")) x.wantLightList = true;
+        else fLights[board].clear();
         if (hasCapability(board, "CMD")) x.wantCmdList = true;
         else fCommands[board].clear();
         if (capabilityVersion(board, "WIFIAP") >= 2) x.wifiAp.wantStatus = true;
@@ -1070,6 +1195,13 @@ private:
     } else if (done == InFlight::kAxisOp) {
       fAxes[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
                             outcome != cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kLightList) {
+      fLights[board].finishList(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kLightModes) {
+      fLights[board].finishModes(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kLightOp) {
+      fLights[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
+                              outcome != cap::RequestOutcome::kComplete);
     } else if (done == InFlight::kCmdList) {
       fCommands[board].finishList(outcome == cap::RequestOutcome::kComplete);
     } else if (done == InFlight::kWifiApStatus) {
@@ -1237,6 +1369,81 @@ private:
     if (fNextOpSeq == 0) fNextOpSeq = 1;
     op.seq = seq;
     if (!fAxes[i].enqueue(op)) return 0;
+    tick(nowMs);
+    return seq;
+  }
+
+  void sendLightList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kLight;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kLightList;
+    fLights[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantLightList = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fLights[i].finishList(false);
+    }
+  }
+
+  void sendLightModes(uint8_t i, uint8_t zoneIndex, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kLight;
+    r.verb = cap::Verb::kModes;
+    r.hasIndex = true;
+    r.index = zoneIndex;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kLightModes;
+    fLights[i].beginModes(zoneIndex);
+    if (fClient.send(i, r, nowMs)) {
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fLights[i].finishModes(false);
+    }
+  }
+
+  void sendNextLightOp(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    if (!fLights[i].startNext(r)) return;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kLightOp;
+    x.opOk = false;
+    x.opReason = cap::ErrorReason::kUnknown;
+    if (fClient.send(i, r, nowMs)) {
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fLights[i].cancelStart();
+    }
+  }
+
+  int lightTarget(const char *boardId) const {
+    if (!boardId) return -1;
+    int i = find(boardId);
+    if (i < 0) return -1;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "LIGHT") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return -1;
+    }
+    return i;
+  }
+
+  uint32_t enqueueLightOp(int i, capi_lights::PendingOp &op, uint32_t nowMs) {
+    uint32_t seq = fNextOpSeq++;
+    if (fNextOpSeq == 0) fNextOpSeq = 1;
+    op.seq = seq;
+    if (!fLights[i].enqueue(op)) return 0;
     tick(nowMs);
     return seq;
   }
@@ -1493,6 +1700,7 @@ private:
   BoardExtra fExtra[kMaxBoards];
   capi_servos::BoardServos fServos[kMaxBoards];
   capi_axes::BoardAxes fAxes[kMaxBoards];
+  capi_lights::BoardLights fLights[kMaxBoards];
   capi_commands::BoardCommands fCommands[kMaxBoards];
   uint32_t fNextOpSeq = 1;
   cap::ReplyLineReader fMainLines;

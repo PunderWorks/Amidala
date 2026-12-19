@@ -93,6 +93,12 @@ public:
                      std::string(board) + ":" + std::to_string(index) + ":" + axisOpName(op) +
                          ":" + std::to_string(value) + (hasSpeed ? ("@" + std::to_string(speed)) : "")});
   }
+  void runCapiLight(const char *board, uint8_t index, LightOp op,
+                    int32_t value) override {
+    calls.push_back({nowMs, "light",
+                     std::string(board) + ":" + std::to_string(index) + ":" + lightOpName(op) +
+                         ":" + std::to_string(value)});
+  }
   void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) override {
     calls.push_back({nowMs, "servo_manual",
                      std::to_string(id) + "=" + std::to_string(pct) + "@" + std::to_string(durationMs)});
@@ -747,6 +753,34 @@ void test_axis_events_fire_and_respect_motion_stop() {
   TEST_ASSERT_EQUAL_STRING("PERI:255:stop:0", axisCalls[2].detail.c_str());
 }
 
+void test_light_events_fire_on_time() {
+  const char *txt =
+      "seq=LightRun\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Lights\n"
+      "ev=1|0|300|light|PERI|*|power|0|Blackout\n"
+      "ev=1|100|300|light|PERI|0|color|0A84FF|Blue\n"
+      "ev=1|200|300|light|PERI|0|mode|R|Random\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  TEST_ASSERT_TRUE(runner->start(seq, 0, exec));
+  runner->tick(0, exec);
+  runner->tick(100, exec);
+  runner->tick(200, exec);
+
+  std::vector<RecordedCall> lightCalls;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "light") lightCalls.push_back(c);
+  }
+  TEST_ASSERT_EQUAL(3, (int)lightCalls.size());
+  TEST_ASSERT_EQUAL_STRING("PERI:255:power:0", lightCalls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("PERI:0:color:689407", lightCalls[1].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("PERI:0:mode:-1", lightCalls[2].detail.c_str());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -763,5 +797,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_random_flutter_window_pairs_open_close_rolls_over_and_aborts_on_estop);
   RUN_TEST(test_loop_region_with_random_subset_rerolls_each_iteration);
   RUN_TEST(test_axis_events_fire_and_respect_motion_stop);
+  RUN_TEST(test_light_events_fire_on_time);
   return UNITY_END();
 }

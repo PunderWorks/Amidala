@@ -340,3 +340,29 @@ test('t=23 axis actions in catalog, actToVal, and describeAction', () => {
   const dMan = M.describeAction({t: 23, x: 0, ax: 'PERI:1:move:90'}, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA, axesData);
   assert.ok(dMan.why.includes('managed'));
 });
+
+test('t=24 light actions in catalog, actToVal, and describeAction', () => {
+  const lightsData = {
+    boards: [{
+      id: 'PERI', name: 'Periscope', loaded: true,
+      zones: [
+        { index: 0, label: 'Top Ring', canPower: true, canBright: true, canColor: true, canMode: true, canRandom: true },
+      ],
+    }],
+  };
+  const cfg = { audiohw: 'native' };
+  const catalog = M.buildActionCatalog(cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, 'A', null, SERVOS_DATA, null, lightsData);
+  const lightVals = catalog.filter((it) => it.cat === 'Lights').map((it) => it.val);
+  assert.ok(lightVals.includes('24,0,PERI:*:toggle'));
+  assert.ok(lightVals.includes('24,0,PERI:*:power:0'));
+  assert.ok(lightVals.includes('24,0,PERI:0:toggle'));
+  assert.ok(lightVals.includes('24,0,PERI:0:mode:R'));
+
+  assert.equal(M.actToVal({ t: 24, x: 0, lt: 'PERI:0:color:0A84FF' }), '24,0,PERI:0:color:0A84FF');
+  const d = M.describeAction({ t: 24, x: 0, lt: 'PERI:0:color:0A84FF' }, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA, null, lightsData);
+  assert.equal(d.cat, 'Lights');
+  assert.equal(d.label, 'PERI Top Ring #0A84FF');
+  assert.equal(d.why, '');
+  const dMiss = M.describeAction({ t: 24, x: 0, lt: 'PERI:9:power:1' }, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA, null, lightsData);
+  assert.ok(dMiss.why.includes('not found'));
+});

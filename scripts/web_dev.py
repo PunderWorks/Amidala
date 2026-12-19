@@ -221,6 +221,24 @@ def _axis_action(text):
     return {"t": 23, "x": 0, "ax": spec}
 
 
+def _light_action(text):
+    """Parse "<serialid>,<BOARD>:<idx|*>:<op>[:<val>]" for kLightCmd (24)."""
+    idx = text.find(",")
+    if idx < 0:
+        return None
+    try:
+        int(text[:idx])
+    except ValueError:
+        return None
+    spec = text[idx + 1:].strip()
+    parts = spec.split(":")
+    if len(parts) < 3 or len(spec) >= 40 or not parts[0]:
+        return None
+    if parts[2] not in ("toggle", "power", "bright", "color", "mode"):
+        return None
+    return {"t": 24, "x": 0, "lt": spec}
+
+
 def _web_action(value):
     """A button or gesture action from the web API's value ("type[,arg1[,arg2]]")."""
     if value.startswith("17,"):
@@ -235,6 +253,8 @@ def _web_action(value):
         return _seq_toggle_action(value[3:])
     if value.startswith("23,"):
         return _axis_action(value[3:])
+    if value.startswith("24,"):
+        return _light_action(value[3:])
     nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
     t = nums[0] if nums else 0
     act = {"t": t}
@@ -1288,6 +1308,16 @@ def _parse_sequences_text(text):
                     ev["value"] = int(p[7])
                     spd = int(p[8])
                     ev["speed"] = None if spd < 0 else spd
+                elif kind == "light" and len(p) == 9:
+                    ev["board"] = p[4]
+                    ev["index"] = "*" if p[5] == "*" else int(p[5])
+                    ev["op"] = p[6]
+                    if ev["op"] == "color":
+                        ev["value"] = p[7].lstrip("#").upper()
+                    elif ev["op"] == "mode" and p[7].upper() == "R":
+                        ev["value"] = "R"
+                    else:
+                        ev["value"] = int(p[7])
                 elif kind == "capi" and len(p) >= 7:
                     ev["board"] = p[4]; ev["cmd"] = p[5]
                 elif kind == "serial" and len(p) >= 6:
@@ -1613,6 +1643,47 @@ def _axes_json():
             "axes": _CAPI_AXES.get(b["id"], []),
         })
     return {"stopped": stopped, "stop_reason": reason, "boards": boards}
+
+
+# GET /api/lights mock (LIGHT v1)
+_CAPI_LIGHTS = {
+    "PERI": [
+        {"index": 0, "group": "Head/Periscope", "label": "Top Ring", "state": "on",
+         "brightness": 80, "color": "0A84FF", "mode": 0, "modeCount": 4,
+         "canPower": True, "canBright": True, "canColor": True, "canMode": True, "canRandom": True,
+         "modes": [{"index": 0, "label": "Solid"}, {"index": 1, "label": "Scan"},
+                   {"index": 2, "label": "Pulse"}, {"index": 3, "label": "Alert"}]},
+        {"index": 1, "group": "Head/Periscope", "label": "Side Strips", "state": "on",
+         "brightness": 65, "color": "FFFFFF", "mode": 1, "modeCount": 2,
+         "canPower": True, "canBright": True, "canColor": True, "canMode": True, "canRandom": False,
+         "modes": [{"index": 0, "label": "Steady"}, {"index": 1, "label": "Chase"}]},
+        {"index": 2, "group": "Head/Periscope", "label": "Front Beacon", "state": "off",
+         "brightness": 100, "color": None, "mode": None, "modeCount": 0,
+         "canPower": True, "canBright": True, "canColor": False, "canMode": False, "canRandom": False,
+         "modes": []},
+    ],
+}
+_capi_light_seq = {"n": 1}
+_capi_light_op = {}
+
+
+def _lights_json():
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "LIGHT" for c in b["caps"]):
+            continue
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False,
+            "lastOp": _capi_light_op.get(b["id"], {"seq": 0, "ok": True, "reason": "", "error": ""}),
+            "zones": _CAPI_LIGHTS.get(b["id"], []),
+        })
+    return {"boards": boards}
 
 # /servos.txt store mock (#359 part 2)
 _servos_store = {
@@ -2069,6 +2140,9 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/axes":
             self._json(_axes_json())
+            return
+        if path == "/api/lights":
+            self._json(_lights_json())
             return
 
         if path == "/api/config":
@@ -2638,6 +2712,45 @@ class _Handler(SimpleHTTPRequestHandler):
                 elif op == "stop":
                     a["state"] = "idle"
             _capi_axis_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
+            self._json({"ok": True, "seq": seq})
+            return
+        if path.startswith("/api/lights/"):
+            op = path.rsplit("/", 1)[1]
+            form = parse_qs(body, keep_blank_values=True) if body else {}
+            def arg(k, d=""):
+                return form.get(k, parse_qs(urlparse(self.path).query, keep_blank_values=True).get(k, [d]))[0]
+            bid = arg("board")
+            if bid not in _capi["registered"] or bid not in _CAPI_LIGHTS:
+                self._text("board isn't ready", 409)
+                return
+            if op == "refresh":
+                self._json({"ok": True})
+                return
+            seq = _capi_light_seq["n"]; _capi_light_seq["n"] += 1
+            zones = _CAPI_LIGHTS[bid]
+            idx_s = arg("index", "*")
+            targets = zones if idx_s == "*" else [z for z in zones if z["index"] == int(idx_s)]
+            if not targets:
+                self._text("invalid zone index", 400)
+                return
+            for z in targets:
+                if op == "power":
+                    z["state"] = "on" if int(arg("on", "1")) else "off"
+                elif op == "bright":
+                    z["brightness"] = max(0, min(100, int(arg("value", "100"))))
+                    if z["brightness"] > 0 and z["state"] == "off":
+                        z["state"] = "on"
+                elif op == "color":
+                    z["color"] = arg("color", "FFFFFF").lstrip("#").upper()[:6]
+                elif op == "mode":
+                    ms = arg("mode", "0")
+                    if ms.upper() == "R":
+                        z["mode"] = (int(z["mode"] or 0) + 1) % max(1, z["modeCount"])
+                    else:
+                        z["mode"] = int(ms)
+                    if z["state"] == "off":
+                        z["state"] = "on"
+            _capi_light_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             self._json({"ok": True, "seq": seq})
             return
         if path.startswith("/api/servos/"):
@@ -3800,6 +3913,7 @@ def build_demo_seed() -> dict:
         "capiCommands":   copy.deepcopy(_CAPI_COMMANDS),
         "capiServos":     copy.deepcopy(_CAPI_SERVOS),
         "capiAxes":       copy.deepcopy(_CAPI_AXES),
+        "capiLights":     copy.deepcopy(_CAPI_LIGHTS),
         "capiRegistered": ["ASTRO", "BODY", "PERI"],
         "servosStore": {
             "overrides": [{"board": b, "index": idx, **ov} for (b, idx), ov in sorted(_servos_store["overrides"].items())],

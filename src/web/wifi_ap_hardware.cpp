@@ -247,6 +247,118 @@ static void handleApiAxesRefresh() {
     sServer.send(200, "application/json", "{\"ok\":true}");
 }
 
+// ---- CAPI Lights (LIGHT v1) ----
+
+static bool parseLightIndexArg(const String &s, bool allowWildcard, uint8_t &out) {
+    if (allowWildcard && (s.length() == 0 || s == "*")) {
+        out = capabilities::kAllItems;
+        return true;
+    }
+    uint16_t v = 0;
+    if (!parseU16ArgAxis(s, capabilities::kMaxIndex, v)) return false;
+    out = (uint8_t)v;
+    return true;
+}
+
+static bool parseHexColorArg(const String &s, uint32_t &out) {
+    const char *p = s.c_str();
+    if (!p) return false;
+    if (*p == '#') p++;
+    if (strlen(p) != 6) return false;
+    uint32_t val = 0;
+    for (int i = 0; i < 6; i++) {
+        char c = p[i];
+        int d = -1;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        if (d < 0) return false;
+        val = (val << 4) | (uint32_t)d;
+    }
+    out = val;
+    return true;
+}
+
+static void handleApiLights() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{\"boards\":[]}"); return; }
+    String json;
+    json.reserve(2048);
+    json += "{\"boards\":";
+    sCtrl->capi().appendLightsBoardsJson(json);
+    json += '}';
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiLightsPower() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    uint8_t idx = 0;
+    if (!parseLightIndexArg(sServer.arg("index"), true, idx)) {
+        sServer.send(400, "text/plain", "invalid zone index"); return;
+    }
+    uint16_t on = 0;
+    if (!parseU16ArgAxis(sServer.arg("on"), 1, on)) {
+        sServer.send(400, "text/plain", "on must be 0 or 1"); return;
+    }
+    uint32_t seq = sCtrl->capi().queueLightPower(board.c_str(), idx, on != 0, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiLightsBright() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    uint8_t idx = 0;
+    if (!parseLightIndexArg(sServer.arg("index"), true, idx)) {
+        sServer.send(400, "text/plain", "invalid zone index"); return;
+    }
+    uint16_t pct = 0;
+    if (!parseU16ArgAxis(sServer.arg("value"), 100, pct)) {
+        sServer.send(400, "text/plain", "brightness must be 0 to 100"); return;
+    }
+    uint32_t seq = sCtrl->capi().queueLightBright(board.c_str(), idx, (uint8_t)pct, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiLightsColor() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    uint8_t idx = 0;
+    if (!parseLightIndexArg(sServer.arg("index"), true, idx)) {
+        sServer.send(400, "text/plain", "invalid zone index"); return;
+    }
+    uint32_t rgb = 0;
+    if (!parseHexColorArg(sServer.arg("color"), rgb)) {
+        sServer.send(400, "text/plain", "color must be RRGGBB hex"); return;
+    }
+    uint32_t seq = sCtrl->capi().queueLightColor(board.c_str(), idx, rgb, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiLightsMode() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    uint8_t idx = 0;
+    if (!parseLightIndexArg(sServer.arg("index"), false, idx)) {
+        sServer.send(400, "text/plain", "invalid zone index"); return;
+    }
+    String modeStr = sServer.arg("mode");
+    bool isRandom = (modeStr == "R" || modeStr == "r");
+    uint16_t mode = 0;
+    if (!isRandom && !parseU16ArgAxis(modeStr, capabilities::kMaxIndex, mode)) {
+        sServer.send(400, "text/plain", "mode must be 0 to 254 or R"); return;
+    }
+    uint32_t seq = sCtrl->capi().queueLightMode(board.c_str(), idx, (uint8_t)mode, isRandom, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiLightsRefresh() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    if (!sCtrl->capi().requestLightList(sServer.arg("board").c_str(), millis())) {
+        sServer.send(409, "text/plain", "board isn't ready"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
 #if AMIDALA_HAS_CAN
 // POST /api/network/image (a file upload): stages a firmware image for a
 // board on CAN (can_update.h). The upload handler takes the chunks, then
@@ -895,6 +1007,12 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/axes/home", HTTP_POST, []() { handleApiAxesHomeOrStop(true); });
     sServer.on("/api/axes/stop", HTTP_POST, []() { handleApiAxesHomeOrStop(false); });
     sServer.on("/api/axes/refresh", HTTP_POST, handleApiAxesRefresh);
+    sServer.on("/api/lights", HTTP_GET, handleApiLights);
+    sServer.on("/api/lights/power", HTTP_POST, handleApiLightsPower);
+    sServer.on("/api/lights/bright", HTTP_POST, handleApiLightsBright);
+    sServer.on("/api/lights/color", HTTP_POST, handleApiLightsColor);
+    sServer.on("/api/lights/mode", HTTP_POST, handleApiLightsMode);
+    sServer.on("/api/lights/refresh", HTTP_POST, handleApiLightsRefresh);
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);
