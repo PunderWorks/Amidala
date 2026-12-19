@@ -1,10 +1,13 @@
 name: Build Firmware Installer Matrix
 
-# Builds every DRIVE_SYSTEM x DOME_DRIVE x board combination and attaches the
-# resulting single-file flashable images (firmware.factory.bin, renamed per
-# combo) to the GitHub Release that triggered the run. The firmware installer
-# wizard (wizard/firmware-installer/) fetches these by filename to flash a
-# board over Web Serial — see wizard/firmware-installer/vendor/README.md.
+# Builds every DRIVE_SYSTEM x DOME_DRIVE x V2 board combination (30 jobs:
+# esp32s3-v2 and esp32s3-v2lite x 5 drive x 3 dome) and attaches both the
+# USB factory image (firmware.factory.bin -> *-factory.bin) and the Wi-Fi OTA
+# app image (firmware.bin -> *-ota.bin) to the GitHub Release that triggered
+# the run. The firmware installer wizard (wizard/firmware-installer/) fetches
+# the *-factory.bin assets by filename to flash a board over Web Serial — see
+# wizard/firmware-installer/vendor/README.md. The *-ota.bin assets are for
+# updating an already-flashed board from Amidala's Firmware Update web page.
 #
 # Intentionally does NOT run on push/PR — this is a 30-job matrix and would
 # be wasteful to run on every merge. It only runs when a release is actually
@@ -30,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [esp32s3-n16r8]
+        board: [esp32s3-v2, esp32s3-v2lite]
         drive:
           - { slug: pwm, value: 1 }
           - { slug: saber, value: 2 }
@@ -95,15 +98,19 @@ jobs:
           AMIDALA_RELEASE_NOTES_FILE: ${{ runner.temp }}/release_notes.md
         run: pio run -e ${{ matrix.board }}
 
-      - name: Rename combined image
+      - name: Rename factory and OTA images
         id: rename
         run: |
           board_slug=$(echo "${{ matrix.board }}" | sed 's/^esp32s3-//')
-          name="amidala-${board_slug}-drive_${{ matrix.drive.slug }}-dome_${{ matrix.dome.slug }}.bin"
-          cp ".pio/build/${{ matrix.board }}/firmware.factory.bin" "$name"
-          echo "filename=$name" >> "$GITHUB_OUTPUT"
+          base="amidala-${board_slug}-drive_${{ matrix.drive.slug }}-dome_${{ matrix.dome.slug }}"
+          factory_name="${base}-factory.bin"
+          ota_name="${base}-ota.bin"
+          cp ".pio/build/${{ matrix.board }}/firmware.factory.bin" "$factory_name"
+          cp ".pio/build/${{ matrix.board }}/firmware.bin" "$ota_name"
+          echo "factory_filename=$factory_name" >> "$GITHUB_OUTPUT"
+          echo "ota_filename=$ota_name" >> "$GITHUB_OUTPUT"
 
-      - name: Upload release asset
+      - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ steps.tag.outputs.tag }}" "${{ steps.rename.outputs.filename }}" --clobber
+        run: gh release upload "${{ steps.tag.outputs.tag }}" "${{ steps.rename.outputs.factory_filename }}" "${{ steps.rename.outputs.ota_filename }}" --clobber

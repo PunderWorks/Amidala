@@ -203,6 +203,43 @@
 
     .warn-box strong { display: block; margin-bottom: 0.3rem; color: #f6ad55; }
 
+    .info-box {
+      border: 1px solid #3182ce;
+      background: rgba(49, 130, 206, 0.1);
+      color: #90cdf4;
+      padding: 0.85rem 1.1rem;
+      font-size: 0.82rem;
+      line-height: 1.65;
+      margin-bottom: 1.25rem;
+      border-radius: 6px;
+    }
+
+    .info-box strong:first-child { display: block; margin-bottom: 0.25rem; color: #63b3ed; }
+    .info-box a { color: #63b3ed; text-decoration: underline; }
+    .info-box code {
+      background: rgba(15, 17, 23, 0.65);
+      padding: 0.08rem 0.32rem;
+      border-radius: 3px;
+      font-size: 0.8em;
+    }
+
+    @media (max-width: 520px) {
+      .step-connector { width: 14px; margin: 0 0.3rem; }
+      .step-label { font-size: 0.72rem; }
+      .step-item { gap: 0.35rem; }
+    }
+
+    .selected-summary {
+      font-size: 0.84rem;
+      color: #cbd5e0;
+      background: #0f1117;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      padding: 0.6rem 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+    .selected-summary strong { color: #63b3ed; }
+
     .error-box {
       background: rgba(229, 62, 62, 0.1);
       border: 1px solid #e53e3e;
@@ -292,7 +329,7 @@
 
   <header>
     <h1>Amidala Firmware Installer</h1>
-    <p>Build a firmware image for your exact hardware and flash it over USB — no toolchain required.</p>
+    <p>Flash prebuilt Amidala V2 or V2 Lite firmware over USB — no toolchain required.</p>
     <div id="release-line">Checking latest release…</div>
   </header>
 
@@ -322,7 +359,12 @@
 
     <div class="card">
       <div class="field">
-        <div class="hint">Amidala runs on the ESP32-S3 <strong>N16R8</strong> module (16 MB flash, 8 MB PSRAM). Check the label on your ESP32-S3 module for "N16R8".</div>
+        <label for="sel-board">Board</label>
+        <select id="sel-board">
+          <option value="v2">Amidala V2 (full — native audio, I²C, SPI &amp; GP headers)</option>
+          <option value="v2lite">Amidala V2 Lite (compact — HCR audio only, no GP/I²C/SPI headers)</option>
+        </select>
+        <div class="hint">Pick the exact PCB you have — V2 and V2 Lite firmware are not interchangeable. Both use the ESP32-S3-WROOM-1-N16R8 module.</div>
       </div>
 
       <div class="field">
@@ -348,6 +390,13 @@
       </div>
     </div>
 
+    <div class="info-box">
+      <strong>Updating an already-flashed board?</strong>
+      You don't need USB or this installer to update — download the matching <code>*-ota.bin</code> file from
+      <a href="https://github.com/PunderWorks/Amidala/releases" target="_blank" rel="noopener">GitHub Releases</a>
+      and upload it on Amidala's <strong>Firmware Update</strong> page over Wi-Fi to keep all your saved settings.
+    </div>
+
     <div class="btn-row">
       <div class="spacer"></div>
       <button class="btn btn-primary" id="btn-step1-next">Continue →</button>
@@ -356,11 +405,13 @@
 
   <!-- ===== STEP 2: Connect & flash ===== -->
   <div id="step-2" class="step-content">
+    <div class="selected-summary" id="selected-summary"></div>
+
     <div class="card">
       <h2>Enter bootloader mode</h2>
       <p>The ESP32-S3's USB port has no auto-reset circuitry, so you'll need to put it into bootloader mode by hand before connecting:</p>
       <ol class="boot-steps">
-        <li>Plug the board in over USB, if it isn't already.</li>
+        <li>Plug your Amidala V2 or V2 Lite board in via USB-C, if it isn't already.</li>
         <li>Hold the <strong>BOOT</strong> button.</li>
         <li>Tap and release <strong>RESET</strong> (while still holding BOOT).</li>
         <li>Release <strong>BOOT</strong>.</li>
@@ -415,6 +466,13 @@
       <p style="margin-top:0.75rem">Migrating an existing Stealth RC or OG Amidala config? Use the <a href="../config-converter/" style="color:#63b3ed">Config Converter</a> to bring your old settings forward.</p>
     </div>
 
+    <div class="info-box">
+      <strong>Updating an already-flashed board?</strong>
+      You don't need USB or this installer to update — download the matching <code>*-ota.bin</code> file from
+      <a href="https://github.com/PunderWorks/Amidala/releases" target="_blank" rel="noopener">GitHub Releases</a>
+      and upload it on Amidala's <strong>Firmware Update</strong> page over Wi-Fi to keep all your saved settings.
+    </div>
+
     <div class="btn-row">
       <button class="btn" id="btn-restart">Flash Another Board</button>
     </div>
@@ -446,7 +504,25 @@ function showStep(n) {
   });
 }
 
-document.getElementById('btn-step1-next').addEventListener('click', () => showStep(2));
+function updateSelectedSummary() {
+  const boardSel = document.getElementById('sel-board');
+  const driveSel = document.getElementById('sel-drive');
+  const domeSel  = document.getElementById('sel-dome');
+  const boardText = boardSel.options[boardSel.selectedIndex].text.split(' (')[0];
+  const driveText = driveSel.options[driveSel.selectedIndex].text.split(' (')[0];
+  const domeText  = domeSel.options[domeSel.selectedIndex].text.split(' (')[0];
+  const el = document.getElementById('selected-summary');
+  el.textContent = '';
+  const strong = document.createElement('strong');
+  strong.textContent = 'Selected: ';
+  el.appendChild(strong);
+  el.appendChild(document.createTextNode(`${boardText} · ${driveText} · ${domeText}`));
+}
+
+document.getElementById('btn-step1-next').addEventListener('click', () => {
+  updateSelectedSummary();
+  showStep(2);
+});
 document.getElementById('btn-step2-back').addEventListener('click', () => showStep(1));
 document.getElementById('btn-restart').addEventListener('click', () => {
   document.getElementById('btn-flash').disabled = true;
@@ -465,15 +541,21 @@ document.getElementById('btn-restart').addEventListener('click', () => {
 
 async function loadLatestRelease() {
   const line = document.getElementById('release-line');
+  const requestedTag = new URLSearchParams(window.location.search).get('tag');
+  const url = requestedTag
+    ? `https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(requestedTag)}`
+    : `https://api.github.com/repos/${REPO}/releases/latest`;
   try {
-    const resp = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
+    const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     releaseTag = data.tag_name;
     releaseAssets = data.assets || [];
     line.textContent = `Installing ${releaseTag}`;
   } catch (e) {
-    line.textContent = 'Could not check the latest release — flashing will retry this later.';
+    line.textContent = requestedTag
+      ? `Could not load release "${requestedTag}" — flashing will retry this later.`
+      : 'Could not check the latest release — flashing will retry this later.';
   }
 }
 loadLatestRelease();
@@ -531,7 +613,7 @@ document.getElementById('btn-connect').addEventListener('click', async () => {
 });
 
 document.getElementById('btn-flash').addEventListener('click', async () => {
-  const board = 'n16r8';  // the only supported module
+  const board = document.getElementById('sel-board').value;
   const drive = document.getElementById('sel-drive').value;
   const dome  = document.getElementById('sel-dome').value;
 
@@ -550,13 +632,13 @@ document.getElementById('btn-flash').addEventListener('click', async () => {
     if (!releaseTag) await loadLatestRelease();
     if (!releaseTag) throw new Error('Could not determine the latest release — check your connection and try again.');
 
-    const filename = `amidala-${board}-drive_${drive}-dome_${dome}.bin`;
+    const filename = `amidala-${board}-drive_${drive}-dome_${dome}-factory.bin`;
     appendLog(`Looking for ${filename} in ${releaseTag}…`);
     const asset = releaseAssets.find(a => a.name === filename);
     if (!asset) {
       throw new Error(
-        `No prebuilt firmware found for this combination in ${releaseTag} (looked for "${filename}"). ` +
-        `This release may predate the installer wizard, or that exact combination hasn't been built yet.`
+        `No prebuilt V2/V2 Lite factory image found for this combination in ${releaseTag} (looked for "${filename}"). ` +
+        `This release may predate V2 support (v1.x releases only ship V1 images), or that exact combination hasn't been built yet.`
       );
     }
 

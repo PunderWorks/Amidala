@@ -49,12 +49,13 @@ function bufToLatin1(buf) {
   return s;
 }
 
-// Board module -> expected flash size in MB. Amidala only supports the
-// N16R8 module. The merged image's baked-in bootloader declares a flash size
-// in its header; writing it to a module with a different flash size (e.g. an
-// N8R2, 8 MB) silently corrupts NVS on first boot, so this is checked before
-// any write happens.
-const BOARD_FLASH_MB = { n16r8: 16 };
+// Board variant -> expected flash size in MB. Amidala V2 and V2 Lite both use
+// the ESP32-S3-WROOM-1-N16R8 module (16 MB flash, 8 MB PSRAM). The merged
+// image's baked-in bootloader declares a flash size in its header; writing it
+// to a module with a different flash size silently corrupts NVS on first boot,
+// so this is checked before any write happens.
+const BOARD_FLASH_MB = { v2: 16, v2lite: 16 };
+const BOARD_LABELS = { v2: 'Amidala V2', v2lite: 'Amidala V2 Lite' };
 
 async function detectFlashSizeMB(loader) {
   try {
@@ -70,12 +71,18 @@ async function detectFlashSizeMB(loader) {
 }
 
 // port      — a WebSerial SerialPort from navigator.serial.requestPort(), not yet open.
-// board     — 'n16r8', the only supported module.
-// imageBuf  — ArrayBuffer of the fetched amidala-*.bin release asset.
+// board     — 'v2' or 'v2lite'.
+// imageBuf  — ArrayBuffer of the fetched amidala-*-factory.bin release asset.
 // callbacks — { onProgress(written, total), onLog(msg), onStatus(msg) }
 //
 // Throws on error; caller is responsible for UI cleanup.
 async function flashFirmware(port, board, imageBuf, { onProgress, onLog, onStatus }) {
+  const expectedMB = BOARD_FLASH_MB[board];
+  if (!expectedMB) {
+    throw new Error(`Unsupported board "${board}" — expected "v2" or "v2lite".`);
+  }
+  const boardLabel = BOARD_LABELS[board] || board;
+
   onStatus('Loading flash tool…');
 
   onLog('Loading CryptoJS…');
@@ -141,7 +148,6 @@ async function flashFirmware(port, board, imageBuf, { onProgress, onLog, onStatu
   onLog('Chip family confirmed: ESP32-S3');
 
   const flashSizeMB = await detectFlashSizeMB(loader);
-  const expectedMB = BOARD_FLASH_MB[board];
   if (!flashSizeMB) {
     try { await transport.disconnect(); } catch (_) {}
     throw new Error(
@@ -152,9 +158,9 @@ async function flashFirmware(port, board, imageBuf, { onProgress, onLog, onStatu
   if (flashSizeMB !== expectedMB) {
     try { await transport.disconnect(); } catch (_) {}
     throw new Error(
-      `Detected ${flashSizeMB} MB of flash, but Amidala needs the ${expectedMB} MB ` +
-      `ESP32-S3 ${board.toUpperCase()} module. Flashing a board with a different flash ` +
-      `size would corrupt boot, so nothing was written.`
+      `Detected ${flashSizeMB} MB of flash, but ${boardLabel} requires ${expectedMB} MB ` +
+      `(ESP32-S3-WROOM-1-N16R8). Flashing a board with a different flash size ` +
+      `would corrupt boot, so nothing was written.`
     );
   }
   onLog(`Flash size confirmed: ${flashSizeMB} MB`);
