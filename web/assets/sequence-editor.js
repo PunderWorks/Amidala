@@ -23,6 +23,7 @@
     deckCollapsed: false,
     binCategory: 'audio',
     binFilter: '',
+    libDeviceFilter: '',
     tool: 'select',
     liveOnDroid: false,
     playing: false,
@@ -33,7 +34,7 @@
     redoStack: []
   };
 
-  var _assets = { audio: [], servo: [], dome: [], capi: [], serial: [], timing: [] };
+  var _assets = { audio: [], servo: [], dome: [], capi: [], library: [], serial: [], timing: [] };
   var _cfg = {};
   var _dragAsset = null;
   var _playRaf = null;
@@ -285,8 +286,33 @@
       _assets.servo = SM.buildServoAssets(servosData);
       _assets.dome = SM.buildDomeAssets();
       _assets.capi = SM.buildCapiAssets(capiCmdsData);
+      _assets.library = (window.COMMAND_LIBRARY && window.CommandPicker)
+        ? SM.buildLibraryAssets(window.COMMAND_LIBRARY, window.CommandPicker)
+        : [];
       _assets.serial = SM.buildSerialAssets(_cfg);
       _assets.timing = SM.buildTimingAssets();
+
+      var libSel = $('bin-lib-device');
+      if (libSel) {
+        var seenDev = {};
+        var lh = '<option value="">All Devices</option>';
+        var mineDevs = window.CommandPicker ? window.CommandPicker.configured(_cfg || {}) : [];
+        var devList = [];
+        _assets.library.forEach(function (a) {
+          if (seenDev[a.deviceId]) return;
+          seenDev[a.deviceId] = true;
+          devList.push({ id: a.deviceId, name: a.deviceName, mine: mineDevs.indexOf(a.deviceId) >= 0 });
+        });
+        devList.sort(function (a, b) {
+          if (a.mine !== b.mine) return a.mine ? -1 : 1;
+          return 0;
+        });
+        devList.forEach(function (d) {
+          lh += '<option value="' + escHtml(d.id) + '">' + escHtml(d.name) + '</option>';
+        });
+        libSel.innerHTML = lh;
+        libSel.value = _state.libDeviceFilter || '';
+      }
 
       var first = _state.index[0];
       if (!first) {
@@ -708,6 +734,8 @@
     });
     var timingHelp = $('bin-timing-help');
     if (timingHelp) timingHelp.hidden = (_state.binCategory !== 'timing');
+    var libSel = $('bin-lib-device');
+    if (libSel) libSel.hidden = (_state.binCategory !== 'library');
     var binHint = $('bin-hint');
     if (binHint) {
       binHint.textContent = _state.binCategory === 'timing'
@@ -715,11 +743,15 @@
         : 'Drag onto timeline or click to insert at playhead';
     }
     var list = _assets[_state.binCategory] || [];
+    if (_state.binCategory === 'library' && _state.libDeviceFilter) {
+      list = list.filter(function (a) { return a.deviceId === _state.libDeviceFilter; });
+    }
     var q = (_state.binFilter || '').trim().toLowerCase();
     var filtered = q ? list.filter(function (a) {
       return a.label.toLowerCase().indexOf(q) >= 0 ||
         a.kindLabel.toLowerCase().indexOf(q) >= 0 ||
-        a.badge.toLowerCase().indexOf(q) >= 0;
+        a.badge.toLowerCase().indexOf(q) >= 0 ||
+        (a.cmdPreview && a.cmdPreview.toLowerCase().indexOf(q) >= 0);
     }) : list;
 
     var grid = $('bin-grid');
@@ -1521,7 +1553,8 @@
       h += '<div class="field"><label for="f-capi-board">Board</label><input id="f-capi-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board) + '"></div>';
       h += '<div class="field"><label for="f-capi-cmd">Command</label><input id="f-capi-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"></div>';
     } else if (ev.type === 'serial') {
-      h += '<div class="field" style="grid-column:span 2"><label for="f-ser-cmd">Serial Command</label><input id="f-ser-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"><div id="f-cmd-err" class="field-err" hidden></div></div>';
+      h += '<div class="field" style="grid-column:1 / -1"><label for="f-ser-cmd">Serial Command</label><input id="f-ser-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"><div id="f-cmd-err" class="field-err" hidden></div></div>';
+      h += '<div id="seq-cmd-picker" class="seq-cmd-picker"></div>';
     } else if (ev.type === 'audio_hcr') {
       h += '<div class="field"><label for="f-hcr-ch">Channel</label><select id="f-hcr-ch" class="sb-select">' +
         '<option value="A"' + (ev.ch !== 'B' ? ' selected' : '') + '>Ch A</option>' +
@@ -1751,6 +1784,34 @@
       };
     }
     if ($('f-ser-cmd')) {
+      if (window.CommandPicker && $('seq-cmd-picker')) {
+        var mine = window.CommandPicker.configured(_cfg || {});
+        window.CommandPicker.attach('seq-cmd-picker', {
+          mine: mine,
+          hidden: ['sequences'],
+          delim: _cfg && _cfg.serialdelim,
+          onString: function (cmdStr) {
+            if (SM.isForbiddenCommand(cmdStr)) return;
+            var cur = selectedEvent();
+            if (!cur || cur._id !== ev._id) return;
+            var clean = SM.sanitizeCommandText(cmdStr, SM.MAX_ARG);
+            if (cur.cmd === clean) return;
+            pushUndo();
+            cur.cmd = clean;
+            var inp = $('f-ser-cmd');
+            if (inp) inp.value = clean;
+            var err = $('f-cmd-err');
+            if (err) err.hidden = true;
+            var clipEl = document.querySelector('.tl-clip[data-ev-id="' + cur._id + '"]');
+            if (clipEl) {
+              var sub = clipEl.querySelector('.clip-sub');
+              if (sub) sub.textContent = SM.clipSummary(cur);
+            }
+            setDirty(true);
+            renderCueSheet();
+          }
+        }, ev.cmd);
+      }
       $('f-ser-cmd').onchange = function () {
         var val = this.value.trim();
         var err = $('f-cmd-err');
@@ -1761,9 +1822,15 @@
         }
         err.hidden = true;
         pushUndo();
-        ev.cmd = SM.sanitizeText(val, SM.MAX_ARG);
+        ev.cmd = SM.sanitizeCommandText(val, SM.MAX_ARG);
+        if (window.CommandPicker) window.CommandPicker.rawEdited(ev.cmd);
         setDirty(true);
-        renderTimelineAndViews();
+        var clipEl = document.querySelector('.tl-clip[data-ev-id="' + ev._id + '"]');
+        if (clipEl) {
+          var sub = clipEl.querySelector('.clip-sub');
+          if (sub) sub.textContent = SM.clipSummary(ev);
+        }
+        renderCueSheet();
       };
     }
     if ($('f-hcr-ch')) {
@@ -1921,6 +1988,12 @@
       _state.binFilter = this.value;
       renderBin();
     };
+    if ($('bin-lib-device')) {
+      $('bin-lib-device').onchange = function () {
+        _state.libDeviceFilter = this.value;
+        renderBin();
+      };
+    }
 
     $('btn-play').onclick = togglePlayPause;
     $('btn-jump-start').onclick = jumpToStart;

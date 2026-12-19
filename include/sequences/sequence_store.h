@@ -810,12 +810,34 @@ inline bool parseEventLine(const char *line, Event &out) {
     return true;
   }
   if (strcmp(kind, "serial") == 0) {
-    if (nf != 6 || track == 0) return false;
-    if (!f[4][0] || !detail::isSafeText(f[4], kMaxArgLen) || isForbiddenCommand(f[4])) return false;
-    if (!detail::isSafeText(f[5], kMaxLabelLen)) return false;
+    if (nf < 6 || track == 0) return false;
+    char cmdBuf[kMaxArgLen + 1];
+    size_t pos = 0;
+    for (size_t i = 4; i + 1 < nf; i++) {
+      if (i > 4) {
+        if (pos + 1 > kMaxArgLen) return false;
+        cmdBuf[pos++] = '|';
+      }
+      size_t partLen = strlen(f[i]);
+      if (partLen > kMaxArgLen - pos) return false;
+      memcpy(cmdBuf + pos, f[i], partLen);
+      pos += partLen;
+    }
+    cmdBuf[pos] = '\0';
+    const char *lbl = f[nf - 1];
+    if (!cmdBuf[0] || !detail::isSafeText(cmdBuf, kMaxArgLen, true) || isForbiddenCommand(cmdBuf)) return false;
+    if (!detail::isSafeText(lbl, kMaxLabelLen)) return false;
     out.type = EventType::kSerial;
-    detail::copyStr(out.text, sizeof(out.text), f[4]);
-    detail::copyStr(out.label, sizeof(out.label), f[5][0] ? f[5] : f[4]);
+    detail::copyStr(out.text, sizeof(out.text), cmdBuf);
+    if (lbl[0]) {
+      detail::copyStr(out.label, sizeof(out.label), lbl);
+    } else {
+      size_t li = 0;
+      for (size_t i = 0; cmdBuf[i] && li < kMaxLabelLen; i++) {
+        if (cmdBuf[i] != '|') out.label[li++] = cmdBuf[i];
+      }
+      out.label[li] = '\0';
+    }
     return true;
   }
   if (strcmp(kind, "servo_op") == 0) {

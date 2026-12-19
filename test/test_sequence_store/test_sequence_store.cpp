@@ -450,6 +450,38 @@ void test_servo_group_randomization_round_trip_json_and_validation() {
   TEST_ASSERT_FALSE(SequenceStore::checkText(badNf, strlen(badNf)).ok());
 }
 
+void test_serial_events_preserve_pipe_delimiter_in_command() {
+  const char *src =
+      "seq=PsiPipe\n"
+      "track=1|anim|PSI\n"
+      "ev=1|0|20000|serial|4T6|20|Front PSI Leia\n"
+      "ev=1|1000|15000|serial|@4T6|256|PSI Indefinite\n"
+      "ev=1|2000|800|serial|F001|15|\n";
+
+  config_restore::Report rep = SequenceStore::checkText(src, strlen(src));
+  TEST_ASSERT_TRUE(rep.ok());
+
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  store->loadText(src, strlen(src));
+  TEST_ASSERT_EQUAL_UINT8(1, store->count());
+  const Sequence &s = store->at(0);
+  TEST_ASSERT_EQUAL_UINT8(3, s.eventCount);
+  TEST_ASSERT_EQUAL_STRING("4T6|20", s.events[0].text);
+  TEST_ASSERT_EQUAL_STRING("Front PSI Leia", s.events[0].label);
+  TEST_ASSERT_EQUAL_STRING("@4T6|256", s.events[1].text);
+  TEST_ASSERT_EQUAL_STRING("PSI Indefinite", s.events[1].label);
+  TEST_ASSERT_EQUAL_STRING("F001|15", s.events[2].text);
+  TEST_ASSERT_EQUAL_STRING("F00115", s.events[2].label);  // fallback label strips pipe
+
+  String ser = store->serialize();
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|0|20000|serial|4T6|20|Front PSI Leia\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|1000|15000|serial|@4T6|256|PSI Indefinite\n"));
+
+  // Forbidden command with pipe is still rejected.
+  const char *bad = "seq=Bad\nev=1|0|500|serial|AM,DRIVE|1|Nope\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(bad, strlen(bad)).ok());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -463,5 +495,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_loop_regions_round_trip_validation_and_durations);
   RUN_TEST(test_servo_group_event_round_trip_validation_and_json);
   RUN_TEST(test_servo_group_randomization_round_trip_json_and_validation);
+  RUN_TEST(test_serial_events_preserve_pipe_delimiter_in_command);
   return UNITY_END();
 }

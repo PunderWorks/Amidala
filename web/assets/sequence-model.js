@@ -75,6 +75,18 @@ var SequenceModel = (function () {
     return out;
   }
 
+  function sanitizeCommandText(s, maxLen) {
+    var raw = String(s === undefined || s === null ? '' : s);
+    var out = '';
+    for (var i = 0; i < raw.length; i++) {
+      var code = raw.charCodeAt(i);
+      if (code < 0x20 || code === 0x7f) continue;
+      out += raw.charAt(i);
+      if (maxLen && out.length >= maxLen) break;
+    }
+    return out;
+  }
+
   function validName(name) {
     if (typeof name !== 'string') return false;
     var trimmed = name.trim();
@@ -256,7 +268,7 @@ var SequenceModel = (function () {
       ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
     } else {
       ev.type = 'serial';
-      ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
+      ev.cmd = sanitizeCommandText(ev.cmd, MAX_ARG);
     }
     return ev;
   }
@@ -804,7 +816,7 @@ var SequenceModel = (function () {
       } else if (e.type === 'capi') {
         lines.push(base + sanitizeText(e.board, MAX_BOARD) + '|' + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
       } else {
-        lines.push(base + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
+        lines.push(base + sanitizeCommandText(e.cmd, MAX_ARG) + '|' + lbl);
       }
     });
     return lines.join('\n') + '\n';
@@ -897,8 +909,8 @@ var SequenceModel = (function () {
             ev.op = p[4]; ev.board = p[5];
           } else if (kind === 'capi' && p.length === 7) {
             ev.board = p[4]; ev.cmd = p[5];
-          } else if (kind === 'serial' && p.length === 6) {
-            ev.cmd = p[4];
+          } else if (kind === 'serial' && p.length >= 6) {
+            ev.cmd = p.slice(4, p.length - 1).join('|');
           } else {
             continue;
           }
@@ -1295,6 +1307,51 @@ var SequenceModel = (function () {
     return out;
   }
 
+  function placeholderForParam(dev, cmd, p) {
+    if (p.chars === '0-9A-Fa-f') return 'FF0000';
+    if (dev.id === 'sounds') return 'beep';
+    if (dev.id === 'i2c') return '4T6';
+    if (dev.id === 'wcb' && cmd.id === 'serial') return '@0T1';
+    return 'A'.repeat(p.ml || 1);
+  }
+
+  function buildLibraryAssets(lib, picker) {
+    var out = [];
+    if (!lib || !Array.isArray(lib.devices) || !picker) return out;
+    lib.devices.forEach(function (dev) {
+      if (!dev || !dev.id || dev.id === 'sequences') return;
+      (dev.cmds || []).forEach(function (cmd) {
+        if (!cmd || !cmd.id) return;
+        var vals = picker.defaults(dev, cmd);
+        picker.params(dev, cmd).forEach(function (p) {
+          if (!p.o && (vals[p.k] === '' || vals[p.k] === undefined)) {
+            vals[p.k] = placeholderForParam(dev, cmd, p);
+          }
+        });
+        var built = picker.fill(dev, cmd, vals);
+        if (!built || isForbiddenCommand(built)) return;
+        out.push({
+          id: 'lib_' + dev.id + '_' + cmd.id,
+          category: 'library',
+          deviceId: dev.id,
+          deviceName: dev.name,
+          kindLabel: dev.name,
+          label: cmd.name,
+          badge: dev.name,
+          cmdPreview: built,
+          event: {
+            track: 1,
+            duration_ms: 800,
+            type: 'serial',
+            cmd: sanitizeCommandText(built, MAX_ARG),
+            label: sanitizeText(dev.name + ': ' + cmd.name, MAX_LABEL)
+          }
+        });
+      });
+    });
+    return out;
+  }
+
   function buildTimingAssets() {
     return [{
       id: 'timing_loop',
@@ -1333,6 +1390,7 @@ var SequenceModel = (function () {
     HCR_EMOTIONS: HCR_EMOTIONS,
     HCR_LEVELS: HCR_LEVELS,
     sanitizeText: sanitizeText,
+    sanitizeCommandText: sanitizeCommandText,
     validName: validName,
     validTrackName: validTrackName,
     isForbiddenCommand: isForbiddenCommand,
@@ -1378,6 +1436,7 @@ var SequenceModel = (function () {
     buildDomeAssets: buildDomeAssets,
     buildCapiAssets: buildCapiAssets,
     buildSerialAssets: buildSerialAssets,
+    buildLibraryAssets: buildLibraryAssets,
     buildTimingAssets: buildTimingAssets
   };
 })();

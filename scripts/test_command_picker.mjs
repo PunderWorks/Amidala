@@ -244,3 +244,31 @@ test('merges CAPI boards from CMD,LIST?, matches their commands, and replaces cl
   assert.equal(CP.device('capi:ASTRO'), null);
   assert.ok(CP.device('astropixels'));
 });
+
+test('PSI Pro Connected supports direct serial and MarcDuino prefix, A/D/xPy, and 256s indefinite', () => {
+  const cases = [
+    ['mode', {p: '', a: '4', m: '6', t: '20'}, '4T6|20'],
+    ['mode', {p: '', a: '4', m: '6', t: '256'}, '4T6|256'],
+    ['mode', {p: '@', a: '4', m: '6', t: '20'}, '@4T6|20'],
+    ['mode', {p: '@', a: '0', m: '7', t: ''}, '@0T7'],
+    ['normal', {p: '', a: '5'}, '5A'],
+    ['normal', {p: '@', a: '0'}, '@0A'],
+    ['default', {p: '', a: '4'}, '4D'],
+    ['default', {p: '@', a: '5'}, '@5D'],
+    ['always', {p: '', v: '1'}, '0P1'],
+    ['always', {p: '@', v: '0'}, '@0P0'],
+    ['pot', {p: '', v: '1'}, '1P1'],
+    ['bright', {p: '', v: '100'}, '2P100'],
+    ['bright-temp', {p: '', v: '0'}, '3P0'],
+    ['bright-temp', {p: '@', v: '150'}, '@3P150'],
+  ];
+  for (const [cmd, vals, expected] of cases) {
+    assert.equal(CP.build({dev: 'psipro', cmd, vals, via: null}), expected);
+    const parsed = plain(CP.parse(expected, ['psipro']));
+    assert.deepEqual(parsed, {dev: 'psipro', cmd, vals, via: null}, expected);
+  }
+  assert.deepEqual(
+    plain(CP.problems({dev: 'psipro', cmd: 'mode', vals: {p: '', a: '4', m: '6', t: '257'}, via: null})),
+    ['Seconds (256 = indefinite): 1 to 256']
+  );
+});

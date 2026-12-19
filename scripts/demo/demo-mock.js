@@ -501,8 +501,9 @@
             ev.op = p[4]; ev.board = p[5];
           } else if (kind === 'capi' && p.length >= 7) {
             ev.board = p[4]; ev.cmd = p[5];
-          } else if (kind === 'serial') {
-            ev.cmd = p[4];
+          } else if (kind === 'serial' && p.length >= 6) {
+            ev.cmd = p.slice(4, p.length - 1).join('|');
+            ev.label = p[p.length - 1];
           }
           cur.events.push(ev);
         }
