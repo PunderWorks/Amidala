@@ -2472,6 +2472,10 @@ void test_sequences_page_has_editor_deck_ripple_and_unsaved_guard() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "data-deck-mode=\"bin\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"opt-home-on-stop\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"opt-relax-on-end\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "data-cat=\"library\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"bin-lib-device\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "command-library.js"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "command-picker.js"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "data-cat=\"timing\""));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_SEQUENCES, "id=\"opt-pause-dome\""));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_SEQUENCES, "id=\"opt-on-stop\""));

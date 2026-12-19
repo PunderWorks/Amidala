@@ -1263,8 +1263,9 @@ def _parse_sequences_text(text):
                     ev["op"] = p[4]; ev["board"] = p[5]
                 elif kind == "capi" and len(p) >= 7:
                     ev["board"] = p[4]; ev["cmd"] = p[5]
-                elif kind == "serial":
-                    ev["cmd"] = p[4]
+                elif kind == "serial" and len(p) >= 6:
+                    ev["cmd"] = "|".join(p[4:-1])
+                    ev["label"] = p[-1]
                 cur["events"].append(ev)
     for seq in seqs:
         seq["duration_ms"] = _calc_seq_wall_duration(seq)

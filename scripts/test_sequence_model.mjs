@@ -416,3 +416,39 @@ test('timing assets, moveLoopRegion, clip-edge snapping, and jumpClipEdge', () =
   assert.equal(SM.jumpClipEdge(seq, 500, -1), 0);
   assert.equal(SM.jumpClipEdge(seq, 0, -1), 0);
 });
+
+test('serial commands preserve pipes and buildLibraryAssets builds valid library steps', () => {
+  const libCtx = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(root, 'web/assets/command-library.js'), 'utf8'), libCtx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'web/assets/command-picker.js'), 'utf8'), libCtx);
+
+  const libAssets = SM.buildLibraryAssets(libCtx.COMMAND_LIBRARY, libCtx.CommandPicker);
+  assert.ok(libAssets.length > 40);
+  assert.equal(libAssets.some((a) => a.deviceId === 'sequences'), false);
+  assert.equal(libAssets.some((a) => a.deviceId === 'psipro' && a.event.cmd === '0T0'), true);
+  assert.equal(libAssets.some((a) => a.deviceId === 'psipro' && a.event.cmd === '0A'), true);
+  for (const a of libAssets) {
+    assert.equal(a.category, 'library');
+    assert.equal(a.event.type, 'serial');
+    assert.equal(SM.isForbiddenCommand(a.event.cmd), false, `${a.id}: ${a.event.cmd}`);
+  }
+
+  const seq = SM.createEmptySequence('Pipe Cmds');
+  seq.events = [
+    {track: 1, start_ms: 0, duration_ms: 20000, type: 'serial', cmd: '4T6|20', label: 'Front PSI Leia'},
+    {track: 1, start_ms: 2000, duration_ms: 5000, type: 'serial', cmd: '@4T6|256', label: 'PSI Indefinite'},
+    {track: 1, start_ms: 4000, duration_ms: 15000, type: 'serial', cmd: 'F001|15', label: 'Holo Leia'},
+  ];
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^ev=1\|0\|20000\|serial\|4T6\|20\|Front PSI Leia$/m);
+  assert.match(txt, /^ev=1\|2000\|5000\|serial\|@4T6\|256\|PSI Indefinite$/m);
+  assert.match(txt, /^ev=1\|4000\|15000\|serial\|F001\|15\|Holo Leia$/m);
+
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].events[0].cmd, '4T6|20');
+  assert.equal(parsed[0].events[0].label, 'Front PSI Leia');
+  assert.equal(parsed[0].events[1].cmd, '@4T6|256');
+  assert.equal(parsed[0].events[1].label, 'PSI Indefinite');
+  assert.equal(parsed[0].events[2].cmd, 'F001|15');
+  assert.equal(parsed[0].events[2].label, 'Holo Leia');
+});

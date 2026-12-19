@@ -73,10 +73,12 @@
           <button type="button" class="bin-tab" data-cat="servo">Servos</button>
           <button type="button" class="bin-tab" data-cat="dome">Dome</button>
           <button type="button" class="bin-tab" data-cat="capi">Boards</button>
+          <button type="button" class="bin-tab" data-cat="library">Library</button>
           <button type="button" class="bin-tab" data-cat="serial">Serial</button>
           <button type="button" class="bin-tab" data-cat="timing">Timing</button>
         </div>
         <div class="bin-tools-right">
+          <select id="bin-lib-device" class="sb-select bin-lib-select" aria-label="Filter library device" hidden></select>
           <input type="search" id="bin-filter" class="sb-input bin-filter" placeholder="Filter assets…" aria-label="Filter assets">
           <span class="bin-hint" id="bin-hint">Drag onto timeline or click to insert at playhead</span>
           <span class="help" id="bin-timing-help" hidden><button type="button" class="help-btn" aria-expanded="false" aria-label="About Loop Regions" title="About Loop Regions" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>Drag <strong>Loop Region</strong> onto the timeline ruler or lanes (or click to insert at the playhead). Any animation clips inside the shaded band replay 2–50&times; in order before the sequence continues. Drag the bar to reposition, drag its edges to resize (snaps to clip edges), and click it to set the repeat count.</span></span>
@@ -218,6 +220,8 @@
 </dialog>
 
 <script src="/assets/edit.js"></script>
+<script src="/assets/command-library.js"></script>
+<script src="/assets/command-picker.js"></script>
 <script src="/assets/sequence-model.js"></script>
 <script src="/assets/sequence-editor.js"></script>
 </body>
