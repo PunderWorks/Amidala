@@ -361,6 +361,40 @@ void test_loop_regions_round_trip_validation_and_durations() {
   TEST_ASSERT_FALSE(capped.addLoop(ninth));
 }
 
+void test_servo_group_event_round_trip_validation_and_json() {
+  const char *txt =
+      "seq=GroupWave\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Pie\n"
+      "ev=1|200|800|servo_group|Pie Panels|0|100|ease-in-out|80|Pie Wave\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+  TEST_ASSERT_EQUAL_UINT8(1, seq.eventCount);
+  TEST_ASSERT_EQUAL(EventType::kServoGroup, seq.events[0].type);
+  TEST_ASSERT_EQUAL_STRING("Pie Panels", seq.events[0].text);
+  TEST_ASSERT_EQUAL_INT8(0, seq.events[0].startPct);
+  TEST_ASSERT_EQUAL_UINT8(100, seq.events[0].endPct);
+  TEST_ASSERT_EQUAL(EasingKind::kEaseInOut, (EasingKind)seq.events[0].subArg);
+  TEST_ASSERT_EQUAL_INT16(80, seq.events[0].intArg);
+
+  String ser = SequenceStore::serializeSequence(seq);
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|200|800|servo_group|Pie Panels|0|100|ease-in-out|80|Pie Wave\n"));
+
+  String j = SequenceStore::buildOneJson(seq);
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"type\":\"servo_group\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"group\":\"Pie Panels\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"easing\":\"ease-in-out\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"stagger_ms\":80"));
+
+  // Rejects track 0, empty group name, and stagger > 5000
+  const char *badTr = "seq=Bad\nev=0|0|500|servo_group|Pie Panels|0|100|linear|0|Bad\n";
+  const char *badGrp = "seq=Bad\nev=1|0|500|servo_group||0|100|linear|0|Bad\n";
+  const char *badStag = "seq=Bad\nev=1|0|500|servo_group|Pie Panels|0|100|linear|5001|Bad\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badTr, strlen(badTr)).ok());
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badGrp, strlen(badGrp)).ok());
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badStag, strlen(badStag)).ok());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -372,5 +406,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_opts_servo_op_and_streaming_io);
   RUN_TEST(test_upsert_rename_delete_and_high_limits);
   RUN_TEST(test_loop_regions_round_trip_validation_and_durations);
+  RUN_TEST(test_servo_group_event_round_trip_validation_and_json);
   return UNITY_END();
 }

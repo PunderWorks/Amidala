@@ -47,6 +47,8 @@
     '/api/servos/override',
     '/api/servos/manual',
     '/api/servos/manual/delete',
+    '/api/servos/group',
+    '/api/servos/group/delete',
     '/api/servos/refresh',
     '/api/servos/reset',
     '/api/network',
@@ -412,6 +414,9 @@
           } else if (kind === 'servo' && p.length >= 11) {
             ev.servo_kind = p[4]; ev.board = p[5]; ev.id = parseInt(p[6], 10) || 0;
             ev.start_pct = parseInt(p[7], 10) || 0; ev.end_pct = parseInt(p[8], 10) || 0; ev.easing = p[9];
+          } else if (kind === 'servo_group' && p.length >= 10) {
+            ev.group = p[4]; ev.start_pct = parseInt(p[5], 10) || 0; ev.end_pct = parseInt(p[6], 10) || 0;
+            ev.easing = p[7]; ev.stagger_ms = parseInt(p[8], 10) || 0;
           } else if (kind === 'dome' && p.length >= 7) {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10) || 0;
           } else if (kind === 'servo_op' && p.length >= 7) {
@@ -446,6 +451,7 @@
         else if (e.type === 'audio_hcr') lines.push(b + e.ch + '|' + e.wav + '|' + lbl);
         else if (e.type === 'audio_emote') lines.push(b + e.emotion + '|' + e.level + '|' + lbl);
         else if (e.type === 'servo') lines.push(b + e.servo_kind + '|' + e.board + '|' + e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
+        else if (e.type === 'servo_group') lines.push(b + e.group + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + (e.stagger_ms || 0) + '|' + lbl);
         else if (e.type === 'dome') lines.push(b + e.op + '|' + e.arg + '|' + lbl);
         else if (e.type === 'servo_op') lines.push(b + e.op + '|' + (e.board || '*') + '|' + lbl);
         else if (e.type === 'capi') lines.push(b + e.board + '|' + e.cmd + '|' + lbl);
@@ -476,7 +482,7 @@
       else if (seenSeq && s.indexOf('ev=') === 0 && s.slice(3).split('|').length >= 6) {
         var p = s.slice(3).split('|');
         if (s.toUpperCase().indexOf('AM,DRIVE') < 0 && s.toUpperCase().indexOf('AM,SEQ') < 0) {
-          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'dome', 'servo_op', 'capi', 'serial'].indexOf(p[3]) >= 0;
+          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'servo_group', 'dome', 'servo_op', 'capi', 'serial'].indexOf(p[3]) >= 0;
         }
       }
       if (good) accepted++;
@@ -513,13 +519,60 @@
     };
   }
 
+  function fmtMember(m) {
+    var inv = m.invert ? '~' : '';
+    if (m.kind === 'capi') return inv + 'c:' + m.board + ':' + m.id;
+    if (m.kind === 'amidala') return inv + 'a:' + m.id;
+    return inv + 'm:' + m.id;
+  }
+
+  function parseMemberList(csv) {
+    if (!csv) return null;
+    var out = [], seen = {};
+    var parts = String(csv).split(',');
+    for (var i = 0; i < parts.length; i++) {
+      var tok = parts[i].trim();
+      if (!tok || out.length >= 24) return null;
+      var inv = tok.charAt(0) === '~';
+      if (inv) tok = tok.slice(1);
+      var m = null, key = '';
+      if (tok.indexOf('c:') === 0) {
+        var cp = tok.slice(2).split(':');
+        if (cp.length !== 2 || !cp[0] || !/^\d+$/.test(cp[1])) return null;
+        var ci = parseInt(cp[1], 10);
+        if (ci < 0 || ci > 254) return null;
+        m = { kind: 'capi', board: cp[0], id: ci, invert: inv };
+        key = 'capi:' + cp[0] + ':' + ci;
+      } else if (tok.indexOf('a:') === 0 && /^\d+$/.test(tok.slice(2))) {
+        var ai = parseInt(tok.slice(2), 10);
+        if (ai < 0 || ai > 254) return null;
+        m = { kind: 'amidala', board: '', id: ai, invert: inv };
+        key = 'amidala::' + ai;
+      } else if (tok.indexOf('m:') === 0 && /^\d+$/.test(tok.slice(2))) {
+        var mi = parseInt(tok.slice(2), 10);
+        if (mi < 1 || mi > 65535) return null;
+        m = { kind: 'manual', board: '', id: mi, invert: inv };
+        key = 'manual::' + mi;
+      } else return null;
+      if (seen[key]) return null;
+      seen[key] = true;
+      out.push(m);
+    }
+    return out.length ? out : null;
+  }
+
   function checkServosTxt(text) {
     var settings = 0, accepted = 0, problemCount = 0, problems = [];
     String(text || '').split(/\r?\n/).forEach(function (raw, idx) {
       var s = raw.trim();
       if (!s || s.charAt(0) === '#' || s.indexOf('//') === 0) return;
       settings++;
-      if (s.indexOf('override=') === 0 || s.indexOf('servo=') === 0) accepted++;
+      var good = s.indexOf('override=') === 0 || s.indexOf('servo=') === 0;
+      if (!good && s.indexOf('group=') === 0) {
+        var gp = s.slice(6).split('|');
+        good = gp.length === 2 && gp[0].length >= 1 && gp[0].length <= 28 && !!parseMemberList(gp[1]);
+      }
+      if (good) accepted++;
       else {
         problemCount++;
         if (problems.length < 20) problems.push({ line: idx + 1, why: 'rejected', text: raw.slice(0, 47) });
@@ -543,6 +596,9 @@
       var dev = (m.device === null || m.device === undefined) ? '' : String(m.device);
       var ch = (m.kind === 'maestro' || m.kind === 'wcb_maestro') ? String(m.channel_num) : m.channel;
       lines.push(['servo=' + m.id, m.kind, m.board, dev, ch, m.group, m.label, m.closed, m.open, m.speed].join('|'));
+    });
+    (store.groups || []).forEach(function (g) {
+      lines.push('group=' + g.name + '|' + (g.members || []).map(fmtMember).join(','));
     });
     return lines.join('\n') + '\n';
   }
@@ -900,7 +956,8 @@
         maestro_ready: state.config.maestroport !== 'none',
         maestro_dev: parseInt(state.config.maestrodev, 10) || 12,
         wcb_ready: state.config.wcbenable === 'y',
-        amidala: amidala, boards: boards, manual: clone(state.servosStore.manual)
+        amidala: amidala, boards: boards, manual: clone(state.servosStore.manual),
+        groups: clone(state.servosStore.groups || [])
       };
     }
 
@@ -1266,6 +1323,47 @@
       }
       if ((op === 'move' || op === 'home') && (state.estop || state.dps.powerstop.active)) {
         return textRes('Emergency stop is active', 409);
+      }
+      if (path === '/api/servos/group/delete') {
+        var dgName = arg('name').trim();
+        var gList = state.servosStore.groups || [];
+        var kept = gList.filter(function (g) { return g.name.toLowerCase() !== dgName.toLowerCase(); });
+        if (kept.length === gList.length) return textRes('servo group not found', 404);
+        state.servosStore.groups = kept;
+        state.servosFiles.current = serializeServosTxt(state.servosStore);
+        return jsonRes({ ok: true });
+      }
+      if (op === 'group') {
+        var gName = arg('name').trim();
+        var gRep = arg('replace').trim();
+        var ml = parseMemberList(arg('members').trim());
+        if (!gName || gName.length > 28 || /[|,"\\]/.test(gName)) return textRes('invalid group name', 400);
+        if (!ml) return textRes('invalid member list', 400);
+        if (!state.servosStore.groups) state.servosStore.groups = [];
+        var groups = state.servosStore.groups;
+        if (gRep && gRep.toLowerCase() !== gName.toLowerCase()) {
+          if (groups.some(function (g) { return g.name.toLowerCase() === gName.toLowerCase(); })) {
+            return textRes('group name already exists', 409);
+          }
+          var oldI = groups.findIndex(function (g) { return g.name.toLowerCase() === gRep.toLowerCase(); });
+          if (oldI >= 0) groups[oldI] = { name: gName, members: ml };
+          else groups.push({ name: gName, members: ml });
+        } else {
+          var exI = groups.findIndex(function (g) { return g.name.toLowerCase() === gName.toLowerCase(); });
+          if (exI >= 0) groups[exI] = { name: gName, members: ml };
+          else {
+            if (groups.length >= 32) return textRes('group limit reached', 409);
+            groups.push({ name: gName, members: ml });
+          }
+        }
+        state.servosFiles.current = serializeServosTxt(state.servosStore);
+        return jsonRes({ ok: true });
+      }
+      if (op === 'move' && arg('source') === 'group') {
+        var mvName = arg('name').trim();
+        var gHit = (state.servosStore.groups || []).find(function (g) { return g.name.toLowerCase() === mvName.toLowerCase(); });
+        if (!gHit) return textRes('servo group not found', 404);
+        return jsonRes({ ok: true });
       }
       if (path === '/api/servos/manual/delete') {
         var delId = parseInt(arg('id', '0'), 10) || 0;

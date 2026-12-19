@@ -478,6 +478,219 @@ var ServosUI = (function () {
     }).join('');
   }
 
+  // ---- Named Servo Groups ----
+
+  var MAX_NAMED_GROUPS = 32;
+  var MAX_GROUP_MEMBERS = 24;
+  var MAX_GROUP_NAME_LEN = 28;
+
+  function itemToMember(s) {
+    if (!s) return null;
+    if (s.source === 'capi') return {kind: 'capi', board: s.board, id: s.index, invert: false};
+    if (s.source === 'amidala') return {kind: 'amidala', board: '', id: s.index, invert: false};
+    if (s.source === 'manual' && (s.kind === 'maestro' || s.kind === 'wcb_maestro')) {
+      return {kind: 'manual', board: '', id: s.manualId, invert: false};
+    }
+    return null;
+  }
+
+  function memberKey(m) {
+    if (!m) return '';
+    return m.kind + ':' + (m.kind === 'capi' ? (m.board || '') : '') + ':' + m.id;
+  }
+
+  function memberToken(m) {
+    var inv = m.invert ? '~' : '';
+    if (m.kind === 'capi') return inv + 'c:' + m.board + ':' + m.id;
+    if (m.kind === 'amidala') return inv + 'a:' + m.id;
+    return inv + 'm:' + m.id;
+  }
+
+  function serializeMembers(members) {
+    return (members || []).map(memberToken).join(',');
+  }
+
+  function isValidGroupName(s) {
+    var raw = String(s == null ? '' : s).trim();
+    if (!raw || raw.length > MAX_GROUP_NAME_LEN) return false;
+    for (var i = 0; i < raw.length; i++) {
+      var code = raw.charCodeAt(i);
+      var ch = raw.charAt(i);
+      if (code < 0x20 || code > 0x7e || ch === '|' || ch === ',' || ch === '"' || ch === '\\') return false;
+    }
+    return true;
+  }
+
+  function resolveMemberLabel(m, items) {
+    var key = memberKey(m);
+    for (var i = 0; i < (items || []).length; i++) {
+      var im = itemToMember(items[i]);
+      if (im && memberKey(im) === key) return items[i].label || items[i].channel || key;
+    }
+    if (m.kind === 'capi') return m.board + ' #' + m.id;
+    if (m.kind === 'amidala') return 'Amidala #' + (Number(m.id) + 1);
+    return 'Manual #' + m.id;
+  }
+
+  function capiTagSuggestions(items, groups) {
+    var existing = Object.create(null);
+    (groups || []).forEach(function (g) {
+      if (g && g.name) existing[g.name.toLowerCase()] = true;
+    });
+    var byTag = Object.create(null);
+    (items || []).forEach(function (s) {
+      if (!s || isLocked(s) || !s.group) return;
+      var m = itemToMember(s);
+      if (!m) return;
+      if (!byTag[s.group]) byTag[s.group] = [];
+      byTag[s.group].push(m);
+    });
+    var out = [];
+    Object.keys(byTag).sort(natCmp).forEach(function (tag) {
+      var members = byTag[tag];
+      if (members.length < 2) return;
+      var slash = tag.lastIndexOf('/');
+      var leaf = (slash >= 0 ? tag.slice(slash + 1) : tag).trim();
+      var suggested = leaf.slice(0, MAX_GROUP_NAME_LEN);
+      if (!suggested || existing[suggested.toLowerCase()] || existing[tag.toLowerCase()]) return;
+      out.push({tag: tag, suggestedName: suggested, members: members.slice(0, MAX_GROUP_MEMBERS)});
+    });
+    return out;
+  }
+
+  function groupEditorHtml(draft, items, suggestions) {
+    var isNew = draft.origName === '';
+    var members = draft.members || [];
+    var chosen = Object.create(null);
+    members.forEach(function (m) { chosen[memberKey(m)] = true; });
+
+    var ordHtml = !members.length
+      ? '<div class="sv-muted" style="font-size:.72rem;padding:.3rem 0">Pick servos below or add from a tag.</div>'
+      : members.map(function (m, idx) {
+          var lbl = resolveMemberLabel(m, items);
+          return '<div class="sv-ng-mem">'
+            + '<span class="sv-ng-mem-idx">' + (idx + 1) + '</span>'
+            + '<span class="sv-ng-mem-lbl">' + esc(lbl) + (m.invert ? ' <span class="badge warn">inv</span>' : '') + '</span>'
+            + '<div class="sv-ng-mem-acts">'
+            + '<label class="sv-ng-inv"><input type="checkbox"' + (m.invert ? ' checked' : '') + ' onchange="toggleGroupMemberInvert(' + idx + ',this.checked)"> Invert</label>'
+            + '<button type="button" class="btn sv-mv" onclick="moveGroupMember(' + idx + ',-1)"' + (idx === 0 ? ' disabled' : '') + ' title="Move earlier in wave">\u2191</button>'
+            + '<button type="button" class="btn sv-mv" onclick="moveGroupMember(' + idx + ',1)"' + (idx + 1 === members.length ? ' disabled' : '') + ' title="Move later in wave">\u2193</button>'
+            + '<button type="button" class="btn sv-mv" onclick="removeGroupMember(' + idx + ')" title="Remove">\u00d7</button>'
+            + '</div></div>';
+        }).join('');
+
+    var pickGroups = groupItems((items || []).filter(function (s) { return !isLocked(s) && !!itemToMember(s); }));
+    var pickHtml = pickGroups.map(function (ag) {
+      var rows = ag.subgroups.map(function (sub) {
+        return '<div class="sv-ng-pick-sub">' + esc(ag.area + ' / ' + sub.name) + '</div>'
+          + '<div class="sv-ng-pick-grid">'
+          + sub.items.map(function (s) {
+              var m = itemToMember(s);
+              var key = memberKey(m);
+              var chk = !!chosen[key];
+              return '<label class="sv-ng-pick' + (chk ? ' on' : '') + '">'
+                + '<input type="checkbox"' + (chk ? ' checked' : '')
+                + ' onchange="toggleGroupMember(\'' + esc(key) + '\',this.checked)"> '
+                + '<span>' + esc(s.label) + ' <small class="sv-muted">(' + esc(s.board + ' ' + s.channel) + ')</small></span></label>';
+            }).join('')
+          + '</div>';
+      }).join('');
+      return rows;
+    }).join('');
+
+    var tagOpts = '<option value="">+ Add from tag\u2026</option>';
+    var allTags = Object.create(null);
+    (items || []).forEach(function (s) {
+      if (!s || isLocked(s) || !s.group || !itemToMember(s)) return;
+      allTags[s.group] = (allTags[s.group] || 0) + 1;
+    });
+    Object.keys(allTags).sort(natCmp).forEach(function (t) {
+      tagOpts += '<option value="' + esc(t) + '">' + esc(t) + ' (' + allTags[t] + ')</option>';
+    });
+    void suggestions;
+
+    return '<form class="sv-ng-editor" onsubmit="submitNamedGroup(event)">'
+      + '<div class="sv-edit-grid">'
+      + '<label class="sv-wide"><span>Group Name</span><input name="gname" maxlength="' + MAX_GROUP_NAME_LEN + '" required placeholder="e.g. Pie Panels" value="' + esc(draft.name || '') + '" oninput="setGroupDraftName(this.value)"></label>'
+      + '<label class="sv-wide"><span>Quick-add members by tag</span><select onchange="addTagToGroupDraft(this)">' + tagOpts + '</select></label>'
+      + '</div>'
+      + '<div class="sv-ng-sec-lbl">Members (' + members.length + '/' + MAX_GROUP_MEMBERS + ' — order used for wave stagger)</div>'
+      + '<div class="sv-ng-mem-list">' + ordHtml + '</div>'
+      + '<details class="sv-ng-picker"' + (isNew && !members.length ? ' open' : '') + '>'
+      + '<summary>Pick individual servos</summary>'
+      + '<div class="sv-ng-pick-wrap">' + (pickHtml || '<div class="sv-muted">No unlocked servos available.</div>') + '</div>'
+      + '</details>'
+      + '<div class="sv-edit-acts"><div class="sv-edit-left">'
+      + (!isNew ? '<button type="button" class="btn danger" onclick="deleteNamedGroup(\'' + esc(draft.origName) + '\')">Delete Group</button>' : '')
+      + '</div><div class="sv-edit-right">'
+      + '<button type="button" class="btn" onclick="cancelGroupEdit()">Cancel</button>'
+      + '<button type="submit" class="btn primary">Save Group</button>'
+      + '</div></div></form>';
+  }
+
+  function namedGroupsHtml(groups, items, opts) {
+    var list = Array.isArray(groups) ? groups : [];
+    var stopped = !!(opts && opts.stopped);
+    var editingKey = opts && opts.editingGroupKey;
+    var draft = opts && opts.groupDraft;
+    var pctMap = (opts && opts.groupPctByName) || {};
+    var suggestions = capiTagSuggestions(items, list);
+
+    var quickHtml = '';
+    if (suggestions.length) {
+      quickHtml = '<select class="sv-ng-quick" onchange="quickCreateGroup(this)" title="Create a named group from a servo tag">'
+        + '<option value="">Quick-create from tag\u2026</option>'
+        + suggestions.map(function (sg) {
+            return '<option value="' + esc(sg.tag) + '">' + esc(sg.suggestedName) + ' (' + sg.members.length + ' from ' + esc(sg.tag) + ')</option>';
+          }).join('')
+        + '</select>';
+    }
+
+    var bodyHtml = '';
+    if (editingKey === '__new__' && draft) {
+      bodyHtml += groupEditorHtml(draft, items, suggestions);
+    }
+
+    if (!list.length && editingKey !== '__new__') {
+      bodyHtml += '<div class="sv-ng-empty">No named groups yet. Group panels or arms (e.g. <b>Pie Panels</b>, <b>Utility Arms</b>) to move them together in Sequences with 0 ms skew.</div>';
+    } else {
+      bodyHtml += list.map(function (g) {
+        var editing = editingKey === g.name && draft;
+        var pct = pctMap[g.name] != null ? pctMap[g.name] : 0;
+        var safeName = esc(g.name);
+        var summary = (g.members || []).map(function (m) {
+          return (m.invert ? '~' : '') + resolveMemberLabel(m, items);
+        }).join(', ');
+        return '<div class="sv-ng-row">'
+          + '<div class="sv-main">'
+          + '<div class="sv-id"><div class="sv-title-line"><span class="sv-name">' + safeName + '</span>'
+          + '<span class="badge">' + (g.members || []).length + ((g.members || []).length === 1 ? ' servo' : ' servos') + '</span></div>'
+          + '<div class="sv-meta sv-ng-summary" title="' + esc(summary) + '">' + esc(summary || 'Empty') + '</div></div>'
+          + '<div class="sv-ctrl">'
+          + '<button type="button" class="btn sv-mv" onclick="moveGroup(\'' + safeName + '\',0)"' + (stopped ? ' disabled' : '') + '>Close</button>'
+          + '<div class="sv-slider"><input id="grng-' + safeName + '" type="range" min="0" max="100" value="' + esc(pct) + '"'
+          + (stopped ? ' disabled' : '')
+          + ' oninput="groupSliderPreview(\'' + safeName + '\',this.value)" onchange="groupSliderCommit(\'' + safeName + '\',this.value)">'
+          + '<span id="gpct-' + safeName + '" class="sv-pct">' + esc(pct) + '%</span></div>'
+          + '<button type="button" class="btn sv-mv" onclick="moveGroup(\'' + safeName + '\',100)"' + (stopped ? ' disabled' : '') + '>Open</button>'
+          + '<button type="button" class="btn sv-ed-btn' + (editing ? ' on' : '') + '" onclick="editNamedGroup(\'' + safeName + '\')">'
+          + (editing ? 'Close' : 'Edit') + '</button>'
+          + '</div></div>'
+          + (editing ? groupEditorHtml(draft, items, suggestions) : '')
+          + '</div>';
+      }).join('');
+    }
+
+    return '<section class="sv-ng-sec">'
+      + '<div class="sv-ng-hd">'
+      + '<div class="sv-ng-title"><span>Named Servo Groups</span><span class="sv-area-cnt">' + list.length + '/' + MAX_NAMED_GROUPS + '</span></div>'
+      + '<div class="sv-ng-acts">' + quickHtml
+      + '<button type="button" class="btn primary" onclick="openNewGroup()"' + (list.length >= MAX_NAMED_GROUPS ? ' disabled' : '') + '>+ New Group</button>'
+      + '</div></div>'
+      + bodyHtml
+      + '</section>';
+  }
+
   return {
     esc: esc,
     natCmp: natCmp,
@@ -492,6 +705,17 @@ var ServosUI = (function () {
     boardStripHtml: boardStripHtml,
     areaTabsHtml: areaTabsHtml,
     addFormHtml: addFormHtml,
-    groupsHtml: groupsHtml
+    groupsHtml: groupsHtml,
+    MAX_NAMED_GROUPS: MAX_NAMED_GROUPS,
+    MAX_GROUP_MEMBERS: MAX_GROUP_MEMBERS,
+    MAX_GROUP_NAME_LEN: MAX_GROUP_NAME_LEN,
+    itemToMember: itemToMember,
+    memberKey: memberKey,
+    memberToken: memberToken,
+    serializeMembers: serializeMembers,
+    isValidGroupName: isValidGroupName,
+    resolveMemberLabel: resolveMemberLabel,
+    capiTagSuggestions: capiTagSuggestions,
+    namedGroupsHtml: namedGroupsHtml
   };
 })();

@@ -5,6 +5,8 @@
 // Format (one entry per line, '#' comments and blank lines ignored):
 //   override=<board>|<index>|<group>|<label>
 //   servo=<id>|<kind>|<board>|<dev>|<channel>|<group>|<label>|<closed>|<open>|<speed>
+//   group=<name>|<member1>,<member2>,...
+//     member := [~]c:<board>:<idx> | [~]a:<idx> | [~]m:<id>  ('~' = inverted %)
 //
 // Pure C++ (no Arduino/SD/CAN dependencies) so it compiles and is unit-tested
 // natively alongside config_restore.h.
@@ -13,6 +15,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "config/config_restore.h"
 #include "servos/maestro_protocol.h"
@@ -21,11 +24,14 @@ namespace servo_store {
 
 constexpr uint8_t kMaxManualServos = 48;
 constexpr uint8_t kMaxOverrides = 64;
+constexpr uint8_t kMaxNamedGroups = 32;
+constexpr uint8_t kMaxGroupMembers = 24;
+constexpr size_t kMaxGroupNameLen = 28;
 constexpr size_t kMaxBoardLen = 16;
 constexpr size_t kMaxChannelLen = 16;
 constexpr size_t kMaxLabelLen = 24;
 constexpr size_t kMaxGroupLen = 28;
-constexpr size_t kMaxLineLen = 192;
+constexpr size_t kMaxLineLen = 384;
 constexpr uint16_t kMaxPulseUs = 4095;
 constexpr const char *kAmidalaBoardId = "AMIDALA";
 
@@ -73,6 +79,51 @@ struct LabelOverride {
   char group[kMaxGroupLen + 1];
   char label[kMaxLabelLen + 1];
 };
+
+enum class MemberKind : uint8_t {
+  kCapi = 0,
+  kAmidala = 1,
+  kManual = 2,
+};
+
+inline const char *memberKindName(MemberKind k) {
+  switch (k) {
+    case MemberKind::kCapi: return "capi";
+    case MemberKind::kAmidala: return "amidala";
+    case MemberKind::kManual: return "manual";
+  }
+  return "capi";
+}
+
+struct GroupMember {
+  MemberKind kind = MemberKind::kCapi;
+  bool invert = false;
+  uint16_t id = 0;
+  char board[kMaxBoardLen + 1] = {};
+};
+
+struct NamedGroup {
+  char name[kMaxGroupNameLen + 1] = {};
+  uint8_t memberCount = 0;
+  GroupMember members[kMaxGroupMembers] = {};
+};
+
+inline bool isValidGroupName(const char *s) {
+  if (!s || s[0] == '\0') return false;
+  size_t n = 0;
+  for (; s[n] != '\0'; n++) {
+    unsigned char c = (unsigned char)s[n];
+    if (c < 0x20 || c > 0x7E || c == '|' || c == ',' || c == '"' || c == '\\') return false;
+    if (n >= kMaxGroupNameLen) return false;
+  }
+  return n > 0;
+}
+
+inline bool sameMemberTarget(const GroupMember &a, const GroupMember &b) {
+  if (a.kind != b.kind || a.id != b.id) return false;
+  if (a.kind == MemberKind::kCapi) return strcmp(a.board, b.board) == 0;
+  return true;
+}
 
 // Printable ASCII, no pipe delimiter, and fits within maxLen.
 inline bool isSafeText(const char *s, size_t maxLen) {
@@ -188,12 +239,14 @@ public:
   void clear() {
     fManualCount = 0;
     fOverrideCount = 0;
+    fGroupCount = 0;
     fNextId = 1;
     memset(fManuals, 0, sizeof(fManuals));
     memset(fOverrides, 0, sizeof(fOverrides));
+    memset(fGroups, 0, sizeof(fGroups));
   }
 
-  bool empty() const { return fManualCount == 0 && fOverrideCount == 0; }
+  bool empty() const { return fManualCount == 0 && fOverrideCount == 0 && fGroupCount == 0; }
 
   static bool validateOverride(const LabelOverride &o) {
     if (o.board[0] == '\0' || !isSafeText(o.board, kMaxBoardLen)) return false;
@@ -298,11 +351,132 @@ public:
     return validateManual(out);
   }
 
+  static bool parseMemberToken(const char *tok, GroupMember &out) {
+    if (!tok || tok[0] == '\0') return false;
+    memset(&out, 0, sizeof(out));
+    const char *p = tok;
+    if (*p == '~') {
+      out.invert = true;
+      p++;
+    }
+    if (p[0] == 'c' && p[1] == ':') {
+      const char *bStart = p + 2;
+      const char *colon = strchr(bStart, ':');
+      if (!colon || colon == bStart) return false;
+      size_t bLen = (size_t)(colon - bStart);
+      if (bLen > kMaxBoardLen) return false;
+      memcpy(out.board, bStart, bLen);
+      out.board[bLen] = '\0';
+      if (!isSafeText(out.board, kMaxBoardLen)) return false;
+      uint32_t idx = 0;
+      if (!detail::parseUintRange(colon + 1, 0, 254, idx)) return false;
+      out.kind = MemberKind::kCapi;
+      out.id = (uint16_t)idx;
+      return true;
+    }
+    if (p[0] == 'a' && p[1] == ':') {
+      uint32_t idx = 0;
+      if (!detail::parseUintRange(p + 2, 0, 254, idx)) return false;
+      out.kind = MemberKind::kAmidala;
+      out.id = (uint16_t)idx;
+      return true;
+    }
+    if (p[0] == 'm' && p[1] == ':') {
+      uint32_t id = 0;
+      if (!detail::parseUintRange(p + 2, 1, 65535, id)) return false;
+      out.kind = MemberKind::kManual;
+      out.id = (uint16_t)id;
+      return true;
+    }
+    return false;
+  }
+
+  static bool parseMemberList(const char *csv, GroupMember *out, uint8_t maxMembers, uint8_t &outCount) {
+    outCount = 0;
+    if (!csv || csv[0] == '\0' || !out || maxMembers == 0) return false;
+    size_t len = strlen(csv);
+    if (len > kMaxLineLen) return false;
+    char buf[kMaxLineLen + 1];
+    memcpy(buf, csv, len + 1);
+    char *p = buf;
+    while (true) {
+      char *comma = strchr(p, ',');
+      if (comma) *comma = '\0';
+      if (*p == '\0' || outCount >= maxMembers) return false;
+      GroupMember m;
+      if (!parseMemberToken(p, m)) return false;
+      for (uint8_t i = 0; i < outCount; i++) {
+        if (sameMemberTarget(out[i], m)) return false;
+      }
+      out[outCount++] = m;
+      if (!comma) break;
+      p = comma + 1;
+    }
+    return outCount > 0;
+  }
+
+  static bool formatMember(const GroupMember &m, char *buf, size_t cap) {
+    if (!buf || cap == 0) return false;
+    int n = -1;
+    const char *inv = m.invert ? "~" : "";
+    switch (m.kind) {
+      case MemberKind::kCapi:
+        n = snprintf(buf, cap, "%sc:%s:%u", inv, m.board, (unsigned)m.id);
+        break;
+      case MemberKind::kAmidala:
+        n = snprintf(buf, cap, "%sa:%u", inv, (unsigned)m.id);
+        break;
+      case MemberKind::kManual:
+        n = snprintf(buf, cap, "%sm:%u", inv, (unsigned)m.id);
+        break;
+    }
+    return n > 0 && (size_t)n < cap;
+  }
+
+  static bool validateGroup(const NamedGroup &g) {
+    if (!isValidGroupName(g.name)) return false;
+    if (g.memberCount == 0 || g.memberCount > kMaxGroupMembers) return false;
+    for (uint8_t i = 0; i < g.memberCount; i++) {
+      const GroupMember &m = g.members[i];
+      if (m.kind == MemberKind::kCapi) {
+        if (m.board[0] == '\0' || !isSafeText(m.board, kMaxBoardLen) ||
+            strchr(m.board, ':') != nullptr || strchr(m.board, ',') != nullptr ||
+            m.id > 254) {
+          return false;
+        }
+      } else if (m.kind == MemberKind::kAmidala) {
+        if (m.id > 254) return false;
+      } else if (m.kind == MemberKind::kManual) {
+        if (m.id == 0) return false;
+      } else {
+        return false;
+      }
+      for (uint8_t j = 0; j < i; j++) {
+        if (sameMemberTarget(g.members[j], m)) return false;
+      }
+    }
+    return true;
+  }
+
+  static bool parseGroupLine(const char *line, NamedGroup &out) {
+    if (!line || strncmp(line, "group=", 6) != 0) return false;
+    char buf[kMaxLineLen + 1];
+    const char *f[2];
+    if (!detail::splitPipes(line + 6, buf, sizeof(buf), f, 2)) return false;
+    if (!isValidGroupName(f[0])) return false;
+    memset(&out, 0, sizeof(out));
+    detail::copyStr(out.name, sizeof(out.name), f[0]);
+    if (!parseMemberList(f[1], out.members, kMaxGroupMembers, out.memberCount)) return false;
+    return validateGroup(out);
+  }
+
   static bool checkLine(const char *line) {
     LabelOverride ov;
     if (parseOverrideLine(line, ov)) return true;
     ManualServo sv;
-    return parseManualLine(line, sv);
+    if (parseManualLine(line, sv)) return true;
+    NamedGroup gr;
+    return parseGroupLine(line, gr);
   }
 
   static void checkTextInto(const char *text, size_t len, config_restore::Report &out) {
@@ -347,6 +521,11 @@ public:
       if (parseManualLine(buf, sv)) {
         insertOrReplaceManual(sv);
         if (sv.id > maxId) maxId = sv.id;
+        continue;
+      }
+      NamedGroup gr;
+      if (parseGroupLine(buf, gr)) {
+        upsertGroup(gr);
       }
     }
     fNextId = (uint16_t)(maxId + 1);
@@ -355,7 +534,7 @@ public:
 
   String serialize() const {
     String out;
-    out.reserve(128 + (size_t)fOverrideCount * 64 + (size_t)fManualCount * 96);
+    out.reserve(128 + (size_t)fOverrideCount * 64 + (size_t)fManualCount * 96 + (size_t)fGroupCount * 96);
     out += "# Amidala servos (/servos.txt)\n";
     for (uint8_t i = 0; i < fOverrideCount; i++) {
       const LabelOverride &o = fOverrides[i];
@@ -395,6 +574,18 @@ public:
       out += String((unsigned)m.openUs);
       out += '|';
       out += String((unsigned)m.speedMs);
+      out += '\n';
+    }
+    char mBuf[40];
+    for (uint8_t i = 0; i < fGroupCount; i++) {
+      const NamedGroup &g = fGroups[i];
+      out += "group=";
+      out += g.name;
+      out += '|';
+      for (uint8_t j = 0; j < g.memberCount; j++) {
+        if (j > 0) out += ',';
+        if (formatMember(g.members[j], mBuf, sizeof(mBuf))) out += mBuf;
+      }
       out += '\n';
     }
     return out;
@@ -513,6 +704,60 @@ public:
   uint8_t manualCount() const { return fManualCount; }
   const ManualServo &manualAt(uint8_t i) const { return fManuals[i]; }
 
+  // ---- Named Servo Groups ----
+
+  const NamedGroup *findGroup(const char *name) const {
+    if (!name || !name[0]) return nullptr;
+    for (uint8_t i = 0; i < fGroupCount; i++) {
+      if (strcasecmp(fGroups[i].name, name) == 0) return &fGroups[i];
+    }
+    return nullptr;
+  }
+
+  bool upsertGroup(const NamedGroup &g) {
+    if (!validateGroup(g)) return false;
+    for (uint8_t i = 0; i < fGroupCount; i++) {
+      if (strcasecmp(fGroups[i].name, g.name) == 0) {
+        fGroups[i] = g;
+        return true;
+      }
+    }
+    if (fGroupCount >= kMaxNamedGroups) return false;
+    fGroups[fGroupCount++] = g;
+    return true;
+  }
+
+  bool renameAndUpsertGroup(const char *oldName, const NamedGroup &g) {
+    if (!validateGroup(g)) return false;
+    if (!oldName || !oldName[0] || strcasecmp(oldName, g.name) == 0) {
+      return upsertGroup(g);
+    }
+    int oldIdx = -1;
+    for (uint8_t i = 0; i < fGroupCount; i++) {
+      if (strcasecmp(fGroups[i].name, oldName) == 0) oldIdx = (int)i;
+      else if (strcasecmp(fGroups[i].name, g.name) == 0) return false;  // target name exists
+    }
+    if (oldIdx < 0) return upsertGroup(g);
+    fGroups[oldIdx] = g;
+    return true;
+  }
+
+  bool removeGroup(const char *name) {
+    if (!name || !name[0]) return false;
+    for (uint8_t i = 0; i < fGroupCount; i++) {
+      if (strcasecmp(fGroups[i].name, name) == 0) {
+        for (uint8_t j = i; j + 1 < fGroupCount; j++) fGroups[j] = fGroups[j + 1];
+        fGroupCount--;
+        memset(&fGroups[fGroupCount], 0, sizeof(fGroups[fGroupCount]));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  uint8_t groupCount() const { return fGroupCount; }
+  const NamedGroup &groupAt(uint8_t i) const { return fGroups[i]; }
+
 private:
   void insertOrReplaceManual(const ManualServo &m) {
     for (uint8_t i = 0; i < fManualCount; i++) {
@@ -528,6 +773,8 @@ private:
   uint8_t fManualCount;
   LabelOverride fOverrides[kMaxOverrides];
   uint8_t fOverrideCount;
+  NamedGroup fGroups[kMaxNamedGroups];
+  uint8_t fGroupCount;
   uint16_t fNextId;
 };
 

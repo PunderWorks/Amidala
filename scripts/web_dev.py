@@ -1057,7 +1057,7 @@ track=3|anim|Dome Motion
 loop=1000|2800|3|Beat Loop
 ev=0|0|2000|audio_native|happy/whistle|whistle.wav
 ev=0|2800|1000|audio_emote|0|1|HCR Happy Strong
-ev=1|200|800|servo|capi|ASTRO|0|0|100|ease-in-out|Top Panel 1
+ev=1|200|800|servo_group|Pie Panels|0|100|ease-in-out|80|Pie Wave Open
 ev=1|1200|700|servo|capi|ASTRO|0|100|0|ease-out|Top Panel 1 Close
 ev=1|2000|600|servo|capi|ASTRO|0|0|100|ease-in|Top Panel 1 Open
 ev=2|100|2500|capi|ASTRO|DM:LEIA|ASTRO Leia
@@ -1160,6 +1160,9 @@ def _parse_sequences_text(text):
                 elif kind == "servo" and len(p) >= 11:
                     ev["servo_kind"] = p[4]; ev["board"] = p[5]; ev["id"] = int(p[6])
                     ev["start_pct"] = int(p[7]); ev["end_pct"] = int(p[8]); ev["easing"] = p[9]
+                elif kind == "servo_group" and len(p) >= 10:
+                    ev["group"] = p[4]; ev["start_pct"] = int(p[5]); ev["end_pct"] = int(p[6])
+                    ev["easing"] = p[7]; ev["stagger_ms"] = int(p[8])
                 elif kind == "dome" and len(p) >= 7:
                     ev["op"] = p[4]; ev["arg"] = int(p[5])
                 elif kind == "servo_op" and len(p) >= 7:
@@ -1194,6 +1197,7 @@ def _serialize_sequences_store():
             elif k == "audio_hcr": lines.append(f"{base}{e['ch']}|{e['wav']}|{lbl}")
             elif k == "audio_emote": lines.append(f"{base}{e['emotion']}|{e['level']}|{lbl}")
             elif k == "servo": lines.append(f"{base}{e['servo_kind']}|{e['board']}|{e['id']}|{e['start_pct']}|{e['end_pct']}|{e['easing']}|{lbl}")
+            elif k == "servo_group": lines.append(f"{base}{e['group']}|{e['start_pct']}|{e['end_pct']}|{e['easing']}|{e.get('stagger_ms', 0)}|{lbl}")
             elif k == "dome": lines.append(f"{base}{e['op']}|{e['arg']}|{lbl}")
             elif k == "servo_op": lines.append(f"{base}{e['op']}|{e.get('board','*')}|{lbl}")
             elif k == "capi": lines.append(f"{base}{e['board']}|{e['cmd']}|{lbl}")
@@ -1230,7 +1234,7 @@ def _check_sequences_txt(text):
         elif seen_seq and s.startswith("ev=") and len(s[3:].split("|")) >= 6:
             p = s[3:].split("|")
             if "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
-                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "dome", "servo_op", "capi", "serial")
+                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "servo_group", "dome", "servo_op", "capi", "serial")
         if good:
             accepted += 1
         else:
@@ -1450,8 +1454,83 @@ _servos_store = {
          "channel_num": 0, "channel": "S1", "group": "Dome/Periscope",
          "label": "Dish Rotate", "closed": 1100, "open": 1900, "speed": 400},
     ],
+    "groups": [
+        {"name": "Pie Panels", "members": [
+            {"kind": "capi", "board": "ASTRO", "id": 8, "invert": False},
+            {"kind": "capi", "board": "ASTRO", "id": 9, "invert": False},
+            {"kind": "capi", "board": "ASTRO", "id": 10, "invert": False},
+            {"kind": "capi", "board": "ASTRO", "id": 11, "invert": False},
+        ]},
+        {"name": "Lower Panels", "members": [
+            {"kind": "capi", "board": "ASTRO", "id": 0, "invert": False},
+            {"kind": "capi", "board": "ASTRO", "id": 1, "invert": False},
+            {"kind": "capi", "board": "ASTRO", "id": 2, "invert": False},
+            {"kind": "capi", "board": "ASTRO", "id": 3, "invert": False},
+        ]},
+        {"name": "Utility Arms", "members": [
+            {"kind": "capi", "board": "BODY", "id": 4, "invert": False},
+            {"kind": "capi", "board": "BODY", "id": 5, "invert": False},
+        ]},
+        {"name": "Body Doors", "members": [
+            {"kind": "capi", "board": "BODY", "id": 0, "invert": False},
+            {"kind": "capi", "board": "BODY", "id": 1, "invert": False},
+            {"kind": "capi", "board": "BODY", "id": 2, "invert": False},
+            {"kind": "capi", "board": "BODY", "id": 3, "invert": False},
+        ]},
+    ],
     "next_id": 3,
 }
+
+
+def _fmt_member(m):
+    inv = "~" if m.get("invert") else ""
+    if m["kind"] == "capi":
+        return f"{inv}c:{m['board']}:{m['id']}"
+    if m["kind"] == "amidala":
+        return f"{inv}a:{m['id']}"
+    return f"{inv}m:{m['id']}"
+
+
+def _parse_member_list(csv_str):
+    if not csv_str:
+        return None
+    out = []
+    seen = set()
+    for raw in csv_str.split(","):
+        tok = raw.strip()
+        if not tok:
+            return None
+        inv = tok.startswith("~")
+        if inv:
+            tok = tok[1:]
+        if tok.startswith("c:"):
+            parts = tok[2:].split(":")
+            if len(parts) != 2 or not parts[0] or not parts[1].isdigit():
+                return None
+            idx = int(parts[1])
+            if idx < 0 or idx > 254:
+                return None
+            m = {"kind": "capi", "board": parts[0], "id": idx, "invert": inv}
+            key = ("capi", parts[0], idx)
+        elif tok.startswith("a:") and tok[2:].isdigit():
+            idx = int(tok[2:])
+            if idx < 0 or idx > 254:
+                return None
+            m = {"kind": "amidala", "board": "", "id": idx, "invert": inv}
+            key = ("amidala", "", idx)
+        elif tok.startswith("m:") and tok[2:].isdigit():
+            mid = int(tok[2:])
+            if mid < 1 or mid > 65535:
+                return None
+            m = {"kind": "manual", "board": "", "id": mid, "invert": inv}
+            key = ("manual", "", mid)
+        else:
+            return None
+        if key in seen or len(out) >= 24:
+            return None
+        seen.add(key)
+        out.append(m)
+    return out if out else None
 
 
 def _serialize_servos_txt():
@@ -1462,6 +1541,9 @@ def _serialize_servos_txt():
         dev = "" if m["device"] is None else str(m["device"])
         ch = str(m["channel_num"]) if m["kind"] in ("maestro", "wcb_maestro") else m["channel"]
         lines.append(f"servo={m['id']}|{m['kind']}|{m['board']}|{dev}|{ch}|{m['group']}|{m['label']}|{m['closed']}|{m['open']}|{m['speed']}")
+    for g in _servos_store.get("groups", []):
+        ms = ",".join(_fmt_member(m) for m in g["members"])
+        lines.append(f"group={g['name']}|{ms}")
     return "\n".join(lines) + "\n"
 
 
@@ -1478,7 +1560,7 @@ def _check_servos_txt(text):
         settings += 1
         good = False
         why = "rejected"
-        if len(raw) > 192:
+        if len(raw) > 384:
             why = "tooLong"
         elif raw.startswith("override="):
             parts = raw[9:].split("|")
@@ -1489,6 +1571,10 @@ def _check_servos_txt(text):
             if len(parts) == 10 and parts[0].isdigit() and int(parts[0]) >= 1 and parts[1] in ("maestro", "wcb_maestro", "other") and parts[2] and parts[6]:
                 if parts[7].isdigit() and parts[8].isdigit() and parts[9].isdigit():
                     good = True
+        elif raw.startswith("group="):
+            parts = raw[6:].split("|")
+            if len(parts) == 2 and 1 <= len(parts[0]) <= 28 and _parse_member_list(parts[1]):
+                good = True
         if good:
             accepted += 1
         else:
@@ -1503,10 +1589,19 @@ def _check_servos_txt(text):
 def _load_servos_txt(text):
     _servos_store["overrides"].clear()
     _servos_store["manual"].clear()
+    _servos_store["groups"] = []
     max_id = 0
     for raw in text.splitlines():
         s = raw.lstrip(" \t")
-        if not s or s.startswith("#") or len(raw) > 192:
+        if not s or s.startswith("#") or len(raw) > 384:
+            continue
+        if raw.startswith("group="):
+            parts = raw[6:].split("|")
+            if len(parts) == 2 and 1 <= len(parts[0]) <= 28:
+                ml = _parse_member_list(parts[1])
+                if ml:
+                    _servos_store["groups"] = [g for g in _servos_store["groups"] if g["name"].lower() != parts[0].lower()]
+                    _servos_store["groups"].append({"name": parts[0], "members": ml})
             continue
         if raw.startswith("override="):
             parts = raw[9:].split("|")
@@ -1594,6 +1689,7 @@ def _servos_json():
         "maestro_dev": int(_config.get("maestrodev", 12)),
         "wcb_ready": _config.get("wcbenable", "n") == "y",
         "amidala": amidala, "boards": boards, "manual": list(_servos_store["manual"]),
+        "groups": list(_servos_store.get("groups", [])),
     }
 
 
@@ -2292,6 +2388,14 @@ class _Handler(SimpleHTTPRequestHandler):
             if op in ("move", "home") and (_can_safety["estop"] or _dps["powerstop"]["active"]):
                 self._text("Emergency stop is active", 409)
                 return
+            if op == "move" and arg("source") == "group":
+                gname = arg("name").strip()
+                hit = next((g for g in _servos_store.get("groups", []) if g["name"].lower() == gname.lower()), None)
+                if not hit:
+                    self._text("servo group not found", 404)
+                    return
+                self._json({"ok": True})
+                return
             if op == "move" and arg("source") == "manual":
                 sid = int(arg("id", "0"))
                 m = next((x for x in _servos_store["manual"] if x["id"] == sid), None)
@@ -2361,6 +2465,49 @@ class _Handler(SimpleHTTPRequestHandler):
                     _servos_store["manual"][idx_m] = entry
                 _servos_files["current"] = _serialize_servos_txt()
                 self._json({"ok": True, "id": entry["id"]})
+                return
+            if path == "/api/servos/group/delete":
+                gname = arg("name").strip()
+                groups = _servos_store.get("groups", [])
+                kept = [g for g in groups if g["name"].lower() != gname.lower()]
+                if len(kept) == len(groups):
+                    self._text("servo group not found", 404)
+                    return
+                _servos_store["groups"] = kept
+                _servos_files["current"] = _serialize_servos_txt()
+                self._json({"ok": True})
+                return
+            if op == "group":
+                gname = arg("name").strip()
+                replace = arg("replace").strip()
+                ml = _parse_member_list(arg("members").strip())
+                if not gname or len(gname) > 28 or any(c in gname for c in '|,"\\'):
+                    self._text("invalid group name", 400)
+                    return
+                if not ml:
+                    self._text("invalid member list", 400)
+                    return
+                groups = _servos_store.setdefault("groups", [])
+                if replace and replace.lower() != gname.lower():
+                    if any(g["name"].lower() == gname.lower() for g in groups):
+                        self._text("group name already exists", 409)
+                        return
+                    old = next((i for i, g in enumerate(groups) if g["name"].lower() == replace.lower()), None)
+                    if old is not None:
+                        groups[old] = {"name": gname, "members": ml}
+                    else:
+                        groups.append({"name": gname, "members": ml})
+                else:
+                    ex = next((i for i, g in enumerate(groups) if g["name"].lower() == gname.lower()), None)
+                    if ex is not None:
+                        groups[ex] = {"name": gname, "members": ml}
+                    else:
+                        if len(groups) >= 32:
+                            self._text("group limit reached", 409)
+                            return
+                        groups.append({"name": gname, "members": ml})
+                _servos_files["current"] = _serialize_servos_txt()
+                self._json({"ok": True})
                 return
             if path == "/api/servos/manual/delete":
                 sid = int(arg("id", "0") or "0")
@@ -3395,6 +3542,7 @@ def build_demo_seed() -> dict:
         "servosStore": {
             "overrides": [{"board": b, "index": idx, **ov} for (b, idx), ov in sorted(_servos_store["overrides"].items())],
             "manual":    copy.deepcopy(_servos_store["manual"]),
+            "groups":    copy.deepcopy(_servos_store.get("groups", [])),
             "next_id":   _servos_store["next_id"],
         },
         "dpsPresets":     copy.deepcopy(_DPS_PRESETS),

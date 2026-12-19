@@ -175,3 +175,50 @@ test('supports manual/Maestro servos, readiness gating, Amidala overrides, and e
   assert.equal(S.canMoveManual({kind: 'other'}, data), false);
   assert.ok(S.groupSuggestions(items).includes('Dome/Periscope'));
 });
+
+test('named servo groups serialize tokens, suggest tags, and render editor', () => {
+  const data = {
+    stopped: false,
+    amidala: [{index: 3, channel: 'Servo 4', label: 'Lift', group: 'Dome/Periscope', owner: ''}],
+    boards: [{
+      id: 'ASTRO', name: 'Astro', status: 'reporting', link: 'main', unsaved: false, loaded: true, loading: false,
+      servos: [
+        {index: 8, channel: 'P9', group: 'Dome/Pie', label: 'Pie 1', closed: 1000, open: 2000, speed: 150, managed: false, readonly: []},
+        {index: 9, channel: 'P10', group: 'Dome/Pie', label: 'Pie 2', closed: 1000, open: 2000, speed: 150, managed: false, readonly: []},
+        {index: 10, channel: 'P11', group: 'Dome/Holos', label: 'Holo 1', closed: 1000, open: 2000, speed: 150, managed: true, readonly: []},
+      ],
+    }],
+    manual: [{id: 2, kind: 'maestro', board: 'Maestro', channel: 'CH0', group: 'Body/Arms', label: 'Arm', closed: 1000, open: 2000, speed: 400}],
+    groups: [{
+      name: 'Top Pies',
+      members: [
+        {kind: 'capi', board: 'ASTRO', id: 8, invert: false},
+        {kind: 'capi', board: 'ASTRO', id: 9, invert: true},
+        {kind: 'amidala', board: '', id: 3, invert: false},
+        {kind: 'manual', board: '', id: 2, invert: true},
+      ],
+    }],
+  };
+  const items = S.normalize(data);
+  assert.equal(S.serializeMembers(data.groups[0].members), 'c:ASTRO:8,~c:ASTRO:9,a:3,~m:2');
+  assert.equal(S.isValidGroupName('Pie Panels'), true);
+  assert.equal(S.isValidGroupName('Bad|Name'), false);
+  assert.equal(S.isValidGroupName('Bad,Name'), false);
+
+  const sugg = S.capiTagSuggestions(items, data.groups);
+  assert.equal(sugg.length, 1);
+  assert.equal(sugg[0].tag, 'Dome/Pie');
+  assert.equal(sugg[0].suggestedName, 'Pie');
+
+  const html = S.namedGroupsHtml(data.groups, items, {
+    stopped: false,
+    editingGroupKey: 'Top Pies',
+    groupDraft: {origName: 'Top Pies', name: 'Top Pies', members: data.groups[0].members},
+    groupPctByName: {'Top Pies': 40},
+  });
+  assert.match(html, /Top Pies/);
+  assert.match(html, /4 servos/);
+  assert.match(html, /~Pie 2/);
+  assert.match(html, /Quick-create from tag/);
+  assert.match(html, /Delete Group/);
+});

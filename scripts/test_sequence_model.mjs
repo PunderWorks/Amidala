@@ -287,3 +287,24 @@ test('loop regions validate, serialize, map wallToTimeline, compute duration, an
   assert.equal(SM.removeLoopRegion(seq, r1.loop._id), true);
   assert.equal(seq.loops.length, 0);
 });
+
+test('servo_group events round-trip, summarize, and build bin assets', () => {
+  const seq = SM.createEmptySequence('Group Seq');
+  seq.events = [{
+    track: 1, start_ms: 200, duration_ms: 800,
+    type: 'servo_group', group: 'Pie Panels', start_pct: 0, end_pct: 100,
+    easing: 'ease-in-out', stagger_ms: 80, label: 'Pie Wave'
+  }];
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^ev=1\|200\|800\|servo_group\|Pie Panels\|0\|100\|ease-in-out\|80\|Pie Wave$/m);
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].events[0].type, 'servo_group');
+  assert.equal(parsed[0].events[0].group, 'Pie Panels');
+  assert.equal(parsed[0].events[0].stagger_ms, 80);
+  assert.match(SM.clipSummary(parsed[0].events[0]), /wave 80ms/);
+
+  const assets = SM.buildServoAssets({groups: [{name: 'Pie Panels', members: [{kind: 'capi', board: 'ASTRO', id: 8}]}], boards: []});
+  const grpAsset = assets.find((a) => a.event.type === 'servo_group');
+  assert.ok(grpAsset);
+  assert.equal(grpAsset.badge, 'GROUP · 1');
+});

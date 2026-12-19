@@ -512,6 +512,85 @@ void test_end_to_end_with_capi_board_servo_handler() {
   TEST_ASSERT_EQUAL(cap::ErrorReason::kStopped, hub.servos(0).lastOp().reason);
 }
 
+void test_moves_bitmask_easing_coalescing_drop_and_v03_fallback() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findRegisterAndCaps(hub, t, "ASTRO", true, now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,REC,0,P1,Dome/Pie,0,P,1000,2000,150,,idle,Pie 1"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,REC,1,P2,Dome/Pie,0,P,1000,2000,150,,idle,Pie 2"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,REC,2,P3,Dome/Pie,0,P,1000,2000,150,,idle,Pie 3"), now + 30);
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,END"), now + 40);
+  now += 50;
+  t.clear();
+
+  // Sends MOVES with easing token and coalesces duplicate masks while busy.
+  TEST_ASSERT_TRUE(hub.queueServoMaskMove("ASTRO", 0x07u, true, 50, true, 400, now, cap::MoveEasing::kEaseInOut) > 0);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVES,7,50%,400,IO", t.mainLines.back().c_str());
+  TEST_ASSERT_TRUE(hub.queueServoMaskMove("ASTRO", 0x07u, true, 75, true, 300, now + 5, cap::MoveEasing::kEaseOut) > 0);
+  TEST_ASSERT_TRUE(hub.queueServoMaskMove("ASTRO", 0x07u, true, 100, true, 250, now + 10, cap::MoveEasing::kBounceOut) > 0);
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVES,-"), now + 15);
+  hub.tick(now + 20);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVES,7,100%,250,B", t.mainLines.back().c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVES,-"), now + 25);
+  now += 30;
+  t.clear();
+
+  // E-stop drops queued MOVES.
+  TEST_ASSERT_TRUE(hub.queueServoMove("ASTRO", 0, true, 10, false, 0, now) > 0);
+  TEST_ASSERT_TRUE(hub.queueServoMaskMove("ASTRO", 0x03u, true, 80, false, 0, now + 1) > 0);
+  t.stopped = true;
+  TEST_ASSERT_EQUAL(0, (int)hub.queueServoMaskMove("ASTRO", 0x03u, true, 90, false, 0, now + 2));
+  hub.tick(now + 3);
+  TEST_ASSERT_FALSE(hub.servos(0).lastOp().ok);
+  TEST_ASSERT_EQUAL(cap::ErrorReason::kStopped, hub.servos(0).lastOp().reason);
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVE,0"), now + 10);
+  hub.tick(now + 20);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  t.stopped = false;
+  now += 30;
+  t.clear();
+
+  // v0.3.0 fallback: ERR syntax with easing retries MOVES without easing first,
+  // then if MOVES still returns ERR syntax/unknown, expands to single MOVE ops.
+  TEST_ASSERT_TRUE(hub.boardSupportsEasing("ASTRO"));
+  TEST_ASSERT_TRUE(hub.queueServoMaskMove("ASTRO", 0x05u, true, 60, true, 200, now, cap::MoveEasing::kEaseIn) > 0);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVES,5,60%,200,I", t.mainLines.back().c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,ERR,MOVES,-,syntax"), now + 10);
+  TEST_ASSERT_FALSE(hub.boardSupportsEasing("ASTRO"));
+  hub.tick(now + 20);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVES,5,60%,200", t.mainLines.back().c_str());
+
+  // Second ERR syntax on MOVES marks movesUnsupported and expands bits 0 and 2.
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,ERR,MOVES,-,syntax"), now + 30);
+  TEST_ASSERT_TRUE(hub.servos(0).movesUnsupported());
+  hub.tick(now + 40);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVE,0,60%,200", t.mainLines.back().c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVE,0"), now + 50);
+  hub.tick(now + 60);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVE,2,60%,200", t.mainLines.back().c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVE,2"), now + 70);
+
+  // Subsequent mask moves expand directly to single MOVE without retrying MOVES.
+  t.clear();
+  TEST_ASSERT_TRUE(hub.queueServoMaskMove("ASTRO", 0x03u, true, 0, false, 0, now + 80, cap::MoveEasing::kEaseOut) > 0);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVE,0,0%", t.mainLines.back().c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVE,0"), now + 90);
+  hub.tick(now + 100);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVE,1,0%", t.mainLines.back().c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVE,1"), now + 110);
+
+  // Reflash resets compat flags cleanly.
+  t.clear();
+  hub.tick(now + 31000);
+  std::string who = t.mainLines.back();
+  std::string nonce = who.substr(who.rfind(',') + 1);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HERE," + nonce + ",1,ASTRO,2.0,2026-12-18,9"), now + 31010);
+  TEST_ASSERT_TRUE(hub.boardSupportsEasing("ASTRO"));
+  TEST_ASSERT_FALSE(hub.servos(0).movesUnsupported());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_caps_with_servo_capability_fetches_servo_list_automatically);
@@ -523,5 +602,6 @@ int main(int, char **) {
   RUN_TEST(test_forget_clears_servo_cache);
   RUN_TEST(test_end_to_end_with_capi_board_servo_handler);
   RUN_TEST(test_estop_drops_queued_moves_and_refuses_new_ones);
+  RUN_TEST(test_moves_bitmask_easing_coalescing_drop_and_v03_fallback);
   return UNITY_END();
 }

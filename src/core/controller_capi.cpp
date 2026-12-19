@@ -3,6 +3,7 @@
 // ---- Capabilities API (capi_hub.h, #361) ----
 
 #include "esp_random.h"
+#include "servos/servo_group_dispatch.h"
 #include "servos/servos_json.h"
 #if AMIDALA_HAS_CAN
 #include <capabilities/pundercan/exchange.h>
@@ -156,6 +157,32 @@ public:
     return !(b.portKnown && b.port == capi_hub::kCanPort);
   }
 
+  bool supportsCapiEasing(const char *board) override {
+    return ctrl.capi().boardSupportsEasing(board);
+  }
+
+  bool isCapiServoManaged(const char *board, uint8_t idx) override {
+    capi_hub::Hub &hub = ctrl.capi();
+    int bi = hub.find(board);
+    if (bi < 0) return false;
+    const capi_servos::ServoItem *item = hub.servos((uint8_t)bi).findByIndex(idx);
+    return item && item->isManaged;
+  }
+
+  const servo_store::NamedGroup *findServoGroup(const char *name) override {
+    return ctrl.servoStore().findGroup(name);
+  }
+
+  static capabilities::MoveEasing toCapEasing(sequence_store::EasingKind e) {
+    switch (e) {
+      case sequence_store::EasingKind::kEaseIn: return capabilities::MoveEasing::kEaseIn;
+      case sequence_store::EasingKind::kEaseOut: return capabilities::MoveEasing::kEaseOut;
+      case sequence_store::EasingKind::kEaseInOut: return capabilities::MoveEasing::kEaseInOut;
+      case sequence_store::EasingKind::kBounceOut: return capabilities::MoveEasing::kBounceOut;
+      default: return capabilities::MoveEasing::kLinear;
+    }
+  }
+
   bool isManualServoSlowLink(uint16_t id) override {
     const servo_store::ManualServo *m = ctrl.servoStore().findManual(id);
     return m && m->kind == servo_store::ManualKind::kWcbMaestro;
@@ -186,14 +213,15 @@ public:
     ctrl.moveLocalServoTimed(idx, startPct, endPct, durationMs, easing);
   }
 
-  void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms) override {
-    capi_hub::Hub &hub = ctrl.capi();
-    int bi = hub.find(board);
-    if (bi >= 0) {
-      const capi_servos::ServoItem *item = hub.servos((uint8_t)bi).findByIndex(idx);
-      if (item && item->isManaged) return;
-    }
-    hub.queueServoMove(board, idx, true, pct, hasMs, ms, millis());
+  void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms,
+                     sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear) override {
+    if (isCapiServoManaged(board, idx)) return;
+    ctrl.capi().queueServoMove(board, idx, true, pct, hasMs, ms, millis(), toCapEasing(easing));
+  }
+
+  void moveCapiServoMask(const char *board, uint32_t mask, uint8_t pct, bool hasMs, uint16_t ms,
+                         sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear) override {
+    ctrl.capi().queueServoMaskMove(board, mask, true, pct, hasMs, ms, millis(), toCapEasing(easing));
   }
 
   void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) override {
@@ -327,6 +355,62 @@ bool AmidalaController::moveLocalServoTimed(uint8_t index, int8_t startPct, uint
   } else {
     servoDispatch.moveTo(index, 0, durationMs, (float)endPct / 100.0f);
   }
+  return true;
+}
+
+bool AmidalaController::moveServoGroup(const char *name, uint8_t pct, uint16_t durationMs,
+                                       sequence_store::EasingKind easing) {
+  if (pct > 100 || isEstopActive() || isPowerStopActive()) return false;
+  const servo_store::NamedGroup *g = servoStore().findGroup(name);
+  if (!g || g->memberCount == 0) return false;
+  struct LiveGroupSink : public servo_group_dispatch::Sink {
+    AmidalaController &ctrl;
+    uint32_t nowMs;
+    LiveGroupSink(AmidalaController &c, uint32_t t) : ctrl(c), nowMs(t) {}
+    bool isCapiManaged(const char *board, uint8_t idx) override {
+      capi_hub::Hub &hub = ctrl.capi();
+      int bi = hub.find(board);
+      if (bi < 0) return false;
+      const capi_servos::ServoItem *item = hub.servos((uint8_t)bi).findByIndex(idx);
+      return item && item->isManaged;
+    }
+    void moveCapiSingle(const char *board, uint8_t idx, int8_t startPct, uint8_t endPct,
+                        uint16_t durMs, sequence_store::EasingKind e) override {
+      (void)startPct;
+      ctrl.capi().queueServoMove(board, idx, true, endPct, durMs > 0, durMs, nowMs,
+                                 ControllerSequenceExecutor::toCapEasing(e));
+    }
+    void moveCapiMask(const char *board, uint32_t mask, int8_t startPct, uint8_t endPct,
+                      uint16_t durMs, sequence_store::EasingKind e) override {
+      (void)startPct;
+      ctrl.capi().queueServoMaskMove(board, mask, true, endPct, durMs > 0, durMs, nowMs,
+                                     ControllerSequenceExecutor::toCapEasing(e));
+    }
+    void moveAmidala(uint8_t idx, int8_t startPct, uint8_t endPct,
+                     uint16_t durMs, sequence_store::EasingKind e) override {
+      if (durMs > 0 || startPct >= 0) {
+        ctrl.moveLocalServoTimed(idx, startPct, endPct, durMs, e);
+      } else {
+        ctrl.moveLocalServo(idx, endPct);
+      }
+    }
+    void moveManual(uint16_t id, int8_t startPct, uint8_t endPct,
+                    uint16_t durMs, sequence_store::EasingKind e) override {
+      (void)startPct;
+      (void)e;
+      const servo_store::ManualServo *m = ctrl.servoStore().findManual(id);
+      if (!m) return;
+      uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, endPct);
+      uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs, durMs ? durMs : m->speedMs);
+      if (m->kind == servo_store::ManualKind::kMaestro) {
+        ctrl.moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd);
+      } else if (m->kind == servo_store::ManualKind::kWcbMaestro) {
+        ctrl.moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd);
+      }
+    }
+  };
+  LiveGroupSink sink(*this, millis());
+  servo_group_dispatch::dispatchGroup(*g, -1, pct, durationMs, easing, sink);
   return true;
 }
 

@@ -278,3 +278,22 @@ test('POST /api/monitor handles dome=status, dome=home, and AM,DOME,90', () => {
   assert.ok(mon.lines.some((l) => l.t.includes('LOG: DOME: Homing complete')));
   assert.ok(mon.lines.some((l) => l.t.includes('LOG: DOME: Go to 90 deg')));
 });
+
+test('named servo groups CRUD and /api/servos/move source=group', () => {
+  const eng = DemoMock.createDemoEngine(SEED, makeMemoryStorage());
+  const initial = JSON.parse(eng.handleRequest('GET', '/api/servos').body);
+  assert.ok(Array.isArray(initial.groups));
+  assert.ok(initial.groups.some((g) => g.name === 'Pie Panels'));
+
+  const addRes = eng.handleRequest('POST', '/api/servos/group', 'name=Test+Wave&members=c%3AASTRO%3A8%2C~c%3AASTRO%3A9');
+  assert.equal(addRes.status, 200);
+  const afterAdd = JSON.parse(eng.handleRequest('GET', '/api/servos').body);
+  const added = afterAdd.groups.find((g) => g.name === 'Test Wave');
+  assert.ok(added);
+  assert.equal(added.members.length, 2);
+  assert.equal(added.members[1].invert, true);
+
+  assert.equal(eng.handleRequest('POST', '/api/servos/move', 'source=group&name=Test+Wave&pct=75').status, 200);
+  assert.equal(eng.handleRequest('POST', '/api/servos/group/delete', 'name=Test+Wave').status, 200);
+  assert.equal(eng.handleRequest('POST', '/api/servos/move', 'source=group&name=Test+Wave&pct=0').status, 404);
+});

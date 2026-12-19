@@ -127,6 +127,28 @@ inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
     json += String((unsigned)m.speedMs);
     json += '}';
   }
+  json += "],\"groups\":[";
+  for (uint8_t i = 0; i < store.groupCount(); i++) {
+    const servo_store::NamedGroup &g = store.groupAt(i);
+    if (i > 0) json += ',';
+    json += "{\"name\":";
+    json_text::appendString(json, g.name);
+    json += ",\"members\":[";
+    for (uint8_t j = 0; j < g.memberCount; j++) {
+      const servo_store::GroupMember &m = g.members[j];
+      if (j > 0) json += ',';
+      json += "{\"kind\":\"";
+      json += servo_store::memberKindName(m.kind);
+      json += "\",\"board\":";
+      json_text::appendString(json, m.board);
+      json += ",\"id\":";
+      json += String((unsigned)m.id);
+      json += ",\"invert\":";
+      json += m.invert ? "true" : "false";
+      json += '}';
+    }
+    json += "]}";
+  }
   json += "]}";
   return json;
 }

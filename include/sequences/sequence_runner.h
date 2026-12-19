@@ -21,6 +21,8 @@
 
 #include "core/json_text.h"
 #include "sequences/sequence_store.h"
+#include "servos/servo_group_dispatch.h"
+#include "servos/servo_store.h"
 
 namespace sequence_runner {
 
@@ -85,6 +87,15 @@ public:
     (void)board;
     return true;
   }
+  virtual bool supportsCapiEasing(const char *board) {
+    (void)board;
+    return true;
+  }
+  virtual bool isCapiServoManaged(const char *board, uint8_t idx) {
+    (void)board;
+    (void)idx;
+    return false;
+  }
   virtual bool isManualServoSlowLink(uint16_t id) {
     (void)id;
     return false;
@@ -94,7 +105,18 @@ public:
   virtual void playHcrEmote(uint8_t emotion, uint8_t level) = 0;
   virtual void moveAmidalaServo(uint8_t idx, int8_t startPct, uint8_t endPct,
                                 uint32_t durationMs, sequence_store::EasingKind easing) = 0;
-  virtual void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms) = 0;
+  virtual void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms,
+                             sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear) = 0;
+  virtual void moveCapiServoMask(const char *board, uint32_t mask, uint8_t pct, bool hasMs, uint16_t ms,
+                                 sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear) {
+    for (uint8_t bit = 0; bit < 32; bit++) {
+      if ((mask & (1u << bit)) != 0) moveCapiServo(board, bit, pct, hasMs, ms, easing);
+    }
+  }
+  virtual const servo_store::NamedGroup *findServoGroup(const char *name) {
+    (void)name;
+    return nullptr;
+  }
   virtual void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) = 0;
   virtual void runDomeOp(sequence_store::DomeOp op, int16_t arg) = 0;
   virtual void sendCapiCmd(const char *board, const char *cmd) = 0;
@@ -108,6 +130,7 @@ public:
 class Runner {
 public:
   static constexpr uint8_t kMaxRemoteMoves = 24;
+  static constexpr uint8_t kMaxStaggeredMoves = 32;
   static constexpr uint32_t kFastStepMs = 50;
   static constexpr uint32_t kSlowStepMs = 100;
   static constexpr uint32_t kDomePauseRefreshMs = 60000u;
@@ -128,6 +151,7 @@ public:
     fRunId = 0;
     fLastStopReason = StopReason::kNone;
     clearRemoteMoves();
+    clearStaggeredMoves();
   }
 
   bool start(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec) {
@@ -152,6 +176,7 @@ public:
     fIsCleanupRun = false;
     fLastStopReason = reason;
     clearRemoteMoves();
+    clearStaggeredMoves();
 
     if (!wasRunning || !exec) return;
 
@@ -250,10 +275,11 @@ public:
       if (!fireEventsUpTo(targetTlMs, false, false, nowMs, exec)) return;
     }
 
+    tickStaggeredMoves(nowMs, exec);
     tickRemoteMoves(nowMs, exec);
 
     if (fNextLoop >= fActive.loopCount && fNextEvent >= fActive.eventCount &&
-        !hasActiveRemoteMove() && elapsed >= fTotalMs) {
+        !hasActiveStaggeredMove() && !hasActiveRemoteMove() && elapsed >= fTotalMs) {
       stop(StopReason::kCompleted, &exec);
     }
   }
@@ -341,9 +367,31 @@ private:
     uint8_t pct = 0;
   };
 
+  struct StaggeredMove {
+    bool active = false;
+    servo_store::GroupMember member;
+    int8_t startPct = -1;
+    uint8_t endPct = 0;
+    uint32_t durationMs = 0;
+    sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear;
+    uint32_t originMs = 0;
+    uint32_t delayMs = 0;
+  };
+
   void clearRemoteMoves() {
     for (uint8_t i = 0; i < kMaxRemoteMoves; i++) fRemoteMoves[i].active = false;
     for (uint8_t i = 0; i < kMaxRemoteMoves; i++) fKnownPcts[i].valid = false;
+  }
+
+  void clearStaggeredMoves() {
+    for (uint8_t i = 0; i < kMaxStaggeredMoves; i++) fStaggered[i].active = false;
+  }
+
+  bool hasActiveStaggeredMove() const {
+    for (uint8_t i = 0; i < kMaxStaggeredMoves; i++) {
+      if (fStaggered[i].active) return true;
+    }
+    return false;
   }
 
   bool hasActiveRemoteMove() const {
@@ -422,6 +470,9 @@ private:
           exec.homeCapiServos(ev.board);
         }
         break;
+      case sequence_store::EventType::kServoGroup:
+        fireServoGroupEvent(ev, nowMs, exec);
+        break;
     }
   }
 
@@ -440,31 +491,166 @@ private:
       return;
     }
 
-    const bool needStepped = (easing != sequence_store::EasingKind::kLinear) || (ev.startPct >= 0);
-    if (!needStepped || ev.durationMs == 0) {
-      uint16_t ms = ev.durationMs > 65535u ? 65535u : (uint16_t)ev.durationMs;
-      if (sk == sequence_store::ServoKind::kCapi) {
-        exec.moveCapiServo(ev.board, (uint8_t)sid, ev.endPct, ms > 0, ms);
-      } else {
-        exec.moveManualServo(sid, ev.endPct, ms);
+    startRemoteOrDirect(sk, ev.board, sid, ev.startPct, ev.endPct, ev.durationMs, easing, nowMs, exec);
+  }
+
+  void fireServoGroupEvent(const sequence_store::Event &ev, uint32_t nowMs, Executor &exec) {
+    const servo_store::NamedGroup *g = exec.findServoGroup(ev.text);
+    if (!g || g->memberCount == 0) {
+      exec.log("SEQ: servo group not found or empty");
+      return;
+    }
+    auto easing = (sequence_store::EasingKind)ev.subArg;
+    uint16_t staggerMs = ev.intArg > 0 ? (uint16_t)ev.intArg : 0;
+    uint16_t dur16 = ev.durationMs > 65535u ? 65535u : (uint16_t)ev.durationMs;
+
+    if (staggerMs == 0) {
+      struct RunnerGroupSink : public servo_group_dispatch::Sink {
+        Runner &runner;
+        Executor &exec;
+        uint32_t nowMs;
+        uint32_t fullDurMs;
+        RunnerGroupSink(Runner &r, Executor &e, uint32_t t, uint32_t d)
+            : runner(r), exec(e), nowMs(t), fullDurMs(d) {}
+        bool isCapiManaged(const char *board, uint8_t idx) override {
+          return exec.isCapiServoManaged(board, idx);
+        }
+        void moveCapiSingle(const char *board, uint8_t idx, int8_t startPct, uint8_t endPct,
+                            uint16_t durationMs, sequence_store::EasingKind easing) override {
+          (void)durationMs;
+          runner.startRemoteOrDirect(sequence_store::ServoKind::kCapi, board, idx,
+                                     startPct, endPct, fullDurMs, easing, nowMs, exec);
+        }
+        void moveCapiMask(const char *board, uint32_t mask, int8_t startPct, uint8_t endPct,
+                          uint16_t durationMs, sequence_store::EasingKind easing) override {
+          bool nativeOk = (fullDurMs == 0) ||
+                          (startPct < 0 && (easing == sequence_store::EasingKind::kLinear ||
+                                            exec.supportsCapiEasing(board)));
+          if (nativeOk) {
+            exec.moveCapiServoMask(board, mask, endPct, durationMs > 0, durationMs, easing);
+            for (uint8_t bit = 0; bit < 32; bit++) {
+              if ((mask & (1u << bit)) != 0) {
+                runner.rememberPct(sequence_store::ServoKind::kCapi, board, bit, endPct);
+              }
+            }
+            return;
+          }
+          for (uint8_t bit = 0; bit < 32; bit++) {
+            if ((mask & (1u << bit)) == 0) continue;
+            runner.startRemoteOrDirect(sequence_store::ServoKind::kCapi, board, bit,
+                                       startPct, endPct, fullDurMs, easing, nowMs, exec);
+          }
+        }
+        void moveAmidala(uint8_t idx, int8_t startPct, uint8_t endPct,
+                         uint16_t durationMs, sequence_store::EasingKind easing) override {
+          (void)durationMs;
+          if (!exec.isAmidalaServoFree(idx)) {
+            exec.log("SEQ: refused motor-owned Amidala servo");
+            return;
+          }
+          exec.moveAmidalaServo(idx, startPct, endPct, fullDurMs, easing);
+        }
+        void moveManual(uint16_t id, int8_t startPct, uint8_t endPct,
+                        uint16_t durationMs, sequence_store::EasingKind easing) override {
+          (void)durationMs;
+          runner.startRemoteOrDirect(sequence_store::ServoKind::kManual, "", id,
+                                     startPct, endPct, fullDurMs, easing, nowMs, exec);
+        }
+      };
+      RunnerGroupSink sink(*this, exec, nowMs, ev.durationMs);
+      servo_group_dispatch::dispatchGroup(*g, ev.startPct, ev.endPct, dur16, easing, sink);
+      return;
+    }
+
+    // Staggered wave: fire member 0 immediately and schedule members 1..N-1.
+    dispatchSingleGroupMember(g->members[0], ev.startPct, ev.endPct, ev.durationMs, easing, nowMs, exec);
+    for (uint8_t i = 1; i < g->memberCount; i++) {
+      int slot = -1;
+      for (uint8_t k = 0; k < kMaxStaggeredMoves; k++) {
+        if (!fStaggered[k].active) { slot = (int)k; break; }
       }
-      rememberPct(sk, ev.board, sid, ev.endPct);
+      if (slot < 0) break;
+      StaggeredMove &sm = fStaggered[slot];
+      sm.active = true;
+      sm.member = g->members[i];
+      sm.startPct = ev.startPct;
+      sm.endPct = ev.endPct;
+      sm.durationMs = ev.durationMs;
+      sm.easing = easing;
+      sm.originMs = nowMs;
+      sm.delayMs = (uint32_t)i * (uint32_t)staggerMs;
+    }
+  }
+
+  void dispatchSingleGroupMember(const servo_store::GroupMember &m, int8_t startPct, uint8_t endPct,
+                                 uint32_t durationMs, sequence_store::EasingKind easing,
+                                 uint32_t nowMs, Executor &exec) {
+    int8_t sp = servo_group_dispatch::applyInvertStart(startPct, m.invert);
+    uint8_t ep = servo_group_dispatch::applyInvert(endPct, m.invert);
+    if (m.kind == servo_store::MemberKind::kAmidala) {
+      uint8_t idx = (uint8_t)m.id;
+      if (!exec.isAmidalaServoFree(idx)) {
+        exec.log("SEQ: refused motor-owned Amidala servo");
+        return;
+      }
+      exec.moveAmidalaServo(idx, sp, ep, durationMs, easing);
+    } else if (m.kind == servo_store::MemberKind::kManual) {
+      startRemoteOrDirect(sequence_store::ServoKind::kManual, "", m.id, sp, ep,
+                          durationMs, easing, nowMs, exec);
+    } else {
+      uint8_t idx = (uint8_t)m.id;
+      if (exec.isCapiServoManaged(m.board, idx)) return;
+      startRemoteOrDirect(sequence_store::ServoKind::kCapi, m.board, idx, sp, ep,
+                          durationMs, easing, nowMs, exec);
+    }
+  }
+
+  void tickStaggeredMoves(uint32_t nowMs, Executor &exec) {
+    for (uint8_t i = 0; i < kMaxStaggeredMoves; i++) {
+      StaggeredMove &sm = fStaggered[i];
+      if (!sm.active) continue;
+      if ((uint32_t)(nowMs - sm.originMs) >= sm.delayMs) {
+        sm.active = false;
+        dispatchSingleGroupMember(sm.member, sm.startPct, sm.endPct, sm.durationMs,
+                                  sm.easing, nowMs, exec);
+        if (exec.isMotionStopped()) {
+          stop(StopReason::kEstop, &exec);
+          return;
+        }
+      }
+    }
+  }
+
+  void startRemoteOrDirect(sequence_store::ServoKind sk, const char *board, uint16_t sid,
+                           int8_t evStartPct, uint8_t endPct, uint32_t durationMs,
+                           sequence_store::EasingKind easing, uint32_t nowMs, Executor &exec) {
+    const bool needStepped = (sk == sequence_store::ServoKind::kCapi)
+        ? ((evStartPct >= 0) || (easing != sequence_store::EasingKind::kLinear && !exec.supportsCapiEasing(board)))
+        : ((easing != sequence_store::EasingKind::kLinear) || (evStartPct >= 0));
+    if (!needStepped || durationMs == 0) {
+      uint16_t ms = durationMs > 65535u ? 65535u : (uint16_t)durationMs;
+      if (sk == sequence_store::ServoKind::kCapi) {
+        exec.moveCapiServo(board, (uint8_t)sid, endPct, ms > 0, ms, easing);
+      } else {
+        exec.moveManualServo(sid, endPct, ms);
+      }
+      rememberPct(sk, board, sid, endPct);
       return;
     }
 
     // Resolve start% (either explicit or last known, fallback opposite of endPct).
     uint8_t startPct = 0;
-    if (ev.startPct >= 0) {
-      startPct = (uint8_t)ev.startPct;
-    } else if (!lookupKnownPct(sk, ev.board, sid, startPct)) {
-      startPct = (ev.endPct == 0) ? 100 : 0;
+    if (evStartPct >= 0) {
+      startPct = (uint8_t)evStartPct;
+    } else if (!lookupKnownPct(sk, board, sid, startPct)) {
+      startPct = (endPct == 0) ? 100 : 0;
     }
 
     // Cancel any existing active stepped move on the same remote servo.
     int slot = -1;
     for (uint8_t i = 0; i < kMaxRemoteMoves; i++) {
       RemoteMove &m = fRemoteMoves[i];
-      if (m.active && m.kind == sk && m.id == sid && strcmp(m.board, ev.board) == 0) {
+      if (m.active && m.kind == sk && m.id == sid && strcmp(m.board, board) == 0) {
         m.active = false;
         if (slot < 0) slot = (int)i;
       } else if (!m.active && slot < 0) {
@@ -474,40 +660,40 @@ private:
 
     if (slot < 0) {
       // Fallback to native single-shot if remote move pool is saturated.
-      uint16_t ms = ev.durationMs > 65535u ? 65535u : (uint16_t)ev.durationMs;
+      uint16_t ms = durationMs > 65535u ? 65535u : (uint16_t)durationMs;
       if (sk == sequence_store::ServoKind::kCapi) {
-        exec.moveCapiServo(ev.board, (uint8_t)sid, ev.endPct, true, ms);
+        exec.moveCapiServo(board, (uint8_t)sid, endPct, true, ms, easing);
       } else {
-        exec.moveManualServo(sid, ev.endPct, ms);
+        exec.moveManualServo(sid, endPct, ms);
       }
-      rememberPct(sk, ev.board, sid, ev.endPct);
+      rememberPct(sk, board, sid, endPct);
       return;
     }
 
     RemoteMove &m = fRemoteMoves[slot];
     m.active = true;
     m.kind = sk;
-    sequence_store::detail::copyStr(m.board, sizeof(m.board), ev.board);
+    sequence_store::detail::copyStr(m.board, sizeof(m.board), board);
     m.id = sid;
     m.startPct = startPct;
-    m.endPct = ev.endPct;
+    m.endPct = endPct;
     m.easing = easing;
     m.startMs = nowMs;
-    m.durationMs = ev.durationMs;
+    m.durationMs = durationMs;
     m.lastStepMs = nowMs;
     const bool slow = (sk == sequence_store::ServoKind::kCapi)
-                          ? exec.isCapiServoSlowLink(ev.board)
+                          ? exec.isCapiServoSlowLink(board)
                           : exec.isManualServoSlowLink(sid);
     m.stepIntervalMs = slow ? kSlowStepMs : kFastStepMs;
 
-    if (ev.startPct >= 0) {
+    if (evStartPct >= 0) {
       if (sk == sequence_store::ServoKind::kCapi) {
-        exec.moveCapiServo(ev.board, (uint8_t)sid, startPct, false, 0);
+        exec.moveCapiServo(board, (uint8_t)sid, startPct, false, 0);
       } else {
         exec.moveManualServo(sid, startPct, 0);
       }
       m.lastSentPct = startPct;
-      rememberPct(sk, ev.board, sid, startPct);
+      rememberPct(sk, board, sid, startPct);
     } else {
       m.lastSentPct = 255;
     }
@@ -595,6 +781,7 @@ private:
     fLoopIter = 0;
     fLastStopReason = StopReason::kNone;
     clearRemoteMoves();
+    clearStaggeredMoves();
     fRunId++;
     if (fRunId == 0) fRunId = 1;
     if (fActive.pauseDome && !exec.isDomeStopped()) {
@@ -621,6 +808,7 @@ private:
   StopReason fLastStopReason = StopReason::kNone;
   RemoteMove fRemoteMoves[kMaxRemoteMoves];
   KnownPct fKnownPcts[kMaxRemoteMoves];
+  StaggeredMove fStaggered[kMaxStaggeredMoves];
 };
 
 }  // namespace sequence_runner

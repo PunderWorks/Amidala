@@ -20,6 +20,7 @@
 //   capi|<board>|<cmd>|<label>
 //   serial|<cmd>|<label>
 //   servo_op|<home|relax>|<board or * or empty>|<label>
+//   servo_group|<groupName>|<startPct:-1..100>|<endPct:0..100>|<easing>|<staggerMs:0..5000>|<label>
 //
 // Tracks and events are stored in lightweight PSRAM-backed dynamic arrays
 // (detail::PsramVec) so 100 sequences x 30 tracks x up to 192 events fit
@@ -74,6 +75,7 @@ enum class EventType : uint8_t {
   kCapi = 5,
   kSerial = 6,
   kServoOp = 7,
+  kServoGroup = 8,
 };
 
 enum class ServoKind : uint8_t { kAmidala = 0, kCapi = 1, kManual = 2 };
@@ -190,6 +192,7 @@ inline const char *eventTypeName(EventType t) {
     case EventType::kCapi: return "capi";
     case EventType::kSerial: return "serial";
     case EventType::kServoOp: return "servo_op";
+    case EventType::kServoGroup: return "servo_group";
   }
   return "serial";
 }
@@ -813,6 +816,26 @@ inline bool parseEventLine(const char *line, Event &out) {
     detail::copyStr(out.label, sizeof(out.label), f[6][0] ? f[6] : fallback);
     return true;
   }
+  if (strcmp(kind, "servo_group") == 0) {
+    if (nf != 10 || track == 0) return false;
+    if (!f[4][0] || !detail::isSafeText(f[4], kMaxArgLen)) return false;
+    int32_t sp = -1;
+    uint32_t ep = 0, stag = 0;
+    if (!detail::parseIntRange(f[5], -1, 100, sp)) return false;
+    if (!detail::parseUintRange(f[6], 0, 100, ep)) return false;
+    EasingKind ek;
+    if (!easingFromName(f[7], ek)) return false;
+    if (!detail::parseUintRange(f[8], 0, 5000, stag)) return false;
+    if (!detail::isSafeText(f[9], kMaxLabelLen)) return false;
+    out.type = EventType::kServoGroup;
+    detail::copyStr(out.text, sizeof(out.text), f[4]);
+    out.startPct = (int8_t)sp;
+    out.endPct = (uint8_t)ep;
+    out.subArg = (uint8_t)ek;
+    out.intArg = (int16_t)stag;
+    detail::copyStr(out.label, sizeof(out.label), f[9][0] ? f[9] : f[4]);
+    return true;
+  }
   return false;
 }
 
@@ -1128,6 +1151,19 @@ public:
           out += '|';
           out += e.label;
           break;
+        case EventType::kServoGroup:
+          out += e.text;
+          out += '|';
+          out += String((int)e.startPct);
+          out += '|';
+          out += String((unsigned)e.endPct);
+          out += '|';
+          out += easingName((EasingKind)e.subArg);
+          out += '|';
+          out += String((int)e.intArg);
+          out += '|';
+          out += e.label;
+          break;
       }
       out += '\n';
     }
@@ -1272,6 +1308,18 @@ public:
           json += servoOpName((ServoOp)e.subKind);
           json += "\",\"board\":";
           json_text::appendString(json, e.board);
+          break;
+        case EventType::kServoGroup:
+          json += ",\"group\":";
+          json_text::appendString(json, e.text);
+          json += ",\"start_pct\":";
+          json += String((int)e.startPct);
+          json += ",\"end_pct\":";
+          json += String((unsigned)e.endPct);
+          json += ",\"easing\":\"";
+          json += easingName((EasingKind)e.subArg);
+          json += "\",\"stagger_ms\":";
+          json += String((int)e.intArg);
           break;
       }
       json += '}';

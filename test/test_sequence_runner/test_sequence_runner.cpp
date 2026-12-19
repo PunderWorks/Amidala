@@ -24,6 +24,8 @@ public:
   bool domeStopped = false;
   uint8_t blockedServoIdx = 255;
   bool slowLink = false;
+  bool capiEasing = true;
+  const servo_store::NamedGroup *groupPtr = nullptr;
   uint32_t nowMs = 0;
   std::vector<RecordedCall> calls;
 
@@ -33,6 +35,14 @@ public:
   bool isCapiServoSlowLink(const char *board) override {
     (void)board;
     return slowLink;
+  }
+  bool supportsCapiEasing(const char *board) override {
+    (void)board;
+    return capiEasing;
+  }
+  const servo_store::NamedGroup *findServoGroup(const char *name) override {
+    if (groupPtr && strcmp(groupPtr->name, name) == 0) return groupPtr;
+    return nullptr;
   }
 
   void playNativeAudio(const char *ref) override {
@@ -51,10 +61,19 @@ public:
                          std::to_string(endPct) + "@" + std::to_string(durationMs) + ":" +
                          easingName(easing)});
   }
-  void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms) override {
+  void moveCapiServo(const char *board, uint8_t idx, uint8_t pct, bool hasMs, uint16_t ms,
+                     EasingKind easing = EasingKind::kLinear) override {
     calls.push_back({nowMs, "servo_capi",
                      std::string(board) + ":" + std::to_string(idx) + "=" + std::to_string(pct) +
-                         (hasMs ? ("@" + std::to_string(ms)) : "")});
+                         (hasMs ? ("@" + std::to_string(ms)) : "") +
+                         (easing != EasingKind::kLinear ? (std::string(":") + easingName(easing)) : "")});
+  }
+  void moveCapiServoMask(const char *board, uint32_t mask, uint8_t pct, bool hasMs, uint16_t ms,
+                         EasingKind easing = EasingKind::kLinear) override {
+    calls.push_back({nowMs, "servo_capi_mask",
+                     std::string(board) + ":" + std::to_string(mask) + "=" + std::to_string(pct) +
+                         (hasMs ? ("@" + std::to_string(ms)) : "") +
+                         (easing != EasingKind::kLinear ? (std::string(":") + easingName(easing)) : "")});
   }
   void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) override {
     calls.push_back({nowMs, "servo_manual",
@@ -428,6 +447,75 @@ void test_loop_region_repeats_anim_skips_audio_and_handles_coarse_tick_and_rollo
   TEST_ASSERT_TRUE(sawResume);
 }
 
+void test_servo_group_mask_native_easing_v03_fallback_and_stagger_rollover() {
+  servo_store::NamedGroup grp;
+  strcpy(grp.name, "Pie Panels");
+  TEST_ASSERT_TRUE(servo_store::ServoStore::parseMemberList("c:ASTRO:0,c:ASTRO:1,c:ASTRO:2",
+                                                            grp.members, servo_store::kMaxGroupMembers, grp.memberCount));
+
+  // Simultaneous group move with native easing (start_pct = -1, stagger = 0) emits ONE mask op!
+  const char *simTxt =
+      "seq=SimGroup\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Pies\n"
+      "ev=1|0|400|servo_group|Pie Panels|-1|100|ease-in-out|0|Open Pies\n";
+  Sequence simSeq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(simTxt, strlen(simTxt), simSeq));
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  exec.groupPtr = &grp;
+  exec.capiEasing = true;
+  exec.nowMs = 100;
+  TEST_ASSERT_TRUE(runner->start(simSeq, 100, exec));
+  bool sawMask = false;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "servo_capi_mask" && c.detail == "ASTRO:7=100@400:ease-in-out") sawMask = true;
+  }
+  TEST_ASSERT_TRUE(sawMask);
+
+  // When board does not support native easing, falls back to stepped single moves.
+  exec.calls.clear();
+  exec.capiEasing = false;
+  exec.nowMs = 1000;
+  TEST_ASSERT_TRUE(runner->start(simSeq, 1000, exec));
+  int maskCnt = 0;
+  for (const auto &c : exec.calls) if (c.kind == "servo_capi_mask") maskCnt++;
+  TEST_ASSERT_EQUAL(0, maskCnt);
+  exec.nowMs = 1450;
+  runner->tick(1450, exec);
+  int singleEndCnt = 0;
+  for (const auto &c : exec.calls) if (c.kind == "servo_capi" && c.detail.find("=100") != std::string::npos) singleEndCnt++;
+  TEST_ASSERT_EQUAL(3, singleEndCnt);
+
+  // Staggered wave crossing UINT32_MAX rollover fires member 0, 1, 2 at +0, +100, +200.
+  const char *waveTxt =
+      "seq=Wave\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Pies\n"
+      "ev=1|0|200|servo_group|Pie Panels|-1|100|ease-out|100|Pie Wave\n";
+  Sequence waveSeq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(waveTxt, strlen(waveTxt), waveSeq));
+  exec.calls.clear();
+  exec.capiEasing = true;
+  uint32_t t0 = 0xFFFFFF9Cu;  // 100ms before wrap!
+  exec.nowMs = t0;
+  TEST_ASSERT_TRUE(runner->start(waveSeq, t0, exec));
+  TEST_ASSERT_EQUAL(1, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("ASTRO:0=100@200:ease-out", exec.calls[0].detail.c_str());
+
+  exec.nowMs = t0 + 100;  // exactly 0
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(2, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("ASTRO:1=100@200:ease-out", exec.calls[1].detail.c_str());
+  TEST_ASSERT_TRUE(runner->running());
+
+  exec.nowMs = t0 + 200;  // 100 past wrap
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_EQUAL(3, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("ASTRO:2=100@200:ease-out", exec.calls[2].detail.c_str());
+  TEST_ASSERT_FALSE(runner->running());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -438,5 +526,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_millis_32bit_rollover_across_uint32_max);
   RUN_TEST(test_servo_op_and_lifecycle_hooks_with_rollover);
   RUN_TEST(test_loop_region_repeats_anim_skips_audio_and_handles_coarse_tick_and_rollover);
+  RUN_TEST(test_servo_group_mask_native_easing_v03_fallback_and_stagger_rollover);
   return UNITY_END();
 }
