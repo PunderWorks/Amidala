@@ -1698,7 +1698,7 @@
           '<div class="cue-title">' + escHtml(ev.label) + '</div>' +
           '<div class="cue-meta">' + escHtml((tr ? tr.name : '') + ' · ' + SM.clipSummary(ev)) + '</div>' +
         '</div>' +
-        '<span class="kind-pill ' + clipClass(ev.type) + '">' + escHtml(ev.type === 'audio_native' || ev.type === 'audio_hcr' || ev.type === 'audio_emote' ? 'Audio' : ev.type) + '</span>' +
+        '<span class="kind-pill ' + clipClass(ev.type) + '">' + escHtml(SM.isAudioType(ev.type) ? 'Audio' : ev.type.replace(/_/g, ' ')) + '</span>' +
       '</button>';
     });
     box.innerHTML = h;

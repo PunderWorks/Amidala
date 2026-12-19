@@ -953,7 +953,16 @@
   padding: 3px 7px;
   border-radius: 4px;
   border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
+.kind-pill.clip-audio  { background: var(--seq-audio-bg);  border-color: var(--seq-audio);  color: var(--text); }
+.kind-pill.clip-servo  { background: var(--seq-servo-bg);  border-color: var(--seq-servo);  color: var(--text); }
+.kind-pill.clip-dome   { background: var(--seq-dome-bg);   border-color: var(--seq-dome);   color: var(--text); }
+.kind-pill.clip-capi   { background: var(--seq-capi-bg);   border-color: var(--seq-capi);   color: var(--text); }
+.kind-pill.clip-serial { background: var(--seq-serial-bg); border-color: var(--seq-serial); color: var(--text); }
 .insp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -1003,6 +1012,7 @@
   border-radius: 7px;
   background: var(--surface2);
   border: 1px solid var(--border);
+  color: var(--text);
   cursor: pointer;
   text-align: left;
   width: 100%;
