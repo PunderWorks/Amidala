@@ -335,11 +335,14 @@ void DomeDriveRoboClaw::toggleAbsoluteStickMode() {
 
 void DomeDriveRoboClaw::startSequencePause(uint32_t durationMs) {
     if (!fSequenceActive) {
-        // One-shot stop so the motor doesn't coast on its last commanded speed
-        // until the sequence issues its own move (or the RoboClaw packet-serial
-        // timeout elapses).  Only done on the initial activation — subsequent
-        // refresh calls to extend the window must not interrupt in-flight moves.
-        sendMotorCommand(0.0f);
+        // One-shot stop so an in-flight random wander doesn't coast on its last
+        // commanded speed until the sequence issues its own move (or the
+        // RoboClaw packet-serial timeout elapses).  Only done when currently in
+        // random mode so manual stick turns aren't interrupted, and only on
+        // initial activation so refresh calls don't interrupt in-flight moves.
+        if (fState == kStateRandom) {
+            sendMotorCommand(0.0f);
+        }
         fSequenceActive = true;
     }
     fSequencePauseExpiryMs = millis() + durationMs;

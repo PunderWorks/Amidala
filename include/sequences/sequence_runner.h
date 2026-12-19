@@ -147,7 +147,8 @@ public:
   virtual void sendSerialCmd(const char *cmd) = 0;
   virtual void homeCapiServos(const char *board) { (void)board; }
   virtual void relaxCapiServos(const char *board) { (void)board; }
-  virtual void runOnStopSequence(const char *seqName) { (void)seqName; }
+  virtual void homeAllServos() { homeCapiServos("*"); }
+  virtual void relaxAllServos() { relaxCapiServos("*"); }
   virtual void log(const char *msg) { (void)msg; }
   virtual uint32_t randomUint32() { return 0; }
 };
@@ -171,7 +172,6 @@ public:
     fRunning = false;
     fDomePausedBySeq = false;
     fLastDomePauseMs = 0;
-    fIsCleanupRun = false;
     fStartMs = 0;
     fTotalMs = 0;
     fNextEvent = 0;
@@ -188,11 +188,7 @@ public:
 
   bool start(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec,
              uint32_t seed = 0) {
-    return startInternal(seq, nowMs, exec, false, seed);
-  }
-
-  bool startCleanup(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec) {
-    return startInternal(seq, nowMs, exec, true, 0);
+    return startInternal(seq, nowMs, exec, seed);
   }
 
   void stop(StopReason reason = StopReason::kUser, Executor *exec = nullptr) {
@@ -200,13 +196,9 @@ public:
     const bool wasDomePaused = fDomePausedBySeq;
     const bool homeOnStop = fActive.homeOnStop;
     const bool relaxOnEnd = fActive.relaxOnEnd;
-    const bool wasCleanup = fIsCleanupRun;
-    char onStopName[sequence_store::kMaxSeqNameLen + 1];
-    sequence_store::detail::copyStr(onStopName, sizeof(onStopName), fActive.onStop);
 
     fRunning = false;
     fDomePausedBySeq = false;
-    fIsCleanupRun = false;
     fLastStopReason = reason;
     clearRemoteMoves();
     clearStaggeredMoves();
@@ -218,11 +210,10 @@ public:
       exec->runDomeOp(sequence_store::DomeOp::kResume, 0);
     }
     if (reason == StopReason::kCompleted && relaxOnEnd && !exec->isMotionStopped()) {
-      exec->relaxCapiServos("*");
+      exec->relaxAllServos();
     }
-    if (reason == StopReason::kUser && !exec->isMotionStopped()) {
-      if (homeOnStop) exec->homeCapiServos("*");
-      if (onStopName[0] && !wasCleanup) exec->runOnStopSequence(onStopName);
+    if (reason == StopReason::kUser && homeOnStop && !exec->isMotionStopped()) {
+      exec->homeAllServos();
     }
   }
 
@@ -1002,7 +993,7 @@ private:
   }
 
   bool startInternal(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec,
-                     bool isCleanup, uint32_t seed) {
+                     uint32_t seed) {
     if (exec.isMotionStopped() || seq.eventCount == 0) return false;
     if (fRunning) {
       stop(StopReason::kReplaced, &exec);
@@ -1011,7 +1002,6 @@ private:
     fActive.sortLoops();
     fActive.sortEvents();
     fRunning = true;
-    fIsCleanupRun = isCleanup;
     fDomePausedBySeq = false;
     fLastDomePauseMs = nowMs;
     fStartMs = nowMs;
@@ -1031,7 +1021,7 @@ private:
     clearFlutters();
     fRunId++;
     if (fRunId == 0) fRunId = 1;
-    if (fActive.pauseDome && !exec.isDomeStopped()) {
+    if (!exec.isDomeStopped()) {
       exec.runDomeOp(sequence_store::DomeOp::kPause, 300);
       fDomePausedBySeq = true;
       fLastDomePauseMs = nowMs;
@@ -1045,7 +1035,6 @@ private:
   bool fRunning = false;
   bool fDomePausedBySeq = false;
   uint32_t fLastDomePauseMs = 0;
-  bool fIsCleanupRun = false;
   uint32_t fStartMs = 0;
   uint32_t fTotalMs = 0;
   uint8_t fNextEvent = 0;

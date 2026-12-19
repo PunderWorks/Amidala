@@ -342,6 +342,7 @@ public:
   // False while MotorLock holds motion or when the channel is motor-owned.
   // Defined in src/controller.cpp.
   bool moveLocalServo(uint8_t index, uint8_t pct);
+  bool relaxLocalServo(uint8_t index);
 
   // Moves a channel on a Pololu Maestro connected to Amidala's serial port
   // or via a WCB on the mesh (#359 part 2). Refuses while MotorLock stops

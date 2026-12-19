@@ -196,34 +196,35 @@ test('supports 100/30/192 limits, lifecycle opts, servo_op round-trip, and HCR/s
   assert.equal(SM.MAX_EVENTS, 192);
 
   const seq = SM.createEmptySequence('Cleanup Show');
-  seq.pause_dome = true;
   seq.home_on_stop = true;
   seq.relax_on_end = true;
-  seq.on_stop = 'Reset All';
   seq.events = [
     {track: 1, start_ms: 0, duration_ms: 300, type: 'servo_op', op: 'home', board: 'ASTRO', label: 'Home ASTRO'},
     {track: 1, start_ms: 800, duration_ms: 300, type: 'servo_op', op: 'relax', board: '*', label: 'Relax All'},
   ];
 
   const txt = SM.serializeAll([seq]);
-  assert.match(txt, /^opt=pause_dome\|1$/m);
+  assert.doesNotMatch(txt, /^opt=pause_dome/m);
   assert.match(txt, /^opt=home_on_stop\|1$/m);
   assert.match(txt, /^opt=relax_on_end\|1$/m);
-  assert.match(txt, /^opt=on_stop\|Reset All$/m);
+  assert.doesNotMatch(txt, /^opt=on_stop/m);
   assert.match(txt, /^ev=1\|0\|300\|servo_op\|home\|ASTRO\|Home ASTRO$/m);
 
   const parsed = SM.parseText(txt);
-  assert.equal(parsed[0].pause_dome, true);
   assert.equal(parsed[0].home_on_stop, true);
   assert.equal(parsed[0].relax_on_end, true);
-  assert.equal(parsed[0].on_stop, 'Reset All');
   assert.equal(parsed[0].events[0].type, 'servo_op');
   assert.equal(parsed[0].events[0].op, 'home');
   assert.equal(parsed[0].events[1].op, 'relax');
 
-  // Self-referencing on_stop is cleared during normalize
-  seq.on_stop = 'cleanup show';
-  assert.equal(SM.normalizeSequence(seq).on_stop, '');
+  // Legacy pause_dome and on_stop lines parse silently and drop on re-serialize.
+  const legacyParsed = SM.parseText('seq=Legacy\nopt=pause_dome|1\nopt=on_stop|Reset All\nopt=home_on_stop|1\n');
+  assert.equal(legacyParsed[0].home_on_stop, true);
+  assert.equal(legacyParsed[0].pause_dome, undefined);
+  assert.equal(legacyParsed[0].on_stop, undefined);
+  const reser = SM.serializeSequence(legacyParsed[0]);
+  assert.doesNotMatch(reser, /opt=pause_dome|opt=on_stop/);
+  assert.match(reser, /^opt=home_on_stop\|1$/m);
 
   const aud = SM.buildAudioAssets({audiohw: 'hcr'}, {sounds: []}, {wavs: []});
   assert.equal(aud.some((a) => a.event.cmd === 'AM,AUDIO,MUSE,OFF'), true);
@@ -354,4 +355,64 @@ test('servo_group randomization round-trips, summarizes, and checks hasRandomize
   const p2 = SM.createPrng(1234);
   assert.equal(p1.range(10, 50), p2.range(10, 50));
   assert.equal(p1.range(10, 50), p2.range(10, 50));
+});
+
+test('timing assets, moveLoopRegion, clip-edge snapping, and jumpClipEdge', () => {
+  const timing = SM.buildTimingAssets();
+  assert.equal(timing.length, 1);
+  assert.equal(timing[0].category, 'timing');
+  assert.equal(timing[0].isLoop, true);
+
+  const seq = SM.createEmptySequence('Snap Show');
+  seq.events = [
+    {_id: 'e1', track: 1, start_ms: 500, duration_ms: 700, type: 'serial', cmd: 'A', label: 'A'},
+    {_id: 'e2', track: 1, start_ms: 2000, duration_ms: 1000, type: 'serial', cmd: 'B', label: 'B'},
+  ];
+  const l1 = SM.addLoopRegion(seq, 1000, 1800, 3, 'L1');
+  const l2 = SM.addLoopRegion(seq, 3500, 4500, 2, 'L2');
+  assert.equal(l1.ok, true);
+  assert.equal(l2.ok, true);
+
+  // Move preserves span, clamps at 0, rejects overlap.
+  assert.equal(SM.moveLoopRegion(seq, l1.loop._id, -200).start_ms, 0);
+  assert.equal(seq.loops[0].end_ms, 800);
+  assert.equal(SM.moveLoopRegion(seq, l1.loop._id, 3000).ok, false);
+  assert.equal(SM.moveLoopRegion(seq, l1.loop._id, 1200).ok, true);
+  assert.equal(seq.loops[0].start_ms, 1200);
+  assert.equal(seq.loops[0].end_ms, 2000);
+
+  // collectSnapTargets returns sorted unique edges and respects exclusions.
+  const allTargets = SM.collectSnapTargets(seq);
+  assert.deepEqual(Array.from(allTargets), [500, 1200, 2000, 3000, 3500, 4500]);
+  const noE1 = SM.collectSnapTargets(seq, {excludeEventId: 'e1'});
+  assert.deepEqual(Array.from(noE1), [1200, 2000, 3000, 3500, 4500]);
+  const noL1 = SM.collectSnapTargets(seq, {excludeLoopId: l1.loop._id});
+  assert.deepEqual(Array.from(noL1), [500, 1200, 2000, 3000, 3500, 4500]);
+
+  // snapTime snaps to playhead or closest clip/loop edge within threshold.
+  const sEdge = SM.snapTime(1930, 5000, 50, 120, allTargets);
+  assert.equal(sEdge.ms, 2000);
+  assert.equal(sEdge.snappedToEdge, true);
+  assert.equal(sEdge.snappedToPlayhead, false);
+  assert.equal(sEdge.snapLineMs, 2000);
+
+  const sPh = SM.snapTime(4970, 5000, 50, 120, allTargets);
+  assert.equal(sPh.ms, 5000);
+  assert.equal(sPh.snappedToPlayhead, true);
+  assert.equal(sPh.snapLineMs, 5000);
+
+  const sGrid = SM.snapTime(1570, 5000, 50, 120, allTargets);
+  assert.equal(sGrid.ms, 1550);
+  assert.equal(sGrid.snappedToEdge, false);
+  assert.equal(sGrid.snapLineMs, null);
+
+  // jumpClipEdge steps cleanly forward & backward across edges and bounds.
+  assert.equal(SM.jumpClipEdge(seq, 0, 1), 500);
+  assert.equal(SM.jumpClipEdge(seq, 500, 1), 1200);
+  assert.equal(SM.jumpClipEdge(seq, 1250, 1), 2000);
+  assert.equal(SM.jumpClipEdge(seq, 4500, 1), 4500);
+  assert.equal(SM.jumpClipEdge(seq, 4500, -1), 3500);
+  assert.equal(SM.jumpClipEdge(seq, 1300, -1), 1200);
+  assert.equal(SM.jumpClipEdge(seq, 500, -1), 0);
+  assert.equal(SM.jumpClipEdge(seq, 0, -1), 0);
 });

@@ -3,10 +3,8 @@
 //
 // Plain-text format (one record per line, '#' comments and blank lines ignored):
 //   seq=<name>
-//   opt=pause_dome|1
 //   opt=home_on_stop|1
 //   opt=relax_on_end|1
-//   opt=on_stop|<seqName>
 //   track=<idx>|<audio|anim>|<name>
 //   loop=<startMs>|<endMs>|<count>|<label>
 //   ev=<track>|<startMs>|<durationMs>|<kind>|<fields...>
@@ -446,10 +444,8 @@ inline size_t splitPipesFlex(const char *s, char *buf, size_t bufCap, const char
 
 struct Sequence {
   char name[kMaxSeqNameLen + 1] = {};
-  bool pauseDome = false;
   bool homeOnStop = false;
   bool relaxOnEnd = false;
-  char onStop[kMaxSeqNameLen + 1] = {};
   uint8_t trackCount = 0;
   detail::PsramVec<Track> tracks;
   uint8_t loopCount = 0;
@@ -459,10 +455,8 @@ struct Sequence {
 
   void clear() {
     name[0] = '\0';
-    pauseDome = false;
     homeOnStop = false;
     relaxOnEnd = false;
-    onStop[0] = '\0';
     trackCount = 0;
     tracks.clear();
     loopCount = 0;
@@ -640,9 +634,9 @@ inline bool parseOptLine(const char *line, const char *seqName, Sequence &out) {
   const char *key = f[0];
   const char *val = f[1];
   if (strcmp(key, "pause_dome") == 0) {
-    if (strcmp(val, "1") == 0) { out.pauseDome = true; return true; }
-    if (strcmp(val, "0") == 0) { out.pauseDome = false; return true; }
-    return false;
+    // Legacy option: random dome movement is now always paused during sequences.
+    (void)seqName;
+    return strcmp(val, "1") == 0 || strcmp(val, "0") == 0;
   }
   if (strcmp(key, "home_on_stop") == 0) {
     if (strcmp(val, "1") == 0) { out.homeOnStop = true; return true; }
@@ -655,11 +649,8 @@ inline bool parseOptLine(const char *line, const char *seqName, Sequence &out) {
     return false;
   }
   if (strcmp(key, "on_stop") == 0) {
-    if (val[0] == '\0') { out.onStop[0] = '\0'; return true; }
-    if (!validSeqName(val)) return false;
-    if (seqName && seqName[0] && strcasecmp(seqName, val) == 0) return false;
-    detail::copyStr(out.onStop, sizeof(out.onStop), val);
-    return true;
+    // Legacy option: accepted silently when reading older files.
+    return val[0] == '\0' || validSeqName(val);
   }
   return false;
 }
@@ -1086,14 +1077,8 @@ public:
     out += "seq=";
     out += seq.name;
     out += '\n';
-    if (seq.pauseDome) out += "opt=pause_dome|1\n";
     if (seq.homeOnStop) out += "opt=home_on_stop|1\n";
     if (seq.relaxOnEnd) out += "opt=relax_on_end|1\n";
-    if (seq.onStop[0]) {
-      out += "opt=on_stop|";
-      out += seq.onStop;
-      out += '\n';
-    }
     size_t tCount = seq.tracks.size();
     for (size_t i = 0; i < tCount; i++) {
       const Track &t = seq.tracks[i];
@@ -1260,14 +1245,10 @@ public:
     json_text::appendString(json, s.name);
     json += ",\"duration_ms\":";
     json += String((unsigned long)s.totalDurationMs());
-    json += ",\"pause_dome\":";
-    json += s.pauseDome ? "true" : "false";
     json += ",\"home_on_stop\":";
     json += s.homeOnStop ? "true" : "false";
     json += ",\"relax_on_end\":";
     json += s.relaxOnEnd ? "true" : "false";
-    json += ",\"on_stop\":";
-    json_text::appendString(json, s.onStop);
     json += ",\"tracks\":[";
     size_t tCount = s.tracks.size();
     for (size_t t = 0; t < tCount; t++) {
@@ -1433,14 +1414,10 @@ public:
       json += String((unsigned)s.loopCount);
       json += ",\"event_count\":";
       json += String((unsigned)s.eventCount);
-      json += ",\"pause_dome\":";
-      json += s.pauseDome ? "true" : "false";
       json += ",\"home_on_stop\":";
       json += s.homeOnStop ? "true" : "false";
       json += ",\"relax_on_end\":";
       json += s.relaxOnEnd ? "true" : "false";
-      json += ",\"on_stop\":";
-      json_text::appendString(json, s.onStop);
       json += '}';
     }
     json += "]}";

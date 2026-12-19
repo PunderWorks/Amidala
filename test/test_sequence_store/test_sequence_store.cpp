@@ -172,6 +172,7 @@ void test_opts_servo_op_and_streaming_io() {
       "track=1|anim|Servos\n"
       "ev=1|0|300|servo_op|home|*|Home All\n";
 
+  // Legacy pause_dome and on_stop lines are accepted without error.
   config_restore::Report rep = SequenceStore::checkText(src, strlen(src));
   TEST_ASSERT_TRUE(rep.ok());
 
@@ -180,10 +181,8 @@ void test_opts_servo_op_and_streaming_io() {
   TEST_ASSERT_EQUAL_UINT8(2, store->count());
 
   const Sequence &s = store->at(0);
-  TEST_ASSERT_TRUE(s.pauseDome);
   TEST_ASSERT_TRUE(s.homeOnStop);
   TEST_ASSERT_TRUE(s.relaxOnEnd);
-  TEST_ASSERT_EQUAL_STRING("Reset All", s.onStop);
   TEST_ASSERT_EQUAL_UINT8(2, s.eventCount);
   TEST_ASSERT_EQUAL(EventType::kServoOp, s.events[0].type);
   TEST_ASSERT_EQUAL(ServoOp::kHome, (ServoOp)s.events[0].subKind);
@@ -191,9 +190,12 @@ void test_opts_servo_op_and_streaming_io() {
   TEST_ASSERT_EQUAL(ServoOp::kRelax, (ServoOp)s.events[1].subKind);
   TEST_ASSERT_EQUAL_STRING("*", s.events[1].board);
 
-  // Self-referencing on_stop is rejected
-  const char *selfRef = "seq=Loop\nopt=on_stop|loop\n";
-  TEST_ASSERT_FALSE(SequenceStore::checkText(selfRef, strlen(selfRef)).ok());
+  // Re-serializing omits legacy pause_dome and on_stop lines.
+  String ser = store->serialize();
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "opt=home_on_stop|1\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "opt=relax_on_end|1\n"));
+  TEST_ASSERT_NULL(strstr(ser.c_str(), "opt=pause_dome"));
+  TEST_ASSERT_NULL(strstr(ser.c_str(), "opt=on_stop"));
 
   // Streaming writeTo -> streaming beginLoad/loadLine/finishLoad round-trip
   std::string streamed;
@@ -216,12 +218,14 @@ void test_opts_servo_op_and_streaming_io() {
   TEST_ASSERT_EQUAL_UINT8(2, store2->count());
   TEST_ASSERT_EQUAL_STRING(store->serialize().c_str(), store2->serialize().c_str());
 
-  // Index JSON omits full events array and includes metadata
+  // Index JSON omits full events array and removed legacy fields, keeps home/relax.
   String idxJson = store->buildIndexJson(false, "", 0, 0, "");
   TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"track_count\":2"));
   TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"event_count\":2"));
-  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"pause_dome\":true"));
-  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"on_stop\":\"Reset All\""));
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"home_on_stop\":true"));
+  TEST_ASSERT_NOT_NULL(strstr(idxJson.c_str(), "\"relax_on_end\":true"));
+  TEST_ASSERT_NULL(strstr(idxJson.c_str(), "\"pause_dome\""));
+  TEST_ASSERT_NULL(strstr(idxJson.c_str(), "\"on_stop\""));
   TEST_ASSERT_NULL(strstr(idxJson.c_str(), "\"events\":["));
 }
 
