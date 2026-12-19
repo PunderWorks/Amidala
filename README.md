@@ -15,6 +15,10 @@
 
 > **Building from source?** Amidala only supports the ESP32-S3 N16R8 module (16 MB flash, 8 MB Octal PSRAM); flash size and PSRAM mode are baked into the firmware image at build time. Build and upload with `pio run -t upload` (the `esp32s3-n16r8` environment, for the V1 board, is the default; use `pio run -e esp32s3-v2 -t upload` for V2 and `pio run -e esp32s3-v2lite -t upload` for V2 Lite). Just want to flash a droid rather than develop firmware? The **Firmware Installer** wizard below flashes a prebuilt image over USB — no toolchain needed.
 
+> **[Amidala on PunderWorks →](https://punderworks.com/amidala/)** — project overview and feature tour on Jessica's PunderWorks.
+
+> **[Live Web UI Demo →](https://punderworks.github.io/Amidala/demo/)** — explore the full Amidala web interface right in your browser with simulated hardware, no board required.
+
 > **[Amidala Wizards →](https://punderworks.github.io/Amidala/)** — browser-based tools for setting up your droid. Includes a **Firmware Installer** for flashing prebuilt firmware over Web Serial, and a **Config Converter** for migrating Stealth RC / OG Amidala configs to the current format.
 
 ---
@@ -49,6 +53,8 @@ Amidala is natively designed to work with [Snips Controllers](https://github.com
 </p>
 
 The Amidala web interface allows you total control over your droid's configuration. You can set up your controller configuration, which buttons trigger what, add commands, set defaults for audio, dome positioning, safety timeouts, emergency stop commands, configure Bluetooth, see digital pin statuses, use the monitor, configure your droid's gadgets, and even use the droid control page to trigger sequences, trigger emotes, and dome controls. See more in the wiki.
+
+Try it yourself in the [Live Web UI Demo](https://punderworks.github.io/Amidala/demo/) — no hardware required.
 
 ## Availability and Pricing
 
