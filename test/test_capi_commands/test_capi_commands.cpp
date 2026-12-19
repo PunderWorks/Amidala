@@ -356,6 +356,49 @@ void test_end_to_end_with_capi_board_command_handler() {
   TEST_ASSERT_EQUAL_STRING("Leia message", hub->commands(0).item(2).description);
 }
 
+void test_cmd_v1_groups_flags_and_arg_descriptors() {
+  FakeTransport t;
+  auto hub = makeHub(t);
+  uint32_t now = 0;
+  findRegisterAndCaps(*hub, t, "PERI", true, false, now);
+  t.clear();
+
+  hub->tick(now);
+  TEST_ASSERT_EQUAL_STRING("CAPI,PERI,CMD,LIST?", t.mainLines[0].c_str());
+
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,REC,0,,PS:RESET,Safety,AD"), now + 10);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,DESC,0,Factory reset"), now + 12);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,REC,1,1500,PS:SET:{deg}:{col}:{mode}:{en},Motion,T"), now + 15);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,ARG,1,0,deg,int,,-180,180,45,deg"), now + 18);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,ARG,1,1,col,rgb,,,,0A84FF,"), now + 20);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,ARG,1,2,mode,enum,,,,pulse,solid|pulse|scan"), now + 22);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,ARG,1,3,en,bool,O,,,1,"), now + 24);
+  feedMainLine(*hub, signed_("CAPI,PERI,CMD,END"), now + 30);
+
+  const capi_commands::BoardCommands &bc = hub->commands(0);
+  TEST_ASSERT_TRUE(bc.loaded());
+  TEST_ASSERT_EQUAL_UINT8(2, bc.count());
+  TEST_ASSERT_EQUAL_UINT8(4, bc.argCount());
+  TEST_ASSERT_EQUAL_STRING("Safety", bc.item(0).group);
+  TEST_ASSERT_TRUE(bc.item(0).isAdmin);
+  TEST_ASSERT_TRUE(bc.item(0).isDestructive);
+  TEST_ASSERT_FALSE(bc.item(0).isTemplate);
+  TEST_ASSERT_EQUAL_STRING("Motion", bc.item(1).group);
+  TEST_ASSERT_TRUE(bc.item(1).isTemplate);
+
+  String json;
+  bc.appendJsonFields(json);
+  std::string js(json.c_str());
+  TEST_ASSERT_TRUE(contains(js, "\"group\":\"Safety\""));
+  TEST_ASSERT_TRUE(contains(js, "\"admin\":true"));
+  TEST_ASSERT_TRUE(contains(js, "\"destructive\":true"));
+  TEST_ASSERT_TRUE(contains(js, "\"template\":true"));
+  TEST_ASSERT_TRUE(contains(js, "\"name\":\"deg\",\"type\":\"int\",\"optional\":false,\"min\":-180,\"max\":180,\"default\":\"45\",\"detail\":\"deg\""));
+  TEST_ASSERT_TRUE(contains(js, "\"name\":\"col\",\"type\":\"rgb\""));
+  TEST_ASSERT_TRUE(contains(js, "\"name\":\"mode\",\"type\":\"enum\""));
+  TEST_ASSERT_TRUE(contains(js, "\"name\":\"en\",\"type\":\"bool\",\"optional\":true"));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_caps_with_cmd_capability_fetches_cmd_list_automatically);
@@ -365,5 +408,6 @@ int main(int, char **) {
   RUN_TEST(test_forget_and_not_reporting_during_cmd_list);
   RUN_TEST(test_board_commands_cap_truncation_and_empty_record_guard);
   RUN_TEST(test_end_to_end_with_capi_board_command_handler);
+  RUN_TEST(test_cmd_v1_groups_flags_and_arg_descriptors);
   return UNITY_END();
 }

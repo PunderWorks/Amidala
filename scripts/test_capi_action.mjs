@@ -99,3 +99,22 @@ test('note and why summarize link, duration, and offline or missing problems', (
   assert.match(CA.why([{id: 'PERI', status: 'reporting', loading: true, loaded: false}], 'PERI', 'PS:SCAN'), /Reading PERI/);
   assert.match(CA.why(BOARDS, 'BODY', 'BD:OLD'), /didn’t list “BD:OLD”/);
 });
+
+test('CMD v1 optgroups, Admin/Destructive/Template badges, and fillTemplate', () => {
+  const boards = [{
+    id: 'PERI', name: 'Periscope', status: 'reporting', link: 'can', node: 30, loaded: true, loading: false,
+    commands: [
+      { index: 0, cmd: 'PS:RESET', desc: 'Reset', duration_ms: null, group: 'Safety', admin: true, destructive: true, template: false, args: [] },
+      { index: 1, cmd: 'PS:ROT:{deg}', desc: 'Rotate', duration_ms: 1200, group: 'Motion', admin: false, destructive: false, template: true,
+        args: [{ index: 0, name: 'deg', type: 'int', min: -180, max: 180, default: '45', detail: 'deg' }] },
+    ],
+  }];
+  const opts = CA.commandOptions(boards, 'PERI', '');
+  assert.match(opts, /<optgroup label="Safety">/);
+  assert.match(opts, /<optgroup label="Motion">/);
+  assert.match(opts, /\[Admin\] \[Destructive\]/);
+  assert.match(opts, /\[Template\]/);
+  assert.match(CA.note(boards, 'PERI', 'PS:RESET'), /Destructive.*Safety/);
+  assert.equal(CA.fillTemplate(boards[0].commands[1]), 'PS:ROT:45');
+  assert.equal(CA.fillTemplate(boards[0].commands[1], { deg: '-90' }), 'PS:ROT:-90');
+});

@@ -895,16 +895,21 @@ var ControllersModel = (function () {
     if (d.CapiAction) {
       (capiBoards || []).forEach(function (b) {
         if (!b || !b.id || !(b.commands || []).length) return;
-        var gTitle = (b.name && b.name !== b.id) ? (b.id + ' — ' + b.name) : b.id;
+        var baseTitle = (b.name && b.name !== b.id) ? (b.id + ' \u2014 ' + b.name) : b.id;
         b.commands.forEach(function (c) {
           var desc = String(c.desc || '').trim();
           var dur = (c.duration_ms != null && c.duration_ms > 0) ? d.CapiAction.formatDuration(c.duration_ms) : '';
+          var cmdStr = (typeof d.CapiAction.fillTemplate === 'function') ? d.CapiAction.fillTemplate(c) : c.cmd;
+          var tags = [];
+          if (c.admin) tags.push('[Admin]');
+          if (c.destructive) tags.push('[Destructive]');
+          var tagStr = tags.length ? (' ' + tags.join(' ')) : '';
           items.push({
-            val: d.CapiAction.value(b.id, c.cmd),
-            label: desc ? (c.cmd + ' — ' + desc) : c.cmd,
+            val: d.CapiAction.value(b.id, cmdStr),
+            label: (desc ? (c.cmd + ' \u2014 ' + desc) : c.cmd) + tagStr,
             cat: 'Board Cmds',
-            group: gTitle,
-            meta: dur || c.cmd
+            group: c.group ? (baseTitle + ' \u00b7 ' + c.group) : baseTitle,
+            meta: dur || cmdStr
           });
         });
       });

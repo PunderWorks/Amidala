@@ -97,6 +97,33 @@ var CapiAction = (function () {
     return h ? '<optgroup label="Board Commands">' + h + '</optgroup>' : '';
   }
 
+  function fillTemplate(cmdObj, vals) {
+    if (!cmdObj || !cmdObj.cmd) return '';
+    var args = Array.isArray(cmdObj.args) ? cmdObj.args : [];
+    if (!args.length) return cmdObj.cmd;
+    var byName = {};
+    args.forEach(function (a) { if (a && a.name) byName[a.name] = a; });
+    return String(cmdObj.cmd).replace(/\{([A-Za-z0-9_-]+)\}/g, function (_, k) {
+      if (vals && vals[k] !== undefined && vals[k] !== null && vals[k] !== '') return String(vals[k]);
+      var a = byName[k];
+      if (!a) return '';
+      if (a.default !== undefined && a.default !== null && a.default !== '') return String(a.default);
+      if (a.type === 'bool') return '1';
+      if (a.type === 'rgb') return 'FFFFFF';
+      if (a.type === 'enum') return String(a.detail || '').split('|')[0] || '';
+      if (a.type === 'int') return (a.min !== undefined && a.min !== null) ? String(a.min) : '0';
+      return '';
+    });
+  }
+
+  function flagTags(c) {
+    var tags = [];
+    if (c && c.admin) tags.push('[Admin]');
+    if (c && c.destructive) tags.push('[Destructive]');
+    if (c && (c.template || (c.args && c.args.length))) tags.push('[Template]');
+    return tags.length ? (' ' + tags.join(' ')) : '';
+  }
+
   // Options for the board's command sub-select. Keeps a saved command even if
   // the board is offline or no longer lists it.
   function commandOptions(boards, boardId, curCmd) {
@@ -107,12 +134,29 @@ var CapiAction = (function () {
       h += opt(sel, sel + ' (not in current list)', sel);
     }
     var cmds = (b && b.commands) || [];
-    cmds.forEach(function (c) {
+    function renderOpt(c) {
       var d = String(c.desc || '').trim();
       var dur = (c.duration_ms != null && c.duration_ms > 0) ? ' (' + formatDuration(c.duration_ms) + ')' : '';
-      var label = d ? (c.cmd + ' \u2014 ' + d + dur) : (c.cmd + dur);
-      h += opt(c.cmd, label, sel);
-    });
+      var tags = flagTags(c);
+      var label = d ? (c.cmd + tags + ' \u2014 ' + d + dur) : (c.cmd + tags + dur);
+      return opt(c.cmd, label, sel);
+    }
+    var hasGroups = cmds.some(function (c) { return !!c.group; });
+    if (hasGroups) {
+      var order = [], map = {};
+      cmds.forEach(function (c) {
+        var g = c.group || 'Other';
+        if (!map[g]) { map[g] = []; order.push(g); }
+        map[g].push(c);
+      });
+      order.forEach(function (g) {
+        h += '<optgroup label="' + esc(g) + '">';
+        map[g].forEach(function (c) { h += renderOpt(c); });
+        h += '</optgroup>';
+      });
+    } else {
+      cmds.forEach(function (c) { h += renderOpt(c); });
+    }
     return h;
   }
 
@@ -124,6 +168,9 @@ var CapiAction = (function () {
     var c = findCommand(b, curCmd);
     if (!c) return '';
     var parts = [];
+    if (c.destructive) parts.push('Destructive');
+    else if (c.admin) parts.push('Admin');
+    if (c.group) parts.push(c.group);
     if (c.desc) parts.push(String(c.desc).trim());
     if (c.duration_ms != null && c.duration_ms > 0) parts.push(formatDuration(c.duration_ms));
     var link = linkText(b);
@@ -158,6 +205,7 @@ var CapiAction = (function () {
     selectVal: selectVal,
     isSelectVal: isSelectVal,
     boardFromSelectVal: boardFromSelectVal,
+    fillTemplate: fillTemplate,
     value: value,
     formatDuration: formatDuration,
     findBoard: findBoard,

@@ -1330,6 +1330,23 @@ var SequenceModel = (function () {
     });
   }
 
+  function fillCapiTemplateDefaults(cmdObj) {
+    var args = (cmdObj && Array.isArray(cmdObj.args)) ? cmdObj.args : [];
+    if (!args.length) return String((cmdObj && cmdObj.cmd) || '');
+    var byName = {};
+    args.forEach(function (a) { if (a && a.name) byName[a.name] = a; });
+    return String(cmdObj.cmd || '').replace(/\{([A-Za-z0-9_-]+)\}/g, function (_, k) {
+      var a = byName[k];
+      if (!a) return '';
+      if (a.default !== undefined && a.default !== null && a.default !== '') return String(a.default);
+      if (a.type === 'bool') return '1';
+      if (a.type === 'rgb') return 'FFFFFF';
+      if (a.type === 'enum') return String(a.detail || '').split('|')[0] || '';
+      if (a.type === 'int') return (a.min !== undefined && a.min !== null) ? String(a.min) : '0';
+      return '';
+    });
+  }
+
   function buildCapiAssets(capiCmdsData) {
     var out = [];
     var boards = (capiCmdsData && capiCmdsData.boards) || [];
@@ -1337,20 +1354,27 @@ var SequenceModel = (function () {
       if (!b || !b.id) return;
       (b.commands || []).forEach(function (c) {
         if (!c || !c.cmd || isForbiddenCommand(c.cmd)) return;
+        var resolvedCmd = fillCapiTemplateDefaults(c);
         var dur = (c.duration_ms != null && c.duration_ms > 0) ? clampInt(c.duration_ms, 100, 86400000, 1000) : 1000;
         var lbl = (c.desc && String(c.desc).trim()) ? String(c.desc).trim() : c.cmd;
+        var badge = c.destructive ? 'DESTRUCTIVE' : (c.admin ? 'ADMIN' : (c.group ? c.group : c.cmd));
         out.push({
           id: 'capi_' + b.id + '_' + c.cmd,
           category: 'capi',
-          kindLabel: b.id,
+          kindLabel: c.group ? (b.id + ' \u00b7 ' + c.group) : b.id,
           label: lbl,
-          badge: c.cmd,
+          badge: badge,
+          group: c.group || '',
+          admin: !!c.admin,
+          destructive: !!c.destructive,
+          template: !!(c.template || (c.args && c.args.length)),
+          args: c.args || [],
           event: {
             track: 1,
             duration_ms: dur,
             type: 'capi',
             board: sanitizeText(b.id, MAX_BOARD),
-            cmd: sanitizeText(c.cmd, MAX_ARG),
+            cmd: sanitizeText(resolvedCmd, MAX_ARG),
             label: sanitizeText(lbl, MAX_LABEL)
           }
         });

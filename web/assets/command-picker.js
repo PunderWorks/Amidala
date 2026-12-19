@@ -59,16 +59,50 @@ var CommandPicker = (function () {
       var title = (b.name && b.name !== b.id) ? (b.id + ' \u2014 ' + b.name) : b.id;
       var cmds = list.map(function (c) {
         var d = String(c.desc || '').trim();
-        var opt = d ? (c.cmd + ' \u2014 ' + (d.length > 44 ? d.slice(0, 43) + '\u2026' : d)) : c.cmd;
+        var tags = [];
+        if (c.admin) tags.push('[Admin]');
+        if (c.destructive) tags.push('[Destructive]');
+        var tagStr = tags.length ? (' ' + tags.join(' ')) : '';
+        var opt = d ? (c.cmd + tagStr + ' \u2014 ' + (d.length > 44 ? d.slice(0, 43) + '\u2026' : d)) : (c.cmd + tagStr);
         var fullDesc = (d || c.cmd) +
           (c.duration_ms != null && c.duration_ms > 0 ? ' (' + formatDuration(c.duration_ms) + ')' : '');
+        var mappedParams = (c.args || []).map(function (a) {
+          var lbl = a.name.replace(/[_-]+/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+          var optArg = !!a.optional;
+          var defVal = (a.default !== undefined && a.default !== null && a.default !== '') ? String(a.default) : undefined;
+          if (a.type === 'bool') {
+            return { k: a.name, n: lbl, c: [['0', 'Off'], ['1', 'On']], d: defVal || '1', o: optArg };
+          }
+          if (a.type === 'enum') {
+            var choices = String(a.detail || '').split('|').filter(Boolean).map(function (v) { return [v, v]; });
+            if (!choices.length) choices = [[defVal || '', defVal || 'value']];
+            return { k: a.name, n: lbl, c: choices, d: defVal, o: optArg };
+          }
+          if (a.type === 'rgb') {
+            return { k: a.name, n: lbl, ml: 6, len: 6, chars: '0-9A-Fa-f', rgb: true, d: defVal || 'FFFFFF', o: optArg };
+          }
+          if (a.type === 'str') {
+            return { k: a.name, n: lbl, ml: 1, len: 24, chars: ' -~', d: defVal, o: optArg };
+          }
+          // int (or fallback)
+          return {
+            k: a.name, n: lbl,
+            min: (a.min !== undefined && a.min !== null) ? Number(a.min) : -2147483648,
+            max: (a.max !== undefined && a.max !== null) ? Number(a.max) : 2147483647,
+            d: defVal, o: optArg, unit: a.detail || ''
+          };
+        });
         return {
           id: 'cmd-' + c.index,
           name: shortLabel(d, c.cmd),
           option: opt,
           desc: fullDesc,
+          group: c.group || '',
+          admin: !!c.admin,
+          destructive: !!c.destructive,
+          template: !!(c.template || mappedParams.length),
           t: c.cmd,
-          p: []
+          p: mappedParams
         };
       });
       capiDevices.push({
@@ -147,14 +181,14 @@ var CommandPicker = (function () {
       if (!new RegExp('^[' + p.chars + ']+$').test(v)) return p.n + ': ' + describeChars(p.chars);
       return '';
     }
-    if (!/^\d+$/.test(v)) return p.n + ': a whole number';
+    if (!(p.min < 0 ? /^-?\d+$/ : /^\d+$/).test(v)) return p.n + ': a whole number';
     var n = parseInt(v, 10);
     if (n < p.min || n > p.max) return p.n + ': ' + p.min + ' to ' + p.max;
     return '';
   }
 
   // ['lit', 'key', 'lit', 'key', 'lit'...]: literals at even indexes.
-  function tokens(t) { return t.split(/\{(\w+)\}/); }
+  function tokens(t) { return t.split(/\{([A-Za-z0-9_-]+)\}/); }
 
   function piece(p, v) {
     v = (v === undefined || v === null) ? '' : String(v);
@@ -179,8 +213,10 @@ var CommandPicker = (function () {
   // A number as written in a command back to plain digits, or null when
   // fill() would never have written it that way.
   function canonNumber(p, raw) {
-    if (!/^\d+$/.test(raw)) return null;
-    if (p.w ? raw.length !== p.w : (raw.length > 1 && raw.charAt(0) === '0')) return null;
+    if (!(p.min < 0 ? /^-?\d+$/ : /^\d+$/).test(raw)) return null;
+    var digits = raw.charAt(0) === '-' ? raw.slice(1) : raw;
+    if (p.w ? raw.length !== p.w : (digits.length > 1 && digits.charAt(0) === '0')) return null;
+    if (raw === '-0') return null;
     return String(parseInt(raw, 10));
   }
 
@@ -195,7 +231,8 @@ var CommandPicker = (function () {
       } else if (isText(p)) {
         for (L = Math.min(p.len, s.length - at); L >= (p.ml || 1); L--) raws.push(s.substr(at, L));
       } else {
-        for (L = p.w || String(p.max).length; L >= (p.w || 1); L--)
+        var maxLen = p.w || Math.max(String(p.max).length, String(p.min).length);
+        for (L = maxLen; L >= (p.w || 1); L--)
           if (at + L <= s.length) raws.push(s.substr(at, L));
       }
       raws.forEach(function (raw) {
@@ -445,17 +482,25 @@ var CommandPicker = (function () {
       });
       return h + '</select>';
     }
+    if (p.rgb) {
+      var col = /^[0-9A-Fa-f]{6}$/.test(val) ? val.toUpperCase() : 'FFFFFF';
+      return '<span class="pk-rgb-wrap"><input type="color" class="pk-rgb-pick" value="#' + esc(col) +
+        '" oninput="var t=document.getElementById(\'pk-f-' + esc(key) + '\');if(t){t.value=this.value.slice(1).toUpperCase();CommandPicker.changed();}">' +
+        '<input type="text" data-text="1"' + attrs + ' maxlength="6" value="' + esc(val) +
+        '" autocomplete="off" spellcheck="false" oninput="CommandPicker.changed()"></span>';
+    }
     if (isText(p))
       return '<input type="text" data-text="1"' + attrs + ' maxlength="' + p.len + '" value="' + esc(val) +
         '" autocomplete="off" spellcheck="false" oninput="CommandPicker.changed()">';
-    return '<input type="number" inputmode="numeric"' + attrs + ' min="' + p.min + '" max="' + p.max +
+    return '<input type="number" inputmode="' + (p.min < 0 ? 'text' : 'numeric') + '"' + attrs + ' min="' + p.min + '" max="' + p.max +
       '" value="' + esc(val) + '"' + (p.o ? ' placeholder="leave out"' : '') + ' oninput="CommandPicker.changed()">';
   }
 
   function hint(p) {
     if (isChoice(p)) return '';
+    if (p.rgb) return 'RRGGBB hex' + (p.o ? ', optional' : '');
     if (isText(p)) return 'up to ' + p.len + ', ' + describeChars(p.chars);
-    return p.min + '–' + p.max + (p.o ? ', optional' : '');
+    return p.min + '\u2013' + p.max + (p.unit ? ' ' + p.unit : '') + (p.o ? ', optional' : '');
   }
 
   function row(p, key, val) {
@@ -483,10 +528,32 @@ var CommandPicker = (function () {
       h += '<div class="pk-row"><span></span><label class="pk-all"><input type="checkbox"' + (ui.showAll ? ' checked' : '') +
         ' onchange="CommandPicker.setShowAll(this.checked)">Show all devices</label></div>';
     h += '<label class="pk-row" for="pk-cmd"><span class="pk-lbl">Action</span><select id="pk-cmd" onchange="CommandPicker.setCommand(this.value)">';
-    dev.cmds.forEach(function (c) {
-      h += '<option value="' + c.id + '"' + (c.id === cmd.id ? ' selected' : '') + '>' + esc(c.option || c.name) + '</option>';
-    });
+    var hasGroups = dev.cmds.some(function (c) { return !!c.group; });
+    if (hasGroups) {
+      var gOrder = [], gMap = {};
+      dev.cmds.forEach(function (c) {
+        var g = c.group || 'Other';
+        if (!gMap[g]) { gMap[g] = []; gOrder.push(g); }
+        gMap[g].push(c);
+      });
+      gOrder.forEach(function (g) {
+        h += '<optgroup label="' + esc(g) + '">';
+        gMap[g].forEach(function (c) {
+          h += '<option value="' + c.id + '"' + (c.id === cmd.id ? ' selected' : '') + '>' + esc(c.option || c.name) + '</option>';
+        });
+        h += '</optgroup>';
+      });
+    } else {
+      dev.cmds.forEach(function (c) {
+        h += '<option value="' + c.id + '"' + (c.id === cmd.id ? ' selected' : '') + '>' + esc(c.option || c.name) + '</option>';
+      });
+    }
     h += '</select></label>';
+    if (cmd.destructive) {
+      h += '<div class="pk-flag pk-flag-d">Destructive command &mdash; affects saved state or safety.</div>';
+    } else if (cmd.admin) {
+      h += '<div class="pk-flag pk-flag-a">Admin / expert command.</div>';
+    }
     h += '<div class="pk-desc">' + esc(cmd.desc) + '</div>';
     params(dev, cmd).forEach(function (p) { h += row(p, p.k, ui.sel.vals[p.k]); });
     if (routable(dev)) {

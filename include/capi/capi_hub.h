@@ -1142,6 +1142,8 @@ private:
     } else if (x.inFlight == InFlight::kCmdList) {
       if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kRecord) {
         fCommands[board].addRecord(reply.command);
+      } else if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kArg) {
+        fCommands[board].addArg(reply.arg);
       } else if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kDescription &&
                  reply.hasIndex) {
         fCommands[board].setDescription(reply.index, reply.text);
