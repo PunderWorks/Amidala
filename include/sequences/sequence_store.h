@@ -19,6 +19,7 @@
 //   serial|<cmd>|<label>
 //   servo_op|<home|relax>|<board or * or empty>|<label>
 //   servo_group|<groupName>|<startPct:-1..100>|<endPct:0..100>|<easing>|<staggerMs:0..5000>|<label>
+//   axis|<board>|<index or *>|<move|rel|vel|home|stop>|<value:int32>|<speed:-1..100>|<label>
 //
 // Tracks and events are stored in lightweight PSRAM-backed dynamic arrays
 // (detail::PsramVec) so 100 sequences x 30 tracks x up to 192 events fit
@@ -74,7 +75,37 @@ enum class EventType : uint8_t {
   kSerial = 6,
   kServoOp = 7,
   kServoGroup = 8,
+  kAxis = 9,
 };
+
+enum class AxisOp : uint8_t {
+  kMove = 0,
+  kRel = 1,
+  kVel = 2,
+  kHome = 3,
+  kStop = 4,
+};
+
+inline const char *axisOpName(AxisOp op) {
+  switch (op) {
+    case AxisOp::kMove: return "move";
+    case AxisOp::kRel: return "rel";
+    case AxisOp::kVel: return "vel";
+    case AxisOp::kHome: return "home";
+    case AxisOp::kStop: return "stop";
+  }
+  return "stop";
+}
+
+inline bool axisOpFromName(const char *s, AxisOp &out) {
+  if (!s) return false;
+  if (strcmp(s, "move") == 0) { out = AxisOp::kMove; return true; }
+  if (strcmp(s, "rel") == 0) { out = AxisOp::kRel; return true; }
+  if (strcmp(s, "vel") == 0) { out = AxisOp::kVel; return true; }
+  if (strcmp(s, "home") == 0) { out = AxisOp::kHome; return true; }
+  if (strcmp(s, "stop") == 0) { out = AxisOp::kStop; return true; }
+  return false;
+}
 
 enum class ServoKind : uint8_t { kAmidala = 0, kCapi = 1, kManual = 2 };
 
@@ -209,6 +240,7 @@ inline const char *eventTypeName(EventType t) {
     case EventType::kSerial: return "serial";
     case EventType::kServoOp: return "servo_op";
     case EventType::kServoGroup: return "servo_group";
+    case EventType::kAxis: return "axis";
   }
   return "serial";
 }
@@ -241,6 +273,8 @@ struct Event {
   uint8_t randMaxPct = 100;     // servo_group random target/open max % (0..100)
   uint16_t randStaggerMaxMs = 0;// servo_group random stagger max ms (0..5000)
   uint16_t randSpeedMs = 0;     // subset: max slow-drift ms (0 = fixed dur); flutter: leg ms (0 = 200)
+  int32_t axisValue = 0;        // axis: MOVE target, REL delta, or VEL speed (-100..100)
+  int8_t axisSpeed = -1;        // axis: optional speed override 0..100 (-1 = omitted)
   char board[kMaxBoardLen + 1] = {};
   char text[kMaxArgLen + 1] = {};
   char label[kMaxLabelLen + 1] = {};
@@ -889,6 +923,39 @@ inline bool parseEventLine(const char *line, Event &out) {
     detail::copyStr(out.label, sizeof(out.label), f[9][0] ? f[9] : f[4]);
     return true;
   }
+  if (strcmp(kind, "axis") == 0) {
+    if (nf != 10 || track == 0) return false;
+    if (!f[4][0] || !detail::isSafeText(f[4], kMaxBoardLen)) return false;
+    uint32_t idx = 0;
+    if (strcmp(f[5], "*") == 0) {
+      idx = 255;
+    } else if (!detail::parseUintRange(f[5], 0, 254, idx)) {
+      return false;
+    }
+    AxisOp op;
+    if (!axisOpFromName(f[6], op)) return false;
+    if ((op == AxisOp::kMove || op == AxisOp::kRel || op == AxisOp::kVel) && idx == 255) return false;
+    int32_t val = 0;
+    if (!detail::parseIntRange(f[7], op == AxisOp::kVel ? -100 : INT32_MIN,
+                               op == AxisOp::kVel ? 100 : INT32_MAX, val)) {
+      return false;
+    }
+    int32_t spd = -1;
+    if (!detail::parseIntRange(f[8], -1, 100, spd)) return false;
+    if (!detail::isSafeText(f[9], kMaxLabelLen)) return false;
+    out.type = EventType::kAxis;
+    out.subKind = (uint8_t)op;
+    out.intArg = (int16_t)idx;
+    out.axisValue = val;
+    out.axisSpeed = (int8_t)spd;
+    detail::copyStr(out.board, sizeof(out.board), f[4]);
+    if (f[9][0]) {
+      detail::copyStr(out.label, sizeof(out.label), f[9]);
+    } else {
+      snprintf(out.label, sizeof(out.label), "%s axis %s", f[4], axisOpName(op));
+    }
+    return true;
+  }
   return false;
 }
 
@@ -1225,6 +1292,20 @@ public:
             out += String((unsigned)e.randSpeedMs);
           }
           break;
+        case EventType::kAxis:
+          out += e.board;
+          out += '|';
+          if (e.intArg == 255) out += '*';
+          else out += String((int)e.intArg);
+          out += '|';
+          out += axisOpName((AxisOp)e.subKind);
+          out += '|';
+          out += String((long)e.axisValue);
+          out += '|';
+          out += String((int)e.axisSpeed);
+          out += '|';
+          out += e.label;
+          break;
       }
       out += '\n';
     }
@@ -1391,6 +1472,19 @@ public:
             json += ",\"rand_speed_ms\":";
             json += String((unsigned)e.randSpeedMs);
           }
+          break;
+        case EventType::kAxis:
+          json += ",\"board\":";
+          json_text::appendString(json, e.board);
+          json += ",\"index\":";
+          if (e.intArg == 255) json += "\"*\"";
+          else json += String((int)e.intArg);
+          json += ",\"op\":\"";
+          json += axisOpName((AxisOp)e.subKind);
+          json += "\",\"value\":";
+          json += String((long)e.axisValue);
+          json += ",\"speed\":";
+          json += e.axisSpeed >= 0 ? String((int)e.axisSpeed) : String("null");
           break;
       }
       json += '}';

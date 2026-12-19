@@ -310,3 +310,33 @@ test('actToVal and describeAction handle t=21 servo toggle and t=22 seq toggle',
   assert.equal(dPair.label, 'Wave ↔ Idle');
   assert.ok(dPair.why.includes('Sequence not found'));
 });
+
+test('t=23 axis actions in catalog, actToVal, and describeAction', () => {
+  const axesData = {
+    boards: [{
+      id: 'PERI', name: 'Periscope',
+      axes: [
+        {index: 0, label: 'Lift', unit: 'pct', min: 0, max: 100, canHome: true, managed: false},
+        {index: 1, label: 'Auto', unit: 'deg', min: 0, max: 360, canHome: false, managed: true},
+      ],
+    }],
+  };
+  const cfg = { audiohw: 'native' };
+  const catalog = M.buildActionCatalog(cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, 'A', null, SERVOS_DATA, axesData);
+  const axisVals = catalog.filter((it) => it.cat === 'Axes').map((it) => it.val);
+  assert.ok(axisVals.includes('23,0,PERI:0:toggle'));
+  assert.ok(axisVals.includes('23,0,PERI:0:move:100'));
+  assert.ok(axisVals.includes('23,0,PERI:0:home'));
+  assert.ok(axisVals.includes('23,0,PERI:0:stop'));
+  assert.ok(!axisVals.includes('23,0,PERI:1:toggle'));
+  assert.ok(axisVals.includes('23,0,PERI:1:stop'));
+  assert.ok(axisVals.includes('23,0,PERI:*:stop'));
+
+  assert.equal(M.actToVal({t: 23, x: 0, ax: 'PERI:0:toggle'}), '23,0,PERI:0:toggle');
+  const d = M.describeAction({t: 23, x: 0, ax: 'PERI:0:move:100'}, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA, axesData);
+  assert.equal(d.cat, 'Axes');
+  assert.equal(d.label, 'Move PERI Lift → 100 pct');
+  assert.equal(d.why, '');
+  const dMan = M.describeAction({t: 23, x: 0, ax: 'PERI:1:move:90'}, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA, axesData);
+  assert.ok(dMan.why.includes('managed'));
+});

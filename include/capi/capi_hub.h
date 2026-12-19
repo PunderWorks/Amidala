@@ -28,6 +28,7 @@
 
 #include <CapabilitiesAPI.h>
 
+#include "capi/capi_axes.h"
 #include "capi/capi_commands.h"
 #include "capi/capi_servos.h"
 #include "core/json_text.h"
@@ -128,6 +129,8 @@ enum class InFlight : uint8_t {
   kCaps,
   kServoList,
   kServoOp,
+  kAxisList,
+  kAxisOp,
   kCmdList,
   kWifiApStatus,
   kWifiApSet,
@@ -159,6 +162,7 @@ struct BoardExtra {
   uint8_t meshNode;
   bool wantCaps;       // send CAPS? when the board is free
   bool wantServoList;  // send SERVO,LIST? when the board is free
+  bool wantAxisList;   // send AXIS,LIST? when the board is free
   bool wantCmdList;    // send CMD,LIST? when the board is free
   bool wantSysOp;      // send SYS,<sysOpVerb> when the board is free
   cap::Verb sysOpVerb;
@@ -212,7 +216,10 @@ public:
   // registered boards when they're due, and reads capabilities.
   void tick(uint32_t nowMs) {
     fClient.tick(nowMs);
-    if (fTransport.motionStopped()) dropServoMoves();
+    if (fTransport.motionStopped()) {
+      dropServoMoves();
+      dropAxisMotion();
+    }
     if (fClient.rollCallRunning()) return;  // its traffic first
     for (uint8_t i = 0; i < fClient.boardCount(); i++) {
       BoardExtra &x = fExtra[i];
@@ -234,12 +241,20 @@ public:
         sendWifiApStatus(i, nowMs);
         continue;
       }
+      if (fAxes[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendNextAxisOp(i, nowMs);
+        continue;
+      }
       if (fServos[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendNextServoOp(i, nowMs);
         continue;
       }
       if (x.wantServoList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendServoList(i, nowMs);
+        continue;
+      }
+      if (x.wantAxisList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendAxisList(i, nowMs);
         continue;
       }
       if (x.wantCmdList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
@@ -288,12 +303,14 @@ public:
     fExtra[i].registered = false;
     fExtra[i].wantCaps = false;
     fExtra[i].wantServoList = false;
+    fExtra[i].wantAxisList = false;
     fExtra[i].wantCmdList = false;
     fExtra[i].wantSysOp = false;
     fExtra[i].prefixCount = 0;
     memset(fExtra[i].prefixFlags, 0, sizeof(fExtra[i].prefixFlags));
     fExtra[i].wifiAp.clear();
     fServos[i].clear();
+    fAxes[i].clear();
     fCommands[i].clear();
     fRegistryChanged = true;
     syncClashLogs();
@@ -474,6 +491,7 @@ public:
   cap::CapiClient &clientForCan() { return fClient; }
   const BoardExtra &extra(uint8_t i) const { return fExtra[i]; }
   const capi_servos::BoardServos &servos(uint8_t i) const { return fServos[i]; }
+  const capi_axes::BoardAxes &axes(uint8_t i) const { return fAxes[i]; }
   int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
   bool hasCapability(uint8_t i, const char *name) const {
     return capabilityVersion(i, name) != 0;
@@ -518,6 +536,7 @@ public:
     char buf[cap::kRequestBufferSize];
     size_t len = cap::formatRequest(r, buf, sizeof(buf));
     dropServoMoves();
+    dropAxisMotion();
     if (len == 0) return;
     bool sent = false;
     if (fTransport.mainReady()) {
@@ -551,6 +570,102 @@ public:
     x.sysOpVerb = verb;
     tick(nowMs);
     return true;
+  }
+
+  // ---- Axes (AXIS v1) ----
+
+  bool requestAxisList(const char *boardId, uint32_t nowMs) {
+    int i = axisTarget(boardId);
+    if (i < 0) return false;
+    fExtra[i].wantAxisList = true;
+    tick(nowMs);
+    return true;
+  }
+
+  uint32_t queueAxisMove(const char *boardId, uint8_t index, int32_t target,
+                         bool hasSpeed, uint8_t speed, uint32_t nowMs) {
+    if (fTransport.motionStopped()) return 0;
+    int i = axisTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    if (hasSpeed && speed > 100) return 0;
+    capi_axes::PendingOp op = {};
+    op.verb = cap::Verb::kMove;
+    op.index = index;
+    op.target = target;
+    op.hasSpeed = hasSpeed;
+    op.speed = speed;
+    return enqueueAxisOp(i, op, nowMs);
+  }
+
+  uint32_t queueAxisRel(const char *boardId, uint8_t index, int32_t delta,
+                        bool hasSpeed, uint8_t speed, uint32_t nowMs) {
+    if (fTransport.motionStopped()) return 0;
+    int i = axisTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    if (hasSpeed && speed > 100) return 0;
+    capi_axes::PendingOp op = {};
+    op.verb = cap::Verb::kRel;
+    op.index = index;
+    op.target = delta;
+    op.hasSpeed = hasSpeed;
+    op.speed = speed;
+    return enqueueAxisOp(i, op, nowMs);
+  }
+
+  uint32_t queueAxisVel(const char *boardId, uint8_t index, int8_t speed, uint32_t nowMs) {
+    if (speed < -100 || speed > 100) return 0;
+    if (speed != 0 && fTransport.motionStopped()) return 0;
+    int i = axisTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    capi_axes::PendingOp op = {};
+    op.verb = cap::Verb::kVel;
+    op.index = index;
+    op.target = speed;
+    return enqueueAxisOp(i, op, nowMs);
+  }
+
+  uint32_t queueAxisHome(const char *boardId, uint8_t index, uint32_t nowMs) {
+    if (fTransport.motionStopped()) return 0;
+    int i = axisTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_axes::PendingOp op = {};
+    op.verb = cap::Verb::kHome;
+    op.index = index;
+    return enqueueAxisOp(i, op, nowMs);
+  }
+
+  uint32_t queueAxisStop(const char *boardId, uint8_t index, uint32_t nowMs) {
+    int i = axisTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_axes::PendingOp op = {};
+    op.verb = cap::Verb::kStop;
+    op.index = index;
+    return enqueueAxisOp(i, op, nowMs);
+  }
+
+  // Writes a JSON array of every registered board that has the AXIS capability.
+  void appendAxesBoardsJson(String &json) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "AXIS") && fAxes[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ',';
+      fAxes[i].appendJsonFields(json);
+      json += '}';
+    }
+    json += ']';
   }
 
   // ---- Servos (#359) ----
@@ -819,6 +934,7 @@ private:
     }
     if (change == cap::BoardChange::kSettings && x.registered) {
       if (hasCapability(board, "SERVO")) x.wantServoList = true;
+      if (hasCapability(board, "AXIS")) x.wantAxisList = true;
       if (hasCapability(board, "CMD")) x.wantCmdList = true;
     }
     if (change == cap::BoardChange::kReflashed) log("%s was reflashed (%s)", b.id, b.firmware);
@@ -839,6 +955,10 @@ private:
       fServos[board].finishList(false);
     } else if (x.inFlight == InFlight::kServoOp) {
       fServos[board].finishOp(false, cap::ErrorReason::kUnknown, true, x.dirty, x.wantServoList);
+    } else if (x.inFlight == InFlight::kAxisList) {
+      fAxes[board].finishList(false);
+    } else if (x.inFlight == InFlight::kAxisOp) {
+      fAxes[board].finishOp(false, cap::ErrorReason::kUnknown, true);
     } else if (x.inFlight == InFlight::kCmdList) {
       fCommands[board].finishList(false);
     } else if (x.inFlight == InFlight::kWifiApSet) {
@@ -885,6 +1005,17 @@ private:
         x.opOk = false;
         x.opReason = reply.reason;
       }
+    } else if (x.inFlight == InFlight::kAxisList) {
+      if (reply.capability == cap::Capability::kAxis && reply.kind == cap::ReplyKind::kRecord) {
+        fAxes[board].addRecord(reply.axis);
+      }
+    } else if (x.inFlight == InFlight::kAxisOp) {
+      if (reply.kind == cap::ReplyKind::kOk) {
+        x.opOk = true;
+      } else if (reply.kind == cap::ReplyKind::kError) {
+        x.opOk = false;
+        x.opReason = reply.reason;
+      }
     } else if (x.inFlight == InFlight::kCmdList) {
       if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kRecord) {
         fCommands[board].addRecord(reply.command);
@@ -918,6 +1049,8 @@ private:
       if (x.capsRead && x.registered) {
         if (hasCapability(board, "SERVO")) x.wantServoList = true;
         else fServos[board].clear();
+        if (hasCapability(board, "AXIS")) x.wantAxisList = true;
+        else fAxes[board].clear();
         if (hasCapability(board, "CMD")) x.wantCmdList = true;
         else fCommands[board].clear();
         if (capabilityVersion(board, "WIFIAP") >= 2) x.wifiAp.wantStatus = true;
@@ -932,6 +1065,11 @@ private:
     } else if (done == InFlight::kServoOp) {
       fServos[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
                               outcome != cap::RequestOutcome::kComplete, x.dirty, x.wantServoList);
+    } else if (done == InFlight::kAxisList) {
+      fAxes[board].finishList(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kAxisOp) {
+      fAxes[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
+                            outcome != cap::RequestOutcome::kComplete);
     } else if (done == InFlight::kCmdList) {
       fCommands[board].finishList(outcome == cap::RequestOutcome::kComplete);
     } else if (done == InFlight::kWifiApStatus) {
@@ -1039,6 +1177,70 @@ private:
     }
   }
 
+  void dropAxisMotion() {
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      uint8_t n = fAxes[i].dropMotion();
+      if (n) log("%s: queued axis moves dropped (%s)", fClient.board(i).id, "motion is stopped");
+    }
+  }
+
+  void sendAxisList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kAxis;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kAxisList;
+    fAxes[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantAxisList = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fAxes[i].finishList(false);
+    }
+  }
+
+  void sendNextAxisOp(uint8_t i, uint32_t nowMs) {
+    if (fTransport.motionStopped()) dropAxisMotion();
+    cap::Request r;
+    if (!fAxes[i].startNext(r)) return;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kAxisOp;
+    x.opOk = false;
+    x.opReason = cap::ErrorReason::kUnknown;
+    if (fClient.send(i, r, nowMs)) {
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fAxes[i].cancelStart();
+    }
+  }
+
+  int axisTarget(const char *boardId) const {
+    if (!boardId) return -1;
+    int i = find(boardId);
+    if (i < 0) return -1;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "AXIS") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return -1;
+    }
+    return i;
+  }
+
+  uint32_t enqueueAxisOp(int i, capi_axes::PendingOp &op, uint32_t nowMs) {
+    uint32_t seq = fNextOpSeq++;
+    if (fNextOpSeq == 0) fNextOpSeq = 1;
+    op.seq = seq;
+    if (!fAxes[i].enqueue(op)) return 0;
+    tick(nowMs);
+    return seq;
+  }
+
   void dropServoMoves() {
     for (uint8_t i = 0; i < fClient.boardCount(); i++) {
       uint8_t n = fServos[i].dropMoves();
@@ -1047,7 +1249,10 @@ private:
   }
 
   void sendNextServoOp(uint8_t i, uint32_t nowMs) {
-    if (fTransport.motionStopped()) dropServoMoves();
+    if (fTransport.motionStopped()) {
+      dropServoMoves();
+      dropAxisMotion();
+    }
     cap::Request r;
     if (!fServos[i].startNext(r)) return;
     BoardExtra &x = fExtra[i];
@@ -1287,6 +1492,7 @@ private:
   cap::StaticCapiClient<kMaxBoards> fClient;
   BoardExtra fExtra[kMaxBoards];
   capi_servos::BoardServos fServos[kMaxBoards];
+  capi_axes::BoardAxes fAxes[kMaxBoards];
   capi_commands::BoardCommands fCommands[kMaxBoards];
   uint32_t fNextOpSeq = 1;
   cap::ReplyLineReader fMainLines;

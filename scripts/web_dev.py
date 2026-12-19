@@ -203,6 +203,24 @@ def _seq_toggle_action(text):
     return {"t": 22, "x": 0, "o": o, "cl": cl}
 
 
+def _axis_action(text):
+    """Parse "<serialid>,<BOARD>:<idx|*>:<op>[:<val>[:<speed>]]" for kAxisCmd (23)."""
+    idx = text.find(",")
+    if idx < 0:
+        return None
+    try:
+        int(text[:idx])
+    except ValueError:
+        return None
+    spec = text[idx + 1:].strip()
+    parts = spec.split(":")
+    if len(parts) < 3 or len(spec) >= 40 or not parts[0]:
+        return None
+    if parts[2] not in ("toggle", "move", "rel", "vel", "home", "stop"):
+        return None
+    return {"t": 23, "x": 0, "ax": spec}
+
+
 def _web_action(value):
     """A button or gesture action from the web API's value ("type[,arg1[,arg2]]")."""
     if value.startswith("17,"):
@@ -215,6 +233,8 @@ def _web_action(value):
         return _servo_toggle_action(value[3:])
     if value.startswith("22,"):
         return _seq_toggle_action(value[3:])
+    if value.startswith("23,"):
+        return _axis_action(value[3:])
     nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
     t = nums[0] if nums else 0
     act = {"t": t}
@@ -1261,6 +1281,13 @@ def _parse_sequences_text(text):
                     ev["op"] = p[4]; ev["arg"] = int(p[5])
                 elif kind == "servo_op" and len(p) >= 7:
                     ev["op"] = p[4]; ev["board"] = p[5]
+                elif kind == "axis" and len(p) == 10:
+                    ev["board"] = p[4]
+                    ev["index"] = "*" if p[5] == "*" else int(p[5])
+                    ev["op"] = p[6]
+                    ev["value"] = int(p[7])
+                    spd = int(p[8])
+                    ev["speed"] = None if spd < 0 else spd
                 elif kind == "capi" and len(p) >= 7:
                     ev["board"] = p[4]; ev["cmd"] = p[5]
                 elif kind == "serial" and len(p) >= 6:
@@ -1298,6 +1325,9 @@ def _serialize_sequences_store():
                 lines.append(sg)
             elif k == "dome": lines.append(f"{base}{e['op']}|{e['arg']}|{lbl}")
             elif k == "servo_op": lines.append(f"{base}{e['op']}|{e.get('board','*')}|{lbl}")
+            elif k == "axis":
+                spd = -1 if e.get("speed") is None else int(e["speed"])
+                lines.append(f"{base}{e.get('board','')}|{e.get('index',0)}|{e.get('op','move')}|{int(e.get('value',0))}|{spd}|{lbl}")
             elif k == "capi": lines.append(f"{base}{e['board']}|{e['cmd']}|{lbl}")
             else: lines.append(f"{base}{e['cmd']}|{lbl}")
     return "\n".join(lines) + "\n"
@@ -1332,7 +1362,7 @@ def _check_sequences_txt(text):
         elif seen_seq and s.startswith("ev=") and len(s[3:].split("|")) >= 6:
             p = s[3:].split("|")
             if "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
-                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "servo_group", "dome", "servo_op", "capi", "serial")
+                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "servo_group", "dome", "servo_op", "axis", "capi", "serial")
         if good:
             accepted += 1
         else:
@@ -1398,7 +1428,8 @@ def _sequences_json():
 # GET /api/capi (capi_hub.h): daughter boards that speak the Capabilities
 # API (#361). ASTRO is registered; a roll call (POST /api/capi/find) runs for
 # 1.5 s and then also finds BODY on the mesh (and, on V2, PERI on CAN).
-_capi = {"rollcall_until": 0.0, "found": False, "registered": {"ASTRO"}}
+_capi = {"rollcall_until": 0.0, "found": False,
+         "registered": {"ASTRO", "PERI"} if _BOARD["board_rev"].startswith("2") else {"ASTRO"}}
 
 _CAPI_BOARDS = [
     {"id": "ASTRO", "name": "AstroPixels Plus", "type": "ESP32", "firmware": "1.4.0+g897e185",
@@ -1547,6 +1578,41 @@ _CAPI_SERVOS = {
 }
 _capi_servo_seq = {"n": 1}
 _capi_servo_op = {}
+
+# GET /api/axes mock (AXIS v1)
+_CAPI_AXES = {
+    "PERI": [
+        {"index": 0, "group": "Head/Periscope", "label": "Lift", "unit": "pct",
+         "min": 0, "max": 100, "pos": 0, "state": "idle",
+         "canHome": True, "canRel": True, "canVel": False, "wraps": False, "managed": False},
+        {"index": 1, "group": "Head/Periscope", "label": "Rotation", "unit": "deg",
+         "min": 0, "max": 360, "pos": 0, "state": "idle",
+         "canHome": True, "canRel": True, "canVel": True, "wraps": True, "managed": False},
+    ],
+}
+_capi_axis_seq = {"n": 1}
+_capi_axis_op = {}
+
+
+def _axes_json():
+    stopped = bool(_can_safety["estop"] or _dps["powerstop"]["active"])
+    reason = "Emergency stop is active" if _can_safety["estop"] else ("Power stop is active" if _dps["powerstop"]["active"] else "")
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "AXIS" for c in b["caps"]):
+            continue
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False,
+            "lastOp": _capi_axis_op.get(b["id"], {"seq": 0, "ok": True, "reason": "", "error": ""}),
+            "axes": _CAPI_AXES.get(b["id"], []),
+        })
+    return {"stopped": stopped, "stop_reason": reason, "boards": boards}
 
 # /servos.txt store mock (#359 part 2)
 _servos_store = {
@@ -2000,6 +2066,9 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/servos":
             self._json(_servos_json())
+            return
+        if path == "/api/axes":
+            self._json(_axes_json())
             return
 
         if path == "/api/config":
@@ -2524,6 +2593,52 @@ class _Handler(SimpleHTTPRequestHandler):
                 b["wifiAp"]["state"] = "off"
                 b["wifiAp"]["ip"] = ""
             self._text("OK")
+            return
+        if path.startswith("/api/axes/"):
+            op = path.rsplit("/", 1)[1]
+            form = parse_qs(body, keep_blank_values=True) if body else {}
+            def arg(k, d=""):
+                return form.get(k, parse_qs(urlparse(self.path).query, keep_blank_values=True).get(k, [d]))[0]
+            bid = arg("board")
+            if bid not in _capi["registered"] or bid not in _CAPI_AXES:
+                self._text("board isn't ready", 409)
+                return
+            if op == "refresh":
+                self._json({"ok": True})
+                return
+            if op in ("move", "rel", "home") and (_can_safety["estop"] or _dps["powerstop"]["active"]):
+                self._text("Emergency stop is active", 409)
+                return
+            if op == "vel" and int(arg("speed", "0")) != 0 and (_can_safety["estop"] or _dps["powerstop"]["active"]):
+                self._text("Emergency stop is active", 409)
+                return
+            seq = _capi_axis_seq["n"]; _capi_axis_seq["n"] += 1
+            axes = _CAPI_AXES[bid]
+            idx_s = arg("index", "*")
+            targets = axes if idx_s == "*" else [a for a in axes if a["index"] == int(idx_s)]
+            if not targets:
+                self._text("invalid axis index", 400)
+                return
+            for a in targets:
+                if op == "move":
+                    val = max(a["min"], min(a["max"], int(arg("target", "0"))))
+                    a["pos"] = val; a["state"] = "moving"
+                elif op == "rel":
+                    nxt = (a["pos"] or 0) + int(arg("delta", "0"))
+                    if a["wraps"] and a["max"] > a["min"]:
+                        span = a["max"] - a["min"]
+                        nxt = a["min"] + ((nxt - a["min"]) % span)
+                    else:
+                        nxt = max(a["min"], min(a["max"], nxt))
+                    a["pos"] = nxt; a["state"] = "moving"
+                elif op == "vel":
+                    a["state"] = "idle" if int(arg("speed", "0")) == 0 else "spinning"
+                elif op == "home" and a["canHome"] and not a["managed"]:
+                    a["pos"] = a["min"]; a["state"] = "homing"
+                elif op == "stop":
+                    a["state"] = "idle"
+            _capi_axis_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
+            self._json({"ok": True, "seq": seq})
             return
         if path.startswith("/api/servos/"):
             op = path.rsplit("/", 1)[1]
@@ -3684,6 +3799,7 @@ def build_demo_seed() -> dict:
         "capiBoards":     capi_boards,
         "capiCommands":   copy.deepcopy(_CAPI_COMMANDS),
         "capiServos":     copy.deepcopy(_CAPI_SERVOS),
+        "capiAxes":       copy.deepcopy(_CAPI_AXES),
         "capiRegistered": ["ASTRO", "BODY", "PERI"],
         "servosStore": {
             "overrides": [{"board": b, "index": idx, **ov} for (b, idx), ov in sorted(_servos_store["overrides"].items())],

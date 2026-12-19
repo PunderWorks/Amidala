@@ -452,3 +452,35 @@ test('serial commands preserve pipes and buildLibraryAssets builds valid library
   assert.equal(parsed[0].events[2].cmd, 'F001|15');
   assert.equal(parsed[0].events[2].label, 'Holo Leia');
 });
+
+test('axis events round-trip, summarize, and build bin assets', () => {
+  const axesPayload = {
+    boards: [{
+      id: 'PERI',
+      axes: [
+        {index: 0, label: 'Lift', group: 'Head/Periscope', unit: 'pct', min: 0, max: 100, canHome: true, managed: false},
+        {index: 1, label: 'Auto', group: 'Head', unit: 'deg', min: 0, max: 360, canHome: false, managed: true},
+      ],
+    }],
+  };
+  const assets = SM.buildAxisAssets(axesPayload);
+  assert.equal(assets.length, 3); // move, home, stop for Lift; Auto skipped (managed)
+  assert.equal(assets[0].category, 'axis');
+  assert.ok(assets[0].label && assets[0].kindLabel && assets[0].badge);
+
+  const seq = SM.createEmptySequence('Periscope');
+  seq.events = [
+    {track: 1, start_ms: 0, duration_ms: 1200, type: 'axis', board: 'PERI', index: 0, op: 'move', value: 100, speed: 60, label: 'Lift Up'},
+    {track: 1, start_ms: 1500, duration_ms: 300, type: 'axis', board: 'PERI', index: '*', op: 'stop', value: 0, speed: null, label: 'Stop All'},
+  ];
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^ev=1\|0\|1200\|axis\|PERI\|0\|move\|100\|60\|Lift Up$/m);
+  assert.match(txt, /^ev=1\|1500\|300\|axis\|PERI\|\*\|stop\|0\|-1\|Stop All$/m);
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].events[0].op, 'move');
+  assert.equal(parsed[0].events[0].value, 100);
+  assert.equal(parsed[0].events[0].speed, 60);
+  assert.equal(parsed[0].events[1].index, '*');
+  assert.equal(parsed[0].events[1].speed, null);
+  assert.match(SM.clipSummary(parsed[0].events[0]), /PERI #0 → 100 @60%/);
+});

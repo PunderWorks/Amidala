@@ -300,6 +300,8 @@ struct AmidalaParameters {
   ServoToggleRef servoToggleRefs[kServoToggleSlots];
   // Open/Close sequence pairs kSeqToggle actions alternate, by slot (button_seq_toggle.h).
   SeqToggleRef seqToggleRefs[kSeqToggleSlots];
+  // CAPI AXIS v1 command specs kAxisCmd actions send, by slot (button_axis.h).
+  AxisCmdRef axisCmdRefs[kAxisCmdSlots];
   DigitalOut D[kAssignablePinCount];  // matches the assignable pool size -- no hardware ceiling on DOUT
                      // count below that, unlike Servo's LEDC-channel limit
   SerialString Str[MAX_SERIAL_STRINGS];

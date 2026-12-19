@@ -54,6 +54,7 @@ public:
 #include <hcr.h>
 #include "audio/hcr_link_transport.h"
 #include "core/core.h"
+#include "buttons/button_axis.h"
 #include "buttons/button_servo_toggle.h"
 #include "buttons/button_seq_toggle.h"
 #include "version.h"
@@ -678,6 +679,7 @@ public:
                       sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear);
   bool toggleServoTarget(uint8_t slot, const char *target);
   bool toggleSequencePair(uint8_t slot, const SeqToggleRef &pair);
+  bool runAxisButton(uint8_t slot, const char *spec);
 
   /**
    * Execute a dome command from a button or gesture action.
@@ -1051,4 +1053,5 @@ private:
   sequence_runner::Runner *fSeqRunner = nullptr;
   button_servo_toggle::ToggleStateTracker<kServoToggleSlots> fServoToggleState;
   button_servo_toggle::ToggleStateTracker<kSeqToggleSlots> fSeqToggleState;
+  button_servo_toggle::ToggleStateTracker<kAxisCmdSlots> fAxisToggleState;
 };

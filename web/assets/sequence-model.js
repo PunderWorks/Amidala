@@ -198,6 +198,12 @@ var SequenceModel = (function () {
       var sb = (ev.board && ev.board !== '*') ? ev.board : 'All Servos';
       return sanitizeText(sop + ' ' + sb, MAX_LABEL);
     }
+    if (ev.type === 'axis') {
+      var aop = ev.op || 'move';
+      var aVerb = aop === 'rel' ? 'Step' : aop === 'vel' ? 'Spin' : aop === 'home' ? 'Home' : aop === 'stop' ? 'Stop' : 'Move';
+      var aTgt = (ev.index === '*' || ev.index === 255) ? 'All' : ('#' + ev.index);
+      return sanitizeText(aVerb + ' ' + (ev.board || 'AXIS') + ' ' + aTgt, MAX_LABEL);
+    }
     if (ev.type === 'capi') {
       return sanitizeText((ev.board ? ev.board + ': ' : '') + (ev.cmd || ''), MAX_LABEL) || 'Board Cmd';
     }
@@ -263,6 +269,23 @@ var SequenceModel = (function () {
       ev.op = ev.op === 'relax' ? 'relax' : 'home';
       ev.board = sanitizeText(ev.board || '*', MAX_BOARD) || '*';
       if (ev.duration_ms === 0) ev.duration_ms = 300;
+    } else if (ev.type === 'axis') {
+      var aOps = { move: 1, rel: 1, vel: 1, home: 1, stop: 1 };
+      ev.op = aOps[ev.op] ? ev.op : 'move';
+      ev.board = sanitizeText(ev.board || '', MAX_BOARD);
+      if (ev.index === '*' || ev.index === 255) {
+        ev.index = (ev.op === 'home' || ev.op === 'stop') ? '*' : 0;
+      } else {
+        ev.index = clampInt(ev.index, 0, 254, 0);
+      }
+      if (ev.op === 'vel') {
+        ev.value = clampInt(ev.value, -100, 100, 0);
+      } else {
+        ev.value = clampInt(ev.value, -2147483648, 2147483647, 0);
+      }
+      ev.speed = (ev.speed === null || ev.speed === undefined || ev.speed === '' || Number(ev.speed) < 0)
+        ? null : clampInt(ev.speed, 0, 100, 0);
+      if (ev.duration_ms === 0) ev.duration_ms = (ev.op === 'stop') ? 300 : 1200;
     } else if (ev.type === 'capi') {
       ev.board = sanitizeText(ev.board, MAX_BOARD);
       ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
@@ -813,6 +836,11 @@ var SequenceModel = (function () {
         lines.push(base + e.op + '|' + e.arg + '|' + lbl);
       } else if (e.type === 'servo_op') {
         lines.push(base + (e.op === 'relax' ? 'relax' : 'home') + '|' + sanitizeText(e.board || '*', MAX_BOARD) + '|' + lbl);
+      } else if (e.type === 'axis') {
+        var axIdx = (e.index === '*' || e.index === 255) ? '*' : clampInt(e.index, 0, 254, 0);
+        var axSpd = (e.speed === null || e.speed === undefined || e.speed < 0) ? -1 : clampInt(e.speed, 0, 100, 0);
+        lines.push(base + sanitizeText(e.board || '', MAX_BOARD) + '|' + axIdx + '|' + e.op + '|' +
+          clampInt(e.value, -2147483648, 2147483647, 0) + '|' + axSpd + '|' + lbl);
       } else if (e.type === 'capi') {
         lines.push(base + sanitizeText(e.board, MAX_BOARD) + '|' + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
       } else {
@@ -907,6 +935,13 @@ var SequenceModel = (function () {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10);
           } else if (kind === 'servo_op' && p.length === 7) {
             ev.op = p[4]; ev.board = p[5];
+          } else if (kind === 'axis' && p.length === 10) {
+            ev.board = p[4];
+            ev.index = p[5] === '*' ? '*' : parseInt(p[5], 10);
+            ev.op = p[6];
+            ev.value = parseInt(p[7], 10);
+            var parsedSpd = parseInt(p[8], 10);
+            ev.speed = (isNaN(parsedSpd) || parsedSpd < 0) ? null : parsedSpd;
           } else if (kind === 'capi' && p.length === 7) {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial' && p.length >= 6) {
@@ -965,6 +1000,14 @@ var SequenceModel = (function () {
     }
     if (ev.type === 'servo_op') {
       return (ev.op === 'relax' ? 'Relax ' : 'Home ') + ((ev.board && ev.board !== '*') ? ev.board : 'All Boards');
+    }
+    if (ev.type === 'axis') {
+      var aLabel = (ev.board || 'AXIS') + ' ' + ((ev.index === '*' || ev.index === 255) ? 'All' : ('#' + ev.index));
+      if (ev.op === 'move') return aLabel + ' \u2192 ' + ev.value + (ev.speed != null ? ' @' + ev.speed + '%' : '');
+      if (ev.op === 'rel') return aLabel + ' ' + (ev.value >= 0 ? '+' : '') + ev.value + (ev.speed != null ? ' @' + ev.speed + '%' : '');
+      if (ev.op === 'vel') return aLabel + ' vel ' + ev.value;
+      if (ev.op === 'home') return 'Home ' + aLabel;
+      return 'Stop ' + aLabel;
     }
     if (ev.type === 'capi') return (ev.board ? ev.board + ' · ' : '') + (ev.cmd || '');
     return ev.cmd || '';
@@ -1352,6 +1395,65 @@ var SequenceModel = (function () {
     return out;
   }
 
+  function buildAxisAssets(axesPayload) {
+    var out = [];
+    var boards = (axesPayload && axesPayload.boards) || [];
+    boards.forEach(function (b) {
+      if (!b || !b.id) return;
+      var axes = b.axes || [];
+      axes.forEach(function (a) {
+        if (!a || a.managed) return;
+        var name = a.label || ('Axis ' + a.index);
+        var u = a.unit && a.unit !== 'unknown' ? (' ' + a.unit) : '';
+        out.push({
+          id: 'axis_' + b.id + '_' + a.index,
+          category: 'axis',
+          kindLabel: 'Axis Move',
+          label: name,
+          badge: b.id,
+          event: {
+            track: 1,
+            duration_ms: 1200,
+            type: 'axis',
+            board: b.id,
+            index: a.index,
+            op: 'move',
+            value: a.max,
+            speed: null,
+            label: sanitizeText(name + ' ' + a.max + u, MAX_LABEL)
+          }
+        });
+        if (a.canHome) {
+          out.push({
+            id: 'axis_home_' + b.id + '_' + a.index,
+            category: 'axis',
+            kindLabel: 'Axis Home',
+            label: 'Home ' + name,
+            badge: 'HOME',
+            event: {
+              track: 1, duration_ms: 1200, type: 'axis', board: b.id,
+              index: a.index, op: 'home', value: 0, speed: null,
+              label: sanitizeText('Home ' + name, MAX_LABEL)
+            }
+          });
+        }
+        out.push({
+          id: 'axis_stop_' + b.id + '_' + a.index,
+          category: 'axis',
+          kindLabel: 'Axis Stop',
+          label: 'Stop ' + name,
+          badge: 'STOP',
+          event: {
+            track: 1, duration_ms: 300, type: 'axis', board: b.id,
+            index: a.index, op: 'stop', value: 0, speed: null,
+            label: sanitizeText('Stop ' + name, MAX_LABEL)
+          }
+        });
+      });
+    });
+    return out;
+  }
+
   function buildTimingAssets() {
     return [{
       id: 'timing_loop',
@@ -1433,6 +1535,7 @@ var SequenceModel = (function () {
     clipSummary: clipSummary,
     buildAudioAssets: buildAudioAssets,
     buildServoAssets: buildServoAssets,
+    buildAxisAssets: buildAxisAssets,
     buildDomeAssets: buildDomeAssets,
     buildCapiAssets: buildCapiAssets,
     buildSerialAssets: buildSerialAssets,

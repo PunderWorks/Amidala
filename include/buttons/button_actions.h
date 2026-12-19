@@ -68,6 +68,14 @@ struct SeqToggleRef {
   char closeName[kSeqRefLen];
 };
 
+// CAPI AXIS v1 command specs that kAxisCmd actions send, kept in
+// params.axisCmdRefs (button_axis.h): identical specs share a slot.
+static const uint8_t kAxisCmdSlots = 32;
+static const uint8_t kAxisCmdSpecLen = 40;
+struct AxisCmdRef {
+  char spec[kAxisCmdSpecLen];
+};
+
 struct ButtonAction {
   enum {
     kNone      = 0,
@@ -91,7 +99,8 @@ struct ButtonAction {
     kRunSequence = 19,      // Run a saved timeline sequence (button_sequence.h): seq.slot
     kMuteToggle = 20,       // Toggle audio mute on/off (no args)
     kServoToggle = 21,      // Toggle a servo or named servo group 0%/100% (button_servo_toggle.h)
-    kSeqToggle = 22         // Toggle between an open and close sequence pair (button_seq_toggle.h)
+    kSeqToggle = 22,        // Toggle between an open and close sequence pair (button_seq_toggle.h)
+    kAxisCmd = 23           // Send a CAPI AXIS v1 command (button_axis.h)
   };
 
   // kPlaySound's source, in play.code's top two bits (button_sound.h).
@@ -164,6 +173,9 @@ struct ButtonAction {
     struct {
       uint8_t slot;      // index into params.seqToggleRefs (button_seq_toggle.h)
     } seqtoggle;
+    struct {
+      uint8_t slot;      // index into params.axisCmdRefs (button_axis.h)
+    } axiscmd;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).

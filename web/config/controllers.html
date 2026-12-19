@@ -79,6 +79,7 @@ var _sndLib = null, _sndWavs = null;
 var _capiBoards = [];
 var _seqList = [], _seqLoaded = false;
 var _servosData = null;
+var _axesData = null;
 var _tab = 'btn';
 var _side = 'right';
 var _selectedId = null;
@@ -121,6 +122,7 @@ function load() {
       loadCapiCommands().then(render);
       loadSequences().then(render);
       loadServos().then(render);
+      loadAxes().then(render);
     })
     .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
 }
@@ -154,6 +156,13 @@ function loadServos() {
   return fetch('/api/servos', {cache: 'no-store'})
     .then(function(r) { return r.ok ? r.json() : null; })
     .then(function(d) { _servosData = d || null; })
+    .catch(function() {});
+}
+
+function loadAxes() {
+  return fetch('/api/axes', {cache: 'no-store'})
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(d) { _axesData = d || null; })
     .catch(function() {});
 }
 
@@ -407,7 +416,7 @@ function renderButtonRow(item) {
   var alt  = M.activeAltButton(_cfg, _btPctPicked) === item.id;
   var mute = Number(_cfg.mutebutton || 0) === item.id;
   var isReserved = item.kind === 'reserved' || item.kind === 'rc-expand';
-  var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
+  var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData, _axesData);
 
   var h = '<div class="btn-row' + (isOpen ? ' open' : '') + (isReserved ? ' reserved-row' : '') + '" id="row-' + escAttr(item.id) + '">';
   h += '<button class="btn-row-hdr" onclick="toggleControlRow(\'' + escAttr(item.id) + '\')">';
@@ -480,7 +489,7 @@ function renderLayerEditors(btnNum, btnLabel) {
       h += '<div class="act-pick-btn is-empty" style="cursor:default"><span class="act-pick-main"><span class="act-cat-pill">MUTE</span><span>Toggles droid sound mute</span></span></div><div></div></div></div>';
       return;
     }
-    var desc = M.describeAction(M.btnAct(_cfg, btnNum, lyr), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
+    var desc = M.describeAction(M.btnAct(_cfg, btnNum, lyr), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData, _axesData);
     var hasAct = desc.val !== '0';
     h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
          'onclick="openPickerForBtn(' + btnNum + ',\'' + lyr + '\',\'' + escAttr(btnLabel + ' → ' + ly[1]) + '\')">' +
@@ -558,7 +567,7 @@ function saveRcAux(slot, patch) {
 }
 
 function renderSinglePosPicker(btnNum, posLabel, titleLabel) {
-  var desc = M.describeAction(M.btnAct(_cfg, btnNum, 'p'), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
+  var desc = M.describeAction(M.btnAct(_cfg, btnNum, 'p'), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData, _axesData);
   var hasAct = desc.val !== '0';
   var h = '<div class="lyr-block"><div class="lyr-edit-row"><div class="lyr-edit-lbl">' + escAttr(posLabel) + '</div>';
   h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
@@ -995,7 +1004,7 @@ function updateDiagramVisuals() {
       var it = items[i];
       if (it.ctl === ctl) {
         if (it.kind === 'reserved') g.classList.add('reserved');
-        var sum = M.itemSummary(it, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
+        var sum = M.itemSummary(it, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData, _axesData);
         if (sum.mapped) g.classList.add('mapped');
         if (it.id === _selectedId) g.classList.add('on');
         break;
@@ -1170,7 +1179,7 @@ function selectSeqTogglePair() {
 }
 
 function renderPickerBody() {
-  var catalog = M.buildActionCatalog(_cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _hcrChannel, null, _servosData);
+  var catalog = M.buildActionCatalog(_cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _hcrChannel, null, _servosData, _axesData);
   var q = document.getElementById('pk-search').value || '';
   var filtered = M.filterActionCatalog(catalog, q, _pickerCat);
 
@@ -1397,7 +1406,7 @@ function renderGestures() {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      var desc = M.describeAction(g, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
+      var desc = M.describeAction(g, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData, _axesData);
       var hasAct = desc.val !== '0';
       h += '<div class="gest-item">';
       h += '<div class="gest-code">' + escAttr(g.seq) + '</div>';
@@ -1414,7 +1423,7 @@ function renderGestures() {
     });
   }
 
-  var newDesc = M.describeAction(_newGestAct, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
+  var newDesc = M.describeAction(_newGestAct, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData, _axesData);
   var newHasAct = newDesc.val !== '0';
   h += '<div class="add-form">' +
        '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8" value="' + escAttr(_newGestSeq) + '" oninput="_newGestSeq=this.value">' +

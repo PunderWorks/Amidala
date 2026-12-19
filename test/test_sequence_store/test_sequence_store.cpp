@@ -482,6 +482,45 @@ void test_serial_events_preserve_pipe_delimiter_in_command() {
   TEST_ASSERT_FALSE(SequenceStore::checkText(bad, strlen(bad)).ok());
 }
 
+void test_axis_events_round_trip_json_and_validation() {
+  const char *src =
+      "seq=Periscope\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Lift\n"
+      "ev=1|0|1200|axis|PERI|0|move|100|60|Raise Lift\n"
+      "ev=1|1500|1000|axis|PERI|1|rel|-45|-1|Turn Left\n"
+      "ev=1|2600|800|axis|PERI|1|vel|50|-1|Spin\n"
+      "ev=1|3500|300|axis|PERI|*|stop|0|-1|\n";
+  TEST_ASSERT_TRUE(SequenceStore::checkText(src, strlen(src)).ok());
+
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  store->loadText(src, strlen(src));
+  const Sequence &s = store->at(0);
+  TEST_ASSERT_EQUAL_UINT8(4, s.eventCount);
+  TEST_ASSERT_EQUAL(EventType::kAxis, s.events[0].type);
+  TEST_ASSERT_EQUAL(AxisOp::kMove, (AxisOp)s.events[0].subKind);
+  TEST_ASSERT_EQUAL_INT16(0, s.events[0].intArg);
+  TEST_ASSERT_EQUAL_INT32(100, s.events[0].axisValue);
+  TEST_ASSERT_EQUAL_INT8(60, s.events[0].axisSpeed);
+  TEST_ASSERT_EQUAL_INT32(-45, s.events[1].axisValue);
+  TEST_ASSERT_EQUAL_INT8(-1, s.events[1].axisSpeed);
+  TEST_ASSERT_EQUAL_INT16(255, s.events[3].intArg);
+
+  String ser = store->serialize();
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|0|1200|axis|PERI|0|move|100|60|Raise Lift\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|3500|300|axis|PERI|*|stop|0|-1|PERI axis stop\n"));
+
+  String j = SequenceStore::buildOneJson(s);
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"type\":\"axis\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"index\":\"*\""));
+
+  // Reject wildcard on move and out-of-range vel.
+  const char *badWild = "seq=Bad\nev=1|0|500|axis|PERI|*|move|50|-1|Nope\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badWild, strlen(badWild)).ok());
+  const char *badVel = "seq=Bad\nev=1|0|500|axis|PERI|1|vel|120|-1|Nope\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badVel, strlen(badVel)).ok());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -496,5 +535,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_servo_group_event_round_trip_validation_and_json);
   RUN_TEST(test_servo_group_randomization_round_trip_json_and_validation);
   RUN_TEST(test_serial_events_preserve_pipe_delimiter_in_command);
+  RUN_TEST(test_axis_events_round_trip_json_and_validation);
   return UNITY_END();
 }

@@ -87,6 +87,12 @@ public:
                          (hasMs ? ("@" + std::to_string(ms)) : "") +
                          (easing != EasingKind::kLinear ? (std::string(":") + easingName(easing)) : "")});
   }
+  void runCapiAxis(const char *board, uint8_t index, AxisOp op,
+                   int32_t value, bool hasSpeed, uint8_t speed) override {
+    calls.push_back({nowMs, "axis",
+                     std::string(board) + ":" + std::to_string(index) + ":" + axisOpName(op) +
+                         ":" + std::to_string(value) + (hasSpeed ? ("@" + std::to_string(speed)) : "")});
+  }
   void moveManualServo(uint16_t id, uint8_t pct, uint16_t durationMs) override {
     calls.push_back({nowMs, "servo_manual",
                      std::to_string(id) + "=" + std::to_string(pct) + "@" + std::to_string(durationMs)});
@@ -712,6 +718,35 @@ void test_loop_region_with_random_subset_rerolls_each_iteration() {
   TEST_ASSERT_TRUE(anyDifferent);
 }
 
+void test_axis_events_fire_and_respect_motion_stop() {
+  const char *txt =
+      "seq=AxisRun\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Axes\n"
+      "ev=1|0|1000|axis|PERI|0|move|100|50|Lift\n"
+      "ev=1|200|500|axis|PERI|1|vel|0|-1|StopSpin\n"
+      "ev=1|300|300|axis|PERI|*|stop|0|-1|StopAll\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  exec.nowMs = 0;
+  TEST_ASSERT_TRUE(runner->start(seq, 0, exec));
+  runner->tick(0, exec);
+  runner->tick(200, exec);
+  runner->tick(300, exec);
+
+  std::vector<RecordedCall> axisCalls;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "axis") axisCalls.push_back(c);
+  }
+  TEST_ASSERT_EQUAL(3, (int)axisCalls.size());
+  TEST_ASSERT_EQUAL_STRING("PERI:0:move:100@50", axisCalls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("PERI:1:vel:0", axisCalls[1].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("PERI:255:stop:0", axisCalls[2].detail.c_str());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -727,5 +762,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_random_subset_seeded_reproducible_skips_managed_and_respects_bounds);
   RUN_TEST(test_random_flutter_window_pairs_open_close_rolls_over_and_aborts_on_estop);
   RUN_TEST(test_loop_region_with_random_subset_rerolls_each_iteration);
+  RUN_TEST(test_axis_events_fire_and_respect_motion_stop);
   return UNITY_END();
 }

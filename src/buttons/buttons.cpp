@@ -3,6 +3,7 @@
 #include "buttons/button_capi.h"
 #include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
+#include "buttons/button_axis.h"
 #include "buttons/button_servo_toggle.h"
 
 static int findSerialStringById(AmidalaParameters &params, uint16_t id) {
@@ -108,6 +109,11 @@ void AmidalaConsole::process(ButtonAction &button) {
   case button.kSeqToggle: {
     const SeqToggleRef *pair = button_seq_toggle::ref(params, button);
     if (pair) fController->toggleSequencePair(button.seqtoggle.slot, *pair);
+    break;
+  }
+  case button.kAxisCmd: {
+    const char *spec = button_axis::ref(params, button);
+    if (spec) fController->runAxisButton(button.axiscmd.slot, spec);
     break;
   }
   case button.kEstop:

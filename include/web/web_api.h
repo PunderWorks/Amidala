@@ -13,6 +13,7 @@
 #include "buttons/button_capi.h"
 #include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
+#include "buttons/button_axis.h"
 #include "buttons/button_servo_toggle.h"
 #include "core/json_text.h"
 #include "version.h"
@@ -168,6 +169,7 @@ inline String buildInfoJson(const char* drive, const char* dome,
 //   {t:19,x:SLOT[,n:NAME]} for kRunSequence (seqActionJson())
 //   {t:21,x:SLOT[,tg:TARGET]} for kServoToggle (servoToggleJson())
 //   {t:22,x:SLOT[,o:OPEN,cl:CLOSE]} for kSeqToggle (seqToggleJson())
+//   {t:23,x:SLOT[,ax:SPEC]} for kAxisCmd (axisCmdJson())
 // ---------------------------------------------------------------------------
 // kPlaySound's fields (button_sound.h): ,"x":SOURCE,"y":NUMBER and, for a
 // sound library name, ,"r":"NAME". Names can't hold a quote or backslash.
@@ -217,6 +219,16 @@ inline String seqToggleJson(const ButtonAction& b, const AmidalaParameters* p) {
     return j;
 }
 
+inline String axisCmdJson(const ButtonAction& b, const AmidalaParameters* p) {
+    String j = ",\"x\":" + String(b.axiscmd.slot);
+    const char* spec = p ? button_axis::ref(*p, b) : nullptr;
+    if (spec) {
+        j += ",\"ax\":";
+        json_text::appendString(j, spec);
+    }
+    return j;
+}
+
 inline String buttonActionJson(const ButtonAction& b, const AmidalaParameters* p = nullptr) {
     String j = "{\"t\":";
     j += String(b.action);
@@ -235,6 +247,9 @@ inline String buttonActionJson(const ButtonAction& b, const AmidalaParameters* p
         break;
     case ButtonAction::kSeqToggle:
         j += seqToggleJson(b, p);
+        break;
+    case ButtonAction::kAxisCmd:
+        j += axisCmdJson(b, p);
         break;
     case ButtonAction::kSerialStr:
         j += ",\"x\":"; j += String(b.serialid);
@@ -625,6 +640,9 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
             break;
         case ButtonAction::kSeqToggle:
             json += seqToggleJson(p.G[gi].action, &p);
+            break;
+        case ButtonAction::kAxisCmd:
+            json += axisCmdJson(p.G[gi].action, &p);
             break;
         case ButtonAction::kSerialStr:
             json += ",\"x\":"; json += String(p.G[gi].action.serialid);

@@ -149,6 +149,10 @@ public:
   virtual void relaxCapiServos(const char *board) { (void)board; }
   virtual void homeAllServos() { homeCapiServos("*"); }
   virtual void relaxAllServos() { relaxCapiServos("*"); }
+  virtual void runCapiAxis(const char *board, uint8_t index, sequence_store::AxisOp op,
+                           int32_t value, bool hasSpeed, uint8_t speed) {
+    (void)board; (void)index; (void)op; (void)value; (void)hasSpeed; (void)speed;
+  }
   virtual void log(const char *msg) { (void)msg; }
   virtual uint32_t randomUint32() { return 0; }
 };
@@ -651,6 +655,16 @@ private:
       case sequence_store::EventType::kServoGroup:
         fireServoGroupEvent(ev, nowMs, exec);
         break;
+      case sequence_store::EventType::kAxis: {
+        auto op = (sequence_store::AxisOp)ev.subKind;
+        bool isStop = (op == sequence_store::AxisOp::kStop) ||
+                      (op == sequence_store::AxisOp::kVel && ev.axisValue == 0);
+        if (!isStop && exec.isMotionStopped()) break;
+        bool hasSpd = ev.axisSpeed >= 0;
+        exec.runCapiAxis(ev.board, (uint8_t)ev.intArg, op, ev.axisValue, hasSpd,
+                         hasSpd ? (uint8_t)ev.axisSpeed : 0);
+        break;
+      }
     }
   }
 
