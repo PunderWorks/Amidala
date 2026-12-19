@@ -34,6 +34,26 @@ void sendPercents(AmidalaController &ctrl, const SnipsBindings::Outputs &out) {
   }
 }
 
+void sendServoTargets(AmidalaController &ctrl, const SnipsBindings::Outputs &out, uint32_t nowMs) {
+  for (int i = 0; i < out.servoTargetCount; i++) {
+    const SnipsBindings::ServoTargetSend &t = out.servoTargets[i];
+    if (t.kind == SnipsBindings::Target::kServoGroup) {
+      ctrl.moveServoGroup(t.target, t.pct);
+    } else if (t.kind == SnipsBindings::Target::kCapiServo) {
+      char board[17];
+      uint8_t idx = 0;
+      if (!SnipsBindings::parseCapiServoTarget(t.target, board, sizeof(board), idx)) continue;
+      capi_hub::Hub &hub = ctrl.capi();
+      int bi = hub.find(board);
+      if (bi >= 0) {
+        const capi_servos::ServoItem *item = hub.servos((uint8_t)bi).findByIndex(idx);
+        if (item && item->isManaged) continue;
+      }
+      hub.queueServoMove(board, idx, true, t.pct, false, 0, nowMs);
+    }
+  }
+}
+
 float wrapDegrees(float deg) {
   while (deg >= 360.0f) deg -= 360.0f;
   while (deg < 0.0f) deg += 360.0f;
@@ -82,6 +102,7 @@ void AmidalaController::applySnipsBindings(uint8_t side, const Snips::UplinkPack
                         params.mutebutton);
   }
   sendPercents(*this, out);
+  sendServoTargets(*this, out, now);
 }
 
 void AmidalaController::snipsBindingChanging(int index) {
@@ -89,6 +110,7 @@ void AmidalaController::snipsBindingChanging(int index) {
   SnipsBindings::Outputs out;
   fBindingEval.releasePercent(index, &out);
   sendPercents(*this, out);  // with the command it was sending
+  sendServoTargets(*this, out, millis());
 }
 
 void AmidalaController::applyDomeFlick() {
@@ -120,9 +142,11 @@ void AmidalaController::applyDomeFlick() {
 }
 
 void AmidalaController::tickSnipsBindings() {
+  uint32_t now = millis();
   SnipsBindings::Outputs out;
-  fBindingEval.tick(millis(), params.sbind, &out);
+  fBindingEval.tick(now, params.sbind, &out);
   sendPercents(*this, out);
+  sendServoTargets(*this, out, now);
 }
 
 
@@ -132,6 +156,7 @@ void AmidalaController::snipsSideDisconnected(uint8_t side) {
   SnipsBindings::Outputs out;
   fBindingEval.reset(side, params.sbind, &out);
   sendPercents(*this, out);
+  sendServoTargets(*this, out, millis());
   // A bound accelerator or dome speed lets go: the droid shouldn't keep
   // moving at the last trigger position.
   if (fSideDriveScale[side] >= 0) fSideDriveScale[side] = 0;

@@ -235,3 +235,78 @@ test('RC aux switch items, button names, and summaries follow rcchn and rc_aux',
   assert.equal(s3.chips[1].tag, 'Mid');
   assert.equal(M.rcAuxCsv(rc8.rc_aux[1]), '3,1,0,300,700');
 });
+
+const SERVOS_DATA = {
+  amidala: [
+    { index: 0, channel: 'S1', label: 'Dome Lift', owner: '' },
+    { index: 1, channel: 'S2', label: 'Left Motor', owner: 'Foot drive' },
+  ],
+  boards: [
+    {
+      id: 'ASTRO',
+      servos: [
+        { index: 8, channel: 'P8', label: 'Pie 1', managed: false },
+        { index: 12, channel: 'P12', label: 'Holo Pan', managed: true },
+      ],
+    },
+  ],
+  manual: [
+    { id: 1, kind: 'maestro', board: 'MAESTRO', channel: 'Ch 0', label: 'Arm 1' },
+    { id: 2, kind: 'other', board: 'OTHER', channel: 'Ch 1', label: 'Passive' },
+  ],
+  groups: [
+    { name: 'Pie Panels', members: [{ kind: 'capi', board: 'ASTRO', id: 8, invert: false }] },
+    { name: 'Utility Arms', members: [] },
+  ],
+};
+
+test('Snips trigger targets 8 (servo group) and 9 (CAPI servo) summaries', () => {
+  const cfg = {
+    controllertype: M.CONTROLLER_TYPE_SNIPS,
+    snips_bindings: [
+      { u: 1, s: 0, src: 0, t: 8, a: 0, min: 0, max: 100, inv: 0, p: 'Pie Panels', ap: '' },
+      { u: 1, s: 1, src: 0, t: 9, a: 0, min: 0, max: 100, inv: 0, p: 'ASTRO:8', ap: '' },
+    ],
+    buttons: [],
+  };
+  const rTrig = M.SNIPS_ITEMS.right.find((i) => i.kind === 'snips-trigger');
+  const lTrig = M.SNIPS_ITEMS.left.find((i) => i.kind === 'snips-trigger');
+  assert.equal(M.itemSummary(rTrig, cfg, {}, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA).chips[0].label, 'Group: Pie Panels');
+  assert.equal(M.itemSummary(lTrig, cfg, {}, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA).chips[0].label, 'Servo ASTRO:8');
+});
+
+test('Servos catalog excludes managed CAPI, owned Amidala, and other manual servos', () => {
+  const cfg = { audiohw: 'native', sstr: [], sstr_cats: [] };
+  const catalog = M.buildActionCatalog(cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, 'A', null, SERVOS_DATA);
+  const filtered = M.filterActionCatalog(catalog, '', 'Servos');
+  assert.ok(filtered.cats.includes('Servos'));
+  const vals = filtered.items.map((it) => it.val);
+  assert.ok(vals.includes('21,0,g:Pie Panels'));
+  assert.ok(vals.includes('21,0,c:ASTRO:8'));
+  assert.ok(!vals.includes('21,0,c:ASTRO:12'));
+  assert.ok(vals.includes('21,0,a:0'));
+  assert.ok(!vals.includes('21,0,a:1'));
+  assert.ok(vals.includes('21,0,m:1'));
+  assert.ok(!vals.includes('21,0,m:2'));
+});
+
+test('actToVal and describeAction handle t=21 servo toggle and t=22 seq toggle', () => {
+  const cfg = { audiohw: 'native' };
+  const aGrp = { t: 21, x: 0, tg: 'g:Pie Panels' };
+  assert.equal(M.actToVal(aGrp), '21,0,g:Pie Panels');
+  const dGrp = M.describeAction(aGrp, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA);
+  assert.equal(dGrp.label, 'Toggle Group: Pie Panels');
+  assert.equal(dGrp.why, '');
+
+  const dManaged = M.describeAction({ t: 21, x: 0, tg: 'c:ASTRO:12' }, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA);
+  assert.ok(dManaged.why.includes('managed'));
+
+  const dMissGrp = M.describeAction({ t: 21, x: 0, tg: 'g:Nope' }, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA);
+  assert.ok(dMissGrp.why.includes('no longer exists'));
+
+  const aPair = { t: 22, x: 0, o: 'Wave', cl: 'Idle' };
+  assert.equal(M.actToVal(aPair), '22,0,Wave|Idle');
+  const dPair = M.describeAction(aPair, cfg, SND_LIB, SND_WAVS, CAPI_BOARDS, SEQUENCES, true, null, SERVOS_DATA);
+  assert.equal(dPair.label, 'Wave ↔ Idle');
+  assert.ok(dPair.why.includes('Sequence not found'));
+});

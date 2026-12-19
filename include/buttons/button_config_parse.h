@@ -7,7 +7,9 @@
 #include <string.h>
 
 #include "buttons/button_capi.h"
+#include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
+#include "buttons/button_servo_toggle.h"
 #include "buttons/button_sound.h"
 #include "config/params.h"
 
@@ -37,6 +39,14 @@ inline void parseActionFields(AmidalaParameters &params, ButtonAction *b,
   }
   if (type == ButtonAction::kRunSequence) {
     button_sequence::parse(params, *b, restAfterType ? restAfterType : "");
+    return;
+  }
+  if (type == ButtonAction::kServoToggle) {
+    button_servo_toggle::parse(params, *b, restAfterType ? restAfterType : "");
+    return;
+  }
+  if (type == ButtonAction::kSeqToggle) {
+    button_seq_toggle::parse(params, *b, restAfterType ? restAfterType : "");
     return;
   }
 

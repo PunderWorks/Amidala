@@ -28,13 +28,17 @@ var ControllersModel = (function () {
   var DRIVE_MODE_DEFAULTS = ['Crowd,35,60,30', 'Normal,100,1,1', 'Smooth,100,30,15'];
 
   var BIND_SOURCES = ['Trigger', 'Tilt (pitch)', 'Tilt (roll)', 'Rotation X', 'Rotation Y', 'Rotation Z (turn)'];
-  var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick'];
-  var BIND_TARGET_DOMEPOS = 3;
-  var BIND_TARGET_SERVO   = 4;
-  var BIND_TARGET_BUTTON  = 5;
-  var BIND_TARGET_PERCENT = 6;
-  var BIND_TARGET_FLICK   = 7;
-  var BIND_SOURCE_RATE_Z  = 5;
+  var BIND_TARGETS = ['— None —', 'Drive accelerator', 'Dome speed', 'Dome position', 'Servo', 'Button', 'Send percent', 'Dome flick', 'Servo group', 'CAPI servo'];
+  var BIND_TARGET_DOMEPOS     = 3;
+  var BIND_TARGET_SERVO       = 4;
+  var BIND_TARGET_BUTTON      = 5;
+  var BIND_TARGET_PERCENT     = 6;
+  var BIND_TARGET_FLICK       = 7;
+  var BIND_TARGET_SERVO_GROUP = 8;
+  var BIND_TARGET_CAPI_SERVO  = 9;
+  var TYPE_SERVO_TOGGLE       = 21;
+  var TYPE_SEQ_TOGGLE         = 22;
+  var BIND_SOURCE_RATE_Z      = 5;
   var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
 
   var SNIPS_ITEMS = {
@@ -278,6 +282,114 @@ var ControllersModel = (function () {
     return 'Button ' + num;
   }
 
+  function servoGroupNames(servosData) {
+    var groups = (servosData && servosData.groups) || [];
+    return groups.filter(function (g) { return g && g.name; }).map(function (g) { return g.name; });
+  }
+
+  function capiServoOptions(servosData) {
+    var out = [];
+    var boards = (servosData && servosData.boards) || [];
+    boards.forEach(function (b) {
+      if (!b || !b.id) return;
+      (b.servos || []).forEach(function (s) {
+        if (!s || s.managed) return;
+        var idx = s.index !== undefined ? s.index : s.id;
+        if (idx === undefined) return;
+        var key = b.id + ':' + idx;
+        var lbl = (s.label || s.channel || ('Servo ' + idx));
+        out.push({ key: key, board: b.id, index: idx, label: b.id + ' — ' + lbl, group: s.group || b.id });
+      });
+    });
+    return out;
+  }
+
+  function describeServoTarget(tg, servosData) {
+    var s = String(tg || '');
+    if (!s || s.charAt(1) !== ':') return { label: 'Servo ' + s, why: 'Invalid servo toggle target.' };
+    var kind = s.charAt(0);
+    var rest = s.slice(2);
+    var loaded = !!(servosData && typeof servosData === 'object');
+    if (kind === 'g') {
+      var groups = (servosData && servosData.groups) || [];
+      var found = null;
+      for (var i = 0; i < groups.length; i++) {
+        if (groups[i] && String(groups[i].name || '').toLowerCase() === rest.toLowerCase()) {
+          found = groups[i];
+          break;
+        }
+      }
+      var count = found && found.members ? found.members.length : 0;
+      return {
+        label: 'Group: ' + (found ? found.name : rest),
+        note: found ? (count + (count === 1 ? ' servo' : ' servos')) : 'Servo Group',
+        why: loaded && !found ? ('Servo group "' + rest + '" no longer exists.') : ''
+      };
+    }
+    if (kind === 'c') {
+      var ci = rest.indexOf(':');
+      var bid = ci > 0 ? rest.slice(0, ci) : rest;
+      var sIdx = ci > 0 ? Number(rest.slice(ci + 1)) : -1;
+      var boards = (servosData && servosData.boards) || [];
+      var hit = null;
+      for (var bi = 0; bi < boards.length; bi++) {
+        if (!boards[bi] || boards[bi].id !== bid) continue;
+        var svs = boards[bi].servos || [];
+        for (var si = 0; si < svs.length; si++) {
+          var sv = svs[si];
+          var idx = sv && (sv.index !== undefined ? sv.index : sv.id);
+          if (idx === sIdx) { hit = sv; break; }
+        }
+      }
+      var sName = hit ? (hit.label || hit.channel || ('Servo ' + sIdx)) : rest;
+      var why = '';
+      if (loaded) {
+        if (!hit) why = 'CAPI servo ' + rest + ' is not currently available.';
+        else if (hit.managed) why = 'CAPI servo ' + rest + ' is managed by its board and cannot be toggled directly.';
+      }
+      return {
+        label: bid + ': ' + sName,
+        note: 'CAPI Servo',
+        why: why
+      };
+    }
+    if (kind === 'a') {
+      var aIdx = Number(rest);
+      var aList = (servosData && servosData.amidala) || [];
+      var aHit = null;
+      for (var ai = 0; ai < aList.length; ai++) {
+        if (aList[ai] && Number(aList[ai].index) === aIdx) { aHit = aList[ai]; break; }
+      }
+      var aWhy = '';
+      if (loaded) {
+        if (!aHit) aWhy = 'Amidala servo #' + (aIdx + 1) + ' is not configured.';
+        else if (aHit.owner) aWhy = 'Amidala servo ' + (aHit.label || ('#' + (aIdx + 1))) + ' is owned by ' + aHit.owner + '.';
+      }
+      return {
+        label: aHit ? (aHit.label || aHit.channel || ('Servo ' + (aIdx + 1))) : ('Amidala Servo ' + (aIdx + 1)),
+        note: 'Amidala',
+        why: aWhy
+      };
+    }
+    if (kind === 'm') {
+      var mId = Number(rest);
+      var mList = (servosData && servosData.manual) || [];
+      var mHit = null;
+      for (var mi = 0; mi < mList.length; mi++) {
+        if (mList[mi] && Number(mList[mi].id) === mId) { mHit = mList[mi]; break; }
+      }
+      var mWhy = '';
+      if (loaded && !mHit) mWhy = 'Manual servo #' + mId + ' was not found.';
+      else if (loaded && mHit && mHit.kind === 'other') mWhy = 'Manual servo "' + (mHit.label || mId) + '" has no live control link.';
+      return {
+        label: mHit ? (mHit.label || mHit.channel || ('Manual #' + mId)) : ('Manual Servo #' + mId),
+        note: mHit ? mHit.kind : 'Manual',
+        why: mWhy
+      };
+    }
+    return { label: 'Servo ' + s, note: 'Servo', why: 'Invalid servo toggle target.' };
+  }
+
   function actToVal(act, deps) {
     var d = resolveDeps(deps);
     if (!act || act.t === 0) return '0';
@@ -293,6 +405,8 @@ var ControllersModel = (function () {
     if (act.t === 15) return '15';
     if (act.t === 16) return '16,' + (act.x || 0);
     if (act.t === 20) return '20';
+    if (act.t === TYPE_SERVO_TOGGLE && act.tg) return '21,0,' + act.tg;
+    if (act.t === TYPE_SEQ_TOGGLE && act.o && act.cl) return '22,0,' + act.o + '|' + act.cl;
     if (d.SoundAction && act.t === d.SoundAction.TYPE) {
       var src = d.SoundAction.source(act);
       if (src === d.SoundAction.NATIVE) return d.SoundAction.nativeValue(act.r || '');
@@ -342,7 +456,7 @@ var ControllersModel = (function () {
     return null;
   }
 
-  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps) {
+  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData) {
     var d = resolveDeps(deps);
     if (!act || !act.t) return { val: '0', label: '— None —', cat: '', note: '', why: '' };
     var val = actToVal(act, d);
@@ -392,6 +506,28 @@ var ControllersModel = (function () {
       return { val: val, label: mode, cat: 'Droid', note: 'Drive Modes', why: '' };
     }
     if (act.t === 20) return { val: '20', label: 'Toggle Mute', cat: 'Droid', note: 'Audio mute', why: '' };
+    if (act.t === TYPE_SERVO_TOGGLE) {
+      var st = describeServoTarget(act.tg || '', servosData);
+      return { val: val, label: 'Toggle ' + st.label, cat: 'Servos', note: st.note || 'Toggle 0↔100%', why: st.why || '' };
+    }
+    if (act.t === TYPE_SEQ_TOGGLE) {
+      var openName = act.o || '';
+      var closeName = act.cl || '';
+      var seqWhy = '';
+      if (seqLoaded && d.SequenceAction) {
+        var miss = [];
+        if (d.SequenceAction.why(seqList, openName, seqLoaded)) miss.push(openName);
+        if (d.SequenceAction.why(seqList, closeName, seqLoaded)) miss.push(closeName);
+        if (miss.length) seqWhy = 'Sequence not found: ' + miss.join(', ') + '.';
+      }
+      return {
+        val: val,
+        label: openName + ' ↔ ' + closeName,
+        cat: 'Sequences',
+        note: 'Open / Close Toggle',
+        why: seqWhy
+      };
+    }
     if (d.SoundAction && d.SoundAction.isSound(act)) {
       var src = d.SoundAction.source(act);
       var sLabel;
@@ -451,7 +587,7 @@ var ControllersModel = (function () {
     return (ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(1)) + ' s';
   }
 
-  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps) {
+  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps, servosData) {
     var d = resolveDeps(deps);
     var items = [];
     var hw = (cfg && cfg.audiohw) || 'none';
@@ -466,6 +602,50 @@ var ControllersModel = (function () {
           cat: 'Sequences',
           group: 'Sequences',
           meta: d.SequenceAction.note(seqList, s.name) || 'Sequence'
+        });
+      });
+    }
+
+    // 1b. Servos (toggle 0% ↔ 100%)
+    if (servosData) {
+      (servosData.groups || []).forEach(function (g) {
+        if (!g || !g.name) return;
+        var cnt = (g.members || []).length;
+        items.push({
+          val: '21,0,g:' + g.name,
+          label: 'Toggle ' + g.name,
+          cat: 'Servos',
+          group: 'Named Servo Groups',
+          meta: cnt + (cnt === 1 ? ' servo' : ' servos')
+        });
+      });
+      capiServoOptions(servosData).forEach(function (sv) {
+        items.push({
+          val: '21,0,c:' + sv.key,
+          label: 'Toggle ' + sv.label,
+          cat: 'Servos',
+          group: 'CAPI Servos (' + sv.board + ')',
+          meta: sv.key
+        });
+      });
+      (servosData.amidala || []).forEach(function (a) {
+        if (!a || a.owner) return;
+        items.push({
+          val: '21,0,a:' + a.index,
+          label: 'Toggle ' + (a.label || a.channel || ('Servo ' + (a.index + 1))),
+          cat: 'Servos',
+          group: 'Amidala Servos',
+          meta: a.channel || ('#' + (a.index + 1))
+        });
+      });
+      (servosData.manual || []).forEach(function (m) {
+        if (!m || m.kind === 'other') return;
+        items.push({
+          val: '21,0,m:' + m.id,
+          label: 'Toggle ' + (m.label || m.channel || ('Manual #' + m.id)),
+          cat: 'Servos',
+          group: 'Manual / Maestro Servos',
+          meta: m.board || m.kind
         });
       });
     }
@@ -606,7 +786,7 @@ var ControllersModel = (function () {
              (it.meta && it.meta.toLowerCase().indexOf(q) >= 0) ||
              it.cat.toLowerCase().indexOf(q) >= 0;
     });
-    var cats = ['All', 'Commands', 'Sequences', 'Sounds', 'Board Cmds', 'Droid'];
+    var cats = ['All', 'Commands', 'Sequences', 'Servos', 'Sounds', 'Board Cmds', 'Droid'];
     var counts = {};
     cats.forEach(function (c) {
       counts[c] = c === 'All' ? matched.length : matched.filter(function (it) { return it.cat === c; }).length;
@@ -622,7 +802,7 @@ var ControllersModel = (function () {
     return btn ? btn[lyr] : null;
   }
 
-  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps) {
+  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData) {
     var d = resolveDeps(deps);
     var chips = [];
     if (!item || !cfg) return { mapped: false, chips: chips };
@@ -634,10 +814,12 @@ var ControllersModel = (function () {
       var t = Number(b.t);
       var tag = t === 4 ? ('Servo ' + b.a)
               : t === 6 ? (b.p || 'Send %')
+              : t === BIND_TARGET_SERVO_GROUP ? (b.p ? ('Group: ' + b.p) : 'Servo group')
+              : t === BIND_TARGET_CAPI_SERVO  ? (b.p ? ('Servo ' + b.p) : 'CAPI servo')
               : (BIND_TARGETS[t] || 'Analog');
       if (t > 0) chips.push({ tag: 'Analog', label: tag, analog: true });
       if (t === BIND_TARGET_BUTTON) {
-        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
         if (vp.val !== '0') chips.push({ tag: 'Press', label: vp.label, warn: !!vp.why });
       }
       return { mapped: t > 0, chips: chips };
@@ -667,7 +849,7 @@ var ControllersModel = (function () {
       if (mode === 1) {
         [['p', 'Press'], ['l', 'Long'], ['d', '2×']].forEach(function (ly) {
           if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
-          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
           if (dc.val !== '0') chips.push({ tag: ly[1], label: dc.label, warn: !!dc.why });
         });
         if (!chips.length) chips.push({ tag: 'Momentary', label: 'No action yet', analog: true });
@@ -675,7 +857,7 @@ var ControllersModel = (function () {
       }
       var posTags = mode === 2 ? [['Low', 0], ['High', 1]] : [['Low', 0], ['Mid', 1], ['High', 2]];
       posTags.forEach(function (pt) {
-        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
         if (dp.val !== '0') chips.push({ tag: pt[0], label: dp.label, warn: !!dp.why });
       });
       if (!chips.length) {
@@ -695,7 +877,7 @@ var ControllersModel = (function () {
       if (ly[0] === 'p' && (alt === n || mute === n)) return;
       if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
       if (ly[0] === 'a' && !alt) return;
-      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d);
+      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
       if (desc.val !== '0') {
         chips.push({ tag: ly[1], label: desc.label, warn: !!desc.why });
       }
@@ -724,6 +906,10 @@ var ControllersModel = (function () {
     BIND_TARGET_BUTTON: BIND_TARGET_BUTTON,
     BIND_TARGET_PERCENT: BIND_TARGET_PERCENT,
     BIND_TARGET_FLICK: BIND_TARGET_FLICK,
+    BIND_TARGET_SERVO_GROUP: BIND_TARGET_SERVO_GROUP,
+    BIND_TARGET_CAPI_SERVO: BIND_TARGET_CAPI_SERVO,
+    TYPE_SERVO_TOGGLE: TYPE_SERVO_TOGGLE,
+    TYPE_SEQ_TOGGLE: TYPE_SEQ_TOGGLE,
     BIND_SOURCE_RATE_Z: BIND_SOURCE_RATE_Z,
     BIND_UNITS: BIND_UNITS,
     SNIPS_ITEMS: SNIPS_ITEMS,
@@ -743,6 +929,9 @@ var ControllersModel = (function () {
     activeAltButton: activeAltButton,
     allPhysicalButtons: allPhysicalButtons,
     findSnipsTriggerSlot: findSnipsTriggerSlot,
+    servoGroupNames: servoGroupNames,
+    capiServoOptions: capiServoOptions,
+    describeServoTarget: describeServoTarget,
     validPercentPrefix: validPercentPrefix,
     bindDefaultRange: bindDefaultRange,
     bindCsv: bindCsv,

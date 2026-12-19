@@ -419,6 +419,18 @@ String buttonActionStr(const ButtonAction& b) {
         else s = "0";  // an empty slot: nothing to run
         break;
     }
+    case ButtonAction::kServoToggle: {
+        char text[button_servo_toggle::kFormatLen];
+        if (button_servo_toggle::format(sCtrl->params, b, text, sizeof(text))) s += "," + String(text);
+        else s = "0";
+        break;
+    }
+    case ButtonAction::kSeqToggle: {
+        char text[button_seq_toggle::kFormatLen];
+        if (button_seq_toggle::format(sCtrl->params, b, text, sizeof(text))) s += "," + String(text);
+        else s = "0";
+        break;
+    }
     case ButtonAction::kSerialStr:
         s += "," + String(b.serialid);
         break;
@@ -491,6 +503,14 @@ bool setButtonAction(ButtonAction& b, const String& value, const char*& why) {
     if (type == ButtonAction::kRunSequence) {
         return tryPoolButtonParse(b, value, why, button_sequence::Parse::kOk,
                                   button_sequence::parse, button_sequence::refusal);
+    }
+    if (type == ButtonAction::kServoToggle) {
+        return tryPoolButtonParse(b, value, why, button_servo_toggle::Parse::kOk,
+                                  button_servo_toggle::parse, button_servo_toggle::refusal);
+    }
+    if (type == ButtonAction::kSeqToggle) {
+        return tryPoolButtonParse(b, value, why, button_seq_toggle::Parse::kOk,
+                                  button_seq_toggle::parse, button_seq_toggle::refusal);
     }
     if (type == ButtonAction::kPlaySound) {
         return tryPoolButtonParse(b, value, why, button_sound::Parse::kOk,

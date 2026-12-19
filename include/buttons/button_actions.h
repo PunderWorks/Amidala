@@ -52,6 +52,22 @@ struct CapiCmdRef {
 static const uint8_t kSeqRefSlots = 64;
 static const uint8_t kSeqRefLen = 36;  // sequence name (up to 35 chars + NUL)
 
+// Servo/group targets that kServoToggle actions toggle open/closed, kept in
+// params.servoToggleRefs (button_servo_toggle.h): identical targets share a slot.
+static const uint8_t kServoToggleSlots = 32;
+static const uint8_t kServoToggleTargetLen = 32;  // e.g. "g:Pie Panels" or "c:DOME:0"
+struct ServoToggleRef {
+  char target[kServoToggleTargetLen];
+};
+
+// Open/Close sequence pairs that kSeqToggle actions alternate between, kept in
+// params.seqToggleRefs (button_seq_toggle.h): identical pairs share a slot.
+static const uint8_t kSeqToggleSlots = 32;
+struct SeqToggleRef {
+  char openName[kSeqRefLen];
+  char closeName[kSeqRefLen];
+};
+
 struct ButtonAction {
   enum {
     kNone      = 0,
@@ -73,7 +89,9 @@ struct ButtonAction {
     kPlaySound = 17,        // Play a sound or a WAV (button_sound.h): play.code
     kCapiCmd = 18,          // Send a CAPI board command (button_capi.h): capi.slot
     kRunSequence = 19,      // Run a saved timeline sequence (button_sequence.h): seq.slot
-    kMuteToggle = 20        // Toggle audio mute on/off (no args)
+    kMuteToggle = 20,       // Toggle audio mute on/off (no args)
+    kServoToggle = 21,      // Toggle a servo or named servo group 0%/100% (button_servo_toggle.h)
+    kSeqToggle = 22         // Toggle between an open and close sequence pair (button_seq_toggle.h)
   };
 
   // kPlaySound's source, in play.code's top two bits (button_sound.h).
@@ -140,6 +158,12 @@ struct ButtonAction {
     struct {
       uint8_t slot;      // index into params.seqRefs (button_sequence.h)
     } seq;
+    struct {
+      uint8_t slot;      // index into params.servoToggleRefs (button_servo_toggle.h)
+    } servotoggle;
+    struct {
+      uint8_t slot;      // index into params.seqToggleRefs (button_seq_toggle.h)
+    } seqtoggle;
   };
   // Stable ID of the serial string to send.  0 = none.
   // For kSerialStr: the string to send (primary ref).
@@ -262,6 +286,16 @@ struct ButtonAction {
     case kRunSequence:
       stream->print(F("Run Sequence (slot "));
       stream->print(seq.slot);
+      stream->print(F(")"));
+      break;
+    case kServoToggle:
+      stream->print(F("Toggle Servo (slot "));
+      stream->print(servotoggle.slot);
+      stream->print(F(")"));
+      break;
+    case kSeqToggle:
+      stream->print(F("Toggle Sequence Pair (slot "));
+      stream->print(seqtoggle.slot);
       stream->print(F(")"));
       break;
     }

@@ -94,7 +94,7 @@ void test_parse_rejects_bad_lines() {
     TEST_ASSERT_FALSE(parseBinding("0,0,1,0,0,100", &b));      // short
     TEST_ASSERT_FALSE(parseBinding("2,0,1,0,0,100,0", &b));    // side
     TEST_ASSERT_FALSE(parseBinding("0,6,1,0,0,100,0", &b));    // source
-    TEST_ASSERT_FALSE(parseBinding("0,0,8,0,0,100,0", &b));    // target
+    TEST_ASSERT_FALSE(parseBinding("0,0,10,0,0,100,0", &b));   // target
     TEST_ASSERT_FALSE(parseBinding("0,0,4,300,0,100,0", &b));  // arg
     TEST_ASSERT_FALSE(parseBinding("0,0,1,0,0,40000,0", &b));  // range
     TEST_ASSERT_EQUAL(77, b.arg);  // untouched on failure
@@ -722,6 +722,145 @@ void test_shares_input() {
     TEST_ASSERT_FALSE(sharesInput(all, 4));   // unused
 }
 
+// ---- kServoGroup / kCapiServo ------------------------------------------------
+
+static Binding groupBinding(uint8_t side, const char *group, const char *alt = "") {
+    Binding b = make(side, Source::kTrigger, Target::kServoGroup, 0, 100);
+    strncpy(b.prefix, group, kTargetNameLen - 1);
+    strncpy(b.altPrefix, alt, kTargetNameLen - 1);
+    return b;
+}
+
+static Binding capiServoBinding(uint8_t side, const char *target, const char *alt = "") {
+    Binding b = make(side, Source::kTrigger, Target::kCapiServo, 0, 100);
+    strncpy(b.prefix, target, kTargetNameLen - 1);
+    strncpy(b.altPrefix, alt, kTargetNameLen - 1);
+    return b;
+}
+
+void test_servo_group_and_capi_parse_format() {
+    Binding b;
+    char buf[kLineLen];
+    TEST_ASSERT_TRUE(parseBinding("0,0,8,0,0,100,0,Pie Panels,Lower Panels", &b));
+    TEST_ASSERT_EQUAL(Target::kServoGroup, b.target);
+    TEST_ASSERT_EQUAL_STRING("Pie Panels", b.prefix);
+    TEST_ASSERT_EQUAL_STRING("Lower Panels", b.altPrefix);
+    formatBinding(b, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("0,0,8,0,0,100,0,Pie Panels,Lower Panels", buf);
+
+    // Reject pipe, quote, backslash, and >28 char group name.
+    TEST_ASSERT_FALSE(parseBinding("0,0,8,0,0,100,0,Pie|Panels", &b));
+    TEST_ASSERT_FALSE(parseBinding("0,0,8,0,0,100,0,Pie\"Panels", &b));
+    TEST_ASSERT_FALSE(parseBinding("0,0,8,0,0,100,0,Pie\\Panels", &b));
+    TEST_ASSERT_FALSE(parseBinding("0,0,8,0,0,100,0,12345678901234567890123456789", &b));
+
+    // CAPI servo target BOARD:idx
+    TEST_ASSERT_TRUE(parseBinding("1,0,9,0,0,100,0,ASTRO:8,BODY:4", &b));
+    TEST_ASSERT_EQUAL(Target::kCapiServo, b.target);
+    TEST_ASSERT_EQUAL_STRING("ASTRO:8", b.prefix);
+    TEST_ASSERT_EQUAL_STRING("BODY:4", b.altPrefix);
+    formatBinding(b, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("1,0,9,0,0,100,0,ASTRO:8,BODY:4", buf);
+
+    char board[17];
+    uint8_t idx = 0;
+    TEST_ASSERT_TRUE(parseCapiServoTarget("ASTRO:12", board, sizeof(board), idx));
+    TEST_ASSERT_EQUAL_STRING("ASTRO", board);
+    TEST_ASSERT_EQUAL(12, idx);
+    TEST_ASSERT_FALSE(parseBinding("1,0,9,0,0,100,0,ASTRO", &b));
+    TEST_ASSERT_FALSE(parseBinding("1,0,9,0,0,100,0,ASTRO:255", &b));
+    TEST_ASSERT_FALSE(parseBinding("1,0,9,0,0,100,0,:5", &b));
+    TEST_ASSERT_FALSE(parseBinding("1,0,9,0,0,100,0,AS TRO:5", &b));
+    TEST_ASSERT_FALSE(parseBinding("1,0,9,0,0,100,0,ASTRO:5a", &b));
+}
+
+void test_servo_group_and_capi_conflicts() {
+    Binding all[kMaxBindings] = {
+        groupBinding(0, "Pie Panels", "Lower Panels"),
+        capiServoBinding(1, "ASTRO:8", "BODY:4")
+    };
+    TEST_ASSERT_TRUE(conflicts(all, 2, groupBinding(1, "pie panels")));
+    TEST_ASSERT_TRUE(conflicts(all, 2, groupBinding(1, "Other", "LOWER PANELS")));
+    TEST_ASSERT_FALSE(conflicts(all, 2, groupBinding(1, "Utility Arms")));
+
+    TEST_ASSERT_TRUE(conflicts(all, 2, capiServoBinding(0, "ASTRO:8")));
+    TEST_ASSERT_TRUE(conflicts(all, 2, capiServoBinding(0, "ASTRO:0", "BODY:4")));
+    TEST_ASSERT_FALSE(conflicts(all, 2, capiServoBinding(0, "ASTRO:9")));
+}
+
+void test_servo_group_alt_switches_and_closes_on_disconnect() {
+    Binding bindings[kMaxBindings] = {groupBinding(0, "Pie Panels", "Lower Panels")};
+    Evaluator eval;
+    Outputs out;
+    eval.evaluate(0, trig(60), 100, bindings, &out, false);
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_EQUAL(Target::kServoGroup, out.servoTargets[0].kind);
+    TEST_ASSERT_EQUAL_STRING("Pie Panels", out.servoTargets[0].target);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.6f), out.servoTargets[0].pct);
+
+    // Hold Alt mid-pull: closes Pie Panels to 0, then next uplink opens Lower Panels.
+    out = Outputs();
+    eval.evaluate(0, trig(60), 200, bindings, &out, true);
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_EQUAL_STRING("Pie Panels", out.servoTargets[0].target);
+    TEST_ASSERT_EQUAL(0, out.servoTargets[0].pct);
+
+    out = Outputs();
+    eval.evaluate(0, trig(60), 220, bindings, &out, true);
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_EQUAL_STRING("Lower Panels", out.servoTargets[0].target);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.6f), out.servoTargets[0].pct);
+
+    // Disconnect closes whichever target is open.
+    out = Outputs();
+    eval.reset(0, bindings, &out);
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_EQUAL_STRING("Lower Panels", out.servoTargets[0].target);
+    TEST_ASSERT_EQUAL(0, out.servoTargets[0].pct);
+}
+
+void test_servo_target_stream_tick_and_millis_rollover() {
+    Binding bindings[kMaxBindings] = {capiServoBinding(0, "ASTRO:8")};
+    Evaluator eval;
+    Outputs out;
+    const uint32_t t0 = 0xFFFFFFE0u;  // 32 ms before UINT32_MAX wrap
+    eval.evaluate(0, trig(50), t0, bindings, &out);
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_EQUAL_STRING("ASTRO:8", out.servoTargets[0].target);
+    TEST_ASSERT_EQUAL(AnalogPercent::toPercent(0.5f), out.servoTargets[0].pct);
+
+    // Inside rate-limit window across rollover: deferred until tick past 50 ms.
+    out = Outputs();
+    eval.evaluate(0, trig(80), t0 + 20u, bindings, &out);
+    TEST_ASSERT_EQUAL(0, out.servoTargetCount);
+    eval.tick(t0 + 40u, bindings, &out);  // now past UINT32_MAX, still < 50 ms elapsed
+    TEST_ASSERT_EQUAL(0, out.servoTargetCount);
+    eval.tick(t0 + 55u, bindings, &out);  // 55 ms elapsed across wrap
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_TRUE(out.servoTargets[0].pct > AnalogPercent::toPercent(0.5f));
+
+    // Edit release closes to 0%.
+    out = Outputs();
+    eval.releasePercent(0, &out);
+    TEST_ASSERT_EQUAL(1, out.servoTargetCount);
+    TEST_ASSERT_EQUAL(0, out.servoTargets[0].pct);
+}
+
+void test_servo_target_outputs_never_overflow() {
+    Binding bindings[kMaxBindings];
+    char name[16];
+    for (int i = 0; i < kMaxBindings; i++) {
+        snprintf(name, sizeof(name), "Group %d", i);
+        bindings[i] = groupBinding(0, name);
+    }
+    Evaluator eval;
+    Outputs out;
+    eval.evaluate(0, trig(75), 0, bindings, &out);
+    TEST_ASSERT_EQUAL(kMaxBindings, out.servoTargetCount);
+    eval.reset(0, bindings, &out);  // full Outputs: extras dropped safely
+    TEST_ASSERT_EQUAL(kMaxBindings, out.servoTargetCount);
+}
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -770,5 +909,10 @@ int main(int argc, char **argv) {
     RUN_TEST(test_conflict_same_percent_command);
     RUN_TEST(test_no_conflict_for_buttons_none_or_unused);
     RUN_TEST(test_shares_input);
+    RUN_TEST(test_servo_group_and_capi_parse_format);
+    RUN_TEST(test_servo_group_and_capi_conflicts);
+    RUN_TEST(test_servo_group_alt_switches_and_closes_on_disconnect);
+    RUN_TEST(test_servo_target_stream_tick_and_millis_rollover);
+    RUN_TEST(test_servo_target_outputs_never_overflow);
     return UNITY_END();
 }

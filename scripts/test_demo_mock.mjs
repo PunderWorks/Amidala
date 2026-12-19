@@ -297,3 +297,44 @@ test('named servo groups CRUD and /api/servos/move source=group', () => {
   assert.equal(eng.handleRequest('POST', '/api/servos/group/delete', 'name=Test+Wave').status, 200);
   assert.equal(eng.handleRequest('POST', '/api/servos/move', 'source=group&name=Test+Wave&pct=0').status, 404);
 });
+
+test('sbind targets 8/9 and button toggle actions 21/22 in demo mock', () => {
+  const eng = DemoMock.createDemoEngine(SEED, makeMemoryStorage());
+  const initialCfg = JSON.parse(eng.handleRequest('GET', '/api/config').body);
+  assert.equal(initialCfg.snips_bindings[0].t, 8);
+  assert.equal(initialCfg.snips_bindings[0].p, 'Pie Panels');
+  assert.equal(initialCfg.snips_bindings[0].ap, 'Lower Panels');
+
+  assert.equal(
+    eng.handleRequest('POST', '/api/config', 'key=sbind_2&value=' + encodeURIComponent('0,0,8,0,0,100,0,Utility Arms')).status,
+    200
+  );
+  // Case-insensitive conflict on target 8
+  assert.equal(
+    eng.handleRequest('POST', '/api/config', 'key=sbind_3&value=' + encodeURIComponent('1,0,8,0,0,100,0,utility arms')).status,
+    409
+  );
+  assert.equal(
+    eng.handleRequest('POST', '/api/config', 'key=sbind_4&value=' + encodeURIComponent('0,0,9,0,0,100,0,ASTRO:8')).status,
+    200
+  );
+  assert.equal(
+    eng.handleRequest('POST', '/api/config', 'key=sbind_5&value=' + encodeURIComponent('1,0,9,0,0,100,0,ASTRO:8')).status,
+    409
+  );
+
+  assert.equal(
+    eng.handleRequest('POST', '/api/config', 'key=btn_1_press&value=' + encodeURIComponent('21,0,g:Utility Arms')).status,
+    200
+  );
+  assert.equal(
+    eng.handleRequest('POST', '/api/config', 'key=btn_2_press&value=' + encodeURIComponent('22,0,Open|Close')).status,
+    200
+  );
+  const cfg = JSON.parse(eng.handleRequest('GET', '/api/config').body);
+  assert.equal(cfg.buttons[0].p.t, 21);
+  assert.equal(cfg.buttons[0].p.tg, 'g:Utility Arms');
+  assert.equal(cfg.buttons[1].p.t, 22);
+  assert.equal(cfg.buttons[1].p.o, 'Open');
+  assert.equal(cfg.buttons[1].p.cl, 'Close');
+});
