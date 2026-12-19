@@ -8,9 +8,11 @@
 // - three ports: the main serial port (through the WCB), the WCB Client
 //   mesh, and CAN (V2, #363). A board heard on the mesh is sent its requests
 //   by unicast to the mesh node it answered from, so a WCB never copies them
-//   onto a serial port too (docs/boards.md: one path per board). On CAN the
-//   library's PunderCanClientPort does the per-node calls; the transport
-//   hands it the lines.
+//   onto a serial port too (docs/boards.md: one path per board). During a
+//   roll call, identical HERE replies bridged across main serial and the WCB
+//   mesh are deduplicated so a single board isn't flagged as a duplicate ID.
+//   On CAN the library's PunderCanClientPort does the per-node calls; the
+//   transport hands it the lines.
 // - which boards are registered: only those are pinged, at startup and every
 //   kPingMs. The roll call runs only when the user asks.
 // - each board's capabilities, read with CAPS? when it's new, reflashed or
@@ -211,7 +213,7 @@ public:
   // A byte from the main serial port. Lines that aren't CAPI replies are
   // ignored here (they still go wherever they went before).
   void feedMain(char c, uint32_t nowMs) {
-    if (fMainLines.feed(c)) fClient.receive(kMainPort, fMainLines.line(), fMainLines.size(), nowMs);
+    if (fMainLines.feed(c)) receivePortLine(kMainPort, fMainLines.line(), fMainLines.size(), nowMs);
   }
 
   // A whole line from WCB Client mesh node `node`.
@@ -221,7 +223,7 @@ public:
     while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n')) n--;
     fMeshNode = node;
     fMeshNodeValid = true;
-    fClient.receive(kMeshPort, line, n, nowMs);
+    receivePortLine(kMeshPort, line, n, nowMs);
     fMeshNodeValid = false;
   }
 
@@ -328,6 +330,7 @@ public:
   // boards). False while one is already running.
   bool startRollCall(uint32_t nowMs) {
     if (fClient.rollCallRunning()) return false;
+    clearRollCallTracking();
     fClient.startRollCall(nowMs);
     return true;
   }
@@ -1146,6 +1149,7 @@ public:
 private:
   // ---- ClientLink ----
   void send(uint8_t port, const char *line, size_t size) override {
+    trackRollCallWho(line, size);
     char buf[cap::kRequestBufferSize];
     if (size >= sizeof(buf)) return;
     memcpy(buf, line, size);
@@ -1457,10 +1461,153 @@ private:
   }
 
   void rollCallDone() override {
+    clearRollCallTracking();
     log("roll call done: %s board(s) known", (unsigned)fClient.boardCount());
   }
 
   void tableFull() override { log("too many boards: one wasn't kept", ""); }
+
+  // ---- Roll-call cross-port bridge deduplication ----
+  struct RollCallHere {
+    bool used;
+    char id[cap::kMaxBoardIdLength + 1];
+    uint8_t protocol;
+    char name[cap::kMaxNameLength + 1];
+    char firmware[cap::kMaxFirmwareLength + 1];
+    char firmwareDate[11];
+    bool hasConfigRev;
+    uint16_t configRev;
+    uint8_t mainCount;
+    uint8_t meshCount;
+    bool seenOnMeshAnyRound;
+    bool forwardedInRound;
+  };
+
+  void clearRollCallTracking() {
+    memset(fRollCallHere, 0, sizeof(fRollCallHere));
+    fRollCallNonce[0] = '\0';
+  }
+
+  void trackRollCallWho(const char *line, size_t size) {
+    static const char kWhoPrefix[] = "CAPI,*,WHO?,";
+    static const size_t kWhoPrefixLen = sizeof(kWhoPrefix) - 1;
+    if (size <= kWhoPrefixLen || strncmp(line, kWhoPrefix, kWhoPrefixLen) != 0) return;
+    const char *nonce = line + kWhoPrefixLen;
+    size_t len = size - kWhoPrefixLen;
+    if (len >= 3 && nonce[len - 3] == '*') len -= 3;
+    if (len == 0 || len > cap::kMaxNonceLength) return;
+    if (cap::Span::of(nonce, len).equals(fRollCallNonce)) return;
+    memcpy(fRollCallNonce, nonce, len);
+    fRollCallNonce[len] = '\0';
+    for (uint8_t i = 0; i < kMaxBoards; i++) {
+      fRollCallHere[i].mainCount = 0;
+      fRollCallHere[i].meshCount = 0;
+      fRollCallHere[i].forwardedInRound = false;
+    }
+  }
+
+  static void storeBoardInfo(RollCallHere &e, const cap::BoardInfo &info) {
+    e.protocol = info.protocol;
+    copySpan(e.name, sizeof(e.name), info.name);
+    copySpan(e.firmware, sizeof(e.firmware), info.firmware);
+    copySpan(e.firmwareDate, sizeof(e.firmwareDate), info.firmwareDate);
+    e.hasConfigRev = info.hasConfigRev;
+    e.configRev = info.configRev;
+  }
+
+  static bool sameBoardInfo(const RollCallHere &e, const cap::BoardInfo &info) {
+    if (e.protocol != info.protocol) return false;
+    if (!info.name.equals(e.name)) return false;
+    if (!info.firmware.equals(e.firmware)) return false;
+    if (!info.firmwareDate.equals(e.firmwareDate)) return false;
+    if (e.hasConfigRev != info.hasConfigRev) return false;
+    if (e.hasConfigRev && e.configRev != info.configRev) return false;
+    return true;
+  }
+
+  bool shouldFilterRollCallHere(Port port, const cap::Reply &reply) {
+    if (!fClient.rollCallRunning() || fRollCallNonce[0] == '\0') return false;
+    if (port != kMainPort && port != kMeshPort) return false;
+    if (!reply.nonce.equals(fRollCallNonce)) return false;
+
+    int found = -1;
+    int freeSlot = -1;
+    for (uint8_t i = 0; i < kMaxBoards; i++) {
+      if (fRollCallHere[i].used) {
+        if (reply.board.equals(fRollCallHere[i].id)) {
+          found = i;
+          break;
+        }
+      } else if (freeSlot < 0) {
+        freeSlot = i;
+      }
+    }
+
+    if (found < 0) {
+      if (freeSlot < 0) return false;
+      RollCallHere &e = fRollCallHere[freeSlot];
+      memset(&e, 0, sizeof(e));
+      e.used = true;
+      copySpan(e.id, sizeof(e.id), reply.board);
+      storeBoardInfo(e, reply.info);
+      if (port == kMeshPort) {
+        e.meshCount = 1;
+        e.seenOnMeshAnyRound = true;
+      } else {
+        e.mainCount = 1;
+      }
+      e.forwardedInRound = true;
+      return false;
+    }
+
+    RollCallHere &e = fRollCallHere[found];
+    if (!sameBoardInfo(e, reply.info)) {
+      if (e.mainCount == 0 && e.meshCount == 0) {
+        storeBoardInfo(e, reply.info);
+        e.seenOnMeshAnyRound = (port == kMeshPort);
+        if (port == kMeshPort) e.meshCount = 1;
+        else e.mainCount = 1;
+        e.forwardedInRound = true;
+        return false;
+      }
+      return false;
+    }
+
+    if (port == kMainPort) {
+      if (e.mainCount > 0) {
+        if (e.mainCount < 255) e.mainCount++;
+        e.forwardedInRound = true;
+        return false;
+      }
+      e.mainCount = 1;
+      if (e.meshCount == 1 && e.forwardedInRound) return true;
+      if (e.meshCount == 0 && e.seenOnMeshAnyRound) return true;
+      e.forwardedInRound = true;
+      return false;
+    }
+
+    if (e.meshCount > 0) {
+      if (e.meshCount < 255) e.meshCount++;
+      e.forwardedInRound = true;
+      return false;
+    }
+    e.meshCount = 1;
+    e.seenOnMeshAnyRound = true;
+    if (e.mainCount == 1 && e.forwardedInRound) return true;
+    e.forwardedInRound = true;
+    return false;
+  }
+
+  void receivePortLine(Port port, const char *line, size_t len, uint32_t nowMs) {
+    if (fClient.rollCallRunning() && (port == kMainPort || port == kMeshPort)) {
+      cap::Reply reply;
+      if (cap::parseReply(line, len, reply) && reply.kind == cap::ReplyKind::kHere &&
+          shouldFilterRollCallHere(port, reply)) {
+        return;
+      }
+    }
+    fClient.receive(port, line, len, nowMs);
+  }
 
   // ---- Helpers ----
   void sendCaps(uint8_t i, uint32_t nowMs) {
@@ -2038,6 +2185,8 @@ private:
   cap::ReplyLineReader fMainLines;
   uint8_t fMeshNode = 0;
   bool fMeshNodeValid = false;
+  RollCallHere fRollCallHere[kMaxBoards] = {};
+  char fRollCallNonce[cap::kMaxNonceLength + 1] = "";
   bool fRegistryChanged = false;
   char fLoggedClashes[kMaxLoggedClashes][cap::kMaxPrefixLength + 1] = {};
   bool fLoggedClashCI[kMaxLoggedClashes] = {};
