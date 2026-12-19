@@ -114,6 +114,9 @@ var CapiBoards = (function () {
   function rowHtml(b) {
     var st = status(b);
     var name = b.name ? esc(b.name) : '';
+    var badges = '';
+    if (b.telemFaults > 0) badges += ' <span class="tp-pill tp-bad">' + b.telemFaults + 'F</span>';
+    if (b.telemWarnings > 0) badges += ' <span class="tp-pill tp-warn">' + b.telemWarnings + 'W</span>';
     var sub = [];
     if (b.type) sub.push(esc(b.type));
     if (b.unsaved) sub.push('unsaved changes on the board');
@@ -121,7 +124,7 @@ var CapiBoards = (function () {
     var off = b.status === 'not reporting' || b.status === 'duplicate';
     // data-l labels each cell when a phone stacks them (network.html's CSS).
     return '<tr' + (off ? ' class="off"' : '') + '>'
-      + '<td class="c-id">' + esc(b.id) + '</td>'
+      + '<td class="c-id">' + esc(b.id) + badges + '</td>'
       + '<td data-l="Board">' + name + (sub.length ? '<span class="full">' + sub.join(' · ') + '</span>' : '')
       + (b.registered ? '<span class="full">' + esc(caps(b)) + '</span>' : '')
       + wifiApHtml(b) + '</td>'

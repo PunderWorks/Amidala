@@ -31,7 +31,9 @@
 #include "capi/capi_axes.h"
 #include "capi/capi_commands.h"
 #include "capi/capi_lights.h"
+#include "capi/capi_params.h"
 #include "capi/capi_servos.h"
+#include "capi/capi_telem.h"
 #include "core/json_text.h"
 
 namespace capi_hub {
@@ -135,6 +137,11 @@ enum class InFlight : uint8_t {
   kLightList,
   kLightModes,
   kLightOp,
+  kTelemList,
+  kTelemPoll,
+  kParamList,
+  kParamOpts,
+  kParamOp,
   kCmdList,
   kWifiApStatus,
   kWifiApSet,
@@ -168,6 +175,9 @@ struct BoardExtra {
   bool wantServoList;  // send SERVO,LIST? when the board is free
   bool wantAxisList;   // send AXIS,LIST? when the board is free
   bool wantLightList;  // send LIGHT,LIST? when the board is free
+  bool wantTelemList;  // send TELEM,LIST? when the board is free
+  bool wantTelemPoll;  // send TELEM,POLL? when the board is free
+  bool wantParamList;  // send PARAM,LIST? when the board is free
   bool wantCmdList;    // send CMD,LIST? when the board is free
   bool wantSysOp;      // send SYS,<sysOpVerb> when the board is free
   cap::Verb sysOpVerb;
@@ -254,6 +264,10 @@ public:
         sendNextLightOp(i, nowMs);
         continue;
       }
+      if (fParams[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendNextParamOp(i, nowMs);
+        continue;
+      }
       if (fServos[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendNextServoOp(i, nowMs);
         continue;
@@ -279,6 +293,26 @@ public:
       }
       if (x.wantCmdList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendCmdList(i, nowMs);
+        continue;
+      }
+      if (x.wantTelemList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendTelemList(i, nowMs);
+        continue;
+      }
+      if (x.wantParamList && x.capsRead && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendParamList(i, nowMs);
+        continue;
+      }
+      if (x.capsRead && fParams[i].loaded() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        uint8_t optParam = 0;
+        if (fParams[i].nextUnloadedOptsParam(optParam)) {
+          sendParamOpts(i, optParam, nowMs);
+          continue;
+        }
+      }
+      if (x.wantTelemPoll && x.capsRead && fTelem[i].loaded() && b.portKnown &&
+          b.status == cap::BoardStatus::kReporting) {
+        sendTelemPoll(i, nowMs);
         continue;
       }
       if (x.pingDue || (uint32_t)(nowMs - x.lastPingMs) >= kPingMs) {
@@ -325,6 +359,9 @@ public:
     fExtra[i].wantServoList = false;
     fExtra[i].wantAxisList = false;
     fExtra[i].wantLightList = false;
+    fExtra[i].wantTelemList = false;
+    fExtra[i].wantTelemPoll = false;
+    fExtra[i].wantParamList = false;
     fExtra[i].wantCmdList = false;
     fExtra[i].wantSysOp = false;
     fExtra[i].prefixCount = 0;
@@ -333,6 +370,8 @@ public:
     fServos[i].clear();
     fAxes[i].clear();
     fLights[i].clear();
+    fTelem[i].clear();
+    fParams[i].clear();
     fCommands[i].clear();
     fRegistryChanged = true;
     syncClashLogs();
@@ -466,6 +505,10 @@ public:
       } else {
         json += "null";
       }
+      json += ",\"telemFaults\":";
+      json += String((unsigned)fTelem[i].faultCount());
+      json += ",\"telemWarnings\":";
+      json += String((unsigned)fTelem[i].warnCount());
       json += '}';
     }
     json += "],\"clashes\":[";
@@ -515,6 +558,8 @@ public:
   const capi_servos::BoardServos &servos(uint8_t i) const { return fServos[i]; }
   const capi_axes::BoardAxes &axes(uint8_t i) const { return fAxes[i]; }
   const capi_lights::BoardLights &lights(uint8_t i) const { return fLights[i]; }
+  const capi_telem::BoardTelem &telem(uint8_t i) const { return fTelem[i]; }
+  const capi_params::BoardParams &params(uint8_t i) const { return fParams[i]; }
   int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
   bool hasCapability(uint8_t i, const char *name) const {
     return capabilityVersion(i, name) != 0;
@@ -764,6 +809,116 @@ public:
       appendLinkAndNode(json, b, x);
       json += ',';
       fLights[i].appendJsonFields(json);
+      json += '}';
+    }
+    json += ']';
+  }
+
+  // ---- Telemetry (TELEM v1) ----
+
+  bool requestTelemPoll(const char *boardId, uint32_t nowMs, bool force = false) {
+    bool queued = false;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      if (boardId && boardId[0] && strcmp(fClient.board(i).id, boardId) != 0) continue;
+      if (telemTargetIndex(i) < 0) continue;
+      if (!fTelem[i].loaded()) {
+        fExtra[i].wantTelemList = true;
+        queued = true;
+      } else if (force || fTelem[i].canPoll(nowMs)) {
+        fExtra[i].wantTelemPoll = true;
+        queued = true;
+      }
+    }
+    if (queued) tick(nowMs);
+    return queued;
+  }
+
+  void appendTelemBoardsJson(String &json) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "TELEM") && fTelem[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",";
+      appendLinkAndNode(json, b, x);
+      json += ',';
+      fTelem[i].appendJsonFields(json);
+      json += '}';
+    }
+    json += ']';
+  }
+
+  // ---- Parameters (PARAM v1) ----
+
+  bool requestParamList(const char *boardId, uint32_t nowMs) {
+    int i = paramTarget(boardId);
+    if (i < 0) return false;
+    fExtra[i].wantParamList = true;
+    tick(nowMs);
+    return true;
+  }
+
+  uint32_t queueParamSet(const char *boardId, uint8_t index, const char *value, uint32_t nowMs) {
+    if (!value || !cap::isValidText(cap::Span::of(value, strlen(value)), 0, cap::kMaxParamValueLength) ||
+        strchr(value, '*') != nullptr) {
+      return 0;
+    }
+    int i = paramTarget(boardId);
+    if (i < 0 || index > cap::kMaxIndex) return 0;
+    capi_params::PendingOp op = {};
+    op.verb = cap::Verb::kSet;
+    op.index = index;
+    strncpy(op.value, value, sizeof(op.value) - 1);
+    return enqueueParamOp(i, op, nowMs);
+  }
+
+  uint32_t queueParamSave(const char *boardId, uint32_t nowMs) {
+    int i = paramTarget(boardId);
+    if (i < 0) return 0;
+    capi_params::PendingOp op = {};
+    op.verb = cap::Verb::kSave;
+    return enqueueParamOp(i, op, nowMs);
+  }
+
+  uint32_t queueParamReset(const char *boardId, uint8_t index, uint32_t nowMs) {
+    int i = paramTarget(boardId);
+    if (i < 0 || (index > cap::kMaxIndex && index != cap::kAllItems)) return 0;
+    capi_params::PendingOp op = {};
+    op.verb = cap::Verb::kReset;
+    op.index = index;
+    return enqueueParamOp(i, op, nowMs);
+  }
+
+  void appendParamsBoardsJson(String &json) const {
+    json += '[';
+    bool first = true;
+    for (uint8_t i = 0; i < fClient.boardCount(); i++) {
+      const BoardExtra &x = fExtra[i];
+      if (!x.registered || (!hasCapability(i, "PARAM") && fParams[i].count() == 0)) continue;
+      const cap::KnownBoard &b = fClient.board(i);
+      if (!first) json += ',';
+      first = false;
+      json += "{\"id\":";
+      json_text::appendString(json, b.id);
+      json += ",\"name\":";
+      json_text::appendString(json, b.name);
+      json += ",\"status\":\"";
+      json += statusName(b.status);
+      json += "\",\"unsaved\":";
+      json += x.dirty ? "true" : "false";
+      json += ',';
+      appendLinkAndNode(json, b, x);
+      json += ',';
+      fParams[i].appendJsonFields(json);
       json += '}';
     }
     json += ']';
@@ -1037,6 +1192,7 @@ private:
       if (hasCapability(board, "SERVO")) x.wantServoList = true;
       if (hasCapability(board, "AXIS")) x.wantAxisList = true;
       if (hasCapability(board, "LIGHT")) x.wantLightList = true;
+      if (hasCapability(board, "PARAM")) x.wantParamList = true;
       if (hasCapability(board, "CMD")) x.wantCmdList = true;
     }
     if (change == cap::BoardChange::kReflashed) log("%s was reflashed (%s)", b.id, b.firmware);
@@ -1067,6 +1223,17 @@ private:
       fLights[board].finishModes(false);
     } else if (x.inFlight == InFlight::kLightOp) {
       fLights[board].finishOp(false, cap::ErrorReason::kUnknown, true);
+    } else if (x.inFlight == InFlight::kTelemList) {
+      fTelem[board].finishList(false, 0);
+    } else if (x.inFlight == InFlight::kTelemPoll) {
+      fTelem[board].finishPoll(false, 0);
+    } else if (x.inFlight == InFlight::kParamList) {
+      fParams[board].finishList(false);
+    } else if (x.inFlight == InFlight::kParamOpts) {
+      fParams[board].finishOpts(false);
+    } else if (x.inFlight == InFlight::kParamOp) {
+      bool dummyDirty = x.dirty;
+      fParams[board].finishOp(false, cap::ErrorReason::kUnknown, true, dummyDirty);
     } else if (x.inFlight == InFlight::kCmdList) {
       fCommands[board].finishList(false);
     } else if (x.inFlight == InFlight::kWifiApSet) {
@@ -1139,6 +1306,29 @@ private:
         x.opOk = false;
         x.opReason = reply.reason;
       }
+    } else if (x.inFlight == InFlight::kTelemList) {
+      if (reply.capability == cap::Capability::kTelem && reply.kind == cap::ReplyKind::kRecord) {
+        fTelem[board].addRecord(reply.telem);
+      }
+    } else if (x.inFlight == InFlight::kTelemPoll) {
+      if (reply.capability == cap::Capability::kTelem && reply.kind == cap::ReplyKind::kVal) {
+        fTelem[board].applyVal(reply.telemVal);
+      }
+    } else if (x.inFlight == InFlight::kParamList) {
+      if (reply.capability == cap::Capability::kParam && reply.kind == cap::ReplyKind::kRecord) {
+        fParams[board].addRecord(reply.param);
+      }
+    } else if (x.inFlight == InFlight::kParamOpts) {
+      if (reply.capability == cap::Capability::kParam && reply.kind == cap::ReplyKind::kOpt) {
+        fParams[board].addOpt(reply.paramOpt);
+      }
+    } else if (x.inFlight == InFlight::kParamOp) {
+      if (reply.kind == cap::ReplyKind::kOk) {
+        x.opOk = true;
+      } else if (reply.kind == cap::ReplyKind::kError) {
+        x.opOk = false;
+        x.opReason = reply.reason;
+      }
     } else if (x.inFlight == InFlight::kCmdList) {
       if (reply.capability == cap::Capability::kCmd && reply.kind == cap::ReplyKind::kRecord) {
         fCommands[board].addRecord(reply.command);
@@ -1178,6 +1368,10 @@ private:
         else fAxes[board].clear();
         if (hasCapability(board, "LIGHT")) x.wantLightList = true;
         else fLights[board].clear();
+        if (hasCapability(board, "TELEM")) x.wantTelemList = true;
+        else fTelem[board].clear();
+        if (hasCapability(board, "PARAM")) x.wantParamList = true;
+        else fParams[board].clear();
         if (hasCapability(board, "CMD")) x.wantCmdList = true;
         else fCommands[board].clear();
         if (capabilityVersion(board, "WIFIAP") >= 2) x.wifiAp.wantStatus = true;
@@ -1204,6 +1398,19 @@ private:
     } else if (done == InFlight::kLightOp) {
       fLights[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
                               outcome != cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kTelemList) {
+      fTelem[board].finishList(outcome == cap::RequestOutcome::kComplete, x.lastPingMs);
+    } else if (done == InFlight::kTelemPoll) {
+      fTelem[board].finishPoll(outcome == cap::RequestOutcome::kComplete, x.lastPingMs);
+    } else if (done == InFlight::kParamList) {
+      fParams[board].finishList(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kParamOpts) {
+      fParams[board].finishOpts(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kParamOp) {
+      if (fParams[board].finishOp(outcome == cap::RequestOutcome::kComplete && x.opOk, x.opReason,
+                                  outcome != cap::RequestOutcome::kComplete, x.dirty)) {
+        x.wantParamList = true;
+      }
     } else if (done == InFlight::kCmdList) {
       fCommands[board].finishList(outcome == cap::RequestOutcome::kComplete);
     } else if (done == InFlight::kWifiApStatus) {
@@ -1446,6 +1653,127 @@ private:
     if (fNextOpSeq == 0) fNextOpSeq = 1;
     op.seq = seq;
     if (!fLights[i].enqueue(op)) return 0;
+    tick(nowMs);
+    return seq;
+  }
+
+  int telemTargetIndex(uint8_t i) const {
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "TELEM") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return -1;
+    }
+    return (int)i;
+  }
+
+  void sendTelemList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kTelem;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kTelemList;
+    fTelem[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantTelemList = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fTelem[i].finishList(false, nowMs);
+    }
+  }
+
+  void sendTelemPoll(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kTelem;
+    r.verb = cap::Verb::kPoll;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kTelemPoll;
+    fTelem[i].beginPoll();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantTelemPoll = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fTelem[i].finishPoll(false, nowMs);
+    }
+  }
+
+  int paramTarget(const char *boardId) const {
+    if (!boardId) return -1;
+    int i = find(boardId);
+    if (i < 0) return -1;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "PARAM") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return -1;
+    }
+    return i;
+  }
+
+  void sendParamList(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kParam;
+    r.verb = cap::Verb::kList;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kParamList;
+    fParams[i].beginList();
+    if (fClient.send(i, r, nowMs)) {
+      x.wantParamList = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fParams[i].finishList(false);
+    }
+  }
+
+  void sendParamOpts(uint8_t i, uint8_t paramIndex, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kParam;
+    r.verb = cap::Verb::kOpts;
+    r.hasIndex = true;
+    r.index = paramIndex;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kParamOpts;
+    fParams[i].beginOpts(paramIndex);
+    if (fClient.send(i, r, nowMs)) {
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fParams[i].finishOpts(false);
+    }
+  }
+
+  void sendNextParamOp(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    if (!fParams[i].startNext(r)) return;
+    BoardExtra &x = fExtra[i];
+    x.inFlight = InFlight::kParamOp;
+    x.opOk = false;
+    x.opReason = cap::ErrorReason::kUnknown;
+    if (fClient.send(i, r, nowMs)) {
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+      fParams[i].cancelStart();
+    }
+  }
+
+  uint32_t enqueueParamOp(int i, capi_params::PendingOp &op, uint32_t nowMs) {
+    uint32_t seq = fNextOpSeq++;
+    if (fNextOpSeq == 0) fNextOpSeq = 1;
+    op.seq = seq;
+    if (!fParams[i].enqueue(op)) return 0;
     tick(nowMs);
     return seq;
   }
@@ -1703,6 +2031,8 @@ private:
   capi_servos::BoardServos fServos[kMaxBoards];
   capi_axes::BoardAxes fAxes[kMaxBoards];
   capi_lights::BoardLights fLights[kMaxBoards];
+  capi_telem::BoardTelem fTelem[kMaxBoards];
+  capi_params::BoardParams fParams[kMaxBoards];
   capi_commands::BoardCommands fCommands[kMaxBoards];
   uint32_t fNextOpSeq = 1;
   cap::ReplyLineReader fMainLines;

@@ -183,3 +183,9 @@ test('SYS buttons: Save only when unsaved, Reboot when reporting', () => {
   }));
   assert.doesNotMatch(offlineHtml, /capiSys/);
 });
+
+test('TELEM F/W pills show on board rows when faults or warnings are non-zero', () => {
+  const html = C.rowHtml(board({ telemFaults: 2, telemWarnings: 1 }));
+  assert.match(html, /2F/);
+  assert.match(html, /1W/);
+});
