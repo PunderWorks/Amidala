@@ -50,12 +50,14 @@ struct PendingOp {
   cap::Verb verb;
   bool hasIndex;
   uint8_t index;
+  uint32_t mask;
   cap::ServoField field;
   bool hasValue;
   uint16_t value;
   cap::MoveUnit unit;
   bool hasMs;
   uint16_t ms;
+  cap::MoveEasing easing;
   char text[cap::kMaxGroupLength + 1];
 };
 
@@ -83,10 +85,20 @@ public:
     fQHead = 0;
     fQCount = 0;
     fOpInFlight = false;
+    fMovesUnsupported = false;
+    fEasingUnsupported = false;
     memset(&fActiveOp, 0, sizeof(fActiveOp));
     memset(&fLastOp, 0, sizeof(fLastOp));
     fLastOp.ok = true;
   }
+
+  void resetCompatFlags() {
+    fMovesUnsupported = false;
+    fEasingUnsupported = false;
+  }
+
+  bool movesUnsupported() const { return fMovesUnsupported; }
+  bool easingUnsupported() const { return fEasingUnsupported; }
 
   void beginList() {
     for (uint8_t i = 0; i < fCount; i++) {
@@ -123,13 +135,21 @@ public:
   }
 
   bool enqueue(const PendingOp &op) {
-    // Coalesce queued slider/button moves for the same servo index so fast
+    // Coalesce queued slider/button moves for the same servo index or mask so fast
     // drags don't flood the serial/CAN link with stale intermediate positions.
     if (op.verb == cap::Verb::kMove && op.hasIndex) {
       for (uint8_t k = 0; k < fQCount; k++) {
         uint8_t pos = (fQHead + k) % kOpQueueSize;
         if (fQueue[pos].verb == cap::Verb::kMove && fQueue[pos].hasIndex &&
             fQueue[pos].index == op.index) {
+          fQueue[pos] = op;
+          return true;
+        }
+      }
+    } else if (op.verb == cap::Verb::kMoves && op.mask != 0) {
+      for (uint8_t k = 0; k < fQCount; k++) {
+        uint8_t pos = (fQHead + k) % kOpQueueSize;
+        if (fQueue[pos].verb == cap::Verb::kMoves && fQueue[pos].mask == op.mask) {
           fQueue[pos] = op;
           return true;
         }
@@ -142,14 +162,14 @@ public:
     return true;
   }
 
-  // Drops every queued MOVE (an e-stop or power stop): other ops stay, in
+  // Drops every queued MOVE / MOVES (an e-stop or power stop): other ops stay, in
   // order. The last one dropped is reported as failed with "stopped".
   // Returns how many were dropped.
   uint8_t dropMoves() {
     uint8_t kept = 0, dropped = 0;
     for (uint8_t k = 0; k < fQCount; k++) {
       const PendingOp &op = fQueue[(fQHead + k) % kOpQueueSize];
-      if (op.verb == cap::Verb::kMove) {
+      if (op.verb == cap::Verb::kMove || op.verb == cap::Verb::kMoves) {
         dropped++;
         fLastOp = OpResult();
         fLastOp.seq = op.seq;
@@ -182,12 +202,14 @@ public:
     reqOut.verb = fActiveOp.verb;
     reqOut.hasIndex = fActiveOp.hasIndex;
     reqOut.index = fActiveOp.index;
+    reqOut.mask = fActiveOp.mask;
     reqOut.field = fActiveOp.field;
     reqOut.hasValue = fActiveOp.hasValue;
     reqOut.value = fActiveOp.value;
     reqOut.unit = fActiveOp.unit;
     reqOut.hasMs = fActiveOp.hasMs;
     reqOut.ms = fActiveOp.ms;
+    reqOut.easing = fEasingUnsupported ? cap::MoveEasing::kLinear : fActiveOp.easing;
     if (fActiveOp.verb == cap::Verb::kSet &&
         (fActiveOp.field == cap::ServoField::kLabel || fActiveOp.field == cap::ServoField::kGroup)) {
       reqOut.text = cap::Span::of(fActiveOp.text);
@@ -218,6 +240,46 @@ public:
         wantReload = true;
       }
       return;
+    }
+
+    if (!timedOut) {
+      if (fActiveOp.verb == cap::Verb::kMoves && reason == cap::ErrorReason::kSyntax &&
+          fActiveOp.easing != cap::MoveEasing::kLinear && !fEasingUnsupported) {
+        fEasingUnsupported = true;
+        PendingOp retry = fActiveOp;
+        retry.easing = cap::MoveEasing::kLinear;
+        enqueue(retry);
+        return;
+      }
+      if (fActiveOp.verb == cap::Verb::kMoves &&
+          (reason == cap::ErrorReason::kUnknown || reason == cap::ErrorReason::kSyntax)) {
+        fMovesUnsupported = true;
+        cap::MoveEasing ease = fEasingUnsupported ? cap::MoveEasing::kLinear : fActiveOp.easing;
+        for (uint8_t bit = 0; bit < 32; bit++) {
+          if ((fActiveOp.mask & (1u << bit)) == 0) continue;
+          PendingOp single = {};
+          single.seq = fActiveOp.seq;
+          single.verb = cap::Verb::kMove;
+          single.hasIndex = true;
+          single.index = bit;
+          single.hasValue = fActiveOp.hasValue;
+          single.value = fActiveOp.value;
+          single.unit = fActiveOp.unit;
+          single.hasMs = fActiveOp.hasMs;
+          single.ms = fActiveOp.ms;
+          single.easing = ease;
+          if (!enqueue(single)) break;
+        }
+        return;
+      }
+      if (fActiveOp.verb == cap::Verb::kMove && reason == cap::ErrorReason::kSyntax &&
+          fActiveOp.easing != cap::MoveEasing::kLinear && !fEasingUnsupported) {
+        fEasingUnsupported = true;
+        PendingOp retry = fActiveOp;
+        retry.easing = cap::MoveEasing::kLinear;
+        enqueue(retry);
+        return;
+      }
     }
 
     if (!timedOut && fActiveOp.verb == cap::Verb::kSet && reason == cap::ErrorReason::kReadonly &&
@@ -409,6 +471,8 @@ private:
   uint8_t fQHead;
   uint8_t fQCount;
   bool fOpInFlight;
+  bool fMovesUnsupported;
+  bool fEasingUnsupported;
   PendingOp fActiveOp;
   OpResult fLastOp;
 };

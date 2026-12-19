@@ -382,8 +382,15 @@ public:
     return true;
   }
 
+  bool boardSupportsEasing(const char *boardId) const {
+    int i = find(boardId);
+    if (i < 0) return true;
+    return !fServos[i].easingUnsupported();
+  }
+
   uint32_t queueServoMove(const char *boardId, uint8_t index, bool percent, uint16_t value,
-                          bool hasMs, uint16_t ms, uint32_t nowMs) {
+                          bool hasMs, uint16_t ms, uint32_t nowMs,
+                          cap::MoveEasing easing = cap::MoveEasing::kLinear) {
     if (fTransport.motionStopped()) return 0;
     int i = servoTarget(boardId);
     if (i < 0 || index > cap::kMaxIndex) return 0;
@@ -397,6 +404,36 @@ public:
     op.unit = percent ? cap::MoveUnit::kPercent : cap::MoveUnit::kMicroseconds;
     op.hasMs = hasMs;
     op.ms = ms;
+    op.easing = fServos[i].easingUnsupported() ? cap::MoveEasing::kLinear : easing;
+    return enqueueServoOp(i, op, nowMs);
+  }
+
+  uint32_t queueServoMaskMove(const char *boardId, uint32_t mask, bool percent, uint16_t value,
+                              bool hasMs, uint16_t ms, uint32_t nowMs,
+                              cap::MoveEasing easing = cap::MoveEasing::kLinear) {
+    if (fTransport.motionStopped()) return 0;
+    int i = servoTarget(boardId);
+    if (i < 0 || mask == 0) return 0;
+    if (percent && value > 100) return 0;
+    cap::MoveEasing effEase = fServos[i].easingUnsupported() ? cap::MoveEasing::kLinear : easing;
+    if (fServos[i].movesUnsupported()) {
+      uint32_t lastSeq = 0;
+      for (uint8_t bit = 0; bit < 32; bit++) {
+        if ((mask & (1u << bit)) == 0) continue;
+        uint32_t s = queueServoMove(boardId, bit, percent, value, hasMs, ms, nowMs, effEase);
+        if (s != 0) lastSeq = s;
+      }
+      return lastSeq;
+    }
+    capi_servos::PendingOp op = {};
+    op.verb = cap::Verb::kMoves;
+    op.mask = mask;
+    op.hasValue = true;
+    op.value = value;
+    op.unit = percent ? cap::MoveUnit::kPercent : cap::MoveUnit::kMicroseconds;
+    op.hasMs = hasMs;
+    op.ms = ms;
+    op.easing = effEase;
     return enqueueServoOp(i, op, nowMs);
   }
 
@@ -590,6 +627,7 @@ private:
     }
     if (change == cap::BoardChange::kNew || change == cap::BoardChange::kReflashed) {
       x.capsRead = false;
+      fServos[board].resetCompatFlags();
       if (x.registered) x.wantCaps = true;
     } else if (change == cap::BoardChange::kSettings && x.registered) {
       if (hasCapability(board, "SERVO")) x.wantServoList = true;

@@ -34,6 +34,27 @@ static void handleApiServosMove() {
     if (*why) { sServer.send(409, "text/plain", why); return; }
 
     String src = sServer.arg("source");
+    if (src == "group") {
+        String name = sServer.arg("name");
+        name.trim();
+        uint16_t pct = 0;
+        if (!name.length()) {
+            sServer.send(400, "text/plain", "group name required"); return;
+        }
+        if (!parseU16Arg(sServer.arg("pct"), 100, pct)) {
+            sServer.send(400, "text/plain", "pct must be 0 to 100"); return;
+        }
+        uint16_t ms = 0;
+        if (sServer.hasArg("ms") && sServer.arg("ms").length() > 0 &&
+            !parseU16Arg(sServer.arg("ms"), 65535, ms)) {
+            sServer.send(400, "text/plain", "invalid speed ms"); return;
+        }
+        if (!sCtrl->moveServoGroup(name.c_str(), (uint8_t)pct, ms)) {
+            sServer.send(404, "text/plain", "servo group not found or stopped"); return;
+        }
+        sServer.send(200, "application/json", "{\"ok\":true}");
+        return;
+    }
     if (src == "manual") {
         uint16_t id = 0, pct = 0;
         if (!parseU16Arg(sServer.arg("id"), 65535, id) || id == 0) {
@@ -320,6 +341,55 @@ static void handleApiServosManualDelete() {
     }
     if (!sCtrl->servoStore().removeManual(id)) {
         sServer.send(404, "text/plain", "manual servo not found"); return;
+    }
+    if (!saveServoStore()) {
+        sServer.send(500, "text/plain", "couldn't save /servos.txt"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiServosGroup() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String name = sServer.arg("name");
+    name.trim();
+    String members = sServer.arg("members");
+    members.trim();
+    String replace = sServer.arg("replace");
+    replace.trim();
+    if (!servo_store::isValidGroupName(name.c_str())) {
+        sServer.send(400, "text/plain", "invalid group name (1-28 chars, no | , \" \\)"); return;
+    }
+    servo_store::NamedGroup g;
+    servo_store::detail::copyStr(g.name, sizeof(g.name), name.c_str());
+    if (!servo_store::ServoStore::parseMemberList(members.c_str(), g.members,
+                                                  servo_store::kMaxGroupMembers, g.memberCount)) {
+        sServer.send(400, "text/plain", "invalid member list"); return;
+    }
+    if (!servo_store::ServoStore::validateGroup(g)) {
+        sServer.send(400, "text/plain", "invalid servo group"); return;
+    }
+    servo_store::ServoStore &store = sCtrl->servoStore();
+    bool ok = replace.length() > 0
+        ? store.renameAndUpsertGroup(replace.c_str(), g)
+        : store.upsertGroup(g);
+    if (!ok) {
+        sServer.send(409, "text/plain", "couldn't save group (name conflict or limit reached)"); return;
+    }
+    if (!saveServoStore()) {
+        sServer.send(500, "text/plain", "couldn't save /servos.txt"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiServosGroupDelete() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String name = sServer.arg("name");
+    name.trim();
+    if (!name.length()) {
+        sServer.send(400, "text/plain", "group name required"); return;
+    }
+    if (!sCtrl->servoStore().removeGroup(name.c_str())) {
+        sServer.send(404, "text/plain", "servo group not found"); return;
     }
     if (!saveServoStore()) {
         sServer.send(500, "text/plain", "couldn't save /servos.txt"); return;
@@ -661,6 +731,8 @@ void registerWebMediaRoutes() {
     sServer.on("/api/servos/override", HTTP_POST, handleApiServosOverride);
     sServer.on("/api/servos/manual", HTTP_POST, handleApiServosManual);
     sServer.on("/api/servos/manual/delete", HTTP_POST, handleApiServosManualDelete);
+    sServer.on("/api/servos/group", HTTP_POST, handleApiServosGroup);
+    sServer.on("/api/servos/group/delete", HTTP_POST, handleApiServosGroupDelete);
     sServer.on("/api/sequences",          HTTP_GET,    handleApiSequencesGet);
     sServer.on("/api/sequences",          HTTP_POST,   handleApiSequencesPost);
     sServer.on("/api/sequences/one",      HTTP_GET,    handleApiSequencesOneGet);

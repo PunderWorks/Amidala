@@ -670,6 +670,8 @@ public:
   void tickSequences(uint32_t nowMs);
   bool moveLocalServoTimed(uint8_t index, int8_t startPct, uint8_t endPct,
                            uint32_t durationMs, sequence_store::EasingKind easing);
+  bool moveServoGroup(const char *name, uint8_t pct, uint16_t durationMs = 0,
+                      sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear);
 
   /**
    * Execute a dome command from a button or gesture action.

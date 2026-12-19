@@ -279,6 +279,7 @@
       _state.index = seqPayload.sequences || [];
       _state.stoppedBySafety = !!seqPayload.stopped;
       _state.stopReason = seqPayload.stop_reason || '';
+      _state.servoGroups = (servosData && servosData.groups) || [];
 
       _assets.audio = SM.buildAudioAssets(_cfg, soundsData, hcrData);
       _assets.servo = SM.buildServoAssets(servosData);
@@ -820,7 +821,7 @@
 
   function clipClass(type) {
     if (SM.isAudioType(type)) return 'clip-audio';
-    if (type === 'servo' || type === 'servo_op') return 'clip-servo';
+    if (type === 'servo' || type === 'servo_op' || type === 'servo_group') return 'clip-servo';
     if (type === 'dome') return 'clip-dome';
     if (type === 'capi') return 'clip-capi';
     return 'clip-serial';
@@ -926,7 +927,7 @@
         lh += '<div class="tl-clip ' + clipClass(ev.type) + sel + '" data-ev-id="' + escHtml(ev._id) + '" style="left:' + left + 'px;width:' + width + 'px">' +
           '<div class="clip-title">' + escHtml(ev.label) + '</div>' +
           '<div class="clip-sub">' + escHtml(SM.clipSummary(ev)) + '</div>' +
-          (ev.type === 'servo' ? '<div class="clip-resize" data-resize-id="' + escHtml(ev._id) + '" title="Drag to adjust duration"></div>' : '') +
+          ((ev.type === 'servo' || ev.type === 'servo_group') ? '<div class="clip-resize" data-resize-id="' + escHtml(ev._id) + '" title="Drag to adjust duration"></div>' : '') +
         '</div>';
       });
       lh += '</div>';
@@ -1311,7 +1312,7 @@
       h += '<div class="field"><label for="f-track">Track</label><select id="f-track" class="sb-select">' + trackOpts + '</select></div>';
     }
 
-    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_op' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
+    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
       h += '<div class="field"><label for="f-dur">Duration (sec)</label><input id="f-dur" type="number" class="sb-input" min="0.1" max="3600" step="0.1" value="' + (SM.effectiveDurationMs(ev) / 1000).toFixed(2) + '"></div>';
     } else {
       h += '<div class="field"><label>Duration</label><div class="sb-input" style="opacity:.75">' + SM.formatTime(SM.effectiveDurationMs(ev)) + ' (WAV)</div></div>';
@@ -1327,6 +1328,28 @@
       h += '<div class="field"><label for="f-srv-ease">Easing</label><select id="f-srv-ease" class="sb-select">' +
         SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
       '</select></div>';
+    } else if (ev.type === 'servo_group') {
+      var gFromCur = ev.start_pct < 0;
+      var gList = _state.servoGroups || [];
+      var gFound = gList.some(function (g) { return g && g.name === ev.group; });
+      var gOpts = '';
+      if (!gFound && ev.group) {
+        gOpts += '<option value="' + escHtml(ev.group) + '" selected>' + escHtml(ev.group) + ' (missing)</option>';
+      }
+      gList.forEach(function (g) {
+        if (!g || !g.name) return;
+        gOpts += '<option value="' + escHtml(g.name) + '"' + (g.name === ev.group ? ' selected' : '') + '>' + escHtml(g.name + ' (' + ((g.members || []).length) + ')') + '</option>';
+      });
+      h += '<div class="field"><label for="f-sg-name">Servo Group</label><select id="f-sg-name" class="sb-select">' + gOpts + '</select></div>';
+      h += '<div class="field"><label>Start %</label><div class="field-inline">' +
+        '<label style="font-size:11px;text-transform:none;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="f-srv-cur"' + (gFromCur ? ' checked' : '') + '> Current</label>' +
+        '<input id="f-srv-sp" type="number" class="sb-input" min="0" max="100" value="' + (gFromCur ? 0 : ev.start_pct) + '"' + (gFromCur ? ' disabled' : '') + ' style="width:68px">' +
+      '</div></div>';
+      h += '<div class="field"><label for="f-srv-ep">End %</label><input id="f-srv-ep" type="number" class="sb-input" min="0" max="100" value="' + ev.end_pct + '"></div>';
+      h += '<div class="field"><label for="f-srv-ease">Easing</label><select id="f-srv-ease" class="sb-select">' +
+        SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
+      '</select></div>';
+      h += '<div class="field"><label for="f-sg-stag">Wave Stagger (ms)</label><input id="f-sg-stag" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.stagger_ms || 0) + '"></div>';
     } else if (ev.type === 'dome') {
       h += '<div class="field"><label for="f-dome-op">Dome Action</label><select id="f-dome-op" class="sb-select">' +
         SM.DOME_OPS.map(function (op) { return '<option value="' + op + '"' + (op === ev.op ? ' selected' : '') + '>' + op + '</option>'; }).join('') +
@@ -1429,6 +1452,22 @@
       $('f-srv-ease').onchange = function () {
         pushUndo();
         ev.easing = this.value;
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-name')) {
+      $('f-sg-name').onchange = function () {
+        pushUndo();
+        ev.group = this.value;
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-stag')) {
+      $('f-sg-stag').onchange = function () {
+        pushUndo();
+        ev.stagger_ms = Math.max(0, Math.min(5000, Math.round(Number(this.value) || 0)));
         setDirty(true);
         renderTimelineAndViews();
       };

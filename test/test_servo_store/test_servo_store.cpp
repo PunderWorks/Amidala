@@ -8,6 +8,7 @@
 
 #include "arduino_mock.h"
 #include "capi/capi_hub.h"
+#include "servos/servo_group_dispatch.h"
 #include "servos/servo_store.h"
 #include "servos/servos_json.h"
 #include <unity.h>
@@ -387,6 +388,105 @@ void test_servos_json_includes_overrides_manual_and_readiness() {
   TEST_ASSERT_FALSE(contains(j, "GPIO"));
 }
 
+void test_named_groups_round_trip_validation_and_dispatch() {
+  ServoStore a;
+  NamedGroup g;
+  strcpy(g.name, "Pie Panels");
+  TEST_ASSERT_TRUE(ServoStore::parseMemberList("c:ASTRO:8,c:ASTRO:9,~c:ASTRO:10,c:ASTRO:35,c:BODY:1,a:3,~m:2",
+                                               g.members, kMaxGroupMembers, g.memberCount));
+  TEST_ASSERT_EQUAL_UINT8(7, g.memberCount);
+  TEST_ASSERT_TRUE(a.upsertGroup(g));
+  TEST_ASSERT_NOT_NULL(a.findGroup("pie panels"));
+
+  // Duplicate member / bad name / bad tokens rejected
+  NamedGroup dup;
+  TEST_ASSERT_FALSE(ServoStore::parseMemberList("c:ASTRO:8,c:ASTRO:8", dup.members, kMaxGroupMembers, dup.memberCount));
+  TEST_ASSERT_FALSE(ServoStore::parseMemberList("", dup.members, kMaxGroupMembers, dup.memberCount));
+  TEST_ASSERT_FALSE(ServoStore::parseMemberList("x:1", dup.members, kMaxGroupMembers, dup.memberCount));
+  TEST_ASSERT_FALSE(isValidGroupName("Bad|Name"));
+  TEST_ASSERT_FALSE(isValidGroupName("Bad,Name"));
+
+  // Rename and reject collision
+  NamedGroup g2 = g;
+  strcpy(g2.name, "Lower Panels");
+  TEST_ASSERT_TRUE(a.upsertGroup(g2));
+  NamedGroup renameBad = g;
+  strcpy(renameBad.name, "Lower Panels");
+  TEST_ASSERT_FALSE(a.renameAndUpsertGroup("Pie Panels", renameBad));
+  NamedGroup renameOk = g;
+  strcpy(renameOk.name, "Top Pies");
+  TEST_ASSERT_TRUE(a.renameAndUpsertGroup("Pie Panels", renameOk));
+  TEST_ASSERT_NULL(a.findGroup("Pie Panels"));
+  TEST_ASSERT_NOT_NULL(a.findGroup("Top Pies"));
+
+  // Serialize -> checkText -> loadText round-trip
+  String txt = a.serialize();
+  TEST_ASSERT_NOT_NULL(strstr(txt.c_str(), "group=Top Pies|c:ASTRO:8,c:ASTRO:9,~c:ASTRO:10,c:ASTRO:35,c:BODY:1,a:3,~m:2\n"));
+  config_restore::Report rep = ServoStore::checkText(txt.c_str(), txt.length());
+  TEST_ASSERT_TRUE(rep.ok());
+  ServoStore b;
+  b.loadText(txt.c_str(), txt.length());
+  TEST_ASSERT_EQUAL_UINT8(2, b.groupCount());
+  const NamedGroup *loaded = b.findGroup("Top Pies");
+  TEST_ASSERT_NOT_NULL(loaded);
+  TEST_ASSERT_EQUAL_UINT8(7, loaded->memberCount);
+  TEST_ASSERT_TRUE(loaded->members[2].invert);
+  TEST_ASSERT_TRUE(loaded->members[6].invert);
+
+  // Dispatch buckets CAPI < 32 into normal vs invert masks, skips managed,
+  // sends single CAPI for 1-bit mask and idx >= 32, and inverts amidala/manual.
+  struct RecordingSink : public servo_group_dispatch::Sink {
+    std::vector<std::string> ops;
+    bool isCapiManaged(const char *board, uint8_t idx) override {
+      return strcmp(board, "ASTRO") == 0 && idx == 9;
+    }
+    void moveCapiSingle(const char *board, uint8_t idx, int8_t sp, uint8_t ep,
+                        uint16_t dur, sequence_store::EasingKind e) override {
+      ops.push_back(std::string("cs:") + board + ":" + std::to_string(idx) + ":" +
+                    std::to_string(sp) + "->" + std::to_string(ep) + "@" + std::to_string(dur) +
+                    ":" + sequence_store::easingName(e));
+    }
+    void moveCapiMask(const char *board, uint32_t mask, int8_t sp, uint8_t ep,
+                      uint16_t dur, sequence_store::EasingKind e) override {
+      ops.push_back(std::string("cm:") + board + ":" + std::to_string(mask) + ":" +
+                    std::to_string(sp) + "->" + std::to_string(ep) + "@" + std::to_string(dur) +
+                    ":" + sequence_store::easingName(e));
+    }
+    void moveAmidala(uint8_t idx, int8_t sp, uint8_t ep,
+                     uint16_t dur, sequence_store::EasingKind) override {
+      ops.push_back(std::string("a:") + std::to_string(idx) + ":" +
+                    std::to_string(sp) + "->" + std::to_string(ep) + "@" + std::to_string(dur));
+    }
+    void moveManual(uint16_t id, int8_t sp, uint8_t ep,
+                    uint16_t dur, sequence_store::EasingKind) override {
+      ops.push_back(std::string("m:") + std::to_string(id) + ":" +
+                    std::to_string(sp) + "->" + std::to_string(ep) + "@" + std::to_string(dur));
+    }
+  } sink;
+
+  // Test >1 bit mask + 1-bit inverted mask + managed skip + idx>=32 + manual invert
+  NamedGroup dg;
+  strcpy(dg.name, "Mixed");
+  TEST_ASSERT_TRUE(ServoStore::parseMemberList("c:ASTRO:8,c:ASTRO:9,c:ASTRO:11,~c:ASTRO:10,c:ASTRO:35,c:BODY:1,a:3,~m:2",
+                                               dg.members, kMaxGroupMembers, dg.memberCount));
+  servo_group_dispatch::dispatchGroup(dg, 20, 80, 500, sequence_store::EasingKind::kEaseInOut, sink);
+  auto hasOp = [&](const std::string &s) {
+    for (const auto &o : sink.ops) if (o == s) return true;
+    return false;
+  };
+  TEST_ASSERT_TRUE(hasOp("cm:ASTRO:2304:20->80@500:ease-in-out"));   // bits 8 + 11 (9 skipped as managed)
+  TEST_ASSERT_TRUE(hasOp("cs:ASTRO:10:80->20@500:ease-in-out"));     // inverted single bit
+  TEST_ASSERT_TRUE(hasOp("cs:ASTRO:35:20->80@500:ease-in-out"));     // idx >= 32
+  TEST_ASSERT_TRUE(hasOp("cs:BODY:1:20->80@500:ease-in-out"));       // single bit on BODY
+  TEST_ASSERT_TRUE(hasOp("a:3:20->80@500"));
+  TEST_ASSERT_TRUE(hasOp("m:2:80->20@500"));                         // inverted manual
+
+  // Remove
+  TEST_ASSERT_TRUE(b.removeGroup("Top Pies"));
+  TEST_ASSERT_FALSE(b.removeGroup("Top Pies"));
+  TEST_ASSERT_EQUAL_UINT8(1, b.groupCount());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_pct_to_us_and_maestro_target);
@@ -399,5 +499,6 @@ int main(int, char **) {
   RUN_TEST(test_serialize_and_load_round_trip);
   RUN_TEST(test_load_text_crlf_dedup_and_check_text_errors);
   RUN_TEST(test_servos_json_includes_overrides_manual_and_readiness);
+  RUN_TEST(test_named_groups_round_trip_validation_and_dispatch);
   return UNITY_END();
 }

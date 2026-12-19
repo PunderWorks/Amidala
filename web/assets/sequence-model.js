@@ -138,6 +138,9 @@ var SequenceModel = (function () {
     if (ev.type === 'servo') {
       return sanitizeText((ev.board ? ev.board + ' ' : '') + 'Servo ' + clampInt(ev.id, 0, 65535, 0), MAX_LABEL);
     }
+    if (ev.type === 'servo_group') {
+      return sanitizeText(ev.group || 'Servo Group', MAX_LABEL) || 'Servo Group';
+    }
     if (ev.type === 'dome') {
       var op = String(ev.op || 'goto');
       if (op === 'goto') return 'Dome ' + clampInt(ev.arg, 0, 359, 0) + '\u00b0';
@@ -190,6 +193,13 @@ var SequenceModel = (function () {
       ev.start_pct = clampInt(ev.start_pct, -1, 100, -1);
       ev.end_pct = clampInt(ev.end_pct, 0, 100, 100);
       ev.easing = EASING_OPTIONS.indexOf(ev.easing) >= 0 ? ev.easing : 'linear';
+      if (ev.duration_ms === 0) ev.duration_ms = 600;
+    } else if (ev.type === 'servo_group') {
+      ev.group = sanitizeText(ev.group, MAX_ARG);
+      ev.start_pct = clampInt(ev.start_pct, -1, 100, -1);
+      ev.end_pct = clampInt(ev.end_pct, 0, 100, 100);
+      ev.easing = EASING_OPTIONS.indexOf(ev.easing) >= 0 ? ev.easing : 'linear';
+      ev.stagger_ms = clampInt(ev.stagger_ms, 0, 5000, 0);
       if (ev.duration_ms === 0) ev.duration_ms = 600;
     } else if (ev.type === 'dome') {
       ev.op = DOME_OPS.indexOf(ev.op) >= 0 ? ev.op : 'goto';
@@ -659,6 +669,9 @@ var SequenceModel = (function () {
       } else if (e.type === 'servo') {
         lines.push(base + e.servo_kind + '|' + sanitizeText(e.board, MAX_BOARD) + '|' +
           e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
+      } else if (e.type === 'servo_group') {
+        lines.push(base + sanitizeText(e.group, MAX_ARG) + '|' + e.start_pct + '|' +
+          e.end_pct + '|' + e.easing + '|' + clampInt(e.stagger_ms, 0, 5000, 0) + '|' + lbl);
       } else if (e.type === 'dome') {
         lines.push(base + e.op + '|' + e.arg + '|' + lbl);
       } else if (e.type === 'servo_op') {
@@ -742,6 +755,9 @@ var SequenceModel = (function () {
           } else if (kind === 'servo' && p.length === 11) {
             ev.servo_kind = p[4]; ev.board = p[5]; ev.id = parseInt(p[6], 10);
             ev.start_pct = parseInt(p[7], 10); ev.end_pct = parseInt(p[8], 10); ev.easing = p[9];
+          } else if (kind === 'servo_group' && p.length === 10) {
+            ev.group = p[4]; ev.start_pct = parseInt(p[5], 10); ev.end_pct = parseInt(p[6], 10);
+            ev.easing = p[7]; ev.stagger_ms = parseInt(p[8], 10);
           } else if (kind === 'dome' && p.length === 7) {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10);
           } else if (kind === 'servo_op' && p.length === 7) {
@@ -782,6 +798,11 @@ var SequenceModel = (function () {
     if (ev.type === 'servo') {
       var fromTxt = (ev.start_pct !== undefined && ev.start_pct >= 0) ? (ev.start_pct + '%') : 'now';
       return fromTxt + ' \u2192 ' + ev.end_pct + '% · ' + (ev.easing || 'linear');
+    }
+    if (ev.type === 'servo_group') {
+      var gFrom = (ev.start_pct !== undefined && ev.start_pct >= 0) ? (ev.start_pct + '%') : 'now';
+      var stag = ev.stagger_ms > 0 ? (' · wave ' + ev.stagger_ms + 'ms') : '';
+      return (ev.group || 'Group') + ': ' + gFrom + ' \u2192 ' + ev.end_pct + '% · ' + (ev.easing || 'linear') + stag;
     }
     if (ev.type === 'dome') {
       if (ev.op === 'goto') return 'Go to ' + ev.arg + '\u00b0';
@@ -913,6 +934,28 @@ var SequenceModel = (function () {
       }
     ];
     var data = servosData || {};
+    (data.groups || []).forEach(function (g) {
+      if (!g || !g.name) return;
+      var cnt = (g.members || []).length;
+      out.push({
+        id: 'srv_grp_' + g.name,
+        category: 'servo',
+        kindLabel: 'Servo Group',
+        label: g.name,
+        badge: 'GROUP · ' + cnt,
+        event: {
+          track: 1,
+          duration_ms: 800,
+          type: 'servo_group',
+          group: sanitizeText(g.name, MAX_ARG),
+          start_pct: -1,
+          end_pct: 100,
+          easing: 'ease-in-out',
+          stagger_ms: 0,
+          label: sanitizeText(g.name, MAX_LABEL)
+        }
+      });
+    });
     (data.boards || []).forEach(function (b) {
       if (!b || !b.id) return;
       out.push({

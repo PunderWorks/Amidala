@@ -67,12 +67,38 @@ main{max-width:920px;margin:0 auto}
 .sv-add-card{background:var(--surface);border:1px solid var(--accent);border-radius:6px;padding:.75rem .85rem;margin:.6rem 0}
 .sv-add-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.55rem}
 #pulse-sec{margin-top:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.2rem .8rem .5rem}
+.sv-ng-sec{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.6rem .8rem;margin:.6rem 0}
+.sv-ng-hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:.45rem;border-bottom:1px solid var(--border)}
+.sv-ng-title{display:flex;align-items:center;gap:8px;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.sv-ng-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sv-ng-quick{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.3rem .5rem;border-radius:4px;font-size:.72rem;max-width:240px}
+.sv-ng-empty{font-size:.74rem;color:var(--muted);padding:.6rem 0 .2rem;line-height:1.45}
+.sv-ng-row{padding:.55rem 0;border-bottom:1px solid var(--border)}
+.sv-ng-row:last-child{border-bottom:none}
+.sv-ng-summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:460px}
+.sv-ng-editor{margin-top:.55rem;padding:.65rem;background:var(--surface2);border:1px solid var(--border);border-radius:6px}
+.sv-ng-sec-lbl{font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:.6rem 0 .3rem}
+.sv-ng-mem-list{display:flex;flex-direction:column;gap:4px}
+.sv-ng-mem{display:flex;align-items:center;gap:8px;padding:.28rem .45rem;background:var(--surface);border:1px solid var(--border);border-radius:4px;font-size:.75rem}
+.sv-ng-mem-idx{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.68rem;color:var(--muted);min-width:1.4rem}
+.sv-ng-mem-lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-ng-mem-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.sv-ng-inv{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;color:var(--muted);margin-right:4px;cursor:pointer}
+.sv-ng-picker{margin-top:.55rem}
+.sv-ng-picker summary{font-size:.72rem;color:var(--accent);cursor:pointer;padding:.2rem 0}
+.sv-ng-pick-wrap{max-height:220px;overflow-y:auto;padding:.4rem 0 0}
+.sv-ng-pick-sub{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:.45rem 0 .2rem}
+.sv-ng-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px}
+.sv-ng-pick{display:flex;align-items:center;gap:6px;padding:.25rem .45rem;background:var(--surface);border:1px solid var(--border);border-radius:4px;font-size:.72rem;cursor:pointer}
+.sv-ng-pick.on{border-color:var(--accent)}
 @media (max-width:600px){
   .sv-main{flex-direction:column;align-items:stretch;gap:8px}
   .sv-ctrl{justify-content:space-between}
   .sv-slider{flex:1;min-width:120px}
   .sv-slider input[type=range]{flex:1;width:auto}
   .sv-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-ng-summary{max-width:100%}
+  .sv-ng-mem{flex-wrap:wrap}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -85,6 +111,7 @@ main{max-width:920px;margin:0 auto}
 <main>
   <div id="stop-banner" class="alert danger" hidden></div>
   <div id="boards-strip"></div>
+  <div id="named-groups-host"></div>
   <div class="sv-bar">
     <div id="area-tabs" class="sv-chips"></div>
     <div class="sv-filters">
@@ -118,6 +145,11 @@ var _adding = false;
 var _addDraft = {kind: 'maestro'};
 var _pendingOv = {};
 var _pulseBuilt = false;
+var _editingGroupKey = null;
+var _groupDraft = null;
+var _groupPctByName = {};
+var _lastGroupSliderSent = {};
+var _draggingGroup = false;
 
 function renderGroupSuggestions() {
   var dl = document.getElementById('sv-groups-list');
@@ -163,6 +195,9 @@ function renderAll(forceGroups) {
 
   _items = ServosUI.normalize(_data);
   renderGroupSuggestions();
+  if (forceGroups || (!_editingGroupKey && !_draggingGroup)) {
+    renderNamedGroups();
+  }
   var areaList = ServosUI.areas(_items);
   if (!areaList.some(function (a) { return a.name === _area; })) _area = 'All';
   document.getElementById('area-tabs').innerHTML = ServosUI.areaTabsHtml(areaList, _area);
@@ -569,6 +604,201 @@ function clearOverride(board, index) {
       showToast('Cleared Amidala override');
       load(true);
     }).catch(function (err) { showToast(err.message || 'Reset failed', true); });
+}
+
+function renderNamedGroups() {
+  var host = document.getElementById('named-groups-host');
+  if (!host || !_data) return;
+  host.innerHTML = ServosUI.namedGroupsHtml(_data.groups || [], _items, {
+    stopped: !!_data.stopped,
+    editingGroupKey: _editingGroupKey,
+    groupDraft: _groupDraft,
+    groupPctByName: _groupPctByName
+  });
+}
+
+function openNewGroup() {
+  _editingId = null;
+  _adding = false;
+  renderAddHost();
+  _editingGroupKey = '__new__';
+  _groupDraft = {origName: '', name: '', members: []};
+  renderNamedGroups();
+}
+
+function editNamedGroup(name) {
+  if (_editingGroupKey === name) { cancelGroupEdit(); return; }
+  var groups = (_data && _data.groups) || [];
+  var found = groups.filter(function (g) { return g.name === name; })[0];
+  if (!found) return;
+  _editingId = null;
+  _adding = false;
+  renderAddHost();
+  _editingGroupKey = name;
+  _groupDraft = {
+    origName: found.name,
+    name: found.name,
+    members: (found.members || []).map(function (m) { return Object.assign({}, m); })
+  };
+  renderNamedGroups();
+}
+
+function cancelGroupEdit() {
+  _editingGroupKey = null;
+  _groupDraft = null;
+  renderNamedGroups();
+}
+
+function setGroupDraftName(val) {
+  if (_groupDraft) _groupDraft.name = val;
+}
+
+function findItemByMemberKey(key) {
+  for (var i = 0; i < _items.length; i++) {
+    var m = ServosUI.itemToMember(_items[i]);
+    if (m && ServosUI.memberKey(m) === key) return m;
+  }
+  return null;
+}
+
+function toggleGroupMember(key, checked) {
+  if (!_groupDraft) return;
+  var idx = -1;
+  for (var i = 0; i < _groupDraft.members.length; i++) {
+    if (ServosUI.memberKey(_groupDraft.members[i]) === key) { idx = i; break; }
+  }
+  if (checked && idx < 0) {
+    if (_groupDraft.members.length >= ServosUI.MAX_GROUP_MEMBERS) {
+      showToast('Maximum ' + ServosUI.MAX_GROUP_MEMBERS + ' servos per group', true);
+      renderNamedGroups();
+      return;
+    }
+    var m = findItemByMemberKey(key);
+    if (m) _groupDraft.members.push(m);
+  } else if (!checked && idx >= 0) {
+    _groupDraft.members.splice(idx, 1);
+  }
+  renderNamedGroups();
+}
+
+function toggleGroupMemberInvert(idx, inv) {
+  if (!_groupDraft || !_groupDraft.members[idx]) return;
+  _groupDraft.members[idx].invert = !!inv;
+  renderNamedGroups();
+}
+
+function moveGroupMember(idx, dir) {
+  if (!_groupDraft) return;
+  var target = idx + dir;
+  if (target < 0 || target >= _groupDraft.members.length) return;
+  var tmp = _groupDraft.members[idx];
+  _groupDraft.members[idx] = _groupDraft.members[target];
+  _groupDraft.members[target] = tmp;
+  renderNamedGroups();
+}
+
+function removeGroupMember(idx) {
+  if (!_groupDraft) return;
+  _groupDraft.members.splice(idx, 1);
+  renderNamedGroups();
+}
+
+function addTagToGroupDraft(sel) {
+  var tag = sel.value;
+  sel.value = '';
+  if (!tag || !_groupDraft) return;
+  var existing = Object.create(null);
+  _groupDraft.members.forEach(function (m) { existing[ServosUI.memberKey(m)] = true; });
+  var added = 0;
+  _items.forEach(function (s) {
+    if (s.group !== tag || s.managed || s.owner) return;
+    if (_groupDraft.members.length >= ServosUI.MAX_GROUP_MEMBERS) return;
+    var m = ServosUI.itemToMember(s);
+    if (!m) return;
+    var key = ServosUI.memberKey(m);
+    if (!existing[key]) { existing[key] = true; _groupDraft.members.push(m); added++; }
+  });
+  if (added) renderNamedGroups();
+}
+
+function quickCreateGroup(sel) {
+  var tag = sel.value;
+  sel.value = '';
+  if (!tag) return;
+  var suggestions = ServosUI.capiTagSuggestions(_items, (_data && _data.groups) || []);
+  var sg = suggestions.filter(function (x) { return x.tag === tag; })[0];
+  if (!sg) return;
+  postForm('/api/servos/group', {
+    name: sg.suggestedName,
+    members: ServosUI.serializeMembers(sg.members)
+  }).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Failed'); });
+    showToast('Created group \u201c' + sg.suggestedName + '\u201d');
+    return load(true);
+  }).catch(function (err) { showToast(err.message || 'Group save failed', true); });
+}
+
+function submitNamedGroup(ev) {
+  ev.preventDefault();
+  if (!_groupDraft) return;
+  var name = (_groupDraft.name || '').trim();
+  if (!ServosUI.isValidGroupName(name)) {
+    showToast('Enter a valid group name (1\u201328 chars, no | , " \\)', true);
+    return;
+  }
+  if (!_groupDraft.members.length) {
+    showToast('Select at least one servo for the group', true);
+    return;
+  }
+  var params = {name: name, members: ServosUI.serializeMembers(_groupDraft.members)};
+  if (_groupDraft.origName && _groupDraft.origName !== name) params.replace = _groupDraft.origName;
+  postForm('/api/servos/group', params).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Save failed'); });
+    _editingGroupKey = null;
+    _groupDraft = null;
+    showToast('Saved group \u201c' + name + '\u201d');
+    return load(true);
+  }).catch(function (err) { showToast(err.message || 'Group save failed', true); });
+}
+
+function deleteNamedGroup(name) {
+  if (!confirm('Delete named servo group \u201c' + name + '\u201d?')) return;
+  postForm('/api/servos/group/delete', {name: name}).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Delete failed'); });
+    _editingGroupKey = null;
+    _groupDraft = null;
+    showToast('Deleted \u201c' + name + '\u201d');
+    return load(true);
+  }).catch(function (err) { showToast(err.message || 'Delete failed', true); });
+}
+
+function moveGroup(name, pct) {
+  pct = parseInt(pct, 10);
+  _groupPctByName[name] = pct;
+  var lbl = document.getElementById('gpct-' + name);
+  if (lbl) lbl.textContent = pct + '%';
+  var rng = document.getElementById('grng-' + name);
+  if (rng && parseInt(rng.value, 10) !== pct) rng.value = pct;
+  postForm('/api/servos/move', {source: 'group', name: name, pct: pct}).then(function (r) {
+    if (!r.ok) return r.text().then(function (t) { showToast(t || 'Group move failed', true); });
+  }).catch(function () { showToast('Couldn\u2019t reach Amidala', true); });
+}
+
+function groupSliderPreview(name, val) {
+  _draggingGroup = true;
+  var lbl = document.getElementById('gpct-' + name);
+  if (lbl) lbl.textContent = val + '%';
+  var now = Date.now();
+  if (!_lastGroupSliderSent[name] || now - _lastGroupSliderSent[name] >= 120) {
+    _lastGroupSliderSent[name] = now;
+    moveGroup(name, val);
+  }
+}
+
+function groupSliderCommit(name, val) {
+  _draggingGroup = false;
+  _lastGroupSliderSent[name] = Date.now();
+  moveGroup(name, val);
 }
 
 function boardOp(url, params, okMsg) {
