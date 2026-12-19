@@ -538,6 +538,11 @@
 .pk-warn { font-size: .74rem; color: #c8a84b; line-height: 1.45; }
 [data-theme=light] .pk-warn { color: #7a5d12; }
 .pk-warn code { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 0 .25rem; font-size: .72rem; color: var(--text); }
+.pk-rgb-wrap { display: flex; gap: .4rem; align-items: center; }
+.pk-rgb-pick { width: 2.2rem; height: 1.9rem; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); cursor: pointer; flex-shrink: 0; }
+.pk-flag { font-size: .72rem; padding: .3rem .5rem; border-radius: 4px; border: 1px solid var(--border); }
+.pk-flag-a { border-color: #b7791f; color: #b7791f; }
+.pk-flag-d { border-color: var(--danger, #c0392b); color: var(--danger, #c0392b); background: var(--danger-soft, rgba(192,57,43,.1)); }
 @media (max-width: 480px) { .pk-row { grid-template-columns: 1fr; gap: .2rem; } .pk-row > span:empty { display: none; } }
 
 /* ---- Behavior Toggle Cards & Used-On Readout ---- */

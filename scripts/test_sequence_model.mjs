@@ -519,3 +519,26 @@ test('light events round-trip, summarize, and build bin assets', () => {
   assert.match(SM.clipSummary(parsed[0].events[1]), /#0A84FF/);
   assert.match(SM.clipSummary(parsed[0].events[2]), /Random/);
 });
+
+test('buildCapiAssets prefills template defaults and carries group/admin/destructive metadata', () => {
+  const assets = SM.buildCapiAssets({
+    boards: [{
+      id: 'ASTRO',
+      commands: [
+        { index: 0, cmd: 'DM:RESET', desc: 'Reset', duration_ms: null, group: 'Safety', admin: true, destructive: true, template: false, args: [] },
+        { index: 1, cmd: 'DM:RGB:{hex}:{mode}', desc: 'Color', duration_ms: 1200, group: 'Lights', admin: false, destructive: false, template: true,
+          args: [
+            { name: 'hex', type: 'rgb', default: '0A84FF' },
+            { name: 'mode', type: 'enum', default: 'pulse', detail: 'solid|pulse' },
+          ] },
+      ],
+    }],
+  });
+  assert.equal(assets.length, 2);
+  assert.equal(assets[0].badge, 'DESTRUCTIVE');
+  assert.equal(assets[0].admin, true);
+  assert.equal(assets[0].destructive, true);
+  assert.equal(assets[1].badge, 'Lights');
+  assert.equal(assets[1].template, true);
+  assert.equal(assets[1].event.cmd, 'DM:RGB:0A84FF:pulse');
+});

@@ -272,3 +272,36 @@ test('PSI Pro Connected supports direct serial and MarcDuino prefix, A/D/xPy, an
     ['Seconds (256 = indefinite): 1 to 256']
   );
 });
+
+test('CAPI CMD v1 extensions: groups, flags, signed int, rgb, enum, bool, str templates', () => {
+  CP.setCapiBoards([{
+    id: 'ASTRO', name: 'AstroPixels', link: 'main', node: null,
+    commands: [
+      { index: 0, cmd: 'DM:RESET', desc: 'Factory reset', duration_ms: null, group: 'Safety', admin: true, destructive: true, template: false, args: [] },
+      { index: 1, cmd: 'DM:SET:{deg}:{col}:{mode}:{en}:{tag}', desc: 'Set pattern', duration_ms: 1500, group: 'Lights', admin: false, destructive: false, template: true,
+        args: [
+          { index: 0, name: 'deg', type: 'int', optional: false, min: -180, max: 180, default: '45', detail: 'deg' },
+          { index: 1, name: 'col', type: 'rgb', optional: false, min: null, max: null, default: '0A84FF', detail: '' },
+          { index: 2, name: 'mode', type: 'enum', optional: false, min: null, max: null, default: 'pulse', detail: 'solid|pulse|scan' },
+          { index: 3, name: 'en', type: 'bool', optional: false, min: null, max: null, default: '1', detail: '' },
+          { index: 4, name: 'tag', type: 'str', optional: false, min: null, max: null, default: 'hi', detail: '' },
+        ] },
+    ],
+  }]);
+  const dev = CP.device('capi:ASTRO');
+  assert.equal(dev.cmds[0].group, 'Safety');
+  assert.equal(dev.cmds[0].admin, true);
+  assert.equal(dev.cmds[0].destructive, true);
+  assert.match(dev.cmds[0].option, /\[Admin\] \[Destructive\]/);
+
+  const built = CP.build({ dev: 'capi:ASTRO', cmd: 'cmd-1', vals: { deg: '-90', col: 'FF2D2D', mode: 'scan', en: '0', tag: 'ok' }, via: null });
+  assert.equal(built, 'DM:SET:-90:FF2D2D:scan:0:ok');
+  const parsed = plain(CP.parse(built, ['capi:ASTRO']));
+  assert.deepEqual(parsed, { dev: 'capi:ASTRO', cmd: 'cmd-1', vals: { deg: '-90', col: 'FF2D2D', mode: 'scan', en: '0', tag: 'ok' }, via: null });
+
+  const badRgb = CP.problems({ dev: 'capi:ASTRO', cmd: 'cmd-1', vals: { deg: '-90', col: 'ZZZZZZ', mode: 'scan', en: '0', tag: 'ok' }, via: null });
+  assert.equal(badRgb.length, 1);
+  const badRange = CP.problems({ dev: 'capi:ASTRO', cmd: 'cmd-1', vals: { deg: '-200', col: 'FF2D2D', mode: 'scan', en: '0', tag: 'ok' }, via: null });
+  assert.equal(badRange.length, 1);
+  CP.setCapiBoards([]);
+});
