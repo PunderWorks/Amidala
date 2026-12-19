@@ -117,10 +117,8 @@ var SequenceModel = (function () {
     var cleanName = sanitizeText((name || 'Untitled Sequence').trim(), MAX_SEQ_NAME) || 'Untitled Sequence';
     return {
       name: cleanName,
-      pause_dome: false,
       home_on_stop: false,
       relax_on_end: false,
-      on_stop: '',
       tracks: [
         { index: 0, kind: 'audio', name: 'Audio' },
         { index: 1, kind: 'anim', name: 'Animation 1' }
@@ -267,17 +265,12 @@ var SequenceModel = (function () {
     var src = seq || {};
     var out = {
       name: sanitizeText(String(src.name || 'Untitled').trim(), MAX_SEQ_NAME) || 'Untitled',
-      pause_dome: !!src.pause_dome,
       home_on_stop: !!src.home_on_stop,
       relax_on_end: !!src.relax_on_end,
-      on_stop: sanitizeText(String(src.on_stop || '').trim(), MAX_SEQ_NAME),
       tracks: [],
       loops: [],
       events: []
     };
-    if (out.on_stop && out.on_stop.toLowerCase() === out.name.toLowerCase()) {
-      out.on_stop = '';
-    }
 
     var rawTracks = Array.isArray(src.tracks) ? src.tracks : [];
     var highestTrack = 1;
@@ -379,6 +372,25 @@ var SequenceModel = (function () {
     var before = seq.loops.length;
     seq.loops = seq.loops.filter(function (l) { return l._id !== loopId; });
     return seq.loops.length !== before;
+  }
+
+  function moveLoopRegion(seq, loopId, desiredStartMs) {
+    if (!seq || !Array.isArray(seq.loops)) return { ok: false, reason: 'No loop' };
+    var lp = null;
+    for (var i = 0; i < seq.loops.length; i++) {
+      if (seq.loops[i] && seq.loops[i]._id === loopId) { lp = seq.loops[i]; break; }
+    }
+    if (!lp) return { ok: false, reason: 'Loop not found' };
+    var span = lp.end_ms - lp.start_ms;
+    var candSt = Math.max(0, Math.round(desiredStartMs));
+    var candEn = candSt + span;
+    if (hasLoopOverlap(seq.loops, candSt, candEn, loopId)) {
+      return { ok: false, reason: 'Loop regions cannot overlap' };
+    }
+    lp.start_ms = candSt;
+    lp.end_ms = candEn;
+    seq.loops.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    return { ok: true, start_ms: candSt, end_ms: candEn };
   }
 
   function wallShiftBefore(loops, timelineMs) {
@@ -587,17 +599,89 @@ var SequenceModel = (function () {
     return { ok: true, startMs: best, shifted: best !== desired };
   }
 
-  function snapTime(ms, playheadMs, gridMs, snapThresholdMs) {
+  function collectSnapTargets(seq, opts) {
+    if (!seq) return [];
+    var exEv = opts && opts.excludeEventId;
+    var exLp = opts && opts.excludeLoopId;
+    var map = {};
+    (seq.events || []).forEach(function (ev) {
+      if (!ev || (exEv && ev._id === exEv)) return;
+      var st = Math.max(0, Math.round(ev.start_ms || 0));
+      var en = st + Math.max(100, Math.round(visualDurationMs(ev) || 0));
+      map[st] = true;
+      map[en] = true;
+    });
+    (seq.loops || []).forEach(function (lp) {
+      if (!lp || (exLp && lp._id === exLp)) return;
+      map[Math.max(0, Math.round(lp.start_ms || 0))] = true;
+      map[Math.max(0, Math.round(lp.end_ms || 0))] = true;
+    });
+    return Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+  }
+
+  function jumpClipEdge(seq, currentMs, direction) {
+    var cur = Math.max(0, Math.round(currentMs || 0));
+    var edges = collectSnapTargets(seq);
+    var map = { 0: true };
+    var tlEnd = Math.round(timelineDurationMs(seq) || 0);
+    if (tlEnd > 0) map[tlEnd] = true;
+    edges.forEach(function (t) { map[t] = true; });
+    var sorted = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+    if (direction < 0) {
+      var prev = 0;
+      for (var i = 0; i < sorted.length; i++) {
+        if (sorted[i] < cur) prev = sorted[i];
+        else break;
+      }
+      return prev;
+    }
+    if (direction > 0) {
+      for (var j = 0; j < sorted.length; j++) {
+        if (sorted[j] > cur) return sorted[j];
+      }
+      return cur;
+    }
+    return cur;
+  }
+
+  function snapTime(ms, playheadMs, gridMs, snapThresholdMs, extraTargets) {
     var val = Math.max(0, Math.round(ms || 0));
     var thr = typeof snapThresholdMs === 'number' ? snapThresholdMs : 120;
-    if (typeof playheadMs === 'number' && Math.abs(val - playheadMs) <= thr) {
-      return { ms: Math.max(0, Math.round(playheadMs)), snappedToPlayhead: true };
+    var bestDist = thr + 1;
+    var bestMs = null;
+    var snappedToPlayhead = false;
+    var snappedToEdge = false;
+
+    if (typeof playheadMs === 'number') {
+      var ph = Math.max(0, Math.round(playheadMs));
+      var dPh = Math.abs(val - ph);
+      if (dPh <= thr) {
+        bestDist = dPh;
+        bestMs = ph;
+        snappedToPlayhead = true;
+        snappedToEdge = false;
+      }
+    }
+    if (Array.isArray(extraTargets)) {
+      for (var i = 0; i < extraTargets.length; i++) {
+        var t = Math.max(0, Math.round(extraTargets[i]));
+        var d = Math.abs(val - t);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMs = t;
+          snappedToPlayhead = false;
+          snappedToEdge = true;
+        }
+      }
+    }
+    if (bestMs !== null) {
+      return { ms: bestMs, snappedToPlayhead: snappedToPlayhead, snappedToEdge: snappedToEdge, snapLineMs: bestMs };
     }
     if (gridMs && gridMs > 0) {
       var q = Math.round(val / gridMs) * gridMs;
-      return { ms: Math.max(0, q), snappedToPlayhead: false };
+      return { ms: Math.max(0, q), snappedToPlayhead: false, snappedToEdge: false, snapLineMs: null };
     }
-    return { ms: val, snappedToPlayhead: false };
+    return { ms: val, snappedToPlayhead: false, snappedToEdge: false, snapLineMs: null };
   }
 
   // Shifts every event with start_ms >= fromMs by deltaMs.
@@ -684,10 +768,8 @@ var SequenceModel = (function () {
   function serializeSequence(seq) {
     var s = normalizeSequence(seq);
     var lines = ['seq=' + s.name];
-    if (s.pause_dome) lines.push('opt=pause_dome|1');
     if (s.home_on_stop) lines.push('opt=home_on_stop|1');
     if (s.relax_on_end) lines.push('opt=relax_on_end|1');
-    if (s.on_stop) lines.push('opt=on_stop|' + sanitizeText(s.on_stop, MAX_SEQ_NAME));
     s.tracks.forEach(function (t) {
       lines.push('track=' + t.index + '|' + (t.kind === 'audio' ? 'audio' : 'anim') + '|' + sanitizeText(t.name, MAX_TRACK_NAME));
     });
@@ -749,10 +831,9 @@ var SequenceModel = (function () {
       } else if (cur && line.indexOf('opt=') === 0) {
         var op = line.slice(4).split('|');
         if (op.length === 2) {
-          if (op[0] === 'pause_dome') cur.pause_dome = op[1] === '1';
-          else if (op[0] === 'home_on_stop') cur.home_on_stop = op[1] === '1';
+          if (op[0] === 'home_on_stop') cur.home_on_stop = op[1] === '1';
           else if (op[0] === 'relax_on_end') cur.relax_on_end = op[1] === '1';
-          else if (op[0] === 'on_stop') cur.on_stop = op[1];
+          // Legacy opt=pause_dome and opt=on_stop are silently ignored.
         }
       } else if (cur && line.indexOf('track=') === 0) {
         var tp = line.slice(6).split('|');
@@ -1214,6 +1295,19 @@ var SequenceModel = (function () {
     return out;
   }
 
+  function buildTimingAssets() {
+    return [{
+      id: 'timing_loop',
+      category: 'timing',
+      kindLabel: 'Timing',
+      label: 'Loop Region',
+      badge: '2\u201350\u00d7',
+      isLoop: true,
+      defaultSpanMs: 2000,
+      defaultCount: 4
+    }];
+  }
+
   return {
     MAX_SEQUENCES: MAX_SEQUENCES,
     MAX_TRACKS: MAX_TRACKS,
@@ -1256,6 +1350,9 @@ var SequenceModel = (function () {
     hasLoopOverlap: hasLoopOverlap,
     addLoopRegion: addLoopRegion,
     removeLoopRegion: removeLoopRegion,
+    moveLoopRegion: moveLoopRegion,
+    collectSnapTargets: collectSnapTargets,
+    jumpClipEdge: jumpClipEdge,
     wallShiftBefore: wallShiftBefore,
     wallToTimeline: wallToTimeline,
     timelineDurationMs: timelineDurationMs,
@@ -1280,6 +1377,7 @@ var SequenceModel = (function () {
     buildServoAssets: buildServoAssets,
     buildDomeAssets: buildDomeAssets,
     buildCapiAssets: buildCapiAssets,
-    buildSerialAssets: buildSerialAssets
+    buildSerialAssets: buildSerialAssets,
+    buildTimingAssets: buildTimingAssets
   };
 })();

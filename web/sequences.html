@@ -35,23 +35,22 @@
       <span id="dirty-badge" class="dirty-badge">Saved</span>
       <button type="button" class="sb-btn primary" id="btn-save">Save</button>
     </div>
-    <div class="seq-opts-row" aria-label="Sequence lifecycle options">
-      <label class="seq-opt-chk" title="Automatically pause random dome movement while this sequence runs, and resume when it stops or finishes">
-        <input type="checkbox" id="opt-pause-dome">
-        <span>Auto-pause dome</span>
-      </label>
-      <label class="seq-opt-chk" title="Home CAPI servos if this sequence is stopped early">
-        <input type="checkbox" id="opt-home-on-stop">
-        <span>Home on stop</span>
-      </label>
-      <label class="seq-opt-chk" title="Relax CAPI servos when this sequence finishes normally">
-        <input type="checkbox" id="opt-relax-on-end">
-        <span>Relax on end</span>
-      </label>
-      <label class="seq-opt-sel">
-        <span>On-stop sequence</span>
-        <select id="opt-on-stop" class="sb-select seq-opt-select" aria-label="On-stop cleanup sequence"></select>
-      </label>
+    <div class="seq-opts-row" role="toolbar" aria-label="After run options">
+      <span class="seq-opts-label">After Run</span>
+      <div class="seq-opt-group" role="group" aria-label="Home servos on early stop">
+        <button type="button" class="seq-opt-toggle" id="opt-home-on-stop" aria-pressed="false" title="Home on early stop or cancel">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5L8 2.5l5.5 5"/><path d="M4.5 6.5v6.5h7V6.5"/></svg>
+          <span>Home on Stop</span>
+        </button>
+        <span class="help"><button type="button" class="help-btn" aria-expanded="false" aria-label="About Home on Stop" title="About Home on Stop" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>If you stop or cancel this sequence early, returns all servos (CAPI boards, Amidala local servos, and Maestro servos) to their home/closed position. Skipped when the sequence finishes normally or on E-Stop.</span></span>
+      </div>
+      <div class="seq-opt-group" role="group" aria-label="Relax servos when finished">
+        <button type="button" class="seq-opt-toggle" id="opt-relax-on-end" aria-pressed="false" title="Relax servos when sequence finishes">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v4.5"/><path d="M4.5 4.8a5.2 5.2 0 1 0 7 0"/></svg>
+          <span>Relax on End</span>
+        </button>
+        <span class="help"><button type="button" class="help-btn" aria-expanded="false" aria-label="About Relax on End" title="About Relax on End" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>When this sequence finishes normally, turns off holding torque across all servos (CAPI boards, Amidala local servos, and Maestro servos) so they stop buzzing and drawing idle power.</span></span>
+      </div>
     </div>
   </section>
 
@@ -75,10 +74,12 @@
           <button type="button" class="bin-tab" data-cat="dome">Dome</button>
           <button type="button" class="bin-tab" data-cat="capi">Boards</button>
           <button type="button" class="bin-tab" data-cat="serial">Serial</button>
+          <button type="button" class="bin-tab" data-cat="timing">Timing</button>
         </div>
         <div class="bin-tools-right">
           <input type="search" id="bin-filter" class="sb-input bin-filter" placeholder="Filter assets…" aria-label="Filter assets">
-          <span class="bin-hint">Drag onto timeline or click to insert at playhead</span>
+          <span class="bin-hint" id="bin-hint">Drag onto timeline or click to insert at playhead</span>
+          <span class="help" id="bin-timing-help" hidden><button type="button" class="help-btn" aria-expanded="false" aria-label="About Loop Regions" title="About Loop Regions" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>Drag <strong>Loop Region</strong> onto the timeline ruler or lanes (or click to insert at the playhead). Any animation clips inside the shaded band replay 2–50&times; in order before the sequence continues. Drag the bar to reposition, drag its edges to resize (snaps to clip edges), and click it to set the repeat count.</span></span>
         </div>
       </div>
       <div class="bin-scroll scroller">
@@ -94,8 +95,14 @@
         <button type="button" class="sb-btn transport-icon" id="btn-jump-start" aria-label="Jump to start" title="Jump to start (Home)">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2.5" width="2" height="11" rx="0.5"/><polygon points="13,2.5 5.5,8 13,13.5"/></svg>
         </button>
+        <button type="button" class="sb-btn transport-icon" id="btn-prev-edge" aria-label="Previous clip edge" title="Previous clip edge ([)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9.5,3 4.5,8 9.5,13"/><line x1="12" y1="3" x2="12" y2="13"/></svg>
+        </button>
         <button type="button" class="sb-btn primary transport-icon" id="btn-play" aria-label="Play" title="Play / Pause (Space)">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5"/></svg>
+        </button>
+        <button type="button" class="sb-btn transport-icon" id="btn-next-edge" aria-label="Next clip edge" title="Next clip edge (])">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="3" x2="4" y2="13"/><polyline points="6.5,3 11.5,8 6.5,13"/></svg>
         </button>
         <button type="button" class="sb-btn transport-icon" id="btn-jump-end" aria-label="Jump to end" title="Jump to end (End)">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="3,2.5 10.5,8 3,13.5"/><rect x="11.5" y="2.5" width="2" height="11" rx="0.5"/></svg>
@@ -106,10 +113,6 @@
         <span class="live-dot"></span>
         <span id="live-label">Live on Droid: OFF</span>
       </button>
-      <div class="pattern-ctrl" id="pattern-ctrl" hidden>
-        <button type="button" class="sb-btn pattern-lock-btn" id="btn-pattern-lock" aria-pressed="false" title="Replay the same random panel pattern on every preview so you can fine-tune timings. Turn off for fresh randomness every run.">Fresh random</button>
-        <button type="button" class="sb-btn icon" id="btn-pattern-reroll" hidden title="Pick a different locked random pattern">New Roll</button>
-      </div>
     </div>
 
     <div class="transport-group">
@@ -122,12 +125,10 @@
         </button>
       </div>
 
-      <label class="snap-pill" title="Snap dragged clips near playhead">
+      <label class="snap-pill" title="Snap dragged clips and loop edges to playhead and clip boundaries">
         <input type="checkbox" id="snap-toggle" checked>
         <span>Snap</span>
       </label>
-
-      <button type="button" class="sb-btn icon" id="btn-add-loop" title="Add a repeat / loop region at playhead">+ Loop</button>
 
       <div class="zoom-group">
         <button type="button" class="sb-btn icon" id="btn-zoom-out" title="Zoom out">-</button>

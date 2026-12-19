@@ -429,7 +429,7 @@
       if (s.indexOf('seq=') === 0) {
         cur = {
           name: s.slice(4),
-          pause_dome: false, home_on_stop: false, relax_on_end: false, on_stop: '',
+          home_on_stop: false, relax_on_end: false,
           tracks: [{ index: 0, kind: 'audio', name: 'Audio' }, { index: 1, kind: 'anim', name: 'Animation 1' }],
           loops: [],
           events: [],
@@ -439,10 +439,9 @@
       } else if (cur && s.indexOf('opt=') === 0) {
         var op = s.slice(4).split('|');
         if (op.length === 2) {
-          if (op[0] === 'pause_dome') cur.pause_dome = op[1] === '1';
-          else if (op[0] === 'home_on_stop') cur.home_on_stop = op[1] === '1';
+          if (op[0] === 'home_on_stop') cur.home_on_stop = op[1] === '1';
           else if (op[0] === 'relax_on_end') cur.relax_on_end = op[1] === '1';
-          else if (op[0] === 'on_stop') cur.on_stop = op[1];
+          // Legacy pause_dome / on_stop silently ignored.
         }
       } else if (cur && s.indexOf('track=') === 0) {
         var tp = s.slice(6).split('|');
@@ -517,10 +516,8 @@
     var lines = ['# Amidala sequences (/sequences.txt)'];
     (seqs || []).forEach(function (s) {
       lines.push('seq=' + s.name);
-      if (s.pause_dome) lines.push('opt=pause_dome|1');
       if (s.home_on_stop) lines.push('opt=home_on_stop|1');
       if (s.relax_on_end) lines.push('opt=relax_on_end|1');
-      if (s.on_stop) lines.push('opt=on_stop|' + s.on_stop);
       (s.tracks || []).forEach(function (t) { lines.push('track=' + t.index + '|' + t.kind + '|' + t.name); });
       (s.loops || []).forEach(function (l) { lines.push('loop=' + l.start_ms + '|' + l.end_ms + '|' + l.count + '|' + l.label); });
       (s.events || []).forEach(function (e) {
@@ -1712,8 +1709,8 @@
                 track_count: (s.tracks || []).length,
                 loop_count: (s.loops || []).length,
                 event_count: (s.events || []).length,
-                pause_dome: !!s.pause_dome, home_on_stop: !!s.home_on_stop,
-                relax_on_end: !!s.relax_on_end, on_stop: s.on_stop || ''
+                home_on_stop: !!s.home_on_stop,
+                relax_on_end: !!s.relax_on_end
               };
             })
           });

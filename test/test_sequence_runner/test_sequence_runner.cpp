@@ -106,8 +106,11 @@ public:
   void relaxCapiServos(const char *board) override {
     calls.push_back({nowMs, "servo_relax", board ? board : ""});
   }
-  void runOnStopSequence(const char *seqName) override {
-    calls.push_back({nowMs, "on_stop", seqName ? seqName : ""});
+  void homeAllServos() override {
+    calls.push_back({nowMs, "servo_home_all", "*"});
+  }
+  void relaxAllServos() override {
+    calls.push_back({nowMs, "servo_relax_all", "*"});
   }
 };
 
@@ -140,32 +143,35 @@ void test_parallel_events_fire_on_time_and_complete() {
   TEST_ASSERT_TRUE(runner->running());
   TEST_ASSERT_EQUAL_STRING("ParallelShow", runner->activeName());
   TEST_ASSERT_EQUAL_UINT32(1000, runner->totalMs());
-  // Both t=0 events fired together on start.
-  TEST_ASSERT_EQUAL(2, exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("audio_native", exec.calls[0].kind.c_str());
-  TEST_ASSERT_EQUAL_STRING("servo_amidala", exec.calls[1].kind.c_str());
+  // Always pauses random dome on start, plus both t=0 events fired together.
+  TEST_ASSERT_EQUAL(3, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("dome", exec.calls[0].kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("pause:300", exec.calls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("audio_native", exec.calls[1].kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("servo_amidala", exec.calls[2].kind.c_str());
 
   exec.nowMs = 1250;
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(3, exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("capi", exec.calls[2].kind.c_str());
+  TEST_ASSERT_EQUAL(4, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("capi", exec.calls[3].kind.c_str());
 
   exec.nowMs = 1500;
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(4, exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("dome", exec.calls[3].kind.c_str());
+  TEST_ASSERT_EQUAL(5, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("dome", exec.calls[4].kind.c_str());
   TEST_ASSERT_EQUAL(50, runner->progressPercent(exec.nowMs));
 
   exec.nowMs = 1800;
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(5, exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("serial", exec.calls[4].kind.c_str());
+  TEST_ASSERT_EQUAL(6, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("serial", exec.calls[5].kind.c_str());
   TEST_ASSERT_TRUE(runner->running());
 
   exec.nowMs = 2000;
   runner->tick(exec.nowMs, exec);
   TEST_ASSERT_FALSE(runner->running());
   TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
+  TEST_ASSERT_EQUAL_STRING("resume:0", exec.calls.back().detail.c_str());
 }
 
 void test_starting_second_sequence_cancels_first() {
@@ -189,12 +195,14 @@ void test_starting_second_sequence_cancels_first() {
   TEST_ASSERT_NOT_EQUAL(id1, runner->runId());
   TEST_ASSERT_EQUAL_STRING("Quick", runner->activeName());
 
-  // Advancing past seq1's events does NOT fire seq1's remaining events.
+  // Advancing past seq1's events does NOT fire seq1's remaining events; only seq2's dome resume fires.
   size_t countAfterStart2 = exec.calls.size();
   exec.nowMs = 1000;
   runner->tick(exec.nowMs, exec);
   TEST_ASSERT_FALSE(runner->running());
-  TEST_ASSERT_EQUAL(countAfterStart2, exec.calls.size());
+  TEST_ASSERT_EQUAL(countAfterStart2 + 1, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("dome", exec.calls.back().kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("resume:0", exec.calls.back().detail.c_str());
 }
 
 void test_estop_and_motor_locks_halt_without_firing_due_events() {
@@ -238,31 +246,37 @@ void test_remote_servo_linear_vs_eased_stepped_interpolation() {
   FakeExecutor exec;
   exec.nowMs = 0;
   TEST_ASSERT_TRUE(runner->start(seq, 0, exec));
-  // Linear with startPct=-1 sends single native move with ms=400.
-  TEST_ASSERT_EQUAL(1, exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("DOME:0=100@400", exec.calls[0].detail.c_str());
+  // Always pauses dome + linear move with startPct=-1 sends single native move with ms=400.
+  TEST_ASSERT_EQUAL(2, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("pause:300", exec.calls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("DOME:0=100@400", exec.calls[1].detail.c_str());
 
   // Advance to 500ms: Eased move starts at 20% immediately.
   exec.nowMs = 500;
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(2, exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("DOME:1=20", exec.calls[1].detail.c_str());
+  TEST_ASSERT_EQUAL(3, exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("DOME:1=20", exec.calls[2].detail.c_str());
 
   // Step through 550..900ms in 50ms steps; final position must be exactly 80.
   for (uint32_t t = 550; t <= 900; t += 50) {
     exec.nowMs = t;
     runner->tick(t, exec);
   }
-  TEST_ASSERT_TRUE(exec.calls.size() > 4);
+  TEST_ASSERT_TRUE(exec.calls.size() > 5);
   TEST_ASSERT_EQUAL_STRING("DOME:1=80", exec.calls.back().detail.c_str());
 
-  // Advance to 1200ms: Manual servo ends at 100.
+  // Advance to 1200ms: Manual servo ends at 100, then dome resumes.
   for (uint32_t t = 1000; t <= 1250; t += 50) {
     exec.nowMs = t;
     runner->tick(t, exec);
   }
   TEST_ASSERT_FALSE(runner->running());
-  TEST_ASSERT_EQUAL_STRING("5=100@0", exec.calls.back().detail.c_str());
+  bool sawManualEnd = false;
+  for (const auto &c : exec.calls) {
+    if (c.kind == "servo_manual" && c.detail == "5=100@0") sawManualEnd = true;
+  }
+  TEST_ASSERT_TRUE(sawManualEnd);
+  TEST_ASSERT_EQUAL_STRING("resume:0", exec.calls.back().detail.c_str());
 }
 
 void test_millis_32bit_rollover_across_uint32_max() {
@@ -277,11 +291,11 @@ void test_millis_32bit_rollover_across_uint32_max() {
 
   exec.nowMs = t0 + 300u;  // 0xFFFFFD44u
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(3, exec.calls.size());
+  TEST_ASSERT_EQUAL(4, exec.calls.size());
 
   exec.nowMs = t0 + 850u;  // 0xFFFFFF6Au
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(5, exec.calls.size());
+  TEST_ASSERT_EQUAL(6, exec.calls.size());
   TEST_ASSERT_TRUE(runner->running());
 
   // Cross UINT32_MAX into small positive values!
@@ -292,12 +306,11 @@ void test_millis_32bit_rollover_across_uint32_max() {
 }
 
 void test_servo_op_and_lifecycle_hooks_with_rollover() {
+  // No opt=pause_dome line needed: random dome is always paused during sequences.
   const char *txt =
       "seq=Show\n"
-      "opt=pause_dome|1\n"
       "opt=home_on_stop|1\n"
       "opt=relax_on_end|1\n"
-      "opt=on_stop|Reset All\n"
       "track=1|anim|Main\n"
       "ev=1|0|300|servo_op|home|ASTRO|Home ASTRO\n"
       "ev=1|65000|300|servo_op|relax|*|Relax All\n";
@@ -324,47 +337,49 @@ void test_servo_op_and_lifecycle_hooks_with_rollover() {
   TEST_ASSERT_EQUAL(3, (int)exec.calls.size());
   TEST_ASSERT_EQUAL_STRING("pause:300", exec.calls[2].detail.c_str());
 
-  // Normal completion: fires relax op, resumes dome, triggers relaxOnEnd (no homeOnStop / onStop)
+  // Normal completion: fires relax op, resumes dome, triggers relaxAllServos (no homeAllServos)
   exec.nowMs = t0 + 65300u;
   runner->tick(exec.nowMs, exec);
   TEST_ASSERT_FALSE(runner->running());
   TEST_ASSERT_EQUAL(StopReason::kCompleted, runner->lastStopReason());
-  bool sawResume = false, sawRelaxAll = false, sawOnStop = false;
+  bool sawResume = false, sawRelaxAll = false, sawHomeAll = false;
   for (const auto &c : exec.calls) {
     if (c.kind == "dome" && c.detail == "resume:0") sawResume = true;
-    if (c.kind == "servo_relax" && c.detail == "*") sawRelaxAll = true;
-    if (c.kind == "on_stop") sawOnStop = true;
+    if (c.kind == "servo_relax_all" && c.detail == "*") sawRelaxAll = true;
+    if (c.kind == "servo_home_all") sawHomeAll = true;
   }
   TEST_ASSERT_TRUE(sawResume);
   TEST_ASSERT_TRUE(sawRelaxAll);
-  TEST_ASSERT_FALSE(sawOnStop);
+  TEST_ASSERT_FALSE(sawHomeAll);
 
-  // User stop: resumes dome, runs homeOnStop and onStop
+  // User stop: resumes dome, runs homeAllServos (no relaxAllServos)
   exec.calls.clear();
   exec.nowMs = 100;
   TEST_ASSERT_TRUE(runner->start(seq, 100, exec));
   runner->stop(StopReason::kUser, &exec);
-  bool sawHomeAll = false;
+  sawHomeAll = false;
   sawResume = false;
-  sawOnStop = false;
+  sawRelaxAll = false;
   for (const auto &c : exec.calls) {
     if (c.kind == "dome" && c.detail == "resume:0") sawResume = true;
-    if (c.kind == "servo_home" && c.detail == "*") sawHomeAll = true;
-    if (c.kind == "on_stop" && c.detail == "Reset All") sawOnStop = true;
+    if (c.kind == "servo_home_all" && c.detail == "*") sawHomeAll = true;
+    if (c.kind == "servo_relax_all") sawRelaxAll = true;
   }
   TEST_ASSERT_TRUE(sawResume);
   TEST_ASSERT_TRUE(sawHomeAll);
-  TEST_ASSERT_TRUE(sawOnStop);
+  TEST_ASSERT_FALSE(sawRelaxAll);
 
-  // Cleanup run cannot trigger chained onStop
+  // When dome is locked, start does not emit dome pause or resume.
   exec.calls.clear();
-  TEST_ASSERT_TRUE(runner->startCleanup(seq, 200, exec));
+  exec.domeStopped = true;
+  TEST_ASSERT_TRUE(runner->start(seq, 200, exec));
   runner->stop(StopReason::kUser, &exec);
   for (const auto &c : exec.calls) {
-    TEST_ASSERT_TRUE(c.kind != "on_stop");
+    TEST_ASSERT_TRUE(c.kind != "dome");
   }
+  exec.domeStopped = false;
 
-  // E-stop skips servo home and onStop
+  // E-stop skips servo home and dome resume
   exec.calls.clear();
   TEST_ASSERT_TRUE(runner->start(seq, 300, exec));
   exec.calls.clear();
@@ -512,19 +527,21 @@ void test_servo_group_mask_native_easing_v03_fallback_and_stagger_rollover() {
   uint32_t t0 = 0xFFFFFF9Cu;  // 100ms before wrap!
   exec.nowMs = t0;
   TEST_ASSERT_TRUE(runner->start(waveSeq, t0, exec));
-  TEST_ASSERT_EQUAL(1, (int)exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("ASTRO:0=100@200:ease-out", exec.calls[0].detail.c_str());
+  TEST_ASSERT_EQUAL(2, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("pause:300", exec.calls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("ASTRO:0=100@200:ease-out", exec.calls[1].detail.c_str());
 
   exec.nowMs = t0 + 100;  // exactly 0
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(2, (int)exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("ASTRO:1=100@200:ease-out", exec.calls[1].detail.c_str());
+  TEST_ASSERT_EQUAL(3, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("ASTRO:1=100@200:ease-out", exec.calls[2].detail.c_str());
   TEST_ASSERT_TRUE(runner->running());
 
   exec.nowMs = t0 + 200;  // 100 past wrap
   runner->tick(exec.nowMs, exec);
-  TEST_ASSERT_EQUAL(3, (int)exec.calls.size());
-  TEST_ASSERT_EQUAL_STRING("ASTRO:2=100@200:ease-out", exec.calls[2].detail.c_str());
+  TEST_ASSERT_EQUAL(5, (int)exec.calls.size());
+  TEST_ASSERT_EQUAL_STRING("ASTRO:2=100@200:ease-out", exec.calls[3].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("resume:0", exec.calls[4].detail.c_str());
   TEST_ASSERT_FALSE(runner->running());
 }
 
@@ -569,7 +586,10 @@ void test_random_subset_seeded_reproducible_skips_managed_and_respects_bounds() 
       exec.nowMs = 1000 + dt;
       runner->tick(exec.nowMs, exec);
     }
-    outCalls = exec.calls;
+    outCalls.clear();
+    for (const auto &c : exec.calls) {
+      if (c.kind != "dome") outCalls.push_back(c);
+    }
     liveCalls = exec.randCalls;
   };
 
@@ -680,10 +700,14 @@ void test_loop_region_with_random_subset_rerolls_each_iteration() {
     exec.nowMs = 100 + dt;
     runner->tick(exec.nowMs, exec);
   }
-  TEST_ASSERT_EQUAL(4, (int)exec.calls.size());
+  std::vector<RecordedCall> servoCalls;
+  for (const auto &c : exec.calls) {
+    if (c.kind != "dome") servoCalls.push_back(c);
+  }
+  TEST_ASSERT_EQUAL(4, (int)servoCalls.size());
   bool anyDifferent = false;
-  for (size_t i = 1; i < exec.calls.size(); i++) {
-    if (exec.calls[i].detail != exec.calls[0].detail) anyDifferent = true;
+  for (size_t i = 1; i < servoCalls.size(); i++) {
+    if (servoCalls[i].detail != servoCalls[0].detail) anyDifferent = true;
   }
   TEST_ASSERT_TRUE(anyDifferent);
 }

@@ -1137,7 +1137,7 @@ def _mock_wav_bytes(dur_ms=1200, freq=520.0):
 
 _INITIAL_SEQUENCES_TXT = """# Amidala sequences (/sequences.txt)
 seq=Scream & Panels
-opt=pause_dome|1
+opt=home_on_stop|1
 track=0|audio|Audio
 track=1|anim|Dome Panels
 track=2|anim|Lights & Periscope
@@ -1199,7 +1199,7 @@ def _parse_sequences_text(text):
         if s.startswith("seq="):
             name = s[4:]
             cur = {"name": name,
-                   "pause_dome": False, "home_on_stop": False, "relax_on_end": False, "on_stop": "",
+                   "home_on_stop": False, "relax_on_end": False,
                    "tracks": [{"index": 0, "kind": "audio", "name": "Audio"},
                               {"index": 1, "kind": "anim", "name": "Animation 1"}],
                    "loops": [],
@@ -1208,14 +1208,11 @@ def _parse_sequences_text(text):
         elif cur and s.startswith("opt="):
             p = s[4:].split("|")
             if len(p) == 2:
-                if p[0] == "pause_dome":
-                    cur["pause_dome"] = (p[1] == "1")
-                elif p[0] == "home_on_stop":
+                if p[0] == "home_on_stop":
                     cur["home_on_stop"] = (p[1] == "1")
                 elif p[0] == "relax_on_end":
                     cur["relax_on_end"] = (p[1] == "1")
-                elif p[0] == "on_stop":
-                    cur["on_stop"] = p[1]
+                # Legacy pause_dome / on_stop silently ignored.
         elif cur and s.startswith("track="):
             p = s[6:].split("|")
             if len(p) == 3:
@@ -1278,10 +1275,8 @@ def _serialize_sequences_store():
     lines = ["# Amidala sequences (/sequences.txt)"]
     for s in _sequences_store:
         lines.append(f"seq={s['name']}")
-        if s.get("pause_dome"): lines.append("opt=pause_dome|1")
         if s.get("home_on_stop"): lines.append("opt=home_on_stop|1")
         if s.get("relax_on_end"): lines.append("opt=relax_on_end|1")
-        if s.get("on_stop"): lines.append(f"opt=on_stop|{s['on_stop']}")
         for t in s.get("tracks", []):
             lines.append(f"track={t['index']}|{t['kind']}|{t['name']}")
         for l in s.get("loops", []):
@@ -1390,8 +1385,8 @@ def _sequences_json():
             "track_count": len(s.get("tracks", [])),
             "loop_count": len(s.get("loops", [])),
             "event_count": len(s.get("events", [])),
-            "pause_dome": bool(s.get("pause_dome")), "home_on_stop": bool(s.get("home_on_stop")),
-            "relax_on_end": bool(s.get("relax_on_end")), "on_stop": s.get("on_stop", "")}
+            "home_on_stop": bool(s.get("home_on_stop")),
+            "relax_on_end": bool(s.get("relax_on_end"))}
            for s in _sequences_store]
     return {"running": st["running"], "active": st["active"],
             "elapsed_ms": st["elapsed_ms"], "total_ms": st["total_ms"],

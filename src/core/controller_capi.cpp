@@ -73,6 +73,14 @@ bool AmidalaController::moveLocalServo(uint8_t index, uint8_t pct) {
   return true;
 }
 
+bool AmidalaController::relaxLocalServo(uint8_t index) {
+  if (index >= params.getServoCount()) return false;
+  if (isEstopActive() || isPowerStopActive()) return false;
+  if (!servo_channels::isFree(servo_channels::build(), index)) return false;
+  servoDispatch.disable(index);
+  return true;
+}
+
 servo_store::ServoStore &AmidalaController::servoStore() {
   static servo_store::ServoStore *store = nullptr;
   if (!store) {
@@ -298,13 +306,34 @@ public:
     hub.queueServoRelax(board, capabilities::kAllItems, now);
   }
 
-  void runOnStopSequence(const char *seqName) override {
-    const sequence_store::Sequence *seq = ctrl.sequenceStore().findByName(seqName);
-    if (!seq || seq->eventCount == 0) return;
-    ControllerSequenceExecutor nextExec(ctrl);
-    if (ctrl.sequenceRunner().startCleanup(*seq, millis(), nextExec)) {
-      ctrl.fSequences.start(seq->name, millis());
-      ctrl.noteCommandSent(seq->name);
+  void homeAllServos() override {
+    homeCapiServos("*");
+    for (uint8_t i = 0; i < ctrl.params.getServoCount(); i++) {
+      if (isAmidalaServoFree(i)) ctrl.moveLocalServo(i, 0);
+    }
+    const servo_store::ServoStore &store = ctrl.servoStore();
+    for (uint8_t i = 0; i < store.manualCount(); i++) {
+      const servo_store::ManualServo &m = store.manualAt(i);
+      if (m.kind == servo_store::ManualKind::kMaestro ||
+          m.kind == servo_store::ManualKind::kWcbMaestro) {
+        moveManualServo(m.id, 0, 0);
+      }
+    }
+  }
+
+  void relaxAllServos() override {
+    relaxCapiServos("*");
+    for (uint8_t i = 0; i < ctrl.params.getServoCount(); i++) {
+      if (isAmidalaServoFree(i)) ctrl.relaxLocalServo(i);
+    }
+    const servo_store::ServoStore &store = ctrl.servoStore();
+    for (uint8_t i = 0; i < store.manualCount(); i++) {
+      const servo_store::ManualServo &m = store.manualAt(i);
+      if (m.kind == servo_store::ManualKind::kMaestro) {
+        ctrl.moveMaestroServo(m.hasDevice, m.device, m.channelNum, 0, 0);
+      } else if (m.kind == servo_store::ManualKind::kWcbMaestro) {
+        ctrl.moveWcbMaestroServo(m.device, m.channelNum, 0, 0);
+      }
     }
   }
 
