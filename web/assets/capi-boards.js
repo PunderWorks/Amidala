@@ -33,7 +33,22 @@ var CapiBoards = (function () {
   }
 
   // Names for the capabilities the spec defines; anything else as it's named.
-  var CAP_NAMES = {SERVO: 'servos', CMD: 'commands', OTA: 'Wi-Fi update', CANFW: 'CAN update'};
+  var CAP_NAMES = {
+    SERVO: 'servos',
+    CMD: 'commands',
+    SYS: 'system',
+    LIGHT: 'lights',
+    AXIS: 'axes',
+    TELEM: 'telemetry',
+    PARAM: 'settings',
+    OTA: 'Wi-Fi update',
+    CANFW: 'CAN update',
+    WIFIAP: 'Wi-Fi AP'
+  };
+
+  function hasCap(b, name) {
+    return !!(b.caps && b.caps.some(function (c) { return c.name === name; }));
+  }
 
   function capText(c) {
     var n = CAP_NAMES[c.name] || c.name;
@@ -57,10 +72,43 @@ var CapiBoards = (function () {
   }
 
   function buttons(b) {
+    var id = esc(b.id);
     if (!b.registered)
-      return '<button onclick="capiPost(\'register\',\'' + esc(b.id) + '\')">Register</button>';
-    return '<button onclick="capiPost(\'reread\',\'' + esc(b.id) + '\')">Re-read</button> '
-      + '<button onclick="capiForget(\'' + esc(b.id) + '\')">Forget</button>';
+      return '<button onclick="capiPost(\'register\',\'' + id + '\')">Register</button>';
+    var out = [];
+    if (b.wifiAp && b.wifiAp.controllable) {
+      var dis = b.status === 'reporting' ? '' : ' disabled';
+      if (b.wifiAp.busy)
+        out.push('<button disabled>Wi-Fi…</button>');
+      else if (b.wifiAp.known && b.wifiAp.state === 'on')
+        out.push('<button class="wifi-on"' + dis + ' onclick="capiWifiAp(\'' + id + '\',0)">Wi-Fi Off</button>');
+      else
+        out.push('<button' + dis + ' onclick="capiWifiAp(\'' + id + '\',1)">Wi-Fi On</button>');
+    }
+    if (hasCap(b, 'SYS') && b.status === 'reporting') {
+      if (b.unsaved) out.push('<button onclick="capiSys(\'' + id + '\',\'save\')">Save</button>');
+      out.push('<button onclick="capiSys(\'' + id + '\',\'reboot\')">Reboot</button>');
+    }
+    out.push('<button onclick="capiPost(\'reread\',\'' + id + '\')">Re-read</button>');
+    out.push('<button onclick="capiForget(\'' + id + '\')">Forget</button>');
+    return '<div class="c-acts">' + out.join('') + '</div>';
+  }
+
+  function wifiApHtml(b) {
+    if (!b.registered || !b.wifiAp || !b.wifiAp.controllable) return '';
+    var h = '';
+    if (b.wifiAp.known && b.wifiAp.state === 'on') {
+      var txt = 'Wi-Fi AP on';
+      if (b.wifiAp.ssid) txt += ': ' + b.wifiAp.ssid;
+      if (b.wifiAp.ip) txt += ' (' + b.wifiAp.ip + ')';
+      h += '<span class="full st-ok">' + esc(txt) + '</span>';
+    } else if (b.wifiAp.known && b.wifiAp.state === 'off') {
+      h += '<span class="full">Wi-Fi AP off</span>';
+    }
+    if (b.wifiAp.error) {
+      h += '<span class="full st-bad">Wi-Fi AP: ' + esc(b.wifiAp.error) + '</span>';
+    }
+    return h;
   }
 
   function rowHtml(b) {
@@ -75,7 +123,8 @@ var CapiBoards = (function () {
     return '<tr' + (off ? ' class="off"' : '') + '>'
       + '<td class="c-id">' + esc(b.id) + '</td>'
       + '<td data-l="Board">' + name + (sub.length ? '<span class="full">' + sub.join(' · ') + '</span>' : '')
-      + (b.registered ? '<span class="full">' + esc(caps(b)) + '</span>' : '') + '</td>'
+      + (b.registered ? '<span class="full">' + esc(caps(b)) + '</span>' : '')
+      + wifiApHtml(b) + '</td>'
       + '<td data-l="Firmware">' + fw + '</td>'
       + '<td data-l="Link">' + esc(link(b)) + '</td>'
       + '<td data-l="Status"><span class="' + st[0] + '">' + esc(st[1]) + '</span></td>'

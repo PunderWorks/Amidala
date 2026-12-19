@@ -65,10 +65,11 @@ inline bool match(const capi_hub::Hub &hub, const char *piece, Target &out) {
     }
     for (uint8_t p = 0; p < x.prefixCount; p++) {
       const char *px = x.prefixes[p];
+      uint8_t flags = x.prefixFlags[p];
       size_t len = strlen(px);
       if (len == 0 || len <= bestLen) continue;
-      if (strncmp(piece, px, len) != 0) continue;
-      if (hub.prefixClashed(px)) continue;
+      if (!capi_hub::prefixStartsWith(piece, px, flags)) continue;
+      if (hub.prefixClashed(px, (flags & capi_hub::kPrefixCaseInsensitive) != 0)) continue;
       bestLen = len;
       found = true;
       out.boardIndex = i;

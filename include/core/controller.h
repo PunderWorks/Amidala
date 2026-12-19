@@ -302,6 +302,7 @@ public:
     stopSequence(sequence_runner::StopReason::kEstop);
     emergencyStop();
     domeEmergencyStop();
+    capi().broadcastSysStop();
     for (uint8_t i = 0; i < params.estopCmdCount; i++)
       sendSerialString(params.EstopCmds[i].str);
 #if AMIDALA_HAS_CAN

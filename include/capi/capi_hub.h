@@ -43,9 +43,52 @@ constexpr uint32_t kPingMs = 30000;
 // Boards the hub can keep: registered ones plus what a roll call finds.
 constexpr uint8_t kMaxBoards = 12;
 // Capabilities kept per board for the page.
-constexpr uint8_t kMaxCaps = 8;
+constexpr uint8_t kMaxCaps = 16;
+// Prefix matching flags (CAPS,PREFIX,<prefix>[,<flags>]).
+constexpr uint8_t kPrefixCaseInsensitive = 1 << 0;  // 'I'
+constexpr uint8_t kPrefixWholeWord = 1 << 1;        // 'W'
 // The registry file's longest line: id, name, firmware, date and rev.
 constexpr size_t kRegistryLineSize = 96;
+
+inline char toLowerAscii(char c) {
+  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+}
+
+inline bool isWordChar(char c) {
+  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+inline bool strEqualsFold(const char *a, const char *b) {
+  while (*a && *b) {
+    if (toLowerAscii(*a) != toLowerAscii(*b)) return false;
+    ++a;
+    ++b;
+  }
+  return *a == *b;
+}
+
+inline uint8_t parsePrefixFlags(cap::Span flags) {
+  uint8_t out = 0;
+  for (size_t i = 0; i < flags.size; i++) {
+    if (flags.data[i] == 'I') out |= kPrefixCaseInsensitive;
+    else if (flags.data[i] == 'W') out |= kPrefixWholeWord;
+  }
+  return out;
+}
+
+inline bool prefixStartsWith(const char *text, const char *prefix, uint8_t flags) {
+  if (!text || !prefix || !prefix[0]) return false;
+  bool ci = (flags & kPrefixCaseInsensitive) != 0;
+  size_t i = 0;
+  for (; prefix[i]; i++) {
+    if (!text[i]) return false;
+    char a = ci ? toLowerAscii(text[i]) : text[i];
+    char b = ci ? toLowerAscii(prefix[i]) : prefix[i];
+    if (a != b) return false;
+  }
+  if ((flags & kPrefixWholeWord) != 0 && text[i] != '\0' && isWordChar(text[i])) return false;
+  return true;
+}
 
 // What the hub sends with. Implemented over SERIAL and WCBClientController in
 // the firmware.
@@ -80,16 +123,45 @@ struct CapEntry {
   uint8_t count;
 };
 
-enum class InFlight : uint8_t { kNone, kCaps, kServoList, kServoOp, kCmdList };
+enum class InFlight : uint8_t {
+  kNone,
+  kCaps,
+  kServoList,
+  kServoOp,
+  kCmdList,
+  kWifiApStatus,
+  kWifiApSet,
+  kSysOp,
+};
+
+struct WifiApInfo {
+  bool known;
+  bool wantStatus;
+  bool wantSet;
+  bool targetOn;
+  bool statSeen;
+  cap::WifiApState state;
+  char ssid[cap::kMaxWifiApSsidLength + 1];
+  char ip[cap::kMaxWifiApIpLength + 1];
+  char error[24];
+
+  void clear() {
+    memset(this, 0, sizeof(*this));
+    state = cap::WifiApState::kUnknown;
+  }
+};
 
 // What the hub keeps beside each of the client's boards, by the same index.
 struct BoardExtra {
   bool registered;
+  bool wasReporting;
   bool meshKnown;  // heard on the mesh, from node meshNode
   uint8_t meshNode;
   bool wantCaps;       // send CAPS? when the board is free
   bool wantServoList;  // send SERVO,LIST? when the board is free
   bool wantCmdList;    // send CMD,LIST? when the board is free
+  bool wantSysOp;      // send SYS,<sysOpVerb> when the board is free
+  cap::Verb sysOpVerb;
   bool capsRead;       // caps[] holds the answer to the latest CAPS?
   InFlight inFlight;
   bool opOk;
@@ -98,6 +170,8 @@ struct BoardExtra {
   CapEntry caps[kMaxCaps];
   uint8_t prefixCount;
   char prefixes[cap::kMaxPrefixes][cap::kMaxPrefixLength + 1];
+  uint8_t prefixFlags[cap::kMaxPrefixes];
+  WifiApInfo wifiAp;
   char boardType[cap::kMaxBoardTypeLength + 1];
   bool dirty;      // unsaved settings on the board (HDR)
   bool pingDue;
@@ -146,6 +220,18 @@ public:
       if (!x.registered || b.busy || b.status == cap::BoardStatus::kDuplicate) continue;
       if (x.wantCaps && b.portKnown && b.status == cap::BoardStatus::kReporting) {
         sendCaps(i, nowMs);
+        continue;
+      }
+      if (x.wantSysOp && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendSysOp(i, nowMs);
+        continue;
+      }
+      if (x.wifiAp.wantSet && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendWifiApSet(i, nowMs);
+        continue;
+      }
+      if (x.wifiAp.wantStatus && b.portKnown && b.status == cap::BoardStatus::kReporting) {
+        sendWifiApStatus(i, nowMs);
         continue;
       }
       if (fServos[i].hasPendingOp() && b.portKnown && b.status == cap::BoardStatus::kReporting) {
@@ -203,7 +289,10 @@ public:
     fExtra[i].wantCaps = false;
     fExtra[i].wantServoList = false;
     fExtra[i].wantCmdList = false;
+    fExtra[i].wantSysOp = false;
     fExtra[i].prefixCount = 0;
+    memset(fExtra[i].prefixFlags, 0, sizeof(fExtra[i].prefixFlags));
+    fExtra[i].wifiAp.clear();
     fServos[i].clear();
     fCommands[i].clear();
     fRegistryChanged = true;
@@ -318,7 +407,27 @@ public:
         if (p) json += ',';
         json_text::appendString(json, x.prefixes[p]);
       }
-      json += "]}";
+      json += "],\"wifiAp\":";
+      if (capabilityVersion(i, "WIFIAP") >= 2) {
+        bool busy = x.wifiAp.wantSet || x.inFlight == InFlight::kWifiApSet;
+        json += "{\"controllable\":true,\"known\":";
+        json += x.wifiAp.known ? "true" : "false";
+        json += ",\"busy\":";
+        json += busy ? "true" : "false";
+        json += ",\"state\":\"";
+        const char *sn = cap::wifiApStateName(x.wifiAp.state);
+        json += (sn && *sn) ? sn : "unknown";
+        json += "\",\"ssid\":";
+        json_text::appendString(json, x.wifiAp.ssid);
+        json += ",\"ip\":";
+        json_text::appendString(json, x.wifiAp.ip);
+        json += ",\"error\":";
+        json_text::appendString(json, x.wifiAp.error);
+        json += '}';
+      } else {
+        json += "null";
+      }
+      json += '}';
     }
     json += "],\"clashes\":[";
     bool firstClash = true;
@@ -326,10 +435,11 @@ public:
       if (!hasActivePrefixes(i)) continue;
       for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
         const char *px = fExtra[i].prefixes[p];
+        bool pxCI = (fExtra[i].prefixFlags[p] & kPrefixCaseInsensitive) != 0;
         bool seen = false;
         for (uint8_t j = 0; j < i && !seen; j++)
-          if (hasActivePrefixes(j) && boardHasPrefix(j, px)) seen = true;
-        if (seen || !prefixClashed(px)) continue;
+          if (hasActivePrefixes(j) && boardHasPrefix(j, px, pxCI)) seen = true;
+        if (seen || !prefixClashed(px, pxCI)) continue;
         if (!firstClash) json += ',';
         firstClash = false;
         json += "{\"prefix\":";
@@ -337,7 +447,7 @@ public:
         json += ",\"boards\":[";
         bool firstBoard = true;
         for (uint8_t k = i; k < fClient.boardCount(); k++) {
-          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px)) continue;
+          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px, pxCI)) continue;
           if (!firstBoard) json += ',';
           firstBoard = false;
           json_text::appendString(json, fClient.board(k).id);
@@ -366,10 +476,81 @@ public:
   const capi_servos::BoardServos &servos(uint8_t i) const { return fServos[i]; }
   int find(const char *id) const { return fClient.find(cap::Span::of(id)); }
   bool hasCapability(uint8_t i, const char *name) const {
+    return capabilityVersion(i, name) != 0;
+  }
+  uint8_t capabilityVersion(uint8_t i, const char *name) const {
     for (uint8_t c = 0; c < fExtra[i].capCount; c++) {
-      if (strcmp(fExtra[i].caps[c].name, name) == 0) return true;
+      if (strcmp(fExtra[i].caps[c].name, name) == 0) return fExtra[i].caps[c].version;
     }
-    return false;
+    return 0;
+  }
+
+  // ---- Wi-Fi AP (WIFIAP v2) ----
+
+  bool requestWifiApStatus(const char *boardId, uint32_t nowMs) {
+    int i = wifiApTarget(boardId);
+    if (i < 0) return false;
+    fExtra[i].wifiAp.wantStatus = true;
+    tick(nowMs);
+    return true;
+  }
+
+  bool setWifiAp(const char *boardId, bool on, uint32_t nowMs) {
+    int i = wifiApTarget(boardId);
+    if (i < 0) return false;
+    fExtra[i].wifiAp.wantSet = true;
+    fExtra[i].wifiAp.targetOn = on;
+    fExtra[i].wifiAp.error[0] = '\0';
+    tick(nowMs);
+    return true;
+  }
+
+  // ---- System control (SYS v1) ----
+
+  // Silent emergency-stop broadcast to every SYS-capable board on every ready
+  // transport (CAPI,*,SYS,STOP), plus drops queued local CAPI servo moves.
+  void broadcastSysStop() {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.board = cap::Span::of("*");
+    r.capability = cap::Capability::kSys;
+    r.verb = cap::Verb::kStop;
+    char buf[cap::kRequestBufferSize];
+    size_t len = cap::formatRequest(r, buf, sizeof(buf));
+    dropServoMoves();
+    if (len == 0) return;
+    bool sent = false;
+    if (fTransport.mainReady()) {
+      fTransport.writeMain(buf);
+      sent = true;
+    }
+    if (fTransport.meshReady()) {
+      if (fTransport.meshBroadcast(buf)) sent = true;
+    }
+    if (fTransport.canReady()) {
+      if (fTransport.canSend(buf, len)) sent = true;
+    }
+    if (sent) log("SYS STOP broadcast", "");
+  }
+
+  bool queueSysOp(const char *boardId, cap::Verb verb, uint32_t nowMs) {
+    if (verb != cap::Verb::kStop && verb != cap::Verb::kSave && verb != cap::Verb::kReset &&
+        verb != cap::Verb::kReboot) {
+      return false;
+    }
+    if (!boardId) return false;
+    int i = find(boardId);
+    if (i < 0) return false;
+    BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || !hasCapability(i, "SYS") || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting || x.wantSysOp) {
+      return false;
+    }
+    x.wantSysOp = true;
+    x.sysOpVerb = verb;
+    tick(nowMs);
+    return true;
   }
 
   // ---- Servos (#359) ----
@@ -568,10 +749,10 @@ public:
     }
     json += ']';
   }
-  bool prefixClashed(const char *prefix) const {
+  bool prefixClashed(const char *prefix, bool caseInsensitive = false) const {
     uint8_t n = 0;
     for (uint8_t i = 0; i < fClient.boardCount(); i++) {
-      if (hasActivePrefixes(i) && boardHasPrefix(i, prefix)) {
+      if (hasActivePrefixes(i) && boardHasPrefix(i, prefix, caseInsensitive)) {
         if (++n >= 2) return true;
       }
     }
@@ -619,6 +800,8 @@ private:
   void boardSeen(uint8_t board, cap::BoardChange change) override {
     BoardExtra &x = fExtra[board];
     const cap::KnownBoard &b = fClient.board(board);
+    bool wasReporting = x.wasReporting;
+    x.wasReporting = (b.status == cap::BoardStatus::kReporting);
     if (b.port == kMeshPort && fMeshNodeValid) {
       x.meshKnown = true;
       x.meshNode = fMeshNode;
@@ -627,9 +810,14 @@ private:
     }
     if (change == cap::BoardChange::kNew || change == cap::BoardChange::kReflashed) {
       x.capsRead = false;
+      x.wifiAp.clear();
       fServos[board].resetCompatFlags();
       if (x.registered) x.wantCaps = true;
-    } else if (change == cap::BoardChange::kSettings && x.registered) {
+    } else if (x.registered && x.capsRead && b.status == cap::BoardStatus::kReporting &&
+               !wasReporting && capabilityVersion(board, "WIFIAP") >= 2) {
+      x.wifiAp.wantStatus = true;
+    }
+    if (change == cap::BoardChange::kSettings && x.registered) {
       if (hasCapability(board, "SERVO")) x.wantServoList = true;
       if (hasCapability(board, "CMD")) x.wantCmdList = true;
     }
@@ -640,17 +828,23 @@ private:
   }
 
   void duplicateId(uint8_t board) override {
+    fExtra[board].wasReporting = false;
     log("two boards answer as %s: nothing is sent to it until one is changed", fClient.board(board).id);
   }
 
   void notReporting(uint8_t board) override {
     BoardExtra &x = fExtra[board];
+    x.wasReporting = false;
     if (x.inFlight == InFlight::kServoList) {
       fServos[board].finishList(false);
     } else if (x.inFlight == InFlight::kServoOp) {
       fServos[board].finishOp(false, cap::ErrorReason::kUnknown, true, x.dirty, x.wantServoList);
     } else if (x.inFlight == InFlight::kCmdList) {
       fCommands[board].finishList(false);
+    } else if (x.inFlight == InFlight::kWifiApSet) {
+      snprintf(x.wifiAp.error, sizeof(x.wifiAp.error), "%s", "no answer");
+    } else if (x.inFlight == InFlight::kSysOp) {
+      log("%s: system command got no answer", fClient.board(board).id);
     }
     x.inFlight = InFlight::kNone;
     if (x.registered) log("%s isn't answering", fClient.board(board).id);
@@ -672,8 +866,12 @@ private:
                  cap::isValidPrefix(reply.text)) {
         char px[cap::kMaxPrefixLength + 1];
         copySpan(px, sizeof(px), reply.text);
-        if (!boardHasPrefix(board, px)) {
-          memcpy(x.prefixes[x.prefixCount++], px, sizeof(px));
+        uint8_t flags = parsePrefixFlags(reply.flags);
+        bool ci = (flags & kPrefixCaseInsensitive) != 0;
+        if (!boardHasPrefix(board, px, ci)) {
+          uint8_t idx = x.prefixCount++;
+          memcpy(x.prefixes[idx], px, sizeof(px));
+          x.prefixFlags[idx] = flags;
         }
       }
     } else if (x.inFlight == InFlight::kServoList) {
@@ -694,6 +892,20 @@ private:
                  reply.hasIndex) {
         fCommands[board].setDescription(reply.index, reply.text);
       }
+    } else if (x.inFlight == InFlight::kWifiApStatus) {
+      if (reply.capability == cap::Capability::kWifiAp && reply.kind == cap::ReplyKind::kStat) {
+        x.wifiAp.state = reply.wifiAp.state;
+        copySpan(x.wifiAp.ssid, sizeof(x.wifiAp.ssid), reply.wifiAp.ssid);
+        copySpan(x.wifiAp.ip, sizeof(x.wifiAp.ip), reply.wifiAp.ip);
+        x.wifiAp.statSeen = true;
+      }
+    } else if (x.inFlight == InFlight::kWifiApSet || x.inFlight == InFlight::kSysOp) {
+      if (reply.kind == cap::ReplyKind::kOk) {
+        x.opOk = true;
+      } else if (reply.kind == cap::ReplyKind::kError) {
+        x.opOk = false;
+        x.opReason = reply.reason;
+      }
     }
   }
 
@@ -708,6 +920,8 @@ private:
         else fServos[board].clear();
         if (hasCapability(board, "CMD")) x.wantCmdList = true;
         else fCommands[board].clear();
+        if (capabilityVersion(board, "WIFIAP") >= 2) x.wifiAp.wantStatus = true;
+        else x.wifiAp.clear();
       }
       syncClashLogs();
       // A board whose firmware or config_rev the HDR changed is saved with
@@ -720,6 +934,46 @@ private:
                               outcome != cap::RequestOutcome::kComplete, x.dirty, x.wantServoList);
     } else if (done == InFlight::kCmdList) {
       fCommands[board].finishList(outcome == cap::RequestOutcome::kComplete);
+    } else if (done == InFlight::kWifiApStatus) {
+      if (outcome == cap::RequestOutcome::kComplete && x.wifiAp.statSeen) {
+        x.wifiAp.known = true;
+      }
+    } else if (done == InFlight::kWifiApSet) {
+      if (outcome == cap::RequestOutcome::kComplete && x.opOk) {
+        x.wifiAp.known = true;
+        x.wifiAp.state = x.wifiAp.targetOn ? cap::WifiApState::kOn : cap::WifiApState::kOff;
+        x.wifiAp.error[0] = '\0';
+        x.wifiAp.wantStatus = true;  // refresh SSID and IP
+      } else {
+        const char *why = outcome == cap::RequestOutcome::kComplete
+                            ? cap::errorReasonName(x.opReason)
+                            : "no answer";
+        if (!why || !*why) why = "failed";
+        snprintf(x.wifiAp.error, sizeof(x.wifiAp.error), "%s", why);
+        log("%s: Wi-Fi AP change failed (%s)", fClient.board(board).id, why);
+      }
+    } else if (done == InFlight::kSysOp) {
+      if (outcome == cap::RequestOutcome::kComplete && x.opOk) {
+        if (x.sysOpVerb == cap::Verb::kSave) {
+          x.dirty = false;
+        } else if (x.sysOpVerb == cap::Verb::kReset) {
+          x.dirty = true;
+          x.wantCaps = true;
+        } else if (x.sysOpVerb == cap::Verb::kReboot) {
+          x.pingDue = true;
+          if (capabilityVersion(board, "WIFIAP") >= 2) {
+            x.wifiAp.known = false;
+            x.wifiAp.wantStatus = true;
+          }
+          log("%s: rebooting", fClient.board(board).id);
+        }
+      } else {
+        const char *why = outcome == cap::RequestOutcome::kComplete
+                            ? cap::errorReasonName(x.opReason)
+                            : "no answer";
+        if (!why || !*why) why = "failed";
+        log("%s: system command failed (%s)", fClient.board(board).id, why);
+      }
     }
   }
 
@@ -738,6 +992,7 @@ private:
     BoardExtra &x = fExtra[i];
     x.capCount = 0;
     x.prefixCount = 0;
+    memset(x.prefixFlags, 0, sizeof(x.prefixFlags));
     x.inFlight = InFlight::kCaps;
     if (fClient.send(i, r, nowMs)) {
       x.wantCaps = false;
@@ -806,6 +1061,72 @@ private:
       x.inFlight = InFlight::kNone;
       fServos[i].cancelStart();
     }
+  }
+
+  void sendWifiApStatus(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    r.capability = cap::Capability::kWifiAp;
+    r.verb = cap::Verb::kStatus;
+    BoardExtra &x = fExtra[i];
+    x.wifiAp.statSeen = false;
+    x.inFlight = InFlight::kWifiApStatus;
+    if (fClient.send(i, r, nowMs)) {
+      x.wifiAp.wantStatus = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+    }
+  }
+
+  void sendWifiApSet(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    BoardExtra &x = fExtra[i];
+    r.capability = cap::Capability::kWifiAp;
+    r.verb = x.wifiAp.targetOn ? cap::Verb::kOn : cap::Verb::kOff;
+    x.inFlight = InFlight::kWifiApSet;
+    x.opOk = false;
+    x.opReason = cap::ErrorReason::kUnknown;
+    if (fClient.send(i, r, nowMs)) {
+      x.wifiAp.wantSet = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+    }
+  }
+
+  void sendSysOp(uint8_t i, uint32_t nowMs) {
+    cap::Request r;
+    memset(&r, 0, sizeof(r));
+    BoardExtra &x = fExtra[i];
+    r.capability = cap::Capability::kSys;
+    r.verb = x.sysOpVerb;
+    x.inFlight = InFlight::kSysOp;
+    x.opOk = false;
+    x.opReason = cap::ErrorReason::kUnknown;
+    if (fClient.send(i, r, nowMs)) {
+      x.wantSysOp = false;
+      x.pingDue = false;
+      x.lastPingMs = nowMs;
+    } else {
+      x.inFlight = InFlight::kNone;
+    }
+  }
+
+  int wifiApTarget(const char *boardId) const {
+    if (!boardId) return -1;
+    int i = find(boardId);
+    if (i < 0) return -1;
+    const BoardExtra &x = fExtra[i];
+    const cap::KnownBoard &b = fClient.board(i);
+    if (!x.registered || !x.capsRead || capabilityVersion(i, "WIFIAP") < 2 || !b.portKnown ||
+        b.status != cap::BoardStatus::kReporting) {
+      return -1;
+    }
+    return i;
   }
 
   int servoTarget(const char *boardId) const {
@@ -890,9 +1211,13 @@ private:
   bool hasActivePrefixes(uint8_t i) const {
     return fExtra[i].registered && fExtra[i].capsRead && !fExtra[i].readingCaps();
   }
-  bool boardHasPrefix(uint8_t i, const char *prefix) const {
+  bool boardHasPrefix(uint8_t i, const char *prefix, bool caseInsensitive = false) const {
     for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
-      if (strcmp(fExtra[i].prefixes[p], prefix) == 0) return true;
+      bool ci = caseInsensitive || (fExtra[i].prefixFlags[p] & kPrefixCaseInsensitive) != 0;
+      if (ci ? strEqualsFold(fExtra[i].prefixes[p], prefix)
+             : (strcmp(fExtra[i].prefixes[p], prefix) == 0)) {
+        return true;
+      }
     }
     return false;
   }
@@ -905,8 +1230,11 @@ private:
   void syncClashLogs() {
     uint8_t kept = 0;
     for (uint8_t k = 0; k < fLoggedClashCount; k++) {
-      if (prefixClashed(fLoggedClashes[k])) {
-        if (kept != k) memcpy(fLoggedClashes[kept], fLoggedClashes[k], sizeof(fLoggedClashes[0]));
+      if (prefixClashed(fLoggedClashes[k], fLoggedClashCI[k])) {
+        if (kept != k) {
+          memcpy(fLoggedClashes[kept], fLoggedClashes[k], sizeof(fLoggedClashes[0]));
+          fLoggedClashCI[kept] = fLoggedClashCI[k];
+        }
         kept++;
       }
     }
@@ -916,11 +1244,12 @@ private:
       if (!hasActivePrefixes(i)) continue;
       for (uint8_t p = 0; p < fExtra[i].prefixCount; p++) {
         const char *px = fExtra[i].prefixes[p];
-        if (!prefixClashed(px) || isClashLogged(px)) continue;
+        bool pxCI = (fExtra[i].prefixFlags[p] & kPrefixCaseInsensitive) != 0;
+        if (!prefixClashed(px, pxCI) || isClashLogged(px)) continue;
         char boards[64] = "";
         size_t pos = 0;
         for (uint8_t k = 0; k < fClient.boardCount(); k++) {
-          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px)) continue;
+          if (!hasActivePrefixes(k) || !boardHasPrefix(k, px, pxCI)) continue;
           const char *id = fClient.board(k).id;
           size_t n = strlen(id);
           if (pos + n + (pos ? 2 : 0) < sizeof(boards)) {
@@ -935,7 +1264,9 @@ private:
         }
         log("prefix \"%s\" is declared by %s: routed to neither", px, boards);
         if (fLoggedClashCount < kMaxLoggedClashes) {
-          memcpy(fLoggedClashes[fLoggedClashCount++], px, sizeof(fLoggedClashes[0]));
+          memcpy(fLoggedClashes[fLoggedClashCount], px, sizeof(fLoggedClashes[0]));
+          fLoggedClashCI[fLoggedClashCount] = pxCI;
+          fLoggedClashCount++;
         }
       }
     }
@@ -963,6 +1294,7 @@ private:
   bool fMeshNodeValid = false;
   bool fRegistryChanged = false;
   char fLoggedClashes[kMaxLoggedClashes][cap::kMaxPrefixLength + 1] = {};
+  bool fLoggedClashCI[kMaxLoggedClashes] = {};
   uint8_t fLoggedClashCount = 0;
   char fLog[kLogSlots][128] = {};
   uint8_t fLogHead = 0;

@@ -582,7 +582,7 @@ void test_invalid_prefixes_and_duplicates_ignored() {
   feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
   feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,"), now + 20);            // empty
   feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD :"), now + 30);        // space
-  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,123456789"), now + 40);   // > 8 chars
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,12345678901234567"), now + 40);  // > 16 chars
   feedMainLine(hub, "CAPI,ASTRO,CAPS,PREFIX,\x01*00", now + 50);              // non-printable / bad sum
   feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD:"), now + 60);         // valid
   feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD:"), now + 70);         // duplicate on same board
@@ -592,16 +592,294 @@ void test_invalid_prefixes_and_duplicates_ignored() {
   TEST_ASSERT_EQUAL_STRING("BD:", hub.extra(0).prefixes[0]);
 }
 
-void test_prefix_cap_is_eight() {
+void test_prefix_cap_is_sixteen() {
   FakeTransport t;
   capi_hub::Hub hub(t, 1);
   uint32_t now = 0;
   setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0,
-                         {"P0:", "P1:", "P2:", "P3:", "P4:", "P5:", "P6:", "P7:", "P8:", "P9:"}, now);
+                         {"P0:", "P1:", "P2:", "P3:", "P4:", "P5:", "P6:", "P7:", "P8:",
+                          "P9:", "PA:", "PB:", "PC:", "PD:", "PE:", "ABCDEFGHIJKLMNOP",
+                          "PQ:", "PR:"}, now);
   const capi_hub::BoardExtra &x = hub.extra(0);
-  TEST_ASSERT_EQUAL(8, x.prefixCount);
+  TEST_ASSERT_EQUAL(16, x.prefixCount);
   TEST_ASSERT_EQUAL_STRING("P0:", x.prefixes[0]);
-  TEST_ASSERT_EQUAL_STRING("P7:", x.prefixes[7]);
+  TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOP", x.prefixes[15]);
+}
+
+void test_prefix_flags_case_insensitive_and_whole_word() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,BD:,I"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,OPEN,W"), now + 30);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,wave,IW"), now + 40);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 50);
+
+  FakeSender sender;
+  char rest[256];
+  uint8_t n = capi_routes::routeCommand(
+      "bd:stop|OPEN|OPEN 1|OPENING|open|WAVE|wave_2|Wave!", '|', hub, sender, rest, sizeof(rest));
+  TEST_ASSERT_EQUAL_UINT8(5, n);
+  TEST_ASSERT_EQUAL_STRING("OPENING|open|wave_2", rest);
+  TEST_ASSERT_EQUAL(5, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL_STRING("bd:stop", sender.mainSent[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("OPEN", sender.mainSent[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("OPEN 1", sender.mainSent[2].c_str());
+  TEST_ASSERT_EQUAL_STRING("WAVE", sender.mainSent[3].c_str());
+  TEST_ASSERT_EQUAL_STRING("Wave!", sender.mainSent[4].c_str());
+}
+
+void test_prefix_case_insensitive_clash_routes_to_neither() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,PREFIX,bd:,I"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 30);
+  now += 50;
+
+  hub.startRollCall(now);
+  hub.feedMesh(4, here("BODY", nonceOf(t.meshBroadcasts.back())).c_str(), now + 50);
+  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+  TEST_ASSERT_TRUE(hub.registerBoard("BODY", now));
+  hub.tick(now);
+  hub.feedMesh(4, signed_("CAPI,BODY,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,BODY").c_str(), now + 10);
+  hub.feedMesh(4, signed_("CAPI,BODY,CAPS,PREFIX,BD:").c_str(), now + 20);
+  hub.feedMesh(4, signed_("CAPI,BODY,CAPS,END").c_str(), now + 30);
+
+  FakeSender sender;
+  char rest[128];
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("BD:STOP|bd:stop", '|', hub, sender, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("BD:STOP|bd:stop", rest);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"clashes\":[{\"prefix\":\"bd:\",\"boards\":[\"ASTRO\",\"BODY\"]}]"));
+}
+
+void test_wifiap_v2_status_and_toggle() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  t.clear();
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,WIFIAP,2"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 30);
+
+  // Hub automatically queries WIFIAP,STATUS? after discovery.
+  now += 40;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,STATUS?", t.mainLines[0].c_str());
+
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,off,AstroPixels-AP,"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+  std::string j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"wifiAp\":{\"controllable\":true,\"known\":true,\"busy\":false,"
+                               "\"state\":\"off\",\"ssid\":\"AstroPixels-AP\",\"ip\":\"\",\"error\":\"\"}"));
+
+  // Toggle ON -> sends WIFIAP,ON, then refreshes STATUS?.
+  t.clear();
+  now += 30;
+  TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", true, now));
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,ON", t.mainLines[0].c_str());
+  TEST_ASSERT_TRUE(contains(json(hub), "\"busy\":true"));
+
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,OK,ON,-"), now + 10);
+  t.clear();
+  now += 20;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,STATUS?", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,on,AstroPixels-AP,192.168.4.1"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+  j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"state\":\"on\",\"ssid\":\"AstroPixels-AP\",\"ip\":\"192.168.4.1\""));
+
+  // Toggle OFF.
+  t.clear();
+  now += 30;
+  TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", false, now));
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,OFF", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,OK,OFF,-"), now + 10);
+  now += 20;
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,off,AstroPixels-AP,"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"state\":\"off\""));
+}
+
+void test_wifiap_v2_error_timeout_and_reconnect_refresh() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,WIFIAP,2"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 30);
+  now += 40;
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,off,AP,"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+
+  // readonly error is surfaced in JSON.
+  now += 30;
+  TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", true, now));
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,ERR,ON,-,readonly"), now + 10);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"error\":\"readonly\""));
+
+  // Timeout records "no answer" and marks board not reporting.
+  now += 30;
+  TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", true, now));
+  now += 600;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kNotReporting, hub.client().board(0).status);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"error\":\"no answer\""));
+
+  // When the board answers a ping again, STATUS? is automatically refreshed.
+  t.clear();
+  now += capi_hub::kPingMs + 100;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(0, t.mainLines[0].find("CAPI,ASTRO,WHO?,"));
+  feedMainLine(hub, here("ASTRO", nonceOf(t.mainLines[0])), now + 10);
+  t.clear();
+  now += 20;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,STATUS?", t.mainLines[0].c_str());
+}
+
+void test_wifiap_v1_flag_only_is_not_controllable() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  t.clear();
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,WIFIAP,1"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 30);
+
+  now += 40;
+  hub.tick(now);
+  TEST_ASSERT_TRUE(t.mainLines.empty());  // no STATUS? sent for flag-only v1
+  TEST_ASSERT_TRUE(contains(json(hub), "\"wifiAp\":null"));
+  TEST_ASSERT_FALSE(hub.setWifiAp("ASTRO", true, now));
+  TEST_ASSERT_FALSE(hub.requestWifiApStatus("ASTRO", now));
+}
+
+void test_ten_plus_capabilities_keep_wifiap() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 10);
+  const char *caps[] = {
+      "SERVO,1,4", "CMD,1,4", "SYS,1", "LIGHT,1,2", "AXIS,1,1",
+      "TELEM,1,3", "PARAM,1,2", "OTA,1", "CANFW,1", "WIFIAP,2",
+  };
+  uint32_t at = now + 20;
+  for (const char *c : caps) {
+    feedMainLine(hub, signed_(std::string("CAPI,ASTRO,CAPS,CAP,") + c), at);
+    at += 5;
+  }
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), at);
+  TEST_ASSERT_EQUAL(10, hub.extra(0).capCount);
+  TEST_ASSERT_EQUAL(2, hub.capabilityVersion(0, "WIFIAP"));
+}
+
+void test_sys_broadcast_stop_sends_all_ready_transports() {
+  FakeTransport t;
+  t.can = true;
+  capi_hub::Hub hub(t, 1);
+  hub.broadcastSysStop();
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL(1, (int)t.meshBroadcasts.size());
+  TEST_ASSERT_EQUAL(1, (int)t.canLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,*,SYS,STOP", t.mainLines[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("CAPI,*,SYS,STOP", t.meshBroadcasts[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("CAPI,*,SYS,STOP", t.canLines[0].c_str());
+}
+
+void test_sys_ops_save_reset_reboot_stop_and_refusal() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  findAndRegister(hub, t, "ASTRO", now);
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,1,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,SYS,1"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,WIFIAP,2"), now + 30);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 40);
+  now += 50;
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,on,AP,192.168.4.1"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+  TEST_ASSERT_TRUE(hub.extra(0).dirty);
+  TEST_ASSERT_TRUE(hub.extra(0).wifiAp.known);
+
+  // SAVE clears dirty.
+  t.clear();
+  now += 30;
+  TEST_ASSERT_TRUE(hub.queueSysOp("ASTRO", cap::Verb::kSave, now));
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SYS,SAVE", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SYS,OK,SAVE,-"), now + 10);
+  TEST_ASSERT_FALSE(hub.extra(0).dirty);
+
+  // RESET sets dirty and schedules CAPS?.
+  t.clear();
+  now += 20;
+  TEST_ASSERT_TRUE(hub.queueSysOp("ASTRO", cap::Verb::kReset, now));
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SYS,RESET", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SYS,OK,RESET,-"), now + 10);
+  TEST_ASSERT_TRUE(hub.extra(0).dirty);
+  TEST_ASSERT_TRUE(hub.extra(0).wantCaps);
+  t.clear();
+  now += 20;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,CAPS?", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,8,1,ASTRO"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,SYS,1"), now + 20);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,WIFIAP,2"), now + 30);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 40);
+  now += 50;
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,on,AP,192.168.4.1"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+
+  // REBOOT marks pingDue and clears wifiAp.known.
+  t.clear();
+  now += 30;
+  TEST_ASSERT_TRUE(hub.queueSysOp("ASTRO", cap::Verb::kReboot, now));
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SYS,REBOOT", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SYS,OK,REBOOT,-"), now + 10);
+  TEST_ASSERT_FALSE(hub.extra(0).wifiAp.known);
+  TEST_ASSERT_TRUE(hub.extra(0).pingDue);
+
+  // STOP works; invalid verb rejected.
+  t.clear();
+  now += 20;
+  TEST_ASSERT_TRUE(hub.queueSysOp("ASTRO", cap::Verb::kStop, now));
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SYS,STOP", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SYS,OK,STOP,-"), now + 10);
+  TEST_ASSERT_FALSE(hub.queueSysOp("ASTRO", cap::Verb::kHome, now));
+
+  // Refused on board without SYS.
+  hub.startRollCall(now);
+  hub.feedMesh(4, here("BODY", nonceOf(t.meshBroadcasts.back())).c_str(), now + 50);
+  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+  TEST_ASSERT_TRUE(hub.registerBoard("BODY", now));
+  hub.tick(now);
+  hub.feedMesh(4, signed_("CAPI,BODY,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,1,0,BODY").c_str(), now + 10);
+  hub.feedMesh(4, signed_("CAPI,BODY,CAPS,END").c_str(), now + 20);
+  TEST_ASSERT_FALSE(hub.queueSysOp("BODY", cap::Verb::kReboot, now + 30));
 }
 
 void test_longest_prefix_match_wins() {
@@ -916,7 +1194,15 @@ int main(int, char **) {
   RUN_TEST(test_board_on_can_is_found_and_its_capabilities_read);
   RUN_TEST(test_prefixes_collected_and_replaced_on_reread);
   RUN_TEST(test_invalid_prefixes_and_duplicates_ignored);
-  RUN_TEST(test_prefix_cap_is_eight);
+  RUN_TEST(test_prefix_cap_is_sixteen);
+  RUN_TEST(test_prefix_flags_case_insensitive_and_whole_word);
+  RUN_TEST(test_prefix_case_insensitive_clash_routes_to_neither);
+  RUN_TEST(test_wifiap_v2_status_and_toggle);
+  RUN_TEST(test_wifiap_v2_error_timeout_and_reconnect_refresh);
+  RUN_TEST(test_wifiap_v1_flag_only_is_not_controllable);
+  RUN_TEST(test_ten_plus_capabilities_keep_wifiap);
+  RUN_TEST(test_sys_broadcast_stop_sends_all_ready_transports);
+  RUN_TEST(test_sys_ops_save_reset_reboot_stop_and_refusal);
   RUN_TEST(test_longest_prefix_match_wins);
   RUN_TEST(test_prefix_matching_is_case_sensitive);
   RUN_TEST(test_prefix_clash_routes_to_neither_and_logs_once);

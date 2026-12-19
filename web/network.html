@@ -15,16 +15,22 @@
 .nodes td{padding:.45rem .4rem;border-bottom:1px solid var(--border);vertical-align:top}
 .nodes tr.off td{opacity:.5}
 .nodes .full{display:block;color:var(--muted);font-size:.62rem}
+.nodes .full.st-ok{color:var(--accent)}
+.nodes .full.st-bad{color:#c53030}
 .st-ok{color:var(--accent)}
 .st-warn{color:#b7791f}
 .st-bad{color:#c53030}
 .empty{font-size:.72rem;color:var(--muted);padding:.6rem 0}
-.nodes button,.fw-row button{font-size:.66rem;padding:.25rem .6rem}
+.nodes button,.fw-row button{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.66rem;padding:.25rem .6rem}
+.nodes button:hover:not(:disabled),.fw-row button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.nodes button:disabled,.fw-row button:disabled{opacity:.45;cursor:default}
 .fw-row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}
 .alert.ok{border:1px solid var(--accent)}
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
 .capi-t .c-act{white-space:nowrap;text-align:right}
+.c-acts{display:inline-flex;flex-wrap:wrap;gap:.3rem;justify-content:flex-end}
+.nodes button.wifi-on{border-color:var(--accent);color:var(--accent);background:var(--glow)}
 .routes-t .rt-px{white-space:nowrap}
 .routes-t code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.76rem;padding:.1rem .32rem;border-radius:3px;background:var(--surface2);border:1px solid var(--border)}
 #can-overrides{margin-top:.3rem}
@@ -38,6 +44,7 @@
   .capi-t td[data-l] .full{margin-left:5.5rem}
   .capi-t .c-id{font-weight:600}
   .capi-t .c-act{text-align:left;padding-top:.4rem}
+  .c-acts{justify-content:flex-start}
 }
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
@@ -314,6 +321,15 @@ function renderCapi(d) {
 
 function capiFind() { post('/api/capi/find'); }
 function capiPost(op, id) { post('/api/capi/'+op+'?id='+encodeURIComponent(id), op === 'register' ? 'Registered' : 'Reading it again'); }
+function capiWifiAp(id, on) {
+  post('/api/capi/wifiap?id='+encodeURIComponent(id)+'&on='+(on ? '1' : '0'), on ? 'Turning Wi-Fi on…' : 'Turning Wi-Fi off…');
+}
+function capiSys(id, op) {
+  if (op === 'reboot' && !confirm('Reboot '+id+'?')) return;
+  if (op === 'reset' && !confirm('Reset '+id+' settings to defaults?')) return;
+  var msg = op === 'save' ? 'Saving…' : op === 'reboot' ? 'Rebooting…' : op === 'reset' ? 'Resetting…' : 'Stop sent';
+  post('/api/capi/sys?id='+encodeURIComponent(id)+'&op='+encodeURIComponent(op), msg);
+}
 function capiForget(id) {
   if (!confirm('Forget '+id+'? Amidala stops checking on it until you register it again.')) return;
   post('/api/capi/forget?id='+encodeURIComponent(id), 'Forgotten');

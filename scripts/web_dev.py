@@ -1404,20 +1404,29 @@ _CAPI_BOARDS = [
     {"id": "ASTRO", "name": "AstroPixels Plus", "type": "ESP32", "firmware": "1.4.0+g897e185",
      "date": "2026-12-16", "status": "reporting", "link": "main", "node": None, "unsaved": False,
      "caps": [{"name": "SERVO", "version": 1, "count": 19}, {"name": "CMD", "version": 1, "count": 42},
-              {"name": "OTA", "version": 1, "count": None}],
-     "prefixes": ["DM:", ":", "*", "@", "#AP", "~RT"]},
+              {"name": "SYS", "version": 1, "count": None}, {"name": "OTA", "version": 1, "count": None},
+              {"name": "WIFIAP", "version": 2, "count": None}],
+     "prefixes": ["DM:", ":", "*", "@", "#AP", "~RT"],
+     "wifiAp": {"controllable": True, "known": True, "busy": False, "state": "off",
+                "ssid": "AstroPixels-AP", "ip": "", "error": ""}},
     {"id": "BODY", "name": "Body Controller", "type": "ESP32-C3", "firmware": "2.0.0+g3d811a2",
      "date": "2026-12-15", "status": "reporting", "link": "mesh", "node": 4, "unsaved": True,
-     "caps": [{"name": "SERVO", "version": 1, "count": 6}, {"name": "CMD", "version": 1, "count": 24}],
-     "prefixes": ["BD:"]},
+     "caps": [{"name": "SERVO", "version": 1, "count": 6}, {"name": "CMD", "version": 1, "count": 24},
+              {"name": "SYS", "version": 1, "count": None}, {"name": "LIGHT", "version": 1, "count": 4},
+              {"name": "WIFIAP", "version": 2, "count": None}],
+     "prefixes": ["BD:"],
+     "wifiAp": {"controllable": True, "known": True, "busy": False, "state": "on",
+                "ssid": "BodyCtrl-AP", "ip": "192.168.4.1", "error": ""}},
 ]
 # V2 also asks on the CAN bus (#363), and finds a board there.
 if _BOARD["board_rev"].startswith("2"):
     _CAPI_BOARDS.append(
         {"id": "PERI", "name": "Periscope Lifter", "type": "ESP32-C3", "firmware": "0.3.0+g51c0a9e",
          "date": "2026-12-12", "status": "reporting", "link": "can", "node": 30, "unsaved": False,
-         "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "CANFW", "version": 1, "count": None}],
-         "prefixes": ["PS:"]})
+         "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "AXIS", "version": 1, "count": 2},
+                  {"name": "LIGHT", "version": 1, "count": 3}, {"name": "CANFW", "version": 1, "count": None},
+                  {"name": "WIFIAP", "version": 1, "count": None}],
+         "prefixes": ["PS:"], "wifiAp": None})
 
 
 def _capi_json():
@@ -1433,7 +1442,7 @@ def _capi_json():
             continue  # Amidala asks on CAN only while CAN is on
         d = dict(b, registered=reg, capsRead=reg)
         if not reg:
-            d.update(type="", caps=[], prefixes=[], unsaved=False)
+            d.update(type="", caps=[], prefixes=[], unsaved=False, wifiAp=None)
         boards.append(d)
     by_prefix = {}
     for b in boards:
@@ -2476,6 +2485,44 @@ class _Handler(SimpleHTTPRequestHandler):
                 return
             elif op == "forget":
                 _capi["registered"].discard(bid)
+            self._text("OK")
+            return
+        if path == "/api/capi/wifiap":
+            qs = parse_qs(urlparse(self.path).query)
+            bid = qs.get("id", [""])[0]
+            on_str = qs.get("on", [""])[0]
+            if on_str not in ("1", "0", "true", "false"):
+                self._text("on must be 1 or 0", 400)
+                return
+            on = on_str in ("1", "true")
+            b = next((x for x in _CAPI_BOARDS if x["id"] == bid and bid in _capi["registered"]), None)
+            if not b or not b.get("wifiAp") or not b["wifiAp"].get("controllable") or b["status"] != "reporting":
+                self._text("board doesn't support Wi-Fi AP control or isn't reporting", 409)
+                return
+            b["wifiAp"]["known"] = True
+            b["wifiAp"]["state"] = "on" if on else "off"
+            b["wifiAp"]["ip"] = "192.168.4.1" if on else ""
+            b["wifiAp"]["error"] = ""
+            self._text("OK")
+            return
+        if path == "/api/capi/sys":
+            qs = parse_qs(urlparse(self.path).query)
+            bid = qs.get("id", [""])[0]
+            op = qs.get("op", [""])[0]
+            if op not in ("save", "reset", "reboot", "stop"):
+                self._text("unknown system command", 400)
+                return
+            b = next((x for x in _CAPI_BOARDS if x["id"] == bid and bid in _capi["registered"]), None)
+            if not b or not any(c["name"] == "SYS" for c in b["caps"]) or b["status"] != "reporting":
+                self._text("board doesn't support system commands or isn't reporting", 409)
+                return
+            if op == "save":
+                b["unsaved"] = False
+            elif op == "reset":
+                b["unsaved"] = True
+            elif op == "reboot" and b.get("wifiAp"):
+                b["wifiAp"]["state"] = "off"
+                b["wifiAp"]["ip"] = ""
             self._text("OK")
             return
         if path.startswith("/api/servos/"):

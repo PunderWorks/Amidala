@@ -1533,6 +1533,10 @@ void test_network_page_finds_and_registers_capi_boards() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "post('/api/capi/find')"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/'+op+'?id='"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/forget?id='"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/wifiap?id='"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "'/api/capi/sys?id='"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "function capiWifiAp("));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "function capiSys("));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "var CapiBoards"));  // capi-boards.js, inlined
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "id=\"capi-routes\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_NETWORK, "CapiBoards.routesTableHtml"));

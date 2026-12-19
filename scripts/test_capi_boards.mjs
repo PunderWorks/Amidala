@@ -37,9 +37,18 @@ test('the link it answered on', () => {
 });
 
 test('capabilities by name, with counts', () => {
-  const b = board({caps: [{name: 'SERVO', version: 1, count: 19}, {name: 'OTA', version: 1, count: null},
-    {name: 'LIGHTS', version: 2, count: 3}]});
-  assert.equal(C.caps(b), '19 servos, Wi-Fi update, 3 LIGHTS');
+  const b = board({caps: [
+    {name: 'SERVO', version: 1, count: 19},
+    {name: 'SYS', version: 1, count: null},
+    {name: 'LIGHT', version: 1, count: 4},
+    {name: 'AXIS', version: 1, count: 2},
+    {name: 'TELEM', version: 1, count: 3},
+    {name: 'PARAM', version: 1, count: 5},
+    {name: 'OTA', version: 1, count: null},
+    {name: 'WIFIAP', version: 2, count: null},
+    {name: 'LIGHTS', version: 2, count: 3},
+  ]});
+  assert.equal(C.caps(b), '19 servos, system, 4 lights, 2 axes, 3 telemetry, 5 settings, Wi-Fi update, Wi-Fi AP, 3 LIGHTS');
   assert.equal(C.caps(board({capsRead: false})), 'reading…');
   assert.equal(C.caps(board({capsRead: false, status: 'not reporting'})), '—');
   assert.equal(C.caps(board({registered: false})), '');
@@ -119,4 +128,58 @@ test('command routes table HTML: rows, escaping, and empty states', () => {
   assert.match(html, /<code>&lt;P<\/code>/);
   assert.match(html, /&lt;b&gt;Astro&lt;\/b&gt;/);
   assert.match(html, /<tr class="off">.*not reporting/);
+});
+
+test('wifi AP v2 controls, status line, error, and flag-only v1', () => {
+  const onHtml = C.rowHtml(board({
+    caps: [{name: 'WIFIAP', version: 2, count: null}],
+    wifiAp: {controllable: true, known: true, busy: false, state: 'on', ssid: 'Body-AP', ip: '192.168.4.1', error: ''},
+  }));
+  assert.match(onHtml, /Wi-Fi AP on: Body-AP \(192\.168\.4\.1\)/);
+  assert.match(onHtml, /capiWifiAp\('ASTRO',0\)/);
+  assert.match(onHtml, /Wi-Fi Off/);
+
+  const offHtml = C.rowHtml(board({
+    caps: [{name: 'WIFIAP', version: 2, count: null}],
+    wifiAp: {controllable: true, known: true, busy: false, state: 'off', ssid: 'Astro-AP', ip: '', error: ''},
+  }));
+  assert.match(offHtml, /Wi-Fi AP off/);
+  assert.match(offHtml, /capiWifiAp\('ASTRO',1\)/);
+  assert.match(offHtml, /Wi-Fi On/);
+
+  const busyHtml = C.rowHtml(board({
+    caps: [{name: 'WIFIAP', version: 2, count: null}],
+    wifiAp: {controllable: true, known: true, busy: true, state: 'off', ssid: '', ip: '', error: ''},
+  }));
+  assert.match(busyHtml, /<button disabled>Wi-Fi…<\/button>/);
+
+  const errHtml = C.rowHtml(board({
+    caps: [{name: 'WIFIAP', version: 2, count: null}],
+    wifiAp: {controllable: true, known: true, busy: false, state: 'off', ssid: '', ip: '', error: 'readonly'},
+  }));
+  assert.match(errHtml, /Wi-Fi AP: readonly/);
+
+  // Flag-only WIFIAP v1 has no toggle button.
+  const v1Html = C.rowHtml(board({
+    caps: [{name: 'WIFIAP', version: 1, count: null}],
+    wifiAp: null,
+  }));
+  assert.doesNotMatch(v1Html, /capiWifiAp/);
+});
+
+test('SYS buttons: Save only when unsaved, Reboot when reporting', () => {
+  const cleanHtml = C.rowHtml(board({caps: [{name: 'SYS', version: 1, count: null}], unsaved: false}));
+  assert.match(cleanHtml, /capiSys\('ASTRO','reboot'\)/);
+  assert.doesNotMatch(cleanHtml, /capiSys\('ASTRO','save'\)/);
+
+  const dirtyHtml = C.rowHtml(board({caps: [{name: 'SYS', version: 1, count: null}], unsaved: true}));
+  assert.match(dirtyHtml, /capiSys\('ASTRO','save'\)/);
+  assert.match(dirtyHtml, /capiSys\('ASTRO','reboot'\)/);
+
+  const offlineHtml = C.rowHtml(board({
+    caps: [{name: 'SYS', version: 1, count: null}],
+    unsaved: true,
+    status: 'not reporting',
+  }));
+  assert.doesNotMatch(offlineHtml, /capiSys/);
 });
