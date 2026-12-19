@@ -484,6 +484,17 @@
 }
 .live-switch:not(.on) .live-dot { opacity: .4; }
 
+.pattern-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pattern-lock-btn.locked {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--glow-soft, var(--surface2));
+}
+
 .transport-cluster {
   display: inline-flex;
   align-items: center;
@@ -865,6 +876,20 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.clip-rand-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font: 700 8.5px/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: var(--accent);
+  color: var(--bg);
+  flex-shrink: 0;
 }
 .clip-sub {
   font: 500 10px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;

@@ -474,7 +474,7 @@
             start_ms: parseInt(p[1], 10) || 0,
             duration_ms: parseInt(p[2], 10) || 0,
             type: kind,
-            label: p[p.length - 1]
+            label: (kind === 'servo_group' && p.length >= 10) ? p[9] : p[p.length - 1]
           };
           if (kind === 'audio_native') ev.ref = p[4];
           else if (kind === 'audio_hcr') { ev.ch = p[4]; ev.wav = parseInt(p[5], 10) || 0; }
@@ -485,9 +485,17 @@
           } else if (kind === 'servo' && p.length >= 11) {
             ev.servo_kind = p[4]; ev.board = p[5]; ev.id = parseInt(p[6], 10) || 0;
             ev.start_pct = parseInt(p[7], 10) || 0; ev.end_pct = parseInt(p[8], 10) || 0; ev.easing = p[9];
-          } else if (kind === 'servo_group' && p.length >= 10) {
+          } else if (kind === 'servo_group' && (p.length === 10 || p.length === 16)) {
             ev.group = p[4]; ev.start_pct = parseInt(p[5], 10) || 0; ev.end_pct = parseInt(p[6], 10) || 0;
             ev.easing = p[7]; ev.stagger_ms = parseInt(p[8], 10) || 0;
+            if (p.length === 16 && (p[10] === 'none' || p[10] === 'subset' || p[10] === 'flutter')) {
+              ev.rand_mode = p[10];
+              ev.rand_count = parseInt(p[11], 10) || 0;
+              ev.rand_min_pct = parseInt(p[12], 10) || 0;
+              ev.rand_max_pct = parseInt(p[13], 10) || 0;
+              ev.rand_stagger_max_ms = parseInt(p[14], 10) || 0;
+              ev.rand_speed_ms = parseInt(p[15], 10) || 0;
+            }
           } else if (kind === 'dome' && p.length >= 7) {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10) || 0;
           } else if (kind === 'servo_op' && p.length >= 7) {
@@ -522,7 +530,15 @@
         else if (e.type === 'audio_hcr') lines.push(b + e.ch + '|' + e.wav + '|' + lbl);
         else if (e.type === 'audio_emote') lines.push(b + e.emotion + '|' + e.level + '|' + lbl);
         else if (e.type === 'servo') lines.push(b + e.servo_kind + '|' + e.board + '|' + e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
-        else if (e.type === 'servo_group') lines.push(b + e.group + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + (e.stagger_ms || 0) + '|' + lbl);
+        else if (e.type === 'servo_group') {
+          var sg = b + e.group + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + (e.stagger_ms || 0) + '|' + lbl;
+          if (e.rand_mode && e.rand_mode !== 'none') {
+            sg += '|' + e.rand_mode + '|' + (e.rand_count || 0) + '|' + (e.rand_min_pct || 0) +
+              '|' + (e.rand_max_pct !== undefined ? e.rand_max_pct : 100) +
+              '|' + (e.rand_stagger_max_ms || 0) + '|' + (e.rand_speed_ms || 0);
+          }
+          lines.push(sg);
+        }
         else if (e.type === 'dome') lines.push(b + e.op + '|' + e.arg + '|' + lbl);
         else if (e.type === 'servo_op') lines.push(b + e.op + '|' + (e.board || '*') + '|' + lbl);
         else if (e.type === 'capi') lines.push(b + e.board + '|' + e.cmd + '|' + lbl);

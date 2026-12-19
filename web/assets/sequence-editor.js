@@ -25,6 +25,8 @@
     binFilter: '',
     tool: 'select',
     liveOnDroid: false,
+    patternLocked: false,
+    lockedPatternId: 1234,
     playing: false,
     stoppedBySafety: false,
     stopReason: '',
@@ -564,7 +566,11 @@
       return;
     }
     var txt = SM.serializeSequence(seq);
-    fetch('/api/sequences/preview', {
+    var url = '/api/sequences/preview';
+    if (_state.patternLocked && SM.hasRandomizedEvents(seq)) {
+      url += '?seed=' + encodeURIComponent(String(_state.lockedPatternId || 1));
+    }
+    fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: txt
@@ -780,6 +786,19 @@
       liveSw.setAttribute('aria-checked', _state.liveOnDroid ? 'true' : 'false');
       $('live-label').textContent = _state.liveOnDroid ? 'Live on Droid: ON' : 'Live on Droid: OFF';
     }
+    var patCtrl = $('pattern-ctrl');
+    var hasRand = SM.hasRandomizedEvents(currentSeq());
+    if (patCtrl) {
+      patCtrl.hidden = !hasRand;
+      var lockBtn = $('btn-pattern-lock');
+      var rerollBtn = $('btn-pattern-reroll');
+      if (lockBtn) {
+        lockBtn.classList.toggle('locked', !!_state.patternLocked);
+        lockBtn.setAttribute('aria-pressed', _state.patternLocked ? 'true' : 'false');
+        lockBtn.textContent = _state.patternLocked ? 'Same pattern' : 'Fresh random';
+      }
+      if (rerollBtn) rerollBtn.hidden = !_state.patternLocked;
+    }
     $('zoom-range').value = String(_state.zoomPxPerSec);
     $('zoom-val').textContent = _state.zoomPxPerSec + 'px/s';
   }
@@ -924,8 +943,12 @@
         var dur = Math.max(200, SM.visualDurationMs(ev));
         var width = Math.max(26, (dur / 1000) * pxPerSec);
         var sel = ev._id === _state.selectedId ? ' selected' : '';
+        var badge = '';
+        if (ev.type === 'servo_group' && ev.rand_mode && ev.rand_mode !== 'none') {
+          badge = '<span class="clip-rand-badge">' + (ev.rand_mode === 'flutter' ? 'Flutter' : 'Rand') + '</span>';
+        }
         lh += '<div class="tl-clip ' + clipClass(ev.type) + sel + '" data-ev-id="' + escHtml(ev._id) + '" style="left:' + left + 'px;width:' + width + 'px">' +
-          '<div class="clip-title">' + escHtml(ev.label) + '</div>' +
+          '<div class="clip-title">' + badge + escHtml(ev.label) + '</div>' +
           '<div class="clip-sub">' + escHtml(SM.clipSummary(ev)) + '</div>' +
           ((ev.type === 'servo' || ev.type === 'servo_group') ? '<div class="clip-resize" data-resize-id="' + escHtml(ev._id) + '" title="Drag to adjust duration"></div>' : '') +
         '</div>';
@@ -1329,6 +1352,7 @@
         SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
       '</select></div>';
     } else if (ev.type === 'servo_group') {
+      var rm = ev.rand_mode || 'none';
       var gFromCur = ev.start_pct < 0;
       var gList = _state.servoGroups || [];
       var gFound = gList.some(function (g) { return g && g.name === ev.group; });
@@ -1341,15 +1365,43 @@
         gOpts += '<option value="' + escHtml(g.name) + '"' + (g.name === ev.group ? ' selected' : '') + '>' + escHtml(g.name + ' (' + ((g.members || []).length) + ')') + '</option>';
       });
       h += '<div class="field"><label for="f-sg-name">Servo Group</label><select id="f-sg-name" class="sb-select">' + gOpts + '</select></div>';
-      h += '<div class="field"><label>Start %</label><div class="field-inline">' +
-        '<label style="font-size:11px;text-transform:none;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="f-srv-cur"' + (gFromCur ? ' checked' : '') + '> Current</label>' +
-        '<input id="f-srv-sp" type="number" class="sb-input" min="0" max="100" value="' + (gFromCur ? 0 : ev.start_pct) + '"' + (gFromCur ? ' disabled' : '') + ' style="width:68px">' +
-      '</div></div>';
-      h += '<div class="field"><label for="f-srv-ep">End %</label><input id="f-srv-ep" type="number" class="sb-input" min="0" max="100" value="' + ev.end_pct + '"></div>';
-      h += '<div class="field"><label for="f-srv-ease">Easing</label><select id="f-srv-ease" class="sb-select">' +
-        SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
+      h += '<div class="field"><label for="f-sg-rmode">Randomize</label><select id="f-sg-rmode" class="sb-select">' +
+        '<option value="none"' + (rm === 'none' ? ' selected' : '') + '>Off (All / Wave)</option>' +
+        '<option value="subset"' + (rm === 'subset' ? ' selected' : '') + '>Random Subset</option>' +
+        '<option value="flutter"' + (rm === 'flutter' ? ' selected' : '') + '>Random Flutter</option>' +
       '</select></div>';
-      h += '<div class="field"><label for="f-sg-stag">Wave Stagger (ms)</label><input id="f-sg-stag" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.stagger_ms || 0) + '"></div>';
+      if (rm === 'subset') {
+        h += '<div class="field"><label for="f-sg-rcnt">Pick Count (0 = all)</label><input id="f-sg-rcnt" type="number" class="sb-input" min="0" max="24" value="' + (ev.rand_count || 0) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rminp">Target Min %</label><input id="f-sg-rminp" type="number" class="sb-input" min="0" max="100" value="' + (ev.rand_min_pct !== undefined ? ev.rand_min_pct : 0) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rmaxp">Target Max %</label><input id="f-sg-rmaxp" type="number" class="sb-input" min="0" max="100" value="' + (ev.rand_max_pct !== undefined ? ev.rand_max_pct : 100) + '"></div>';
+        h += '<div class="field"><label for="f-sg-stag">Stagger Min (ms)</label><input id="f-sg-stag" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.stagger_ms || 0) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rmaxst">Stagger Max (ms)</label><input id="f-sg-rmaxst" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.rand_stagger_max_ms || 0) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rspd">Slow-Drift Max (ms)</label><input id="f-sg-rspd" type="number" class="sb-input" min="0" max="60000" step="50" value="' + (ev.rand_speed_ms || 0) + '"></div>';
+        h += '<div class="field"><label for="f-srv-ease">Easing</label><select id="f-srv-ease" class="sb-select">' +
+          SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
+        '</select></div>';
+      } else if (rm === 'flutter') {
+        h += '<div class="field"><label for="f-sg-close">Closed %</label><input id="f-sg-close" type="number" class="sb-input" min="0" max="100" value="' + (gFromCur ? 0 : ev.start_pct) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rminp">Open Min %</label><input id="f-sg-rminp" type="number" class="sb-input" min="0" max="100" value="' + (ev.rand_min_pct !== undefined ? ev.rand_min_pct : 50) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rmaxp">Open Max %</label><input id="f-sg-rmaxp" type="number" class="sb-input" min="0" max="100" value="' + (ev.rand_max_pct !== undefined ? ev.rand_max_pct : 100) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rspd">Pulse Speed (ms)</label><input id="f-sg-rspd" type="number" class="sb-input" min="50" max="5000" step="10" value="' + (ev.rand_speed_ms || 200) + '"></div>';
+        h += '<div class="field"><label for="f-sg-stag">Stagger Min (ms)</label><input id="f-sg-stag" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.stagger_ms || 0) + '"></div>';
+        h += '<div class="field"><label for="f-sg-rmaxst">Stagger Max (ms)</label><input id="f-sg-rmaxst" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.rand_stagger_max_ms || 0) + '"></div>';
+        h += '<div class="field"><label for="f-srv-ease">Easing</label><select id="f-srv-ease" class="sb-select">' +
+          SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
+        '</select></div>';
+        h += '<div class="field" style="grid-column:1/-1;font-size:11px;color:var(--muted)">Drag the clip edge on the timeline to set how long random pulses keep firing.</div>';
+      } else {
+        h += '<div class="field"><label>Start %</label><div class="field-inline">' +
+          '<label style="font-size:11px;text-transform:none;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="f-srv-cur"' + (gFromCur ? ' checked' : '') + '> Current</label>' +
+          '<input id="f-srv-sp" type="number" class="sb-input" min="0" max="100" value="' + (gFromCur ? 0 : ev.start_pct) + '"' + (gFromCur ? ' disabled' : '') + ' style="width:68px">' +
+        '</div></div>';
+        h += '<div class="field"><label for="f-srv-ep">End %</label><input id="f-srv-ep" type="number" class="sb-input" min="0" max="100" value="' + ev.end_pct + '"></div>';
+        h += '<div class="field"><label for="f-srv-ease">Easing</label><select id="f-srv-ease" class="sb-select">' +
+          SM.EASING_OPTIONS.map(function (ea) { return '<option value="' + ea + '"' + (ea === ev.easing ? ' selected' : '') + '>' + ea + '</option>'; }).join('') +
+        '</select></div>';
+        h += '<div class="field"><label for="f-sg-stag">Wave Stagger (ms)</label><input id="f-sg-stag" type="number" class="sb-input" min="0" max="5000" step="10" value="' + (ev.stagger_ms || 0) + '"></div>';
+      }
     } else if (ev.type === 'dome') {
       h += '<div class="field"><label for="f-dome-op">Dome Action</label><select id="f-dome-op" class="sb-select">' +
         SM.DOME_OPS.map(function (op) { return '<option value="' + op + '"' + (op === ev.op ? ' selected' : '') + '>' + op + '</option>'; }).join('') +
@@ -1455,11 +1507,83 @@
         setDirty(true);
         renderTimelineAndViews();
       };
+    } else if ($('f-srv-ease')) {
+      $('f-srv-ease').onchange = function () {
+        pushUndo();
+        ev.easing = this.value;
+        setDirty(true);
+        renderTimelineAndViews();
+      };
     }
     if ($('f-sg-name')) {
       $('f-sg-name').onchange = function () {
         pushUndo();
         ev.group = this.value;
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-rmode')) {
+      $('f-sg-rmode').onchange = function () {
+        pushUndo();
+        ev.rand_mode = this.value;
+        if (ev.rand_mode === 'flutter') {
+          if (ev.rand_min_pct === undefined || ev.rand_min_pct === 0) ev.rand_min_pct = 50;
+          if (!ev.rand_speed_ms || ev.rand_speed_ms < 50) ev.rand_speed_ms = 200;
+          if (ev.duration_ms < 1000) ev.duration_ms = 1500;
+        }
+        SM.normalizeEvent(ev, seq.tracks.length);
+        setDirty(true);
+        updateTransportUI();
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-rcnt')) {
+      $('f-sg-rcnt').onchange = function () {
+        pushUndo();
+        ev.rand_count = Math.max(0, Math.min(24, Math.round(Number(this.value) || 0)));
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-close')) {
+      $('f-sg-close').onchange = function () {
+        pushUndo();
+        ev.start_pct = Math.max(0, Math.min(100, Math.round(Number(this.value) || 0)));
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-rminp')) {
+      $('f-sg-rminp').onchange = function () {
+        pushUndo();
+        ev.rand_min_pct = Math.max(0, Math.min(100, Math.round(Number(this.value) || 0)));
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-rmaxp')) {
+      $('f-sg-rmaxp').onchange = function () {
+        pushUndo();
+        ev.rand_max_pct = Math.max(0, Math.min(100, Math.round(Number(this.value) || 0)));
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-rmaxst')) {
+      $('f-sg-rmaxst').onchange = function () {
+        pushUndo();
+        ev.rand_stagger_max_ms = Math.max(0, Math.min(5000, Math.round(Number(this.value) || 0)));
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+    }
+    if ($('f-sg-rspd')) {
+      $('f-sg-rspd').onchange = function () {
+        pushUndo();
+        var maxV = ev.rand_mode === 'flutter' ? 5000 : 60000;
+        var minV = ev.rand_mode === 'flutter' ? 50 : 0;
+        ev.rand_speed_ms = Math.max(minV, Math.min(maxV, Math.round(Number(this.value) || 0)));
         setDirty(true);
         renderTimelineAndViews();
       };
@@ -1711,6 +1835,23 @@
       updateTransportUI();
       showToast(next ? 'Live on Droid ON — Play will run on hardware' : 'Live on Droid OFF — Browser preview');
     };
+    if ($('btn-pattern-lock')) {
+      $('btn-pattern-lock').onclick = function () {
+        _state.patternLocked = !_state.patternLocked;
+        if (_state.patternLocked && !_state.lockedPatternId) {
+          _state.lockedPatternId = Math.floor(Math.random() * 8999) + 1000;
+        }
+        updateTransportUI();
+        showToast(_state.patternLocked ? 'Same pattern ON — repeats the same random roll each preview' : 'Fresh random ON — rolls a new pattern every run');
+      };
+    }
+    if ($('btn-pattern-reroll')) {
+      $('btn-pattern-reroll').onclick = function () {
+        _state.lockedPatternId = Math.floor(Math.random() * 8999) + 1000;
+        updateTransportUI();
+        showToast('Rolled a new locked pattern');
+      };
+    }
 
     $('snap-toggle').onchange = function () { _state.snapEnabled = this.checked; };
     $('zoom-range').oninput = function () {

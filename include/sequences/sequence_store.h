@@ -59,7 +59,7 @@ constexpr size_t kMaxTrackNameLen = 28;
 constexpr size_t kMaxLabelLen = 36;
 constexpr size_t kMaxArgLen = 80;
 constexpr size_t kMaxBoardLen = 16;
-constexpr size_t kMaxLineLen = 220;
+constexpr size_t kMaxLineLen = 256;
 constexpr size_t kMaxFileBytes = 512 * 1024;
 constexpr uint32_t kDefaultUnknownDurationMs = 3000;
 constexpr uint32_t kDefaultEmoteDurationMs = 1000;
@@ -81,6 +81,24 @@ enum class EventType : uint8_t {
 enum class ServoKind : uint8_t { kAmidala = 0, kCapi = 1, kManual = 2 };
 
 enum class ServoOp : uint8_t { kHome = 0, kRelax = 1 };
+
+enum class RandMode : uint8_t { kNone = 0, kSubset = 1, kFlutter = 2 };
+
+inline const char *randModeName(RandMode m) {
+  switch (m) {
+    case RandMode::kSubset: return "subset";
+    case RandMode::kFlutter: return "flutter";
+    default: return "none";
+  }
+}
+
+inline bool randModeFromName(const char *s, RandMode &out) {
+  if (!s) return false;
+  if (strcmp(s, "none") == 0) { out = RandMode::kNone; return true; }
+  if (strcmp(s, "subset") == 0) { out = RandMode::kSubset; return true; }
+  if (strcmp(s, "flutter") == 0) { out = RandMode::kFlutter; return true; }
+  return false;
+}
 
 enum class EasingKind : uint8_t {
   kLinear = 0,
@@ -219,7 +237,12 @@ struct Event {
   uint8_t subArg = 0;    // emote level (0..1), EasingKind
   int8_t startPct = -1;  // servo: -1 = from current, 0..100
   uint8_t endPct = 0;    // servo: 0..100
-  int16_t intArg = 0;    // wavNum, servo id/index, dome angle/delta/sec
+  int16_t intArg = 0;    // wavNum, servo id/index, dome angle/delta/sec, servo_group staggerMinMs
+  uint8_t randCount = 0;        // servo_group subset: N (0 = all shuffled, 1..24)
+  uint8_t randMinPct = 0;       // servo_group random target/open min % (0..100)
+  uint8_t randMaxPct = 100;     // servo_group random target/open max % (0..100)
+  uint16_t randStaggerMaxMs = 0;// servo_group random stagger max ms (0..5000)
+  uint16_t randSpeedMs = 0;     // subset: max slow-drift ms (0 = fixed dur); flutter: leg ms (0 = 200)
   char board[kMaxBoardLen + 1] = {};
   char text[kMaxArgLen + 1] = {};
   char label[kMaxLabelLen + 1] = {};
@@ -686,8 +709,8 @@ inline bool parseLoopLine(const char *line, LoopRegion &out) {
 inline bool parseEventLine(const char *line, Event &out) {
   if (!line || strncmp(line, "ev=", 3) != 0) return false;
   char buf[kMaxLineLen + 1];
-  const char *f[12];
-  size_t nf = detail::splitPipesFlex(line + 3, buf, sizeof(buf), f, 12);
+  const char *f[18];
+  size_t nf = detail::splitPipesFlex(line + 3, buf, sizeof(buf), f, 18);
   if (nf < 4) return false;
 
   uint32_t track = 0, startMs = 0, durMs = 0;
@@ -700,6 +723,7 @@ inline bool parseEventLine(const char *line, Event &out) {
   out.startMs = startMs;
   out.durationMs = durMs;
   out.startPct = -1;
+  out.randMaxPct = 100;
 
   const char *kind = f[3];
   if (strcmp(kind, "audio_native") == 0) {
@@ -817,7 +841,7 @@ inline bool parseEventLine(const char *line, Event &out) {
     return true;
   }
   if (strcmp(kind, "servo_group") == 0) {
-    if (nf != 10 || track == 0) return false;
+    if ((nf != 10 && nf != 16) || track == 0) return false;
     if (!f[4][0] || !detail::isSafeText(f[4], kMaxArgLen)) return false;
     int32_t sp = -1;
     uint32_t ep = 0, stag = 0;
@@ -827,12 +851,28 @@ inline bool parseEventLine(const char *line, Event &out) {
     if (!easingFromName(f[7], ek)) return false;
     if (!detail::parseUintRange(f[8], 0, 5000, stag)) return false;
     if (!detail::isSafeText(f[9], kMaxLabelLen)) return false;
+    RandMode rm = RandMode::kNone;
+    uint32_t rCount = 0, rMinPct = 0, rMaxPct = 100, rStagMax = 0, rSpeed = 0;
+    if (nf == 16) {
+      if (!randModeFromName(f[10], rm)) return false;
+      if (!detail::parseUintRange(f[11], 0, 24, rCount)) return false;
+      if (!detail::parseUintRange(f[12], 0, 100, rMinPct)) return false;
+      if (!detail::parseUintRange(f[13], 0, 100, rMaxPct)) return false;
+      if (!detail::parseUintRange(f[14], 0, 5000, rStagMax)) return false;
+      if (!detail::parseUintRange(f[15], 0, 60000, rSpeed)) return false;
+    }
     out.type = EventType::kServoGroup;
     detail::copyStr(out.text, sizeof(out.text), f[4]);
     out.startPct = (int8_t)sp;
     out.endPct = (uint8_t)ep;
+    out.subKind = (uint8_t)rm;
     out.subArg = (uint8_t)ek;
     out.intArg = (int16_t)stag;
+    out.randCount = (uint8_t)rCount;
+    out.randMinPct = (uint8_t)rMinPct;
+    out.randMaxPct = (uint8_t)rMaxPct;
+    out.randStaggerMaxMs = (uint16_t)rStagMax;
+    out.randSpeedMs = (uint16_t)rSpeed;
     detail::copyStr(out.label, sizeof(out.label), f[9][0] ? f[9] : f[4]);
     return true;
   }
@@ -1163,6 +1203,20 @@ public:
           out += String((int)e.intArg);
           out += '|';
           out += e.label;
+          if ((RandMode)e.subKind != RandMode::kNone) {
+            out += '|';
+            out += randModeName((RandMode)e.subKind);
+            out += '|';
+            out += String((unsigned)e.randCount);
+            out += '|';
+            out += String((unsigned)e.randMinPct);
+            out += '|';
+            out += String((unsigned)e.randMaxPct);
+            out += '|';
+            out += String((unsigned)e.randStaggerMaxMs);
+            out += '|';
+            out += String((unsigned)e.randSpeedMs);
+          }
           break;
       }
       out += '\n';
@@ -1320,6 +1374,20 @@ public:
           json += easingName((EasingKind)e.subArg);
           json += "\",\"stagger_ms\":";
           json += String((int)e.intArg);
+          if ((RandMode)e.subKind != RandMode::kNone) {
+            json += ",\"rand_mode\":\"";
+            json += randModeName((RandMode)e.subKind);
+            json += "\",\"rand_count\":";
+            json += String((unsigned)e.randCount);
+            json += ",\"rand_min_pct\":";
+            json += String((unsigned)e.randMinPct);
+            json += ",\"rand_max_pct\":";
+            json += String((unsigned)e.randMaxPct);
+            json += ",\"rand_stagger_max_ms\":";
+            json += String((unsigned)e.randStaggerMaxMs);
+            json += ",\"rand_speed_ms\":";
+            json += String((unsigned)e.randSpeedMs);
+          }
           break;
       }
       json += '}';

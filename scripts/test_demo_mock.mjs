@@ -338,3 +338,12 @@ test('sbind targets 8/9 and button toggle actions 21/22 in demo mock', () => {
   assert.equal(cfg.buttons[1].p.o, 'Open');
   assert.equal(cfg.buttons[1].p.cl, 'Close');
 });
+
+test('POST /api/sequences/preview accepts optional seed query param', () => {
+  const eng = DemoMock.createDemoEngine(SEED, makeMemoryStorage());
+  const body =
+    'seq=RandPrev\ntrack=0|audio|Audio\ntrack=1|anim|Panels\n' +
+    'ev=1|0|1200|servo_group|Pie Panels|0|100|linear|100|Flut|flutter|0|50|100|200|180\n';
+  const res = eng.handleRequest('POST', '/api/sequences/preview?seed=4242', body);
+  assert.equal(res.status, 200);
+});

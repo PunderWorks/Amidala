@@ -395,6 +395,57 @@ void test_servo_group_event_round_trip_validation_and_json() {
   TEST_ASSERT_FALSE(SequenceStore::checkText(badStag, strlen(badStag)).ok());
 }
 
+void test_servo_group_randomization_round_trip_json_and_validation() {
+  const char *txt =
+      "seq=RandShow\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Panels\n"
+      "ev=1|0|600|servo_group|Pie Panels|-1|100|ease-out|50|Rand Sub|subset|3|40|95|180|1200\n"
+      "ev=1|1000|1500|servo_group|Pie Panels|0|100|linear|80|Rand Flut|flutter|0|50|100|240|200\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+  TEST_ASSERT_EQUAL_UINT8(2, seq.eventCount);
+
+  const Event &sub = seq.events[0];
+  TEST_ASSERT_EQUAL(RandMode::kSubset, (RandMode)sub.subKind);
+  TEST_ASSERT_EQUAL_UINT8(3, sub.randCount);
+  TEST_ASSERT_EQUAL_UINT8(40, sub.randMinPct);
+  TEST_ASSERT_EQUAL_UINT8(95, sub.randMaxPct);
+  TEST_ASSERT_EQUAL_UINT16(180, sub.randStaggerMaxMs);
+  TEST_ASSERT_EQUAL_UINT16(1200, sub.randSpeedMs);
+  TEST_ASSERT_EQUAL_STRING("Rand Sub", sub.label);
+
+  const Event &fl = seq.events[1];
+  TEST_ASSERT_EQUAL(RandMode::kFlutter, (RandMode)fl.subKind);
+  TEST_ASSERT_EQUAL_UINT8(50, fl.randMinPct);
+  TEST_ASSERT_EQUAL_UINT8(100, fl.randMaxPct);
+  TEST_ASSERT_EQUAL_UINT16(240, fl.randStaggerMaxMs);
+  TEST_ASSERT_EQUAL_UINT16(200, fl.randSpeedMs);
+
+  String ser = SequenceStore::serializeSequence(seq);
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|0|600|servo_group|Pie Panels|-1|100|ease-out|50|Rand Sub|subset|3|40|95|180|1200\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|1000|1500|servo_group|Pie Panels|0|100|linear|80|Rand Flut|flutter|0|50|100|240|200\n"));
+
+  String j = SequenceStore::buildOneJson(seq);
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_mode\":\"subset\""));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_count\":3"));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_min_pct\":40"));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_max_pct\":95"));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_stagger_max_ms\":180"));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_speed_ms\":1200"));
+  TEST_ASSERT_NOT_NULL(strstr(j.c_str(), "\"rand_mode\":\"flutter\""));
+
+  // Rejects bad rand mode, count > 24, pct > 100, stagger > 5000, wrong field count.
+  const char *badMode = "seq=B\nev=1|0|600|servo_group|P|0|100|linear|0|L|chaos|1|0|100|0|0\n";
+  const char *badCnt = "seq=B\nev=1|0|600|servo_group|P|0|100|linear|0|L|subset|25|0|100|0|0\n";
+  const char *badPct = "seq=B\nev=1|0|600|servo_group|P|0|100|linear|0|L|subset|2|0|101|0|0\n";
+  const char *badNf = "seq=B\nev=1|0|600|servo_group|P|0|100|linear|0|L|subset|2\n";
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badMode, strlen(badMode)).ok());
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badCnt, strlen(badCnt)).ok());
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badPct, strlen(badPct)).ok());
+  TEST_ASSERT_FALSE(SequenceStore::checkText(badNf, strlen(badNf)).ok());
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -407,5 +458,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_upsert_rename_delete_and_high_limits);
   RUN_TEST(test_loop_regions_round_trip_validation_and_durations);
   RUN_TEST(test_servo_group_event_round_trip_validation_and_json);
+  RUN_TEST(test_servo_group_randomization_round_trip_json_and_validation);
   return UNITY_END();
 }

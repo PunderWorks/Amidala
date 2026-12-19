@@ -697,7 +697,11 @@ static void handleApiSequencesPreview() {
         sServer.send(400, "text/plain", "invalid or empty preview sequence");
         return;
     }
-    bool started = sCtrl->startPreviewSequence(*seq);
+    uint32_t seed = 0;
+    if (sServer.hasArg("seed")) {
+        seed = (uint32_t)strtoul(sServer.arg("seed").c_str(), nullptr, 10);
+    }
+    bool started = sCtrl->startPreviewSequence(*seq, seed);
     delete seq;
     if (!started) {
         sServer.send(409, "text/plain", "couldn't start preview");
