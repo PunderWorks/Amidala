@@ -34,6 +34,27 @@
 .routes-t .rt-px{white-space:nowrap}
 .routes-t code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.76rem;padding:.1rem .32rem;border-radius:3px;background:var(--surface2);border:1px solid var(--border)}
 #can-overrides{margin-top:.3rem}
+.tp-board{border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:.65rem .75rem;margin:.5rem 0}
+.tp-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.35rem;font-size:.78rem}
+.tp-grp{font:600 .62rem/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:.55rem 0 .3rem;padding-top:.35rem;border-top:1px solid var(--border)}
+.tp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:.4rem}
+.tp-cell{border:1px solid var(--border);border-radius:5px;padding:.4rem .55rem;background:var(--surface2)}
+.tp-cell.tp-fault{border-color:var(--danger);background:var(--danger-soft)}
+.tp-cell.tp-warning{border-color:#b7791f}
+.tp-lbl{font-size:.66rem;color:var(--muted)}
+.tp-val{font:600 .86rem/1.2 ui-monospace,'SF Mono',Menlo,monospace;color:var(--text);margin-top:.15rem}
+.tp-pill{display:inline-block;font:600 .58rem/1 ui-monospace,'SF Mono',Menlo,monospace;padding:.16rem .34rem;border-radius:3px;border:1px solid var(--border);color:var(--muted);vertical-align:middle}
+.tp-pill.tp-bad{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+.tp-pill.tp-warn{border-color:#b7791f;color:#b7791f}
+.tp-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.66rem;padding:.24rem .55rem;cursor:pointer}
+.tp-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.tp-btn:disabled{opacity:.45;cursor:default}
+.tp-prow{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;padding:.3rem 0;border-bottom:1px solid var(--border)}
+.tp-prow:last-child{border-bottom:none}
+.tp-plbl{font-size:.74rem;color:var(--text)}
+.tp-pctl{display:inline-flex;align-items:center;gap:.35rem}
+.tp-inp{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:.24rem .45rem;font-size:.74rem;max-width:9.5rem}
+.tp-admin-tog{font-size:.7rem;color:var(--muted);display:inline-flex;align-items:center;gap:.3rem;cursor:pointer}
 /* Phones: each daughter board as a stack of labelled lines. */
 @media (max-width:600px){
   .capi-t,.capi-t tbody,.capi-t tr,.capi-t td{display:block}
@@ -61,6 +82,17 @@
   <div class="fw-row"><button id="capi-find" onclick="capiFind()">Find boards</button></div>
   <div id="capi"></div>
   <div class="react" id="capi-hint" hidden></div>
+  <div id="capi-telem-sec" hidden>
+    <div class="pw-sec">Board telemetry</div>
+    <div id="capi-telem"></div>
+  </div>
+  <div id="capi-params-sec" hidden>
+    <div class="pw-sec" style="display:flex;justify-content:space-between;align-items:center;gap:.5rem">
+      <span>Board settings</span>
+      <label class="tp-admin-tog"><input type="checkbox" id="tp-show-admin" onchange="renderParams()"> Show admin</label>
+    </div>
+    <div id="capi-params"></div>
+  </div>
   <div id="can-sec">
   <div id="status">LOADING&#8230;</div>
   <div id="settings"></div>
@@ -88,6 +120,7 @@
 </main>
 <script src="/assets/edit.js"></script>
 <script src="/assets/capi-boards.js"></script>
+<script src="/assets/capi-telem-params-ui.js"></script>
 <script>
 // The CAN bus: Amidala's own node (on/off, its ID), the bus's state, and
 // every other board it has heard, from GET /api/network.
@@ -335,9 +368,49 @@ function capiForget(id) {
   post('/api/capi/forget?id='+encodeURIComponent(id), 'Forgotten');
 }
 
+var _telemData = null;
+var _paramsData = null;
+
+function renderTelem() {
+  var sec = document.getElementById('capi-telem-sec');
+  var has = _telemData && Array.isArray(_telemData.boards) && _telemData.boards.length > 0;
+  sec.hidden = !has;
+  if (has) document.getElementById('capi-telem').innerHTML = CapiTelemParamsUI.renderTelemHtml(_telemData);
+}
+
+function renderParams() {
+  var sec = document.getElementById('capi-params-sec');
+  var has = _paramsData && Array.isArray(_paramsData.boards) && _paramsData.boards.length > 0;
+  sec.hidden = !has;
+  if (!has) return;
+  var box = document.getElementById('capi-params');
+  var ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT') && box.contains(ae)) return;
+  var showAdmin = !!document.getElementById('tp-show-admin').checked;
+  box.innerHTML = CapiTelemParamsUI.renderParamsHtml(_paramsData, showAdmin);
+}
+
+function telemPoll(board) {
+  post('/api/telem/poll?board='+encodeURIComponent(board), 'Polling telemetry…');
+}
+function paramSet(board, idx, value) {
+  fetch('/api/params/set', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:'board='+encodeURIComponent(board)+'&index='+idx+'&value='+encodeURIComponent(value)})
+    .then(function(r){ if (r.ok) showToast('Updated'); else r.text().then(function(t){ showToast(t || 'Failed', true); }); load(); })
+    .catch(function(){ showToast('Couldn’t reach Amidala', true); });
+}
+function paramSave(board) { post('/api/params/save?board='+encodeURIComponent(board), 'Saving board settings…'); }
+function paramReset(board, idx) {
+  if (idx === '*' && !confirm('Reset all settings on '+board+' to defaults?')) return;
+  post('/api/params/reset?board='+encodeURIComponent(board)+'&index='+encodeURIComponent(idx), 'Resetting…');
+}
+function paramRefresh(board) { post('/api/params/refresh?board='+encodeURIComponent(board), 'Refreshing settings…'); }
+
 function load() {
   fetch('/api/capi').then(function(r){ return r.json(); }).then(renderCapi)
     .catch(function(){ document.getElementById('capi').innerHTML = '<div class="empty">Couldn’t reach Amidala.</div>'; });
+  fetch('/api/telem').then(function(r){ return r.ok ? r.json() : null; }).then(function(d){ if (d) { _telemData = d; renderTelem(); } }).catch(function(){});
+  fetch('/api/params').then(function(r){ return r.ok ? r.json() : null; }).then(function(d){ if (d) { _paramsData = d; renderParams(); } }).catch(function(){});
   fetch('/api/network').then(function(r){ return r.json(); }).then(render)
     .catch(function(){
       var st = document.getElementById('status');

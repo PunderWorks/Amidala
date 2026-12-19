@@ -163,3 +163,18 @@ test('summarizeNetwork summarizes CAN bus and registered CAPI boards', () => {
   assert.equal(v2.boardsState, '2 registered, 2 reporting');
   assert.equal(v2.boardsLevel, 'high');
 });
+
+test('collectErrors raises TELEM fault and warning alerts for registered boards', () => {
+  const errs = D.collectErrors(null, null, null, {
+    boards: [
+      { id: 'PERI', registered: true, telemFaults: 1, telemWarnings: 2 },
+      { id: 'BODY', registered: true, telemFaults: 0, telemWarnings: 1 },
+      { id: 'UNREG', registered: false, telemFaults: 3, telemWarnings: 0 },
+    ],
+  });
+  assert.equal(errs.length, 2);
+  assert.equal(errs[0].level, 'danger');
+  assert.match(errs[0].title, /PERI Telemetry Fault/);
+  assert.equal(errs[1].level, 'warn');
+  assert.match(errs[1].title, /BODY Telemetry Warning/);
+});

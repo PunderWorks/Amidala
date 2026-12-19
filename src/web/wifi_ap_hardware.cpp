@@ -359,6 +359,76 @@ static void handleApiLightsRefresh() {
     sServer.send(200, "application/json", "{\"ok\":true}");
 }
 
+// ---- CAPI Telemetry (TELEM v1) & Parameters (PARAM v1) ----
+
+static void handleApiTelem() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{\"boards\":[]}"); return; }
+    sCtrl->capi().requestTelemPoll(sServer.arg("board").c_str(), millis(), false);
+    String json;
+    json.reserve(2048);
+    json += "{\"boards\":";
+    sCtrl->capi().appendTelemBoardsJson(json);
+    json += '}';
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiTelemPoll() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    sCtrl->capi().requestTelemPoll(sServer.arg("board").c_str(), millis(), true);
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleApiParams() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{\"boards\":[]}"); return; }
+    String json;
+    json.reserve(2048);
+    json += "{\"boards\":";
+    sCtrl->capi().appendParamsBoardsJson(json);
+    json += '}';
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiParamsSet() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    uint16_t idx = 0;
+    if (!parseU16ArgAxis(sServer.arg("index"), capabilities::kMaxIndex, idx)) {
+        sServer.send(400, "text/plain", "invalid parameter index"); return;
+    }
+    String val = sServer.arg("value");
+    uint32_t seq = sCtrl->capi().queueParamSet(board.c_str(), (uint8_t)idx, val.c_str(), millis());
+    sendAxisSeqJson(seq, "invalid value, board isn't ready, or queue is full");
+}
+
+static void handleApiParamsSave() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    uint32_t seq = sCtrl->capi().queueParamSave(sServer.arg("board").c_str(), millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiParamsReset() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    uint8_t idx = capabilities::kAllItems;
+    String idxStr = sServer.arg("index");
+    if (idxStr.length() > 0 && idxStr != "*") {
+        uint16_t v = 0;
+        if (!parseU16ArgAxis(idxStr, capabilities::kMaxIndex, v)) {
+            sServer.send(400, "text/plain", "invalid parameter index"); return;
+        }
+        idx = (uint8_t)v;
+    }
+    uint32_t seq = sCtrl->capi().queueParamReset(sServer.arg("board").c_str(), idx, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiParamsRefresh() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    if (!sCtrl->capi().requestParamList(sServer.arg("board").c_str(), millis())) {
+        sServer.send(409, "text/plain", "board isn't ready"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
 #if AMIDALA_HAS_CAN
 // POST /api/network/image (a file upload): stages a firmware image for a
 // board on CAN (can_update.h). The upload handler takes the chunks, then
@@ -1013,6 +1083,13 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/lights/color", HTTP_POST, handleApiLightsColor);
     sServer.on("/api/lights/mode", HTTP_POST, handleApiLightsMode);
     sServer.on("/api/lights/refresh", HTTP_POST, handleApiLightsRefresh);
+    sServer.on("/api/telem", HTTP_GET, handleApiTelem);
+    sServer.on("/api/telem/poll", HTTP_POST, handleApiTelemPoll);
+    sServer.on("/api/params", HTTP_GET, handleApiParams);
+    sServer.on("/api/params/set", HTTP_POST, handleApiParamsSet);
+    sServer.on("/api/params/save", HTTP_POST, handleApiParamsSave);
+    sServer.on("/api/params/reset", HTTP_POST, handleApiParamsReset);
+    sServer.on("/api/params/refresh", HTTP_POST, handleApiParamsRefresh);
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);

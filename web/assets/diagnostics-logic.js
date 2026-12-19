@@ -141,6 +141,27 @@
       });
     }
 
+    if (capi && Array.isArray(capi.boards)) {
+      capi.boards.forEach(function (b) {
+        if (!b || !b.registered) return;
+        if (b.telemFaults > 0) {
+          out.push({
+            level: 'danger',
+            title: b.id + ' Telemetry Fault',
+            detail: b.telemFaults + ' active fault channel(s) reported.',
+            href: '/network#capi-telem-sec'
+          });
+        } else if (b.telemWarnings > 0) {
+          out.push({
+            level: 'warn',
+            title: b.id + ' Telemetry Warning',
+            detail: b.telemWarnings + ' active warning channel(s) reported.',
+            href: '/network#capi-telem-sec'
+          });
+        }
+      });
+    }
+
     return out;
   }
 

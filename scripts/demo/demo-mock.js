@@ -66,6 +66,13 @@
     '/api/lights/color',
     '/api/lights/mode',
     '/api/lights/refresh',
+    '/api/telem',
+    '/api/telem/poll',
+    '/api/params',
+    '/api/params/set',
+    '/api/params/save',
+    '/api/params/reset',
+    '/api/params/refresh',
     '/api/network',
     '/api/network/image',
     '/api/network/clear',
@@ -1012,7 +1019,12 @@
         var d = clone(b);
         d.registered = reg;
         d.capsRead = reg;
-        if (!reg) { d.type = ''; d.caps = []; d.prefixes = []; d.unsaved = false; d.wifiAp = null; }
+        if (!reg) { d.type = ''; d.caps = []; d.prefixes = []; d.unsaved = false; d.wifiAp = null; d.telemFaults = 0; d.telemWarnings = 0; }
+        else {
+          var tl = (state.capiTelem && state.capiTelem[b.id]) || [];
+          d.telemFaults = tl.filter(function (c) { return !!c.fault; }).length;
+          d.telemWarnings = tl.filter(function (c) { return !!c.warn; }).length;
+        }
         boards.push(d);
       });
       var byPfx = {};
@@ -1177,6 +1189,75 @@
       });
       if (!state.capiLightOp) state.capiLightOp = {};
       state.capiLightOp[bid] = { seq: seq, ok: true, reason: '', error: '' };
+      return jsonRes({ ok: true, seq: seq });
+    }
+
+    function telemJson() {
+      var regSet = {};
+      state.capiRegistered.forEach(function (id) { regSet[id] = true; });
+      var boards = [];
+      state.capiBoards.forEach(function (b) {
+        if (!regSet[b.id]) return;
+        if (b.link === 'can' && state.config.can !== 'y') return;
+        if (!b.caps.some(function (c) { return c.name === 'TELEM'; })) return;
+        var chs = (state.capiTelem && state.capiTelem[b.id]) || [];
+        boards.push({
+          id: b.id, name: b.name, status: b.status, link: b.link, node: b.node,
+          loaded: true, loading: false,
+          faults: chs.filter(function (c) { return !!c.fault; }).length,
+          warnings: chs.filter(function (c) { return !!c.warn; }).length,
+          channels: clone(chs)
+        });
+      });
+      return { boards: boards };
+    }
+
+    function paramsJson() {
+      var regSet = {};
+      state.capiRegistered.forEach(function (id) { regSet[id] = true; });
+      var boards = [];
+      state.capiBoards.forEach(function (b) {
+        if (!regSet[b.id]) return;
+        if (b.link === 'can' && state.config.can !== 'y') return;
+        if (!b.caps.some(function (c) { return c.name === 'PARAM'; })) return;
+        boards.push({
+          id: b.id, name: b.name, status: b.status, unsaved: !!b.unsaved,
+          link: b.link, node: b.node, loaded: true, loading: false,
+          lastOp: (state.capiParamOp && state.capiParamOp[b.id]) || { seq: 0, ok: true, reason: '', error: '' },
+          params: clone((state.capiParams && state.capiParams[b.id]) || [])
+        });
+      });
+      return { boards: boards };
+    }
+
+    function handleParamsPost(path, params, query) {
+      var op = path.split('/').pop();
+      var arg = function (k, d) {
+        if (params && params[k] !== undefined) return String(params[k]);
+        if (query && query[k] !== undefined) return String(query[k]);
+        return d === undefined ? '' : d;
+      };
+      var bid = arg('board');
+      if (!state.capiParams || !state.capiParams[bid] || state.capiRegistered.indexOf(bid) < 0) {
+        return textRes('board isn’t ready', 409);
+      }
+      if (op === 'refresh') return jsonRes({ ok: true });
+      state.capiParamSeq = (state.capiParamSeq || 1);
+      var seq = state.capiParamSeq++;
+      var bobj = state.capiBoards.filter(function (x) { return x.id === bid; })[0];
+      if (op === 'set') {
+        var idx = parseInt(arg('index', '0'), 10) || 0;
+        var p = state.capiParams[bid].filter(function (x) { return x.index === idx; })[0];
+        if (!p || p.readonly) return textRes('parameter is read-only', 409);
+        p.value = arg('value', '').slice(0, 16);
+        if (bobj) bobj.unsaved = true;
+      } else if (op === 'save') {
+        if (bobj) bobj.unsaved = false;
+      } else if (op === 'reset') {
+        if (bobj) bobj.unsaved = true;
+      }
+      if (!state.capiParamOp) state.capiParamOp = {};
+      state.capiParamOp[bid] = { seq: seq, ok: true, reason: '', error: '' };
       return jsonRes({ ok: true, seq: seq });
     }
 
@@ -1845,6 +1926,8 @@
         if (path === '/api/servos') return jsonRes(servosJson());
         if (path === '/api/axes') return jsonRes(axesJson());
         if (path === '/api/lights') return jsonRes(lightsJson());
+        if (path === '/api/telem') return jsonRes(telemJson());
+        if (path === '/api/params') return jsonRes(paramsJson());
         if (path === '/api/power') return jsonRes(dpsSnapshot());
         if (path === '/api/power/history') {
           return jsonRes(dpsHistoryJson(parseInt(query.c || '1', 10) || 1, parseInt(query.range || '1800', 10) || 1800));
@@ -2215,6 +2298,8 @@
         if (path.indexOf('/api/servos/') === 0) return handleServosPost(path, params, query);
         if (path.indexOf('/api/axes/') === 0) return handleAxesPost(path, params, query);
         if (path.indexOf('/api/lights/') === 0) return handleLightsPost(path, params, query);
+        if (path === '/api/telem/poll') return jsonRes({ ok: true });
+        if (path.indexOf('/api/params/') === 0) return handleParamsPost(path, params, query);
         if (path === '/api/network/image') {
           if (canUpdateJson().busy) return textRes('an update is running', 409);
           var imgSize = (meta && meta.size) || String(bodyStr || '').length || 320000;

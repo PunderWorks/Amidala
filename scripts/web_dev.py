@@ -1485,7 +1485,8 @@ if _BOARD["board_rev"].startswith("2"):
         {"id": "PERI", "name": "Periscope Lifter", "type": "ESP32-C3", "firmware": "0.3.0+g51c0a9e",
          "date": "2026-12-12", "status": "reporting", "link": "can", "node": 30, "unsaved": False,
          "caps": [{"name": "CMD", "version": 1, "count": 8}, {"name": "AXIS", "version": 1, "count": 2},
-                  {"name": "LIGHT", "version": 1, "count": 3}, {"name": "CANFW", "version": 1, "count": None},
+                  {"name": "LIGHT", "version": 1, "count": 3}, {"name": "TELEM", "version": 1, "count": 3},
+                  {"name": "PARAM", "version": 1, "count": 4}, {"name": "CANFW", "version": 1, "count": None},
                   {"name": "WIFIAP", "version": 1, "count": None}],
          "prefixes": ["PS:"], "wifiAp": None})
 
@@ -1503,7 +1504,11 @@ def _capi_json():
             continue  # Amidala asks on CAN only while CAN is on
         d = dict(b, registered=reg, capsRead=reg)
         if not reg:
-            d.update(type="", caps=[], prefixes=[], unsaved=False, wifiAp=None)
+            d.update(type="", caps=[], prefixes=[], unsaved=False, wifiAp=None, telemFaults=0, telemWarnings=0)
+        else:
+            t_list = _CAPI_TELEM.get(b["id"], [])
+            d["telemFaults"] = sum(1 for c in t_list if c["fault"])
+            d["telemWarnings"] = sum(1 for c in t_list if c["warn"])
         boards.append(d)
     by_prefix = {}
     for b in boards:
@@ -1575,6 +1580,80 @@ def _capi_commands_json():
             "link": b["link"], "node": b["node"],
             "loaded": True, "loading": False, "truncated": False,
             "commands": cmds,
+        })
+    return {"boards": boards}
+
+
+# GET /api/telem mock (TELEM v1)
+_CAPI_TELEM = {
+    "PERI": [
+        {"index": 0, "group": "Power", "key": "rail_v", "label": "Rail Voltage",
+         "type": "dec", "unit": "V", "value": "12.4", "fault": False, "warn": False},
+        {"index": 1, "group": "Power", "key": "temp_c", "label": "Driver Temp",
+         "type": "int", "unit": "C", "value": "68", "fault": False, "warn": True},
+        {"index": 2, "group": "Switches", "key": "limit_top", "label": "Top Limit",
+         "type": "bool", "unit": "", "value": "0", "fault": False, "warn": False},
+    ],
+}
+
+# GET /api/params mock (PARAM v1)
+_CAPI_PARAMS = {
+    "PERI": [
+        {"index": 0, "group": "Motion", "key": "max_speed", "label": "Max Speed",
+         "type": "int", "readonly": False, "admin": False, "rebootRequired": False,
+         "min": 10, "max": 100, "optCount": 0, "value": "80", "options": []},
+        {"index": 1, "group": "Motion", "key": "auto_home", "label": "Home on Boot",
+         "type": "bool", "readonly": False, "admin": False, "rebootRequired": False,
+         "min": None, "max": None, "optCount": 0, "value": "1", "options": []},
+        {"index": 2, "group": "Safety", "key": "mode", "label": "Drive Mode",
+         "type": "enum", "readonly": False, "admin": False, "rebootRequired": True,
+         "min": None, "max": None, "optCount": 3, "value": "normal", "options": ["slow", "normal", "fast"]},
+        {"index": 3, "group": "System", "key": "hw_rev", "label": "Board Rev",
+         "type": "str", "readonly": True, "admin": True, "rebootRequired": False,
+         "min": None, "max": None, "optCount": 0, "value": "rev-b", "options": []},
+    ],
+}
+_capi_param_seq = {"n": 1}
+_capi_param_op = {}
+
+
+def _telem_json():
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "TELEM" for c in b["caps"]):
+            continue
+        chs = _CAPI_TELEM.get(b["id"], [])
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False,
+            "faults": sum(1 for c in chs if c["fault"]),
+            "warnings": sum(1 for c in chs if c["warn"]),
+            "channels": chs,
+        })
+    return {"boards": boards}
+
+
+def _params_json():
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "PARAM" for c in b["caps"]):
+            continue
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "unsaved": bool(b.get("unsaved", False)),
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False,
+            "lastOp": _capi_param_op.get(b["id"], {"seq": 0, "ok": True, "reason": "", "error": ""}),
+            "params": _CAPI_PARAMS.get(b["id"], []),
         })
     return {"boards": boards}
 
@@ -1693,6 +1772,80 @@ def _lights_json():
             "loaded": True, "loading": False,
             "lastOp": _capi_light_op.get(b["id"], {"seq": 0, "ok": True, "reason": "", "error": ""}),
             "zones": _CAPI_LIGHTS.get(b["id"], []),
+        })
+    return {"boards": boards}
+
+
+# GET /api/telem mock (TELEM v1)
+_CAPI_TELEM = {
+    "PERI": [
+        {"index": 0, "group": "Power", "key": "rail_v", "label": "Rail Voltage",
+         "type": "dec", "unit": "V", "value": "12.4", "fault": False, "warn": False},
+        {"index": 1, "group": "Power", "key": "temp_c", "label": "Driver Temp",
+         "type": "int", "unit": "C", "value": "68", "fault": False, "warn": True},
+        {"index": 2, "group": "Switches", "key": "limit_top", "label": "Top Limit",
+         "type": "bool", "unit": "", "value": "0", "fault": False, "warn": False},
+    ],
+}
+
+# GET /api/params mock (PARAM v1)
+_CAPI_PARAMS = {
+    "PERI": [
+        {"index": 0, "group": "Motion", "key": "max_speed", "label": "Max Speed",
+         "type": "int", "readonly": False, "admin": False, "rebootRequired": False,
+         "min": 10, "max": 100, "optCount": 0, "value": "80", "options": []},
+        {"index": 1, "group": "Motion", "key": "auto_home", "label": "Home on Boot",
+         "type": "bool", "readonly": False, "admin": False, "rebootRequired": False,
+         "min": None, "max": None, "optCount": 0, "value": "1", "options": []},
+        {"index": 2, "group": "Safety", "key": "mode", "label": "Drive Mode",
+         "type": "enum", "readonly": False, "admin": False, "rebootRequired": True,
+         "min": None, "max": None, "optCount": 3, "value": "normal", "options": ["slow", "normal", "fast"]},
+        {"index": 3, "group": "System", "key": "hw_rev", "label": "Board Rev",
+         "type": "str", "readonly": True, "admin": True, "rebootRequired": False,
+         "min": None, "max": None, "optCount": 0, "value": "rev-b", "options": []},
+    ],
+}
+_capi_param_seq = {"n": 1}
+_capi_param_op = {}
+
+
+def _telem_json():
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "TELEM" for c in b["caps"]):
+            continue
+        chs = _CAPI_TELEM.get(b["id"], [])
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False,
+            "faults": sum(1 for c in chs if c["fault"]),
+            "warnings": sum(1 for c in chs if c["warn"]),
+            "channels": chs,
+        })
+    return {"boards": boards}
+
+
+def _params_json():
+    boards = []
+    for b in _CAPI_BOARDS:
+        if b["id"] not in _capi["registered"]:
+            continue
+        if b["link"] == "can" and _config.get("can") != "y":
+            continue
+        if not any(c["name"] == "PARAM" for c in b["caps"]):
+            continue
+        boards.append({
+            "id": b["id"], "name": b["name"], "status": b["status"],
+            "unsaved": bool(b.get("unsaved", False)),
+            "link": b["link"], "node": b["node"],
+            "loaded": True, "loading": False,
+            "lastOp": _capi_param_op.get(b["id"], {"seq": 0, "ok": True, "reason": "", "error": ""}),
+            "params": _CAPI_PARAMS.get(b["id"], []),
         })
     return {"boards": boards}
 
@@ -2154,6 +2307,12 @@ class _Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/lights":
             self._json(_lights_json())
+            return
+        if path == "/api/telem":
+            self._json(_telem_json())
+            return
+        if path == "/api/params":
+            self._json(_params_json())
             return
 
         if path == "/api/config":
@@ -2762,6 +2921,41 @@ class _Handler(SimpleHTTPRequestHandler):
                     if z["state"] == "off":
                         z["state"] = "on"
             _capi_light_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
+            self._json({"ok": True, "seq": seq})
+            return
+        if path == "/api/telem/poll":
+            self._json({"ok": True})
+            return
+        if path.startswith("/api/params/"):
+            op = path.rsplit("/", 1)[1]
+            form = parse_qs(body, keep_blank_values=True) if body else {}
+            def arg(k, d=""):
+                return form.get(k, parse_qs(urlparse(self.path).query, keep_blank_values=True).get(k, [d]))[0]
+            bid = arg("board")
+            if bid not in _capi["registered"] or bid not in _CAPI_PARAMS:
+                self._text("board isn't ready", 409)
+                return
+            if op == "refresh":
+                self._json({"ok": True})
+                return
+            seq = _capi_param_seq["n"]; _capi_param_seq["n"] += 1
+            bobj = next((b for b in _CAPI_BOARDS if b["id"] == bid), None)
+            if op == "set":
+                idx = int(arg("index", "0"))
+                p = next((x for x in _CAPI_PARAMS[bid] if x["index"] == idx), None)
+                if not p or p["readonly"]:
+                    self._text("parameter is read-only", 409)
+                    return
+                p["value"] = arg("value", "")[:16]
+                if bobj:
+                    bobj["unsaved"] = True
+            elif op == "save":
+                if bobj:
+                    bobj["unsaved"] = False
+            elif op == "reset":
+                if bobj:
+                    bobj["unsaved"] = True
+            _capi_param_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             self._json({"ok": True, "seq": seq})
             return
         if path.startswith("/api/servos/"):
@@ -3925,6 +4119,8 @@ def build_demo_seed() -> dict:
         "capiServos":     copy.deepcopy(_CAPI_SERVOS),
         "capiAxes":       copy.deepcopy(_CAPI_AXES),
         "capiLights":     copy.deepcopy(_CAPI_LIGHTS),
+        "capiTelem":      copy.deepcopy(_CAPI_TELEM),
+        "capiParams":     copy.deepcopy(_CAPI_PARAMS),
         "capiRegistered": ["ASTRO", "BODY", "PERI"],
         "servosStore": {
             "overrides": [{"board": b, "index": idx, **ov} for (b, idx), ov in sorted(_servos_store["overrides"].items())],
