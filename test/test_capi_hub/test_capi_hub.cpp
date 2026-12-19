@@ -246,7 +246,164 @@ void test_duplicate_id_is_logged() {
   hub.startRollCall(0);
   std::string nonce = nonceOf(t.mainLines[0]);
   feedMainLine(hub, here("ASTRO", nonce), 50);
-  hub.feedMesh(4, here("ASTRO", nonce).c_str(), 60);
+  feedMainLine(hub, here("ASTRO", nonce), 60);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"duplicate\""));
+  bool logged = false;
+  while (const char *l = hub.takeLog()) logged = logged || strstr(l, "two boards answer as ASTRO");
+  TEST_ASSERT_TRUE(logged);
+}
+
+void test_bridged_here_mesh_then_main_is_not_duplicate() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string r1 = nonceOf(t.mainLines[0]);
+
+  hub.feedMesh(4, here("ASTRO", r1).c_str(), 50);
+  feedMainLine(hub, here("ASTRO", r1), 60);
+
+  uint32_t now = 0;
+  for (; now <= 750; now += 50) hub.tick(now);
+  std::string r2 = nonceOf(t.mainLines.back());
+  TEST_ASSERT_FALSE(r1 == r2);
+
+  hub.feedMesh(4, here("ASTRO", r2).c_str(), now + 50);
+  feedMainLine(hub, here("ASTRO", r2), now + 60);
+
+  for (; now <= 2000; now += 50) hub.tick(now);
+  TEST_ASSERT_EQUAL(1, hub.client().boardCount());
+  std::string j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"id\":\"ASTRO\""));
+  TEST_ASSERT_TRUE(contains(j, "\"status\":\"reporting\""));
+  TEST_ASSERT_TRUE(contains(j, "\"link\":\"mesh\",\"node\":4"));
+  TEST_ASSERT_FALSE(contains(j, "\"status\":\"duplicate\""));
+  while (const char *l = hub.takeLog()) TEST_ASSERT_NULL(strstr(l, "two boards answer as ASTRO"));
+
+  TEST_ASSERT_TRUE(hub.registerBoard("ASTRO", now));
+  t.clear();
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL(0, (int)t.meshBroadcasts.size());
+  TEST_ASSERT_EQUAL(1, (int)t.meshSends.size());
+  TEST_ASSERT_EQUAL(4, t.meshSends[0].first);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,CAPS?", t.meshSends[0].second.c_str());
+
+  // Bridged echo of the CAPS reply on main is ignored; the mesh reply completes it.
+  std::string hdr = signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO board");
+  std::string capLine = signed_("CAPI,ASTRO,CAPS,CAP,SERVO,1,4");
+  std::string end = signed_("CAPI,ASTRO,CAPS,END");
+  hub.feedMesh(4, hdr.c_str(), now + 10);
+  feedMainLine(hub, hdr, now + 12);
+  hub.feedMesh(4, capLine.c_str(), now + 20);
+  feedMainLine(hub, end, now + 22);  // premature bridged END on main must be ignored
+  TEST_ASSERT_FALSE(hub.extra(0).capsRead);
+  hub.feedMesh(4, end.c_str(), now + 30);
+  TEST_ASSERT_TRUE(hub.extra(0).capsRead);
+  TEST_ASSERT_EQUAL(1, hub.extra(0).capCount);
+}
+
+void test_bridged_here_main_then_mesh_promotes_to_mesh() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string r1 = nonceOf(t.mainLines[0]);
+
+  feedMainLine(hub, here("ASTRO", r1), 50);
+  hub.feedMesh(4, here("ASTRO", r1).c_str(), 60);
+
+  uint32_t now = 0;
+  for (; now <= 750; now += 50) hub.tick(now);
+  std::string r2 = nonceOf(t.mainLines.back());
+  TEST_ASSERT_FALSE(r1 == r2);
+
+  feedMainLine(hub, here("ASTRO", r2), now + 50);
+  hub.feedMesh(4, here("ASTRO", r2).c_str(), now + 60);
+
+  for (; now <= 2000; now += 50) hub.tick(now);
+  TEST_ASSERT_EQUAL(1, hub.client().boardCount());
+  std::string j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"status\":\"reporting\""));
+  TEST_ASSERT_TRUE(contains(j, "\"link\":\"mesh\",\"node\":4"));
+  TEST_ASSERT_FALSE(contains(j, "\"status\":\"duplicate\""));
+  while (const char *l = hub.takeLog()) TEST_ASSERT_NULL(strstr(l, "two boards answer as ASTRO"));
+
+  TEST_ASSERT_TRUE(hub.registerBoard("ASTRO", now));
+  t.clear();
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL(1, (int)t.meshSends.size());
+  TEST_ASSERT_EQUAL(4, t.meshSends[0].first);
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,CAPS?", t.meshSends[0].second.c_str());
+}
+
+void test_bridged_here_main_then_mesh_round2_mesh_lost_stays_reporting() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string r1 = nonceOf(t.mainLines[0]);
+
+  feedMainLine(hub, here("ASTRO", r1), 50);
+  hub.feedMesh(4, here("ASTRO", r1).c_str(), 60);
+
+  uint32_t now = 0;
+  for (; now <= 750; now += 50) hub.tick(now);
+  std::string r2 = nonceOf(t.mainLines.back());
+
+  // Mesh packet dropped in round 2: only the main copy arrives.
+  feedMainLine(hub, here("ASTRO", r2), now + 50);
+
+  for (; now <= 2000; now += 50) hub.tick(now);
+  TEST_ASSERT_EQUAL(1, hub.client().boardCount());
+  std::string j = json(hub);
+  TEST_ASSERT_TRUE(contains(j, "\"status\":\"reporting\""));
+  TEST_ASSERT_FALSE(contains(j, "\"status\":\"duplicate\""));
+  while (const char *l = hub.takeLog()) TEST_ASSERT_NULL(strstr(l, "two boards answer as ASTRO"));
+}
+
+void test_duplicate_id_same_port_mesh_still_flagged() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string nonce = nonceOf(t.mainLines[0]);
+
+  hub.feedMesh(2, here("ASTRO", nonce).c_str(), 50);
+  feedMainLine(hub, here("ASTRO", nonce), 55);
+  hub.feedMesh(3, here("ASTRO", nonce).c_str(), 60);
+  feedMainLine(hub, here("ASTRO", nonce), 65);
+
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"duplicate\""));
+  bool logged = false;
+  while (const char *l = hub.takeLog()) logged = logged || strstr(l, "two boards answer as ASTRO");
+  TEST_ASSERT_TRUE(logged);
+}
+
+void test_duplicate_id_different_info_across_main_and_mesh_still_flagged() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string nonce = nonceOf(t.mainLines[0]);
+
+  feedMainLine(hub, here("ASTRO", nonce, "1.0+gaaa", "7"), 50);
+  hub.feedMesh(4, here("ASTRO", nonce, "2.0+gbbb", "7").c_str(), 60);
+
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"duplicate\""));
+  bool logged = false;
+  while (const char *l = hub.takeLog()) logged = logged || strstr(l, "two boards answer as ASTRO");
+  TEST_ASSERT_TRUE(logged);
+}
+
+void test_duplicate_id_across_can_and_mesh_still_flagged() {
+  FakeTransport t;
+  t.can = true;
+  t.canNode = 30;
+  capi_hub::Hub hub(t, 1);
+  hub.startRollCall(0);
+  std::string nonce = nonceOf(t.canLines[0]);
+  std::string line = here("ASTRO", nonce);
+
+  hub.clientForCan().receive(capi_hub::kCanPort, line.c_str(), line.size(), 50);
+  hub.feedMesh(4, line.c_str(), 60);
+
   TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"duplicate\""));
   bool logged = false;
   while (const char *l = hub.takeLog()) logged = logged || strstr(l, "two boards answer as ASTRO");
@@ -1184,6 +1341,12 @@ int main(int, char **) {
   RUN_TEST(test_mesh_board_gets_requests_by_unicast_to_its_node);
   RUN_TEST(test_main_port_held_by_maestro_sends_nothing_there);
   RUN_TEST(test_duplicate_id_is_logged);
+  RUN_TEST(test_bridged_here_mesh_then_main_is_not_duplicate);
+  RUN_TEST(test_bridged_here_main_then_mesh_promotes_to_mesh);
+  RUN_TEST(test_bridged_here_main_then_mesh_round2_mesh_lost_stays_reporting);
+  RUN_TEST(test_duplicate_id_same_port_mesh_still_flagged);
+  RUN_TEST(test_duplicate_id_different_info_across_main_and_mesh_still_flagged);
+  RUN_TEST(test_duplicate_id_across_can_and_mesh_still_flagged);
   RUN_TEST(test_forget_stops_pings_and_unregisters);
   RUN_TEST(test_reread_sends_caps_again);
   RUN_TEST(test_registry_round_trip_and_startup_ping);
