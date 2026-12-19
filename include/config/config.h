@@ -186,6 +186,7 @@ private:
   bool cfg_rndon(const char *cmd);
   bool cfg_musefolder(const char *cmd);
   bool cfg_ackon(const char *cmd);
+  bool cfg_seqpausemuse(const char *cmd);
   bool cfg_mix12(const char *cmd);
   bool cfg_autocorrect(const char *cmd);
   bool cfg_goslow(const char *cmd);

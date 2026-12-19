@@ -19,6 +19,7 @@
 
 struct FakePort : HcrPort {
     uint32_t now = 10000;
+    uint32_t rng = 0;
     int starts = 0;
     std::vector<long> wavRequests;   // every <QLn> index asked for
     std::vector<std::string> sent;   // every command, in order
@@ -47,6 +48,7 @@ struct FakePort : HcrPort {
         waits.push_back(ms);
         now += ms;
     }
+    uint32_t randomVal() override { return rng; }
 };
 
 // An HcrAudio that has begun and sent its start-up commands, with the
@@ -667,6 +669,178 @@ void test_stop_all_stops_wavs_and_emote() {
     TEST_ASSERT_EQUAL_STRING("stop emote", r.port.sent[2].c_str());
 }
 
+// ---- HCR sequence muse pause + delayed resume --------------------------------
+
+void test_seq_hold_pauses_and_delays_resume() {
+    Rig r;
+    r.port.rng = 15;  // 60 + (15 % 61) = 75s
+    r.hcr.updateSequenceHold(true, true, 60, 120);
+    TEST_ASSERT_TRUE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_TRUE(r.hcr.musing());  // logical preference preserved
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse off", r.port.sent[0].c_str());
+
+    // Sequence ends: must NOT re-enable immediately.
+    r.clear();
+    r.hcr.updateSequenceHold(false, true, 60, 120);
+    TEST_ASSERT_TRUE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+
+    // Just before 75s: still paused.
+    r.port.now += 74999u;
+    r.hcr.updateSequenceHold(false, true, 60, 120);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+
+    // At 75s: re-enables once.
+    r.port.now += 1u;
+    r.hcr.updateSequenceHold(false, true, 60, 120);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+
+    // Subsequent idle ticks send nothing.
+    r.port.now += 60000u;
+    r.hcr.updateSequenceHold(false, true, 60, 120);
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+}
+
+void test_seq_hold_swapped_range_and_zero_delay() {
+    Rig r;
+    r.port.rng = 0;  // 0..0 -> immediate re-enable when delay is 0
+    r.hcr.updateSequenceHold(true, true, 0, 0);
+    r.clear();
+    r.hcr.updateSequenceHold(false, true, 0, 0);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+
+    // Swapped min/max (100, 90) clamps cleanly into [90, 100].
+    r.clear();
+    r.port.rng = 5;  // 90 + (5 % 11) = 95s
+    r.hcr.updateSequenceHold(true, true, 100, 90);
+    r.clear();
+    r.hcr.updateSequenceHold(false, true, 100, 90);
+    r.port.now += 94999u;
+    r.hcr.updateSequenceHold(false, true, 100, 90);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+    r.port.now += 1u;
+    r.hcr.updateSequenceHold(false, true, 100, 90);
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+}
+
+void test_seq_hold_second_sequence_during_cooldown_restarts_wait() {
+    Rig r;
+    r.port.rng = 0;  // 30s delay
+    r.hcr.updateSequenceHold(true, true, 30, 30);
+    r.clear();
+    r.hcr.updateSequenceHold(false, true, 30, 30);
+    r.port.now += 20000u;
+    // Second sequence starts during cooldown: no redundant muse off.
+    r.hcr.updateSequenceHold(true, true, 30, 30);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+    // Wait past original deadline while still held: stays off.
+    r.port.now += 20000u;
+    r.hcr.updateSequenceHold(true, true, 30, 30);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+    // Ends now: starts a fresh 30s cooldown.
+    r.hcr.updateSequenceHold(false, true, 30, 30);
+    r.port.now += 29999u;
+    r.hcr.updateSequenceHold(false, true, 30, 30);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+    r.port.now += 1u;
+    r.hcr.updateSequenceHold(false, true, 30, 30);
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+}
+
+void test_seq_hold_respects_manual_set_muse_and_off_state() {
+    // Muse already off: sequence never sends muse off or on.
+    HcrAudio::Settings off;
+    off.muse = false;
+    Rig rOff(off);
+    rOff.hcr.updateSequenceHold(true, true, 10, 20);
+    rOff.hcr.updateSequenceHold(false, true, 10, 20);
+    rOff.port.now += 60000u;
+    rOff.hcr.updateSequenceHold(false, true, 10, 20);
+    TEST_ASSERT_FALSE(rOff.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(0, (int)rOff.port.sent.size());
+
+    // Manual setMuse(false) during cooldown cancels pending resume.
+    Rig r;
+    r.hcr.updateSequenceHold(true, true, 10, 10);
+    r.hcr.updateSequenceHold(false, true, 10, 10);
+    r.clear();
+    r.hcr.setMuse(false);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_FALSE(r.hcr.musing());
+    r.port.now += 20000u;
+    r.hcr.updateSequenceHold(false, true, 10, 10);
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse off", r.port.sent[0].c_str());
+
+    // Manual setMuse(true) during sequence clears pause flag immediately.
+    r.hcr.setMuse(true);
+    r.hcr.updateSequenceHold(true, true, 10, 10);
+    r.clear();
+    r.hcr.setMuse(true);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+}
+
+void test_seq_hold_disabled_and_live_toggle_off() {
+    Rig r;
+    r.hcr.updateSequenceHold(true, false, 60, 120);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+
+    // Pause while enabled, then toggle enabled=false mid-pause: restores muse.
+    r.hcr.updateSequenceHold(true, true, 60, 120);
+    r.clear();
+    r.hcr.updateSequenceHold(true, false, 60, 120);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+}
+
+void test_seq_hold_ignores_before_startup_complete() {
+    FakePort port;
+    HcrAudio hcr(port);
+    hcr.begin();
+    hcr.updateSequenceHold(true, true, 10, 20);
+    TEST_ASSERT_FALSE(hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(0, (int)port.sent.size());
+}
+
+void test_seq_hold_millis_rollover() {
+    Rig r;
+    r.port.rng = 0;  // 10s delay
+    r.port.now = 0xFFFFF000u;
+    r.hcr.updateSequenceHold(true, true, 10, 10);
+    r.clear();
+    // Sequence ends 4096ms before UINT32_MAX wrap.
+    r.hcr.updateSequenceHold(false, true, 10, 10);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+
+    // Crosses wrap: 5000ms elapsed.
+    r.port.now = r.port.now + 5000u;
+    r.hcr.updateSequenceHold(false, true, 10, 10);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+
+    // 9999ms elapsed: still waiting.
+    r.port.now = 0xFFFFF000u + 9999u;
+    r.hcr.updateSequenceHold(false, true, 10, 10);
+    TEST_ASSERT_EQUAL(0, (int)r.port.sent.size());
+
+    // 10000ms elapsed across UINT32_MAX: resumes cleanly.
+    r.port.now = 0xFFFFF000u + 10000u;
+    r.hcr.updateSequenceHold(false, true, 10, 10);
+    TEST_ASSERT_FALSE(r.hcr.musePausedBySequence());
+    TEST_ASSERT_EQUAL(1, (int)r.port.sent.size());
+    TEST_ASSERT_EQUAL_STRING("muse on", r.port.sent[0].c_str());
+}
+
 // ---- main -------------------------------------------------------------------
 
 int main(int argc, char **argv) {
@@ -731,5 +905,12 @@ int main(int argc, char **argv) {
     RUN_TEST(test_end_forgets_the_wav_list);
     RUN_TEST(test_play_and_stop_wav_only_on_channels_a_and_b);
     RUN_TEST(test_stop_all_stops_wavs_and_emote);
+    RUN_TEST(test_seq_hold_pauses_and_delays_resume);
+    RUN_TEST(test_seq_hold_swapped_range_and_zero_delay);
+    RUN_TEST(test_seq_hold_second_sequence_during_cooldown_restarts_wait);
+    RUN_TEST(test_seq_hold_respects_manual_set_muse_and_off_state);
+    RUN_TEST(test_seq_hold_disabled_and_live_toggle_off);
+    RUN_TEST(test_seq_hold_ignores_before_startup_complete);
+    RUN_TEST(test_seq_hold_millis_rollover);
     return UNITY_END();
 }

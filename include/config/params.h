@@ -341,6 +341,10 @@ struct AmidalaParameters {
   // sounds come from, "" for the whole library (native_muse.h).
   char musefolder[32];
   bool ackon;
+  // Pause random/muse playback while a sequence is running (live setting).
+  // HCR waits a random mindelay..maxdelay after the sequence ends before
+  // re-enabling muse, avoiding HCR's immediate chirp on M1,QM.
+  bool seqpausemuse;
   uint32_t mindelay;
   uint32_t maxdelay;
   bool mix12;
@@ -686,6 +690,7 @@ struct AmidalaParameters {
       rndon = true;
       rnd.setGesture("3");
       ackon = false;
+      seqpausemuse = true;
       mindelay = 60;
       maxdelay = 120;
       mix12 = false;

@@ -288,6 +288,7 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"musefolder\":\""  + String(p.musefolder)                + "\",";
     json += "\"maxdelay\":"      + String(p.maxdelay)                  + ",";
     json += "\"ackon\":\""       + String(p.ackon       ? "y" : "n")  + "\",";
+    json += "\"seqpausemuse\":\"" + String(p.seqpausemuse ? "y" : "n") + "\",";
     json += "\"goslow\":\""      + String(p.goslow      ? "y" : "n")  + "\",";
     json += "\"mix12\":\""       + String(p.mix12       ? "y" : "n")  + "\",";
     json += "\"auto\":\""        + String(p.autocorrect ? "y" : "n")  + "\",";

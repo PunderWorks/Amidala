@@ -440,6 +440,9 @@ bool AmidalaConfig::cfg_rndon(const char *cmd) {
 bool AmidalaConfig::cfg_ackon(const char *cmd) {
   return boolparam(cmd, "ackon=", P().ackon);
 }
+bool AmidalaConfig::cfg_seqpausemuse(const char *cmd) {
+  return boolparam(cmd, "seqpausemuse=", P().seqpausemuse);
+}
 bool AmidalaConfig::cfg_mix12(const char *cmd) {
   return boolparam(cmd, "mix12=", P().mix12);
 }
