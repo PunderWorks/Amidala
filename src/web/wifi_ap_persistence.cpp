@@ -431,6 +431,12 @@ String buttonActionStr(const ButtonAction& b) {
         else s = "0";
         break;
     }
+    case ButtonAction::kAxisCmd: {
+        char text[button_axis::kFormatLen];
+        if (button_axis::format(sCtrl->params, b, text, sizeof(text))) s += "," + String(text);
+        else s = "0";
+        break;
+    }
     case ButtonAction::kSerialStr:
         s += "," + String(b.serialid);
         break;
@@ -511,6 +517,10 @@ bool setButtonAction(ButtonAction& b, const String& value, const char*& why) {
     if (type == ButtonAction::kSeqToggle) {
         return tryPoolButtonParse(b, value, why, button_seq_toggle::Parse::kOk,
                                   button_seq_toggle::parse, button_seq_toggle::refusal);
+    }
+    if (type == ButtonAction::kAxisCmd) {
+        return tryPoolButtonParse(b, value, why, button_axis::Parse::kOk,
+                                  button_axis::parse, button_axis::refusal);
     }
     if (type == ButtonAction::kPlaySound) {
         return tryPoolButtonParse(b, value, why, button_sound::Parse::kOk,

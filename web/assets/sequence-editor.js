@@ -34,7 +34,8 @@
     redoStack: []
   };
 
-  var _assets = { audio: [], servo: [], dome: [], capi: [], library: [], serial: [], timing: [] };
+  var _assets = { audio: [], servo: [], axis: [], dome: [], capi: [], library: [], serial: [], timing: [] };
+  var _axesData = null;
   var _cfg = {};
   var _dragAsset = null;
   var _playRaf = null;
@@ -268,7 +269,8 @@
       fetch('/api/sounds', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/hcr/wavs', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/servos', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
-      fetch('/api/capi/commands', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; })
+      fetch('/api/capi/commands', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch('/api/axes', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; })
     ]).then(function (res) {
       var seqPayload = res[0] || {};
       _cfg = res[1] || {};
@@ -276,6 +278,7 @@
       var hcrData = res[3] || {};
       var servosData = res[4] || {};
       var capiCmdsData = res[5] || {};
+      _axesData = res[6] || {};
 
       _state.index = seqPayload.sequences || [];
       _state.stoppedBySafety = !!seqPayload.stopped;
@@ -284,6 +287,7 @@
 
       _assets.audio = SM.buildAudioAssets(_cfg, soundsData, hcrData);
       _assets.servo = SM.buildServoAssets(servosData);
+      _assets.axis = SM.buildAxisAssets(_axesData);
       _assets.dome = SM.buildDomeAssets();
       _assets.capi = SM.buildCapiAssets(capiCmdsData);
       _assets.library = (window.COMMAND_LIBRARY && window.CommandPicker)
@@ -897,6 +901,7 @@
   function clipClass(type) {
     if (SM.isAudioType(type)) return 'clip-audio';
     if (type === 'servo' || type === 'servo_op' || type === 'servo_group') return 'clip-servo';
+    if (type === 'axis') return 'clip-axis';
     if (type === 'dome') return 'clip-dome';
     if (type === 'capi') return 'clip-capi';
     return 'clip-serial';
@@ -1469,7 +1474,7 @@
       h += '<div class="field"><label for="f-track">Track</label><select id="f-track" class="sb-select">' + trackOpts + '</select></div>';
     }
 
-    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
+    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'axis' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
       h += '<div class="field"><label for="f-dur">Duration (sec)</label><input id="f-dur" type="number" class="sb-input" min="0.1" max="3600" step="0.1" value="' + (SM.effectiveDurationMs(ev) / 1000).toFixed(2) + '"></div>';
     } else {
       h += '<div class="field"><label>Duration</label><div class="sb-input" style="opacity:.75">' + SM.formatTime(SM.effectiveDurationMs(ev)) + ' (WAV)</div></div>';
@@ -1549,6 +1554,29 @@
         '<option value="home"' + (ev.op !== 'relax' ? ' selected' : '') + '>Home (close all)</option>' +
         '<option value="relax"' + (ev.op === 'relax' ? ' selected' : '') + '>Relax (release torque)</option></select></div>';
       h += '<div class="field"><label for="f-sop-board">Board (* = all)</label><input id="f-sop-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board || '*') + '"></div>';
+    } else if (ev.type === 'axis') {
+      var axMeta = null;
+      ((_axesData && _axesData.boards) || []).forEach(function (b) {
+        if (b.id !== ev.board) return;
+        (b.axes || []).forEach(function (a) { if (a.index === ev.index) axMeta = a; });
+      });
+      var axUnit = axMeta && axMeta.unit && axMeta.unit !== 'unknown' ? (' ' + axMeta.unit) : '';
+      var axRange = axMeta ? (' (' + axMeta.min + '–' + axMeta.max + axUnit + ')') : '';
+      h += '<div class="field"><label for="f-ax-board">Board</label><input id="f-ax-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board || '') + '"></div>';
+      h += '<div class="field"><label for="f-ax-idx">Axis (* = all)</label><input id="f-ax-idx" class="sb-input" value="' + escHtml(ev.index === '*' ? '*' : String(ev.index)) + '"></div>';
+      h += '<div class="field"><label for="f-ax-op">Axis Action</label><select id="f-ax-op" class="sb-select">' +
+        '<option value="move"' + (ev.op === 'move' ? ' selected' : '') + '>Move to target</option>' +
+        '<option value="rel"' + (ev.op === 'rel' ? ' selected' : '') + '>Relative move</option>' +
+        '<option value="vel"' + (ev.op === 'vel' ? ' selected' : '') + '>Velocity / spin</option>' +
+        '<option value="home"' + (ev.op === 'home' ? ' selected' : '') + '>Home</option>' +
+        '<option value="stop"' + (ev.op === 'stop' ? ' selected' : '') + '>Stop</option></select></div>';
+      if (ev.op === 'move' || ev.op === 'rel' || ev.op === 'vel') {
+        var vLbl = ev.op === 'vel' ? 'Speed (-100..100)' : (ev.op === 'rel' ? ('Delta' + axUnit) : ('Target' + axRange));
+        h += '<div class="field"><label for="f-ax-val">' + escHtml(vLbl) + '</label><input id="f-ax-val" type="number" class="sb-input" value="' + (ev.value || 0) + '"></div>';
+      }
+      if (ev.op === 'move' || ev.op === 'rel') {
+        h += '<div class="field"><label for="f-ax-spd">Speed % (optional)</label><input id="f-ax-spd" type="number" class="sb-input" min="0" max="100" placeholder="default" value="' + (ev.speed != null ? ev.speed : '') + '"></div>';
+      }
     } else if (ev.type === 'capi') {
       h += '<div class="field"><label for="f-capi-board">Board</label><input id="f-capi-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board) + '"></div>';
       h += '<div class="field"><label for="f-capi-cmd">Command</label><input id="f-capi-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"></div>';
@@ -1763,6 +1791,48 @@
         setDirty(true);
         renderTimelineAndViews();
       };
+    }
+    if ($('f-ax-op')) {
+      $('f-ax-board').onchange = function () {
+        pushUndo();
+        ev.board = SM.sanitizeText(this.value.trim(), SM.MAX_BOARD);
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-ax-idx').onchange = function () {
+        pushUndo();
+        var v = this.value.trim();
+        ev.index = v === '*' ? '*' : (parseInt(v, 10) || 0);
+        ev = SM.normalizeEvent(ev, seq.tracks.length);
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-ax-op').onchange = function () {
+        pushUndo();
+        ev.op = this.value;
+        ev = SM.normalizeEvent(ev, seq.tracks.length);
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      if ($('f-ax-val')) {
+        $('f-ax-val').onchange = function () {
+          pushUndo();
+          ev.value = parseInt(this.value, 10) || 0;
+          ev = SM.normalizeEvent(ev, seq.tracks.length);
+          setDirty(true);
+          renderTimelineAndViews();
+        };
+      }
+      if ($('f-ax-spd')) {
+        $('f-ax-spd').onchange = function () {
+          pushUndo();
+          var v = this.value.trim();
+          ev.speed = v === '' ? null : (parseInt(v, 10) || 0);
+          ev = SM.normalizeEvent(ev, seq.tracks.length);
+          setDirty(true);
+          renderTimelineAndViews();
+        };
+      }
     }
     if ($('f-capi-board')) {
       $('f-capi-board').onchange = function () {

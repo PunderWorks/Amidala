@@ -1145,6 +1145,10 @@ void test_droid_control_periscope_uses_category_filter() {
     // via the existing isGadgetCat mechanism, not hardcoded button lists
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "isGadgetCat"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "catItems"));
+    // Auto-shown Axes tab (AXIS v1)
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "id=\"axes-tab\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "/api/axes"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "var AxesUI"));
 }
 
 // ---------------------------------------------------------------------------

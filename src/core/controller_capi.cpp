@@ -282,6 +282,28 @@ public:
     ctrl.sendSerialString(cmd);
   }
 
+  void runCapiAxis(const char *board, uint8_t index, sequence_store::AxisOp op,
+                   int32_t value, bool hasSpeed, uint8_t speed) override {
+    uint32_t now = millis();
+    switch (op) {
+      case sequence_store::AxisOp::kMove:
+        ctrl.capi().queueAxisMove(board, index, value, hasSpeed, speed, now);
+        break;
+      case sequence_store::AxisOp::kRel:
+        ctrl.capi().queueAxisRel(board, index, value, hasSpeed, speed, now);
+        break;
+      case sequence_store::AxisOp::kVel:
+        ctrl.capi().queueAxisVel(board, index, (int8_t)value, now);
+        break;
+      case sequence_store::AxisOp::kHome:
+        ctrl.capi().queueAxisHome(board, index, now);
+        break;
+      case sequence_store::AxisOp::kStop:
+        ctrl.capi().queueAxisStop(board, index, now);
+        break;
+    }
+  }
+
   void homeCapiServos(const char *board) override {
     capi_hub::Hub &hub = ctrl.capi();
     uint32_t now = millis();
@@ -502,6 +524,42 @@ bool AmidalaController::toggleServoTarget(uint8_t slot, const char *target) {
 
   fServoToggleState.set(slot, open);
   return true;
+}
+
+bool AmidalaController::runAxisButton(uint8_t slot, const char *spec) {
+  if (slot >= kAxisCmdSlots || !spec) return false;
+  button_axis::Spec sp;
+  if (!button_axis::parseSpec(spec, sp)) return false;
+  bool isStop = (sp.op == button_axis::Op::kStop) ||
+                (sp.op == button_axis::Op::kVel && sp.value == 0);
+  if (!isStop && (isEstopActive() || isPowerStopActive())) return false;
+  uint32_t now = millis();
+  capi_hub::Hub &hub = capi();
+  switch (sp.op) {
+    case button_axis::Op::kToggle: {
+      int bi = hub.find(sp.board);
+      if (bi < 0) return false;
+      const capi_axes::AxisItem *ax = hub.axes((uint8_t)bi).findByIndex(sp.index);
+      if (!ax || ax->isManaged) return false;
+      bool toMax = !fAxisToggleState.isOpen(slot);
+      int32_t target = toMax ? ax->max : ax->min;
+      if (hub.queueAxisMove(sp.board, sp.index, target, false, 0, now) == 0) return false;
+      fAxisToggleState.set(slot, toMax);
+      return true;
+    }
+    case button_axis::Op::kMove:
+      return hub.queueAxisMove(sp.board, sp.index, sp.value, sp.hasSpeed, sp.speed, now) != 0;
+    case button_axis::Op::kRel:
+      return hub.queueAxisRel(sp.board, sp.index, sp.value, sp.hasSpeed, sp.speed, now) != 0;
+    case button_axis::Op::kVel:
+      return hub.queueAxisVel(sp.board, sp.index, (int8_t)sp.value, now) != 0;
+    case button_axis::Op::kHome:
+      return hub.queueAxisHome(sp.board, sp.index, now) != 0;
+    case button_axis::Op::kStop:
+      return hub.queueAxisStop(sp.board, sp.index, now) != 0;
+    default:
+      return false;
+  }
 }
 
 bool AmidalaController::toggleSequencePair(uint8_t slot, const SeqToggleRef &pair) {

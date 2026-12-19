@@ -111,6 +111,142 @@ static void handleApiCapiSys() {
     sServer.send(200, "text/plain", "OK");
 }
 
+// ---- CAPI Axes (AXIS v1) ----
+
+static bool parseU16ArgAxis(const String &s, uint16_t maxVal, uint16_t &out) {
+    if (!s.length()) return false;
+    uint32_t v = 0;
+    for (size_t i = 0; i < s.length(); i++) {
+        char c = s[i];
+        if (c < '0' || c > '9') return false;
+        v = v * 10u + (uint32_t)(c - '0');
+        if (v > maxVal) return false;
+    }
+    out = (uint16_t)v;
+    return true;
+}
+
+static bool parseI32ArgAxis(const String &s, int32_t minVal, int32_t maxVal, int32_t &out) {
+    if (!s.length()) return false;
+    size_t i = 0;
+    bool neg = false;
+    if (s[0] == '-') { neg = true; i = 1; }
+    else if (s[0] == '+') { i = 1; }
+    if (i >= s.length()) return false;
+    uint64_t mag = 0;
+    uint64_t limit = neg ? 2147483648ULL : 2147483647ULL;
+    for (; i < s.length(); i++) {
+        char c = s[i];
+        if (c < '0' || c > '9') return false;
+        mag = mag * 10ULL + (uint64_t)(c - '0');
+        if (mag > limit) return false;
+    }
+    int32_t val = neg ? (mag == 2147483648ULL ? INT32_MIN : -(int32_t)mag) : (int32_t)mag;
+    if (val < minVal || val > maxVal) return false;
+    out = val;
+    return true;
+}
+
+static void sendAxisSeqJson(uint32_t seq, const char *errMsg) {
+    if (seq == 0) {
+        sServer.send(409, "text/plain", errMsg);
+        return;
+    }
+    String j = "{\"ok\":true,\"seq\":";
+    j += String((unsigned long)seq);
+    j += '}';
+    sServer.send(200, "application/json", j);
+}
+
+static void handleApiAxes() {
+    if (!sCtrl) { sServer.send(500, "application/json", "{\"boards\":[]}"); return; }
+    const char *why = servos_json::stopReason(sCtrl->motorLock());
+    String json;
+    json.reserve(2048);
+    json += "{\"stopped\":";
+    json += (*why != '\0') ? "true" : "false";
+    json += ",\"stop_reason\":";
+    json_text::appendString(json, why);
+    json += ",\"boards\":";
+    sCtrl->capi().appendAxesBoardsJson(json);
+    json += '}';
+    sServer.send(200, "application/json", json);
+}
+
+static void handleApiAxesMove(bool relative) {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    const char *why = servos_json::stopReason(sCtrl->motorLock());
+    if (*why) { sServer.send(409, "text/plain", why); return; }
+    String board = sServer.arg("board");
+    uint16_t idx = 0;
+    if (!parseU16ArgAxis(sServer.arg("index"), capabilities::kMaxIndex, idx)) {
+        sServer.send(400, "text/plain", "invalid axis index"); return;
+    }
+    int32_t val = 0;
+    String valArg = relative ? sServer.arg("delta") : sServer.arg("target");
+    if (!parseI32ArgAxis(valArg, INT32_MIN, INT32_MAX, val)) {
+        sServer.send(400, "text/plain", relative ? "invalid delta" : "invalid target"); return;
+    }
+    bool hasSpeed = sServer.hasArg("speed") && sServer.arg("speed").length() > 0;
+    uint16_t speed = 0;
+    if (hasSpeed && !parseU16ArgAxis(sServer.arg("speed"), 100, speed)) {
+        sServer.send(400, "text/plain", "speed must be 0 to 100"); return;
+    }
+    uint32_t seq = relative
+        ? sCtrl->capi().queueAxisRel(board.c_str(), (uint8_t)idx, val, hasSpeed, (uint8_t)speed, millis())
+        : sCtrl->capi().queueAxisMove(board.c_str(), (uint8_t)idx, val, hasSpeed, (uint8_t)speed, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiAxesVel() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String board = sServer.arg("board");
+    uint16_t idx = 0;
+    if (!parseU16ArgAxis(sServer.arg("index"), capabilities::kMaxIndex, idx)) {
+        sServer.send(400, "text/plain", "invalid axis index"); return;
+    }
+    int32_t speed = 0;
+    if (!parseI32ArgAxis(sServer.arg("speed"), -100, 100, speed)) {
+        sServer.send(400, "text/plain", "speed must be -100 to 100"); return;
+    }
+    if (speed != 0) {
+        const char *why = servos_json::stopReason(sCtrl->motorLock());
+        if (*why) { sServer.send(409, "text/plain", why); return; }
+    }
+    uint32_t seq = sCtrl->capi().queueAxisVel(board.c_str(), (uint8_t)idx, (int8_t)speed, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiAxesHomeOrStop(bool isHome) {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    if (isHome) {
+        const char *why = servos_json::stopReason(sCtrl->motorLock());
+        if (*why) { sServer.send(409, "text/plain", why); return; }
+    }
+    String board = sServer.arg("board");
+    uint8_t idx = capabilities::kAllItems;
+    String idxStr = sServer.arg("index");
+    if (idxStr.length() > 0 && idxStr != "*") {
+        uint16_t v = 0;
+        if (!parseU16ArgAxis(idxStr, capabilities::kMaxIndex, v)) {
+            sServer.send(400, "text/plain", "invalid axis index"); return;
+        }
+        idx = (uint8_t)v;
+    }
+    uint32_t seq = isHome
+        ? sCtrl->capi().queueAxisHome(board.c_str(), idx, millis())
+        : sCtrl->capi().queueAxisStop(board.c_str(), idx, millis());
+    sendAxisSeqJson(seq, "board isn't ready or queue is full");
+}
+
+static void handleApiAxesRefresh() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    if (!sCtrl->capi().requestAxisList(sServer.arg("board").c_str(), millis())) {
+        sServer.send(409, "text/plain", "board isn't ready"); return;
+    }
+    sServer.send(200, "application/json", "{\"ok\":true}");
+}
+
 #if AMIDALA_HAS_CAN
 // POST /api/network/image (a file upload): stages a firmware image for a
 // board on CAN (can_update.h). The upload handler takes the chunks, then
@@ -752,6 +888,13 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/capi/reread", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kReread); });
     sServer.on("/api/capi/wifiap", HTTP_POST, handleApiCapiWifiAp);
     sServer.on("/api/capi/sys", HTTP_POST, handleApiCapiSys);
+    sServer.on("/api/axes", HTTP_GET, handleApiAxes);
+    sServer.on("/api/axes/move", HTTP_POST, []() { handleApiAxesMove(false); });
+    sServer.on("/api/axes/rel", HTTP_POST, []() { handleApiAxesMove(true); });
+    sServer.on("/api/axes/vel", HTTP_POST, handleApiAxesVel);
+    sServer.on("/api/axes/home", HTTP_POST, []() { handleApiAxesHomeOrStop(true); });
+    sServer.on("/api/axes/stop", HTTP_POST, []() { handleApiAxesHomeOrStop(false); });
+    sServer.on("/api/axes/refresh", HTTP_POST, handleApiAxesRefresh);
 #if AMIDALA_HAS_CAN
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);

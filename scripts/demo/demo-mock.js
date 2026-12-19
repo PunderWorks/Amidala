@@ -53,6 +53,13 @@
     '/api/servos/group/delete',
     '/api/servos/refresh',
     '/api/servos/reset',
+    '/api/axes',
+    '/api/axes/move',
+    '/api/axes/rel',
+    '/api/axes/vel',
+    '/api/axes/home',
+    '/api/axes/stop',
+    '/api/axes/refresh',
     '/api/network',
     '/api/network/image',
     '/api/network/clear',
@@ -254,6 +261,16 @@
     return { t: 22, x: 0, o: o, cl: cl };
   }
 
+  function axisAction(text) {
+    var comma = text.indexOf(',');
+    if (comma < 0) return null;
+    var spec = text.slice(comma + 1).trim();
+    var parts = spec.split(':');
+    if (parts.length < 3 || spec.length >= 40 || !parts[0]) return null;
+    if (['toggle', 'move', 'rel', 'vel', 'home', 'stop'].indexOf(parts[2]) < 0) return null;
+    return { t: 23, x: 0, ax: spec };
+  }
+
   function webAction(value) {
     var s = String(value || '');
     if (s.indexOf('17,') === 0) return soundAction(s.slice(3));
@@ -261,6 +278,7 @@
     if (s.indexOf('19,') === 0) return seqAction(s.slice(3));
     if (s.indexOf('21,') === 0) return servoToggleAction(s.slice(3));
     if (s.indexOf('22,') === 0) return seqToggleAction(s.slice(3));
+    if (s.indexOf('23,') === 0) return axisAction(s.slice(3));
     var nums = (s && s !== '0') ? s.split(',').filter(Boolean).map(function (x) { return parseInt(x, 10) || 0; }) : [0];
     var t = nums[0] || 0;
     var act = { t: t };
@@ -501,6 +519,13 @@
             ev.op = p[4]; ev.arg = parseInt(p[5], 10) || 0;
           } else if (kind === 'servo_op' && p.length >= 7) {
             ev.op = p[4]; ev.board = p[5];
+          } else if (kind === 'axis' && p.length === 10) {
+            ev.board = p[4];
+            ev.index = p[5] === '*' ? '*' : (parseInt(p[5], 10) || 0);
+            ev.op = p[6];
+            ev.value = parseInt(p[7], 10) || 0;
+            var axSpd = parseInt(p[8], 10);
+            ev.speed = (isNaN(axSpd) || axSpd < 0) ? null : axSpd;
           } else if (kind === 'capi' && p.length >= 7) {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial' && p.length >= 6) {
@@ -541,6 +566,7 @@
         }
         else if (e.type === 'dome') lines.push(b + e.op + '|' + e.arg + '|' + lbl);
         else if (e.type === 'servo_op') lines.push(b + e.op + '|' + (e.board || '*') + '|' + lbl);
+        else if (e.type === 'axis') lines.push(b + (e.board || '') + '|' + (e.index === '*' ? '*' : (e.index || 0)) + '|' + (e.op || 'move') + '|' + (e.value || 0) + '|' + (e.speed == null ? -1 : e.speed) + '|' + lbl);
         else if (e.type === 'capi') lines.push(b + e.board + '|' + e.cmd + '|' + lbl);
         else lines.push(b + e.cmd + '|' + lbl);
       });
@@ -569,7 +595,7 @@
       else if (seenSeq && s.indexOf('ev=') === 0 && s.slice(3).split('|').length >= 6) {
         var p = s.slice(3).split('|');
         if (s.toUpperCase().indexOf('AM,DRIVE') < 0 && s.toUpperCase().indexOf('AM,SEQ') < 0) {
-          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'servo_group', 'dome', 'servo_op', 'capi', 'serial'].indexOf(p[3]) >= 0;
+          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'servo_group', 'dome', 'servo_op', 'axis', 'capi', 'serial'].indexOf(p[3]) >= 0;
         }
       }
       if (good) accepted++;
@@ -991,6 +1017,81 @@
         });
       });
       return { boards: boards };
+    }
+
+    function axesJson() {
+      var stopped = !!(state.estop || (state.dps && state.dps.powerstop && state.dps.powerstop.active));
+      var reason = state.estop ? 'Emergency stop is active' : (stopped ? 'Power stop is active' : '');
+      var regSet = {};
+      state.capiRegistered.forEach(function (id) { regSet[id] = true; });
+      var boards = [];
+      state.capiBoards.forEach(function (b) {
+        if (!regSet[b.id]) return;
+        if (b.link === 'can' && state.config.can !== 'y') return;
+        if (!b.caps.some(function (c) { return c.name === 'AXIS'; })) return;
+        var list = (state.capiAxes && state.capiAxes[b.id]) || [];
+        boards.push({
+          id: b.id, name: b.name, status: b.status, link: b.link, node: b.node,
+          loaded: true, loading: false,
+          lastOp: (state.capiAxisOp && state.capiAxisOp[b.id]) || { seq: 0, ok: true, reason: '', error: '' },
+          axes: clone(list)
+        });
+      });
+      return { stopped: stopped, stop_reason: reason, boards: boards };
+    }
+
+    function handleAxesPost(path, params, query) {
+      var op = path.split('/').pop();
+      var arg = function (k, d) {
+        if (params && params[k] !== undefined) return String(params[k]);
+        if (query && query[k] !== undefined) return String(query[k]);
+        return d === undefined ? '' : d;
+      };
+      var bid = arg('board');
+      if (!state.capiAxes || !state.capiAxes[bid] || state.capiRegistered.indexOf(bid) < 0) {
+        return textRes('board isn’t ready', 409);
+      }
+      if (op === 'refresh') return jsonRes({ ok: true });
+      var stopped = !!(state.estop || (state.dps && state.dps.powerstop && state.dps.powerstop.active));
+      if ((op === 'move' || op === 'rel' || op === 'home') && stopped) {
+        return textRes('Emergency stop is active', 409);
+      }
+      if (op === 'vel' && (parseInt(arg('speed', '0'), 10) || 0) !== 0 && stopped) {
+        return textRes('Emergency stop is active', 409);
+      }
+      state.capiAxisSeq = (state.capiAxisSeq || 1);
+      var seq = state.capiAxisSeq++;
+      var list = state.capiAxes[bid];
+      var idxStr = arg('index', '*');
+      var targets = idxStr === '*' ? list : list.filter(function (a) { return a.index === parseInt(idxStr, 10); });
+      if (!targets.length) return textRes('invalid axis index', 400);
+      targets.forEach(function (a) {
+        if (op === 'move') {
+          var v = parseInt(arg('target', '0'), 10) || 0;
+          a.pos = Math.max(a.min, Math.min(a.max, v));
+          a.state = 'moving';
+        } else if (op === 'rel') {
+          var n = (a.pos || 0) + (parseInt(arg('delta', '0'), 10) || 0);
+          if (a.wraps && a.max > a.min) {
+            var span = a.max - a.min;
+            n = a.min + (((n - a.min) % span + span) % span);
+          } else {
+            n = Math.max(a.min, Math.min(a.max, n));
+          }
+          a.pos = n;
+          a.state = 'moving';
+        } else if (op === 'vel') {
+          a.state = (parseInt(arg('speed', '0'), 10) || 0) === 0 ? 'idle' : 'spinning';
+        } else if (op === 'home' && a.canHome && !a.managed) {
+          a.pos = a.min;
+          a.state = 'homing';
+        } else if (op === 'stop') {
+          a.state = 'idle';
+        }
+      });
+      if (!state.capiAxisOp) state.capiAxisOp = {};
+      state.capiAxisOp[bid] = { seq: seq, ok: true, reason: '', error: '' };
+      return jsonRes({ ok: true, seq: seq });
     }
 
     function servosJson() {
@@ -1656,6 +1757,7 @@
         if (path === '/api/capi') return jsonRes(capiJson());
         if (path === '/api/capi/commands') return jsonRes(capiCommandsJson());
         if (path === '/api/servos') return jsonRes(servosJson());
+        if (path === '/api/axes') return jsonRes(axesJson());
         if (path === '/api/power') return jsonRes(dpsSnapshot());
         if (path === '/api/power/history') {
           return jsonRes(dpsHistoryJson(parseInt(query.c || '1', 10) || 1, parseInt(query.range || '1800', 10) || 1800));
@@ -2024,6 +2126,7 @@
           return textRes('OK');
         }
         if (path.indexOf('/api/servos/') === 0) return handleServosPost(path, params, query);
+        if (path.indexOf('/api/axes/') === 0) return handleAxesPost(path, params, query);
         if (path === '/api/network/image') {
           if (canUpdateJson().busy) return textRes('an update is running', 409);
           var imgSize = (meta && meta.size) || String(bodyStr || '').length || 320000;

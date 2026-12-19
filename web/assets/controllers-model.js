@@ -38,6 +38,7 @@ var ControllersModel = (function () {
   var BIND_TARGET_CAPI_SERVO  = 9;
   var TYPE_SERVO_TOGGLE       = 21;
   var TYPE_SEQ_TOGGLE         = 22;
+  var TYPE_AXIS_CMD           = 23;
   var BIND_SOURCE_RATE_Z      = 5;
   var BIND_UNITS = ['%', '°', '°', '°/s', '°/s', '°/s'];
 
@@ -407,6 +408,7 @@ var ControllersModel = (function () {
     if (act.t === 20) return '20';
     if (act.t === TYPE_SERVO_TOGGLE && act.tg) return '21,0,' + act.tg;
     if (act.t === TYPE_SEQ_TOGGLE && act.o && act.cl) return '22,0,' + act.o + '|' + act.cl;
+    if (act.t === TYPE_AXIS_CMD && act.ax) return '23,0,' + act.ax;
     if (d.SoundAction && act.t === d.SoundAction.TYPE) {
       var src = d.SoundAction.source(act);
       if (src === d.SoundAction.NATIVE) return d.SoundAction.nativeValue(act.r || '');
@@ -456,7 +458,44 @@ var ControllersModel = (function () {
     return null;
   }
 
-  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData) {
+  function describeAxisSpec(spec, axesData) {
+    var s = String(spec || '');
+    var parts = s.split(':');
+    if (parts.length < 3) return { label: 'Axis ' + s, note: 'Axis', why: 'Invalid axis action.' };
+    var bid = parts[0], idxRaw = parts[1], op = parts[2];
+    var val = parts.length >= 4 ? parts[3] : '';
+    var axName = idxRaw === '*' ? 'All Axes' : ('Axis #' + idxRaw);
+    var unit = '';
+    var why = '';
+    var boards = (axesData && axesData.boards) || [];
+    var board = null;
+    for (var bi = 0; bi < boards.length; bi++) {
+      if (boards[bi] && boards[bi].id === bid) { board = boards[bi]; break; }
+    }
+    if (axesData && boards.length && !board) why = 'Board ' + bid + ' has no AXIS capability or is offline.';
+    if (board && idxRaw !== '*') {
+      var idx = Number(idxRaw);
+      var ax = null;
+      (board.axes || []).forEach(function (a) { if (a && a.index === idx) ax = a; });
+      if (ax) {
+        axName = ax.label || axName;
+        unit = ax.unit && ax.unit !== 'unknown' ? (' ' + ax.unit) : '';
+        if (ax.managed && op !== 'stop') why = axName + ' is managed by ' + bid + '.';
+      } else {
+        why = 'Axis #' + idxRaw + ' not found on ' + bid + '.';
+      }
+    }
+    var lbl;
+    if (op === 'toggle') lbl = 'Toggle ' + bid + ' ' + axName;
+    else if (op === 'move') lbl = 'Move ' + bid + ' ' + axName + ' → ' + val + unit;
+    else if (op === 'rel') lbl = 'Step ' + bid + ' ' + axName + ' ' + (Number(val) >= 0 ? '+' : '') + val + unit;
+    else if (op === 'vel') lbl = 'Spin ' + bid + ' ' + axName + ' (' + val + '%)';
+    else if (op === 'home') lbl = 'Home ' + bid + ' ' + axName;
+    else lbl = 'Stop ' + bid + ' ' + axName;
+    return { label: lbl, note: 'AXIS v1', why: why };
+  }
+
+  function describeAction(act, cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData, axesData) {
     var d = resolveDeps(deps);
     if (!act || !act.t) return { val: '0', label: '— None —', cat: '', note: '', why: '' };
     var val = actToVal(act, d);
@@ -509,6 +548,10 @@ var ControllersModel = (function () {
     if (act.t === TYPE_SERVO_TOGGLE) {
       var st = describeServoTarget(act.tg || '', servosData);
       return { val: val, label: 'Toggle ' + st.label, cat: 'Servos', note: st.note || 'Toggle 0↔100%', why: st.why || '' };
+    }
+    if (act.t === TYPE_AXIS_CMD) {
+      var axd = describeAxisSpec(act.ax || '', axesData);
+      return { val: val, label: axd.label, cat: 'Axes', note: axd.note, why: axd.why };
     }
     if (act.t === TYPE_SEQ_TOGGLE) {
       var openName = act.o || '';
@@ -587,7 +630,7 @@ var ControllersModel = (function () {
     return (ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(1)) + ' s';
   }
 
-  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps, servosData) {
+  function buildActionCatalog(cfg, sndLib, sndWavs, capiBoards, seqList, hcrChannel, deps, servosData, axesData) {
     var d = resolveDeps(deps);
     var items = [];
     var hw = (cfg && cfg.audiohw) || 'none';
@@ -646,6 +689,53 @@ var ControllersModel = (function () {
           cat: 'Servos',
           group: 'Manual / Maestro Servos',
           meta: m.board || m.kind
+        });
+      });
+    }
+
+    // 1c. Axes (CAPI AXIS v1)
+    if (axesData && Array.isArray(axesData.boards)) {
+      axesData.boards.forEach(function (b) {
+        if (!b || !b.id || !Array.isArray(b.axes) || !b.axes.length) return;
+        var grp = b.name ? (b.id + ' — ' + b.name) : b.id;
+        b.axes.forEach(function (a) {
+          if (!a) return;
+          var name = a.label || ('Axis #' + a.index);
+          var u = a.unit && a.unit !== 'unknown' ? (' ' + a.unit) : '';
+          if (!a.managed) {
+            items.push({
+              val: '23,0,' + b.id + ':' + a.index + ':toggle',
+              label: 'Toggle ' + name + ' (' + a.min + '↔' + a.max + u + ')',
+              cat: 'Axes', group: grp, meta: b.id + ' #' + a.index
+            });
+            items.push({
+              val: '23,0,' + b.id + ':' + a.index + ':move:' + a.max,
+              label: 'Move ' + name + ' → ' + a.max + u,
+              cat: 'Axes', group: grp, meta: b.id + ' #' + a.index
+            });
+            if (a.canHome) {
+              items.push({
+                val: '23,0,' + b.id + ':' + a.index + ':home',
+                label: 'Home ' + name,
+                cat: 'Axes', group: grp, meta: b.id + ' #' + a.index
+              });
+            }
+          }
+          items.push({
+            val: '23,0,' + b.id + ':' + a.index + ':stop',
+            label: 'Stop ' + name,
+            cat: 'Axes', group: grp, meta: b.id + ' #' + a.index
+          });
+        });
+        items.push({
+          val: '23,0,' + b.id + ':*:home',
+          label: 'Home All ' + b.id + ' Axes',
+          cat: 'Axes', group: grp, meta: b.id
+        });
+        items.push({
+          val: '23,0,' + b.id + ':*:stop',
+          label: 'Stop All ' + b.id + ' Axes',
+          cat: 'Axes', group: grp, meta: b.id
         });
       });
     }
@@ -786,7 +876,7 @@ var ControllersModel = (function () {
              (it.meta && it.meta.toLowerCase().indexOf(q) >= 0) ||
              it.cat.toLowerCase().indexOf(q) >= 0;
     });
-    var cats = ['All', 'Commands', 'Sequences', 'Servos', 'Sounds', 'Board Cmds', 'Droid'];
+    var cats = ['All', 'Commands', 'Sequences', 'Servos', 'Axes', 'Sounds', 'Board Cmds', 'Droid'];
     var counts = {};
     cats.forEach(function (c) {
       counts[c] = c === 'All' ? matched.length : matched.filter(function (it) { return it.cat === c; }).length;
@@ -802,7 +892,7 @@ var ControllersModel = (function () {
     return btn ? btn[lyr] : null;
   }
 
-  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData) {
+  function itemSummary(item, cfg, btPctPicked, sndLib, sndWavs, capiBoards, seqList, seqLoaded, deps, servosData, axesData) {
     var d = resolveDeps(deps);
     var chips = [];
     if (!item || !cfg) return { mapped: false, chips: chips };
@@ -819,7 +909,7 @@ var ControllersModel = (function () {
               : (BIND_TARGETS[t] || 'Analog');
       if (t > 0) chips.push({ tag: 'Analog', label: tag, analog: true });
       if (t === BIND_TARGET_BUTTON) {
-        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
+        var vp = describeAction(btnAct(cfg, 25 + slot, 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
         if (vp.val !== '0') chips.push({ tag: 'Press', label: vp.label, warn: !!vp.why });
       }
       return { mapped: t > 0, chips: chips };
@@ -849,7 +939,7 @@ var ControllersModel = (function () {
       if (mode === 1) {
         [['p', 'Press'], ['l', 'Long'], ['d', '2×']].forEach(function (ly) {
           if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
-          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
+          var dc = describeAction(btnAct(cfg, bBase, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
           if (dc.val !== '0') chips.push({ tag: ly[1], label: dc.label, warn: !!dc.why });
         });
         if (!chips.length) chips.push({ tag: 'Momentary', label: 'No action yet', analog: true });
@@ -857,7 +947,7 @@ var ControllersModel = (function () {
       }
       var posTags = mode === 2 ? [['Low', 0], ['High', 1]] : [['Low', 0], ['Mid', 1], ['High', 2]];
       posTags.forEach(function (pt) {
-        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
+        var dp = describeAction(btnAct(cfg, bBase + pt[1], 'p'), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
         if (dp.val !== '0') chips.push({ tag: pt[0], label: dp.label, warn: !!dp.why });
       });
       if (!chips.length) {
@@ -877,7 +967,7 @@ var ControllersModel = (function () {
       if (ly[0] === 'p' && (alt === n || mute === n)) return;
       if (ly[0] === 'd' && !(cfg.dbtimeout > 0)) return;
       if (ly[0] === 'a' && !alt) return;
-      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData);
+      var desc = describeAction(btnAct(cfg, n, ly[0]), cfg, sndLib, sndWavs, capiBoards, seqList, seqLoaded, d, servosData, axesData);
       if (desc.val !== '0') {
         chips.push({ tag: ly[1], label: desc.label, warn: !!desc.why });
       }
@@ -910,6 +1000,7 @@ var ControllersModel = (function () {
     BIND_TARGET_CAPI_SERVO: BIND_TARGET_CAPI_SERVO,
     TYPE_SERVO_TOGGLE: TYPE_SERVO_TOGGLE,
     TYPE_SEQ_TOGGLE: TYPE_SEQ_TOGGLE,
+    TYPE_AXIS_CMD: TYPE_AXIS_CMD,
     BIND_SOURCE_RATE_Z: BIND_SOURCE_RATE_Z,
     BIND_UNITS: BIND_UNITS,
     SNIPS_ITEMS: SNIPS_ITEMS,
