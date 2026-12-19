@@ -296,6 +296,10 @@ struct AmidalaParameters {
   // The sequence names kRunSequence actions run, by slot (button_sequence.h).
   // A slot no action points at is free.
   char seqRefs[kSeqRefSlots][kSeqRefLen];
+  // Servo/group targets kServoToggle actions toggle, by slot (button_servo_toggle.h).
+  ServoToggleRef servoToggleRefs[kServoToggleSlots];
+  // Open/Close sequence pairs kSeqToggle actions alternate, by slot (button_seq_toggle.h).
+  SeqToggleRef seqToggleRefs[kSeqToggleSlots];
   DigitalOut D[kAssignablePinCount];  // matches the assignable pool size -- no hardware ceiling on DOUT
                      // count below that, unlike Servo's LEDC-channel limit
   SerialString Str[MAX_SERIAL_STRINGS];

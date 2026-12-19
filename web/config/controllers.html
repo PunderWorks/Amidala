@@ -58,7 +58,7 @@
       <button class="pk-close" onclick="closePicker()" aria-label="Close picker">&#10005;</button>
     </div>
     <div class="pk-search-wrap">
-      <input id="pk-search" class="pk-search" type="search" placeholder="Search commands, sequences, sounds, board commands…" oninput="renderPickerBody()">
+      <input id="pk-search" class="pk-search" type="search" placeholder="Search commands, sequences, servos, sounds, board commands…" oninput="renderPickerBody()">
       <button class="pk-none-btn" onclick="selectActionValue('0')">Clear (None)</button>
     </div>
     <div id="pk-hcr-bar" class="pk-hcr-bar" hidden></div>
@@ -78,6 +78,7 @@ var _cfg = null;
 var _sndLib = null, _sndWavs = null;
 var _capiBoards = [];
 var _seqList = [], _seqLoaded = false;
+var _servosData = null;
 var _tab = 'btn';
 var _side = 'right';
 var _selectedId = null;
@@ -119,6 +120,7 @@ function load() {
       loadSoundLists().then(render);
       loadCapiCommands().then(render);
       loadSequences().then(render);
+      loadServos().then(render);
     })
     .catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
 }
@@ -145,6 +147,13 @@ function loadSequences() {
   return fetch('/api/sequences', {cache: 'no-store'})
     .then(function(r) { return r.ok ? r.json() : {sequences: []}; })
     .then(function(d) { _seqList = (d && d.sequences) || []; _seqLoaded = true; })
+    .catch(function() {});
+}
+
+function loadServos() {
+  return fetch('/api/servos', {cache: 'no-store'})
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(d) { _servosData = d || null; })
     .catch(function() {});
 }
 
@@ -398,7 +407,7 @@ function renderButtonRow(item) {
   var alt  = M.activeAltButton(_cfg, _btPctPicked) === item.id;
   var mute = Number(_cfg.mutebutton || 0) === item.id;
   var isReserved = item.kind === 'reserved' || item.kind === 'rc-expand';
-  var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+  var sum = M.itemSummary(item, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
 
   var h = '<div class="btn-row' + (isOpen ? ' open' : '') + (isReserved ? ' reserved-row' : '') + '" id="row-' + escAttr(item.id) + '">';
   h += '<button class="btn-row-hdr" onclick="toggleControlRow(\'' + escAttr(item.id) + '\')">';
@@ -471,7 +480,7 @@ function renderLayerEditors(btnNum, btnLabel) {
       h += '<div class="act-pick-btn is-empty" style="cursor:default"><span class="act-pick-main"><span class="act-cat-pill">MUTE</span><span>Toggles droid sound mute</span></span></div><div></div></div></div>';
       return;
     }
-    var desc = M.describeAction(M.btnAct(_cfg, btnNum, lyr), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+    var desc = M.describeAction(M.btnAct(_cfg, btnNum, lyr), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
     var hasAct = desc.val !== '0';
     h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
          'onclick="openPickerForBtn(' + btnNum + ',\'' + lyr + '\',\'' + escAttr(btnLabel + ' → ' + ly[1]) + '\')">' +
@@ -549,7 +558,7 @@ function saveRcAux(slot, patch) {
 }
 
 function renderSinglePosPicker(btnNum, posLabel, titleLabel) {
-  var desc = M.describeAction(M.btnAct(_cfg, btnNum, 'p'), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+  var desc = M.describeAction(M.btnAct(_cfg, btnNum, 'p'), _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
   var hasAct = desc.val !== '0';
   var h = '<div class="lyr-block"><div class="lyr-edit-row"><div class="lyr-edit-lbl">' + escAttr(posLabel) + '</div>';
   h += '<button class="act-pick-btn' + (hasAct ? '' : ' is-empty') + '" ' +
@@ -687,15 +696,40 @@ function renderBtTriggerEditor(n, name) {
 function bindings() { return _cfg.snips_bindings || []; }
 function saveBinding(i, b) { apiPost('sbind_' + i, b ? M.bindCsv(b) : ''); }
 
+function renderServoGroupOpts(selected, emptyLabel) {
+  var names = M.servoGroupNames(_servosData);
+  var cur = String(selected || '');
+  var h = opt('', emptyLabel || '— Pick group —', cur);
+  names.forEach(function(n) { h += opt(n, n, cur); });
+  if (cur && names.indexOf(cur) < 0) h += opt(cur, cur + ' (missing)', cur);
+  return h;
+}
+
+function renderCapiServoOpts(selected, emptyLabel) {
+  var list = M.capiServoOptions(_servosData);
+  var cur = String(selected || '');
+  var found = false;
+  var h = opt('', emptyLabel || '— Pick CAPI servo —', cur);
+  list.forEach(function(sv) {
+    if (sv.key === cur) found = true;
+    h += opt(sv.key, sv.label, cur);
+  });
+  if (cur && !found) h += opt(cur, cur + ' (missing)', cur);
+  return h;
+}
+
+function bindUsesPercentPrefix(t) {
+  return Number(t) === M.BIND_TARGET_PERCENT;
+}
+
 function editBinding(i, field, el) {
   var b = Object.assign({}, bindings()[i]);
-  var v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value);
-  if (field === 'p' || field === 'ap') {
-    v = el.value.trim();
-    if (v && !M.validPercentPrefix(v)) {
-      showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
-      return;
-    }
+  var v = el.type === 'checkbox' ? (el.checked ? 1 : 0)
+        : (field === 'p' || field === 'ap') ? el.value.trim()
+        : Number(el.value);
+  if ((field === 'p' || field === 'ap') && bindUsesPercentPrefix(b.t) && v && !M.validPercentPrefix(v)) {
+    showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
+    return;
   }
   b[field] = v;
   if (field === 't' && v === M.BIND_TARGET_FLICK) {
@@ -704,17 +738,25 @@ function editBinding(i, field, el) {
   } else if (field === 'src' && Number(b.t) !== M.BIND_TARGET_FLICK) {
     var r = M.bindDefaultRange(v); b.min = r[0]; b.max = r[1];
   }
-  if (field === 't' && v === M.BIND_TARGET_SERVO && !b.a) b.a = 1;
-  if (field === 't' && v === M.BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
+  if (field === 't') {
+    if (v !== M.BIND_TARGET_PERCENT && v !== M.BIND_TARGET_SERVO_GROUP && v !== M.BIND_TARGET_CAPI_SERVO) {
+      b.p = ''; b.ap = '';
+    } else if (Number(bindings()[i].t) !== v) {
+      b.p = ''; b.ap = '';
+    }
+    if (v === M.BIND_TARGET_SERVO && !b.a) b.a = 1;
+    if (v === M.BIND_TARGET_DOMEPOS && !b.a) b.a = 90;
+  }
   saveBinding(i, b);
 }
 
 function saveSnipsTrigger(sideIdx, field, el) {
   var slot = M.findSnipsTriggerSlot(bindings(), sideIdx);
+  var curTarget = slot >= 0 ? Number(bindings()[slot].t) : 0;
   var v = el.type === 'checkbox' ? (el.checked ? 1 : 0)
         : (field === 'p' || field === 'ap') ? el.value.trim()
         : Number(el.value);
-  if ((field === 'p' || field === 'ap') && v && !M.validPercentPrefix(v)) {
+  if ((field === 'p' || field === 'ap') && bindUsesPercentPrefix(curTarget) && v && !M.validPercentPrefix(v)) {
     showToast('Command prefix: up to 15 characters, no spaces, commas, quotes or backslashes', true);
     return;
   }
@@ -772,6 +814,18 @@ function renderSnipsTriggerEditor(sideIdx) {
     h += '<div class="inline-field">Command <input type="text" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'p\',this)"></div>';
     if (alt) {
       h += '<div class="inline-field">Alt Command <input type="text" maxlength="15" placeholder="same as command" value="' + escAttr(b.ap || '') + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'ap\',this)"></div>';
+    }
+  }
+  if (t === M.BIND_TARGET_SERVO_GROUP) {
+    h += '<div class="inline-field">Servo Group <select id="trig-group-' + sideIdx + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'p\',this)">' + renderServoGroupOpts(b.p) + '</select></div>';
+    if (alt) {
+      h += '<div class="inline-field">Alt Group <select id="trig-altgroup-' + sideIdx + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'ap\',this)">' + renderServoGroupOpts(b.ap, 'Same as group') + '</select></div>';
+    }
+  }
+  if (t === M.BIND_TARGET_CAPI_SERVO) {
+    h += '<div class="inline-field">CAPI Servo <select id="trig-capi-' + sideIdx + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'p\',this)">' + renderCapiServoOpts(b.p) + '</select></div>';
+    if (alt) {
+      h += '<div class="inline-field">Alt Servo <select id="trig-altcapi-' + sideIdx + '" onchange="saveSnipsTrigger(' + sideIdx + ',\'ap\',this)">' + renderCapiServoOpts(b.ap, 'Same as servo') + '</select></div>';
     }
   }
   if (t > 0) {
@@ -849,6 +903,14 @@ function renderMotionPanel() {
     if (t === M.BIND_TARGET_PERCENT) {
       h += '<label>command <input type="text" name="bind-' + i + '-prefix" maxlength="15" placeholder="DM:PIEPCT" value="' + escAttr(b.p || '') + '" onchange="editBinding(' + i + ',\'p\',this)"></label>';
       if (alt) h += '<label>Alt command <input type="text" name="bind-' + i + '-altprefix" maxlength="15" placeholder="same as command" value="' + escAttr(b.ap || '') + '" onchange="editBinding(' + i + ',\'ap\',this)"></label>';
+    }
+    if (t === M.BIND_TARGET_SERVO_GROUP) {
+      h += '<label>group <select name="bind-' + i + '-prefix" onchange="editBinding(' + i + ',\'p\',this)">' + renderServoGroupOpts(b.p) + '</select></label>';
+      if (alt) h += '<label>Alt group <select name="bind-' + i + '-altprefix" onchange="editBinding(' + i + ',\'ap\',this)">' + renderServoGroupOpts(b.ap, 'Same as group') + '</select></label>';
+    }
+    if (t === M.BIND_TARGET_CAPI_SERVO) {
+      h += '<label>servo <select name="bind-' + i + '-prefix" onchange="editBinding(' + i + ',\'p\',this)">' + renderCapiServoOpts(b.p) + '</select></label>';
+      if (alt) h += '<label>Alt servo <select name="bind-' + i + '-altprefix" onchange="editBinding(' + i + ',\'ap\',this)">' + renderCapiServoOpts(b.ap, 'Same as servo') + '</select></label>';
     }
     if (t === M.BIND_TARGET_DOMEPOS && src <= 2) {
       h += '<label>± <input type="number" name="bind-' + i + '-arg" min="1" max="180" value="' + b.a + '" onchange="editBinding(' + i + ',\'a\',this)">°</label>';
@@ -933,7 +995,7 @@ function updateDiagramVisuals() {
       var it = items[i];
       if (it.ctl === ctl) {
         if (it.kind === 'reserved') g.classList.add('reserved');
-        var sum = M.itemSummary(it, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+        var sum = M.itemSummary(it, _cfg, _btPctPicked, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
         if (sum.mapped) g.classList.add('mapped');
         if (it.id === _selectedId) g.classList.add('on');
         break;
@@ -1098,8 +1160,17 @@ function setPickerCat(c) {
   renderPickerBody();
 }
 
+function selectSeqTogglePair() {
+  var oEl = document.getElementById('pk-pair-open');
+  var cEl = document.getElementById('pk-pair-close');
+  var o = oEl ? oEl.value : '';
+  var c = cEl ? cEl.value : '';
+  if (!o || !c) { showToast('Pick both an open and close sequence', true); return; }
+  selectActionValue('22,0,' + o + '|' + c);
+}
+
 function renderPickerBody() {
-  var catalog = M.buildActionCatalog(_cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _hcrChannel);
+  var catalog = M.buildActionCatalog(_cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _hcrChannel, null, _servosData);
   var q = document.getElementById('pk-search').value || '';
   var filtered = M.filterActionCatalog(catalog, q, _pickerCat);
 
@@ -1122,7 +1193,26 @@ function renderPickerBody() {
   document.getElementById('pk-tabs').innerHTML = tabsHtml;
 
   var body = document.getElementById('pk-body');
-  if (!filtered.items.length) {
+  var showPair = (_pickerCat === 'All' || _pickerCat === 'Sequences') && _seqList.length >= 2 && !q.trim();
+  var html = '';
+  if (showPair) {
+    var openDef = _seqList[0].name;
+    var closeDef = _seqList[1].name;
+    var seqOptsO = '', seqOptsC = '';
+    _seqList.forEach(function(s) {
+      if (!s || !s.name) return;
+      seqOptsO += opt(s.name, s.name, openDef);
+      seqOptsC += opt(s.name, s.name, closeDef);
+    });
+    html += '<div class="pk-pair-card">' +
+            '<div class="pk-pair-hdr">Toggle Sequence Pair (Open / Close)</div>' +
+            '<div class="pk-pair-row">' +
+            '<label>Open <select id="pk-pair-open">' + seqOptsO + '</select></label>' +
+            '<label>Close <select id="pk-pair-close">' + seqOptsC + '</select></label>' +
+            '<button class="pk-pair-btn" type="button" onclick="selectSeqTogglePair()">Use Pair</button>' +
+            '</div></div>';
+  }
+  if (!filtered.items.length && !showPair) {
     body.innerHTML = '<div class="pk-empty">No matching actions' + (q ? ' for “' + escAttr(q.trim()) + '”' : '') + '.</div>';
     return;
   }
@@ -1134,7 +1224,6 @@ function renderPickerBody() {
   });
 
   var curVal = currentPickerVal();
-  var html = '';
   order.forEach(function(gname) {
     html += '<div><div class="pk-group-hdr">' + escAttr(gname) + '</div><div class="pk-grid">';
     groups[gname].forEach(function(it) {
@@ -1160,6 +1249,14 @@ function parseValToTempAct(val) {
   }
   if (val.indexOf('19,') === 0) {
     return {t: 19, x: 0, n: val.slice(val.indexOf(',', 3) + 1)};
+  }
+  if (val.indexOf('21,') === 0) {
+    return {t: 21, x: 0, tg: val.slice(val.indexOf(',', 3) + 1)};
+  }
+  if (val.indexOf('22,') === 0) {
+    var rest = val.slice(val.indexOf(',', 3) + 1);
+    var bar = rest.indexOf('|');
+    return bar > 0 ? {t: 22, x: 0, o: rest.slice(0, bar), cl: rest.slice(bar + 1)} : {t: 0};
   }
   var nums = val.split(',').map(Number);
   var act = {t: nums[0] || 0};
@@ -1300,7 +1397,7 @@ function renderGestures() {
     h += '<div class="empty-note">No gestures configured.</div>';
   } else {
     gestures.forEach(function(g, i) {
-      var desc = M.describeAction(g, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+      var desc = M.describeAction(g, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
       var hasAct = desc.val !== '0';
       h += '<div class="gest-item">';
       h += '<div class="gest-code">' + escAttr(g.seq) + '</div>';
@@ -1317,7 +1414,7 @@ function renderGestures() {
     });
   }
 
-  var newDesc = M.describeAction(_newGestAct, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded);
+  var newDesc = M.describeAction(_newGestAct, _cfg, _sndLib, _sndWavs, _capiBoards, _seqList, _seqLoaded, null, _servosData);
   var newHasAct = newDesc.val !== '0';
   h += '<div class="add-form">' +
        '<input id="new-seq" type="text" placeholder="e.g. 258" maxlength="8" value="' + escAttr(_newGestSeq) + '" oninput="_newGestSeq=this.value">' +

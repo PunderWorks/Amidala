@@ -1,7 +1,9 @@
 #include "core/controller.h"
 #include "buttons/button_names.h"
 #include "buttons/button_capi.h"
+#include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
+#include "buttons/button_servo_toggle.h"
 
 static int findSerialStringById(AmidalaParameters &params, uint16_t id) {
   if (id == 0) return -1;
@@ -98,6 +100,16 @@ void AmidalaConsole::process(ButtonAction &button) {
     if (name) fController->startSequence(name);
     break;
   }
+  case button.kServoToggle: {
+    const char *target = button_servo_toggle::ref(params, button);
+    if (target) fController->toggleServoTarget(button.servotoggle.slot, target);
+    break;
+  }
+  case button.kSeqToggle: {
+    const SeqToggleRef *pair = button_seq_toggle::ref(params, button);
+    if (pair) fController->toggleSequencePair(button.seqtoggle.slot, *pair);
+    break;
+  }
   case button.kEstop:
     println(fController->isEstopActive() ? "RESUME (button)" : "! EMERGENCY STOP (button)");
     fController->toggleEstop();
@@ -126,7 +138,8 @@ void AmidalaConsole::process(ButtonAction &button) {
       button.action != ButtonAction::kHCRMuse &&
       button.action != ButtonAction::kMuteToggle &&
       button.action != ButtonAction::kPlaySound &&
-      button.action != ButtonAction::kRunSequence) {
+      button.action != ButtonAction::kRunSequence &&
+      button.action != ButtonAction::kSeqToggle) {
     fController->fAudio.playAck();
   }
   // Side-effect serial string (only for actions where serialid is not already the primary ref)

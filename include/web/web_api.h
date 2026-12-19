@@ -11,7 +11,9 @@
 #include "config/params.h"
 #include "buttons/button_sound.h"
 #include "buttons/button_capi.h"
+#include "buttons/button_seq_toggle.h"
 #include "buttons/button_sequence.h"
+#include "buttons/button_servo_toggle.h"
 #include "core/json_text.h"
 #include "version.h"
 #include "config/pin_assignment.h"
@@ -164,6 +166,8 @@ inline String buildInfoJson(const char* drive, const char* dome,
 //   {t:17,x:SRC,y:N[,r:NAME]} for kPlaySound (playSoundJson())
 //   {t:18,x:SLOT[,b:BOARD,c:CMD]} for kCapiCmd (capiCmdJson())
 //   {t:19,x:SLOT[,n:NAME]} for kRunSequence (seqActionJson())
+//   {t:21,x:SLOT[,tg:TARGET]} for kServoToggle (servoToggleJson())
+//   {t:22,x:SLOT[,o:OPEN,cl:CLOSE]} for kSeqToggle (seqToggleJson())
 // ---------------------------------------------------------------------------
 // kPlaySound's fields (button_sound.h): ,"x":SOURCE,"y":NUMBER and, for a
 // sound library name, ,"r":"NAME". Names can't hold a quote or backslash.
@@ -191,6 +195,28 @@ inline String seqActionJson(const ButtonAction& b, const AmidalaParameters* p) {
     return j;
 }
 
+inline String servoToggleJson(const ButtonAction& b, const AmidalaParameters* p) {
+    String j = ",\"x\":" + String(b.servotoggle.slot);
+    const char* target = p ? button_servo_toggle::ref(*p, b) : nullptr;
+    if (target) {
+        j += ",\"tg\":";
+        json_text::appendString(j, target);
+    }
+    return j;
+}
+
+inline String seqToggleJson(const ButtonAction& b, const AmidalaParameters* p) {
+    String j = ",\"x\":" + String(b.seqtoggle.slot);
+    const SeqToggleRef* r = p ? button_seq_toggle::ref(*p, b) : nullptr;
+    if (r) {
+        j += ",\"o\":";
+        json_text::appendString(j, r->openName);
+        j += ",\"cl\":";
+        json_text::appendString(j, r->closeName);
+    }
+    return j;
+}
+
 inline String buttonActionJson(const ButtonAction& b, const AmidalaParameters* p = nullptr) {
     String j = "{\"t\":";
     j += String(b.action);
@@ -203,6 +229,12 @@ inline String buttonActionJson(const ButtonAction& b, const AmidalaParameters* p
         break;
     case ButtonAction::kRunSequence:
         j += seqActionJson(b, p);
+        break;
+    case ButtonAction::kServoToggle:
+        j += servoToggleJson(b, p);
+        break;
+    case ButtonAction::kSeqToggle:
+        j += seqToggleJson(b, p);
         break;
     case ButtonAction::kSerialStr:
         j += ",\"x\":"; j += String(b.serialid);
@@ -503,14 +535,14 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
         json += ",\"min\":"; json += String(b.inMin);
         json += ",\"max\":"; json += String(b.inMax);
         json += ",\"inv\":"; json += b.invert ? "1" : "0";
-        json += ",\"p\":\"";  json += b.prefix; json += "\"";
-        json += ",\"ap\":\""; json += b.altPrefix; json += "\"";
+        json += ",\"p\":";  json_text::appendString(json, b.prefix);
+        json += ",\"ap\":"; json_text::appendString(json, b.altPrefix);
         // x: why it conflicts with another binding (one saved before the
         // check existed, or by hand in config.txt), sh: its input drives
-        // another binding too. Neither needs escaping.
+        // another binding too.
         char reason[96] = "";
         SnipsBindings::conflictReason(p.sbind, i, b, reason, sizeof(reason));
-        json += ",\"x\":\""; json += reason; json += "\"";
+        json += ",\"x\":"; json_text::appendString(json, reason);
         json += ",\"sh\":"; json += SnipsBindings::sharesInput(p.sbind, i) ? "1" : "0";
         json += "}";
     }
@@ -586,6 +618,12 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
             break;
         case ButtonAction::kRunSequence:
             json += seqActionJson(p.G[gi].action, &p);
+            break;
+        case ButtonAction::kServoToggle:
+            json += servoToggleJson(p.G[gi].action, &p);
+            break;
+        case ButtonAction::kSeqToggle:
+            json += seqToggleJson(p.G[gi].action, &p);
             break;
         case ButtonAction::kSerialStr:
             json += ",\"x\":"; json += String(p.G[gi].action.serialid);

@@ -1027,6 +1027,66 @@
   color: var(--muted);
 }
 
+.pk-pair-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.pk-pair-hdr {
+  font-size: .74rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pk-pair-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pk-pair-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: .72rem;
+  color: var(--muted);
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.pk-pair-row select {
+  flex: 1 1 110px;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: .74rem;
+}
+
+.pk-pair-btn {
+  padding: 5px 11px;
+  font-size: .74rem;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pk-pair-btn:hover {
+  opacity: .9;
+}
+
 .pk-body {
   flex: 1;
   overflow-y: auto;

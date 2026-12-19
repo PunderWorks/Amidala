@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "controllers/analog_percent.h"
 #include "dome/dome_flick.h"
@@ -49,10 +50,15 @@ enum class Target : uint8_t {
   kDomeFlick,     // rate: Alt + flick turns the dome, coasting to a stop (dome_flick.h);
                   // inMin/inMax = start / full-speed rate; arg unused (it was the
                   // glide time; top speed and friction are params.flicktop/flickfriction)
+  kServoGroup = 8, // named servo group in prefix (altPrefix with Alt held), 0..100%
+  kCapiServo = 9,  // CAPI servo "<board>:<idx>" in prefix (altPrefix with Alt held), 0..100%
   kCount
 };
 
 constexpr int kMaxBindings = 6;
+constexpr size_t kTargetNameLen = 32;  // holds 28-char group name, "BOARD:idx", or kPercent prefix
+static_assert(kTargetNameLen >= AnalogPercent::kPrefixLen,
+              "kTargetNameLen must fit AnalogPercent::kPrefixLen");
 
 // Virtual button numbers 25-30, after the Snips controllers' 24 physical
 // buttons, so a binding used as a button gets the same B/LB/AB/DB layers.
@@ -78,8 +84,8 @@ struct Binding {
   int16_t inMin = 0;   // source units, mapped to 0
   int16_t inMax = 100; // source units, mapped to 1
   bool invert = false;
-  char prefix[AnalogPercent::kPrefixLen] = {};     // kPercent: e.g. "DM:PIEPCT"
-  char altPrefix[AnalogPercent::kPrefixLen] = {};  // kPercent with Alt held; "" = same
+  char prefix[kTargetNameLen] = {};     // kPercent / kServoGroup / kCapiServo target
+  char altPrefix[kTargetNameLen] = {};  // Alt-held target; "" = same as prefix
 };
 
 // Default input range for a source, used when the UI adds a binding.
@@ -148,6 +154,70 @@ inline float normalize(const Binding &b, float raw) {
   return b.invert ? 1.0f - v : v;
 }
 
+// Valid named servo group target: 1..28 printable ASCII chars, no '|', ',', '"', '\'.
+// Spaces are allowed (e.g. "Pie Panels").
+inline bool validGroupTarget(const char *s) {
+  if (!s || !*s) return false;
+  size_t n = 0;
+  for (; s[n]; n++) {
+    char c = s[n];
+    if (n >= 28 || c < ' ' || c > '~' || c == '|' || c == ',' || c == '"' || c == '\\') {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Parses "<board>:<idx>" (board 1..16 printable non-space chars without ':,|"\', idx 0..254).
+inline bool parseCapiServoTarget(const char *s, char *boardOut, size_t boardCap, uint8_t &idxOut) {
+  if (!s || !*s) return false;
+  const char *colon = strchr(s, ':');
+  if (!colon || colon == s || colon[1] == '\0') return false;
+  size_t bLen = (size_t)(colon - s);
+  if (bLen > 16 || (boardOut && bLen >= boardCap)) return false;
+  for (size_t i = 0; i < bLen; i++) {
+    char c = s[i];
+    if (c <= ' ' || c > '~' || c == ':' || c == ',' || c == '|' || c == '"' || c == '\\') {
+      return false;
+    }
+  }
+  const char *p = colon + 1;
+  uint32_t v = 0;
+  for (size_t i = 0; p[i]; i++) {
+    if (p[i] < '0' || p[i] > '9' || i >= 3) return false;
+    v = v * 10u + (uint32_t)(p[i] - '0');
+  }
+  if (v > 254u) return false;
+  if (boardOut && boardCap > 0) {
+    memcpy(boardOut, s, bLen);
+    boardOut[bLen] = '\0';
+  }
+  idxOut = (uint8_t)v;
+  return true;
+}
+
+inline bool validCapiServoTarget(const char *s) {
+  uint8_t idx = 0;
+  return parseCapiServoTarget(s, nullptr, 0, idx);
+}
+
+inline bool setTargetField(Target target, char *out, const char *s) {
+  if (!s) s = "";
+  if (target == Target::kServoGroup) {
+    if (*s && !validGroupTarget(s)) return false;
+    strncpy(out, s, kTargetNameLen - 1);
+    out[kTargetNameLen - 1] = '\0';
+    return true;
+  }
+  if (target == Target::kCapiServo) {
+    if (*s && !validCapiServoTarget(s)) return false;
+    strncpy(out, s, kTargetNameLen - 1);
+    out[kTargetNameLen - 1] = '\0';
+    return true;
+  }
+  return AnalogPercent::setPrefix(out, s);
+}
+
 // ---- config line ------------------------------------------------------------
 // sbind=N,side,source,target,arg,inMin,inMax,invert[,prefix[,altPrefix]]
 // (N 1-based). The part after "sbind=" is also the value POSTed as
@@ -187,21 +257,21 @@ inline bool parseBinding(const char *csv, Binding *out) {
   b.inMax = (int16_t)v[5];
   b.invert = v[6] != 0;
   // prefix[,altPrefix]: neither may hold a comma, so split on the first.
-  char first[AnalogPercent::kPrefixLen + 1];
+  char first[kTargetNameLen + 1];
   const char *comma = strchr(prefix, ',');
   size_t len = comma ? (size_t)(comma - prefix) : strlen(prefix);
   if (len >= sizeof(first)) return false;
   memcpy(first, prefix, len);
   first[len] = '\0';
-  if (!AnalogPercent::setPrefix(b.prefix, first)) return false;
-  if (comma && !AnalogPercent::setPrefix(b.altPrefix, comma + 1)) return false;
+  if (!setTargetField(b.target, b.prefix, first)) return false;
+  if (comma && !setTargetField(b.target, b.altPrefix, comma + 1)) return false;
   *out = b;
   return true;
 }
 
 // Writes the parseBinding() form into `buf`. Returns the length written.
 // The longest line formatBinding() writes, NUL included.
-constexpr size_t kLineLen = 64;
+constexpr size_t kLineLen = 104;
 
 inline int formatBinding(const Binding &b, char *buf, size_t size) {
   bool alt = b.altPrefix[0] != '\0';
@@ -256,6 +326,26 @@ inline bool conflictReason(const Binding *all, int index, const Binding &cand, c
         return true;
       }
     }
+    if (t == Target::kServoGroup && o.target == Target::kServoGroup) {
+      for (int held = 0; held < 2; held++) {
+        const char *c1 = AnalogPercent::choosePrefix(cand.prefix, cand.altPrefix, held != 0);
+        const char *c2 = AnalogPercent::choosePrefix(o.prefix, o.altPrefix, held != 0);
+        if (*c1 && *c2 && strcasecmp(c1, c2) == 0) {
+          snprintf(buf, size, "Another input already moves group %s", c1);
+          return true;
+        }
+      }
+    }
+    if (t == Target::kCapiServo && o.target == Target::kCapiServo) {
+      for (int held = 0; held < 2; held++) {
+        const char *c1 = AnalogPercent::choosePrefix(cand.prefix, cand.altPrefix, held != 0);
+        const char *c2 = AnalogPercent::choosePrefix(o.prefix, o.altPrefix, held != 0);
+        if (*c1 && *c2 && strcmp(c1, c2) == 0) {
+          snprintf(buf, size, "Another input already moves servo %s", c1);
+          return true;
+        }
+      }
+    }
   }
   return false;
 }
@@ -291,6 +381,83 @@ struct PercentSend {
   char command[AnalogPercent::kCommandLen];
 };
 
+// A kServoGroup or kCapiServo binding's uniform percent update.
+struct ServoTargetSend {
+  uint8_t index = 0;
+  Target kind = Target::kNone;
+  char target[kTargetNameLen] = {};
+  uint8_t pct = 0;
+};
+
+// Streams a named servo group or CAPI servo target as 0..100%.
+// Reuses AnalogPercent::Smoother and AnalogPercent::Stream for identical
+// dead-zone, smoothing, rate limiting, and instant close behavior.
+class ServoTargetStream {
+public:
+  bool step(Target kind, const char *target, bool live, float v, uint32_t nowMs,
+            ServoTargetSend *out) {
+    if (!target) target = "";
+    if (kind != fKind || strcmp(target, fTarget) != 0) {
+      int pct = fStream.release();
+      fSmooth.reset();
+      Target oldKind = fKind;
+      char oldTarget[kTargetNameLen];
+      memcpy(oldTarget, fTarget, sizeof(oldTarget));
+      fKind = kind;
+      strncpy(fTarget, target, kTargetNameLen - 1);
+      fTarget[kTargetNameLen - 1] = '\0';
+      if (pct >= 0 && oldTarget[0] != '\0') {
+        writeOut(out, oldKind, oldTarget, pct);
+        return true;
+      }
+    }
+    if (!fTarget[0]) return false;
+    int pct;
+    if (live) {
+      pct = fStream.update(AnalogPercent::toPercent(fSmooth.update(v, nowMs)), nowMs);
+    } else {
+      fSmooth.reset();
+      pct = fStream.release();
+    }
+    if (pct < 0 && live) pct = fStream.tick(nowMs);
+    if (pct < 0) return false;
+    writeOut(out, fKind, fTarget, pct);
+    return true;
+  }
+
+  bool tick(uint32_t nowMs, ServoTargetSend *out) {
+    if (!fTarget[0]) return false;
+    int pct = fStream.tick(nowMs);
+    if (pct < 0) return false;
+    writeOut(out, fKind, fTarget, pct);
+    return true;
+  }
+
+  bool release(ServoTargetSend *out) {
+    int pct = fStream.release();
+    fSmooth.reset();
+    bool r = pct >= 0 && fTarget[0] != '\0';
+    if (r) writeOut(out, fKind, fTarget, pct);
+    fTarget[0] = '\0';
+    fKind = Target::kNone;
+    return r;
+  }
+
+private:
+  static void writeOut(ServoTargetSend *out, Target kind, const char *target, int pct) {
+    if (!out) return;
+    out->kind = kind;
+    strncpy(out->target, target, kTargetNameLen - 1);
+    out->target[kTargetNameLen - 1] = '\0';
+    out->pct = pct < 0 ? 0 : (pct > 100 ? 100 : (uint8_t)pct);
+  }
+
+  Target fKind = Target::kNone;
+  char fTarget[kTargetNameLen] = {};
+  AnalogPercent::Stream fStream;
+  AnalogPercent::Smoother fSmooth;
+};
+
 // What one uplink asks for. A scale of -1 means "this side has no binding
 // for it".
 struct Outputs {
@@ -305,6 +472,8 @@ struct Outputs {
   int buttonCount = 0;
   PercentSend percents[kMaxBindings];
   int percentCount = 0;
+  ServoTargetSend servoTargets[kMaxBindings];
+  int servoTargetCount = 0;
 };
 
 class Evaluator {
@@ -357,19 +526,29 @@ public:
           keepSent(i, fPercent[i].step(prefix, true, v, nowMs, nextCommand(out)), out);
           break;
         }
+        case Target::kServoGroup:
+        case Target::kCapiServo: {
+          const char *target = AnalogPercent::choosePrefix(b.prefix, b.altPrefix, altHeld);
+          keepServoTarget(i, fServoTarget[i].step(b.target, target, true, v, nowMs, nextServoTarget(out)), out);
+          break;
+        }
         default:
           break;
       }
     }
   }
 
-  // Call every loop, uplink or not: sends a kPercent binding's latest value
-  // once its rate-limit window has passed (analog_percent.h).
+  // Call every loop, uplink or not: sends a kPercent, kServoGroup, or kCapiServo
+  // binding's latest value once its rate-limit window has passed (analog_percent.h).
   void tick(uint32_t nowMs, const Binding *bindings, Outputs *out) {
     for (int i = 0; i < kMaxBindings; i++) {
       const Binding &b = bindings[i];
-      if (!b.used || b.target != Target::kPercent) continue;
-      keepSent(i, fPercent[i].tick(nowMs, nextCommand(out)), out);
+      if (!b.used) continue;
+      if (b.target == Target::kPercent) {
+        keepSent(i, fPercent[i].tick(nowMs, nextCommand(out)), out);
+      } else if (b.target == Target::kServoGroup || b.target == Target::kCapiServo) {
+        keepServoTarget(i, fServoTarget[i].tick(nowMs, nextServoTarget(out)), out);
+      }
     }
   }
 
@@ -395,21 +574,26 @@ public:
   }
 
   // Binding `i` is about to be edited or removed: whatever its command
-  // opened is closed first, and its stream starts over.
+  // or servo target opened is closed first, and its stream starts over.
   void releasePercent(int i, Outputs *out) {
     if (i < 0 || i >= kMaxBindings) return;
-    keepSent(i, fPercent[i].release(nextCommand(out)), out);
+    if (out) {
+      keepSent(i, fPercent[i].release(nextCommand(out)), out);
+      keepServoTarget(i, fServoTarget[i].release(nextServoTarget(out)), out);
+    } else {
+      fPercent[i].release(fScratch);
+      fServoTarget[i].release(&fServoScratch);
+    }
   }
 
   // Forgets held buttons and integration state for `side`'s bindings, so a
   // reconnect starts clean and a held binding doesn't fire on its first
-  // uplink back. With `out`, a kPercent binding left above 0 sends 0, so
-  // the panels don't stay open with no one holding them.
+  // uplink back. With `out`, a kPercent/kServoGroup/kCapiServo binding left
+  // above 0 sends 0, so the panels don't stay open with no one holding them.
   void reset(uint8_t side, const Binding *bindings, Outputs *out = nullptr) {
     for (int i = 0; i < kMaxBindings; i++) {
       if (bindings[i].side != side) continue;
-      if (out) releasePercent(i, out);
-      else fPercent[i].release(fScratch);
+      releasePercent(i, out);
       fFlick[i].stop();
       fPressed[i] = false;
       fLongPress[i] = ButtonLongPress();
@@ -430,6 +614,16 @@ private:
     if (!sent || out->percentCount >= kMaxBindings) return;
     out->percents[out->percentCount].index = (uint8_t)i;
     out->percentCount++;
+  }
+
+  ServoTargetSend *nextServoTarget(Outputs *out) {
+    return out->servoTargetCount < kMaxBindings ? &out->servoTargets[out->servoTargetCount] : &fServoScratch;
+  }
+
+  void keepServoTarget(int i, bool sent, Outputs *out) {
+    if (!sent || out->servoTargetCount >= kMaxBindings) return;
+    out->servoTargets[out->servoTargetCount].index = (uint8_t)i;
+    out->servoTargetCount++;
   }
 
   float integrate(int i, float rateDps, uint32_t nowMs) {
@@ -457,10 +651,12 @@ private:
   uint32_t fLastMs[kMaxBindings] = {};
   bool fHaveLast[kMaxBindings] = {};
   AnalogPercent::PrefixedStream fPercent[kMaxBindings];
+  ServoTargetStream fServoTarget[kMaxBindings];
   DomeFlick::Coaster fFlick[kMaxBindings];
   uint8_t fFlickTop = DomeFlick::kDefaultTopPct;
   uint8_t fFlickFriction = DomeFlick::kDefaultFrictionPct;
   char fScratch[AnalogPercent::kCommandLen];
+  ServoTargetSend fServoScratch;
 };
 
 }  // namespace SnipsBindings

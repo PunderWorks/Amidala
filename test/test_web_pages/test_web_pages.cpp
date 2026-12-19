@@ -2381,8 +2381,8 @@ void test_controllers_page_has_an_analog_tab() {
 // trigger or IMU input target with its command, and an inline Button vs.
 // Send Percent switch on the BT gamepad's L2/R2.
 void test_controllers_page_offers_percent_commands() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick']"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "BIND_TARGET_PERCENT = 6"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick', 'Servo group', 'CAPI servo']"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "BIND_TARGET_PERCENT     = 6"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "if (b.ap) return csv + ',' + (b.p || '') + ',' + b.ap;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "name=\"bind-' + i + '-altprefix\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BT_TRIGGER_ALT_KEYS = {11: 'btl2altpct', 13: 'btr2altpct'};"));
@@ -2413,9 +2413,9 @@ void test_controllers_page_shows_conflicts() {
 // cfg_flicktop/cfg_flickfriction), and hints when there's no rotation
 // source or Alt button.
 void test_controllers_page_offers_dome_flick() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick']"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_TARGET_FLICK   = 7;"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_SOURCE_RATE_Z  = 5;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "'Send percent', 'Dome flick', 'Servo group', 'CAPI servo']"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_TARGET_FLICK       = 7;"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "var BIND_SOURCE_RATE_Z      = 5;"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "b.min = 120; b.max = 400; b.a = 0;"));
     TEST_ASSERT_FALSE(contains(WEB_PAGE_CONTROLLERS, "-glide"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_CONTROLLERS, "(_cfg.flicktop || 80)"));

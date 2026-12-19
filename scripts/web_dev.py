@@ -157,6 +157,52 @@ def _seq_action(text):
     return None
 
 
+def _servo_toggle_action(text):
+    """Parse "<serialid>,<target>" for kServoToggle (21)."""
+    idx = text.find(",")
+    if idx < 0:
+        return None
+    try:
+        int(text[:idx])
+    except ValueError:
+        return None
+    tg = text[idx + 1:].strip()
+    if len(tg) < 3 or tg[1] != ":" or tg[0] not in ("g", "c", "a", "m"):
+        return None
+    if tg[0] == "g":
+        name = tg[2:]
+        if not name or len(name) > 28 or any(c < " " or c > "~" or c in '|,"\\' for c in name):
+            return None
+    elif tg[0] == "c":
+        if not _valid_capi_servo(tg[2:]):
+            return None
+    elif tg[0] == "a":
+        if not tg[2:].isdigit() or int(tg[2:]) > 254:
+            return None
+    elif tg[0] == "m":
+        if not tg[2:].isdigit() or not (1 <= int(tg[2:]) <= 65535):
+            return None
+    return {"t": 21, "x": 0, "tg": tg}
+
+
+def _seq_toggle_action(text):
+    """Parse "<serialid>,<open>|<close>" for kSeqToggle (22)."""
+    idx = text.find(",")
+    if idx < 0:
+        return None
+    try:
+        int(text[:idx])
+    except ValueError:
+        return None
+    rest = text[idx + 1:].strip()
+    if "|" not in rest:
+        return None
+    o, cl = [x.strip() for x in rest.split("|", 1)]
+    if not o or not cl or len(o) >= 36 or len(cl) >= 36 or "|" in cl:
+        return None
+    return {"t": 22, "x": 0, "o": o, "cl": cl}
+
+
 def _web_action(value):
     """A button or gesture action from the web API's value ("type[,arg1[,arg2]]")."""
     if value.startswith("17,"):
@@ -165,6 +211,10 @@ def _web_action(value):
         return _capi_action(value[3:])
     if value.startswith("19,"):
         return _seq_action(value[3:])
+    if value.startswith("21,"):
+        return _servo_toggle_action(value[3:])
+    if value.startswith("22,"):
+        return _seq_toggle_action(value[3:])
     nums = [int(x) for x in value.split(",") if x] if value and value != "0" else [0]
     t = nums[0] if nums else 0
     act = {"t": t}
@@ -185,6 +235,10 @@ def _parse_action(parts, offset=0):
         return _capi_action(",".join(parts[offset + 1:])) or {"t": 0}
     if offset < len(parts) and parts[offset] == "19":
         return _seq_action(",".join(parts[offset + 1:])) or {"t": 0}
+    if offset < len(parts) and parts[offset] == "21":
+        return _servo_toggle_action(",".join(parts[offset + 1:])) or {"t": 0}
+    if offset < len(parts) and parts[offset] == "22":
+        return _seq_toggle_action(",".join(parts[offset + 1:])) or {"t": 0}
     t = int(parts[offset]) if offset < len(parts) else 0
     x = int(parts[offset + 1]) if offset + 1 < len(parts) else 0
     y = int(parts[offset + 2]) if offset + 2 < len(parts) else 0
@@ -198,6 +252,29 @@ def _unused_binding():
     return {"u": 0, "s": 0, "src": 0, "t": 0, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "", "ap": ""}
 
 
+def _valid_group_target(s):
+    return not s or (len(s) <= 28 and all(" " <= c <= "~" and c not in '|,"\\' for c in s))
+
+
+def _valid_capi_servo(s):
+    if not s:
+        return True
+    if ":" not in s:
+        return False
+    board, idx = s.split(":", 1)
+    if not (1 <= len(board) <= 16) or any(c <= " " or c > "~" or c in ':,|"\\' for c in board):
+        return False
+    return idx.isdigit() and int(idx) <= 254
+
+
+def _valid_binding_target(t, val):
+    if t == 8:
+        return _valid_group_target(val)
+    if t == 9:
+        return _valid_capi_servo(val)
+    return _valid_prefix(val)
+
+
 def _parse_binding(csv):
     """Parse "side,source,target,arg,min,max,invert[,prefix[,altPrefix]]" like SnipsBindings::parseBinding()."""
     parts = csv.split(",")
@@ -205,11 +282,11 @@ def _parse_binding(csv):
         s, src, t, a, lo, hi, inv = [int(x) for x in parts[:7]]
     except ValueError:
         return None
-    if len(parts) > 9:
+    if len(parts) > 9 or not (0 <= t <= 9):
         return None
     prefix = parts[7] if len(parts) > 7 else ""
     alt = parts[8] if len(parts) > 8 else ""
-    if not (_valid_prefix(prefix) and _valid_prefix(alt)):
+    if not (_valid_binding_target(t, prefix) and _valid_binding_target(t, alt)):
         return None
     return {"u": 1, "s": s, "src": src, "t": t, "a": a, "min": lo, "max": hi,
             "inv": 1 if inv else 0, "p": prefix, "ap": alt}
@@ -260,6 +337,16 @@ def _binding_conflict(all_bindings, index, cand):
             c = _clashing_command(cand["p"], cand["ap"], o["p"], o["ap"], False)
             if c:
                 return "Another input already sends %s" % c
+        if t == 8 and o["t"] == 8:
+            for held in (False, True):
+                c1 = _command_for(cand["p"], cand["ap"], held, False)
+                c2 = _command_for(o["p"], o["ap"], held, False)
+                if c1 and c2 and c1.lower() == c2.lower():
+                    return "Another input already moves group %s" % c1
+        if t == 9 and o["t"] == 9:
+            c = _clashing_command(cand["p"], cand["ap"], o["p"], o["ap"], False)
+            if c:
+                return "Another input already moves servo %s" % c
     return None
 
 
@@ -3444,6 +3531,7 @@ def build_demo_seed() -> dict:
     btns[0]["l"] = {"t": 17, "x": 0, "y": 0, "r": "happy/whistle"}
     btns[1]["p"] = {"t": 17, "x": 0, "y": 0, "r": "happy/chirp"}
     btns[2]["p"] = {"t": 18, "x": 0, "b": "ASTRO", "c": "DM:PIES"}
+    btns[3]["p"] = {"t": 21, "x": 0, "tg": "g:Utility Arms"}
     btns[6]["p"] = {"t": 0}  # Alt hold on Right Bumper (btn 7)
     btns[6]["l"] = {"t": 12} # Long press -> E-stop / Resume
     btns[8]["p"] = {"t": 17, "x": 0, "y": 0, "r": "ack"}
@@ -3451,7 +3539,7 @@ def build_demo_seed() -> dict:
     btns[24]["p"] = {"t": 0}
     btns[25]["p"] = {"t": 17, "x": 0, "y": 0, "r": "beep"}
     if not (cfg["snips_bindings"][0]["u"]):
-        cfg["snips_bindings"][0] = {"u": 1, "s": 0, "src": 0, "t": 6, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "DM:PIEPCT", "ap": ""}
+        cfg["snips_bindings"][0] = {"u": 1, "s": 0, "src": 0, "t": 8, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "Pie Panels", "ap": "Lower Panels"}
     if not (cfg["snips_bindings"][1]["u"]):
         cfg["snips_bindings"][1] = {"u": 1, "s": 1, "src": 0, "t": 5, "a": 0, "min": 0, "max": 100, "inv": 0, "p": "", "ap": ""}
 

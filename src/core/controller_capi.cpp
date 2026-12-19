@@ -414,6 +414,68 @@ bool AmidalaController::moveServoGroup(const char *name, uint8_t pct, uint16_t d
   return true;
 }
 
+bool AmidalaController::toggleServoTarget(uint8_t slot, const char *target) {
+  if (slot >= kServoToggleSlots || !target || isEstopActive() || isPowerStopActive()) return false;
+  char name[kServoToggleTargetLen];
+  uint16_t num = 0;
+  button_servo_toggle::TargetKind kind =
+      button_servo_toggle::parseTarget(target, name, sizeof(name), num);
+  if (kind == button_servo_toggle::TargetKind::kInvalid) return false;
+
+  bool open = !fServoToggleState.isOpen(slot);
+  uint8_t pct = open ? 100 : 0;
+
+  switch (kind) {
+    case button_servo_toggle::TargetKind::kGroup:
+      if (!moveServoGroup(name, pct)) return false;
+      break;
+    case button_servo_toggle::TargetKind::kCapi: {
+      capi_hub::Hub &hub = capi();
+      int bi = hub.find(name);
+      if (bi < 0) return false;
+      const capi_servos::ServoItem *item = hub.servos((uint8_t)bi).findByIndex((uint8_t)num);
+      if (item && item->isManaged) return false;
+      if (hub.queueServoMove(name, (uint8_t)num, true, pct, false, 0, millis()) == 0) return false;
+      break;
+    }
+    case button_servo_toggle::TargetKind::kAmidala:
+      if (num >= params.getServoCount() ||
+          !servo_channels::isFree(servo_channels::build(), (uint8_t)num)) {
+        return false;
+      }
+      moveLocalServo((uint8_t)num, pct);
+      break;
+    case button_servo_toggle::TargetKind::kManual: {
+      const servo_store::ManualServo *m = servoStore().findManual(num);
+      if (!m) return false;
+      uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, pct);
+      uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs, m->speedMs);
+      if (m->kind == servo_store::ManualKind::kMaestro) {
+        moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd);
+      } else if (m->kind == servo_store::ManualKind::kWcbMaestro) {
+        moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd);
+      } else {
+        return false;
+      }
+      break;
+    }
+    default:
+      return false;
+  }
+
+  fServoToggleState.set(slot, open);
+  return true;
+}
+
+bool AmidalaController::toggleSequencePair(uint8_t slot, const SeqToggleRef &pair) {
+  if (slot >= kSeqToggleSlots || !pair.openName[0] || !pair.closeName[0]) return false;
+  bool open = !fSeqToggleState.isOpen(slot);
+  const char *name = open ? pair.openName : pair.closeName;
+  if (!startSequence(name)) return false;
+  fSeqToggleState.set(slot, open);
+  return true;
+}
+
 bool AmidalaController::startSequence(const char *name) {
   const sequence_store::Sequence *seq = sequenceStore().findByName(name);
   if (!seq) return false;

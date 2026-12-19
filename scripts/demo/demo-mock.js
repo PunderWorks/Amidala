@@ -208,11 +208,57 @@
     return n ? { t: 19, x: 0, n: n } : null;
   }
 
+  function validGroupTarget(s) {
+    if (!s) return true;
+    return s.length <= 28 && /^[ -~]{1,28}$/.test(s) && !/[|,"\\]/.test(s);
+  }
+
+  function validCapiServo(s) {
+    if (!s) return true;
+    var ci = s.indexOf(':');
+    if (ci <= 0 || ci > 16 || ci >= s.length - 1) return false;
+    var board = s.slice(0, ci);
+    var idxStr = s.slice(ci + 1);
+    if (!/^[!-~]+$/.test(board) || /[:,"|\\]/.test(board)) return false;
+    if (!/^\d{1,3}$/.test(idxStr)) return false;
+    return parseInt(idxStr, 10) <= 254;
+  }
+
+  function servoToggleAction(text) {
+    var s = String(text || '');
+    var idx = s.indexOf(',');
+    if (idx < 0 || isNaN(parseInt(s.slice(0, idx), 10))) return null;
+    var tg = s.slice(idx + 1).trim();
+    if (tg.length < 3 || tg.charAt(1) !== ':') return null;
+    var k = tg.charAt(0), rest = tg.slice(2);
+    if (k === 'g' && (!rest || !validGroupTarget(rest))) return null;
+    if (k === 'c' && (!rest || !validCapiServo(rest))) return null;
+    if (k === 'a' && (!/^\d{1,3}$/.test(rest) || parseInt(rest, 10) > 254)) return null;
+    if (k === 'm' && (!/^\d{1,5}$/.test(rest) || parseInt(rest, 10) < 1 || parseInt(rest, 10) > 65535)) return null;
+    if ('gcam'.indexOf(k) < 0) return null;
+    return { t: 21, x: 0, tg: tg };
+  }
+
+  function seqToggleAction(text) {
+    var s = String(text || '');
+    var idx = s.indexOf(',');
+    if (idx < 0 || isNaN(parseInt(s.slice(0, idx), 10))) return null;
+    var rest = s.slice(idx + 1).trim();
+    var bar = rest.indexOf('|');
+    if (bar <= 0) return null;
+    var o = rest.slice(0, bar).trim();
+    var cl = rest.slice(bar + 1).trim();
+    if (!o || !cl || o.length >= 36 || cl.length >= 36 || cl.indexOf('|') >= 0) return null;
+    return { t: 22, x: 0, o: o, cl: cl };
+  }
+
   function webAction(value) {
     var s = String(value || '');
     if (s.indexOf('17,') === 0) return soundAction(s.slice(3));
     if (s.indexOf('18,') === 0) return capiAction(s.slice(3));
     if (s.indexOf('19,') === 0) return seqAction(s.slice(3));
+    if (s.indexOf('21,') === 0) return servoToggleAction(s.slice(3));
+    if (s.indexOf('22,') === 0) return seqToggleAction(s.slice(3));
     var nums = (s && s !== '0') ? s.split(',').filter(Boolean).map(function (x) { return parseInt(x, 10) || 0; }) : [0];
     var t = nums[0] || 0;
     var act = { t: t };
@@ -241,15 +287,23 @@
     return null;
   }
 
+  function validBindingTarget(t, val) {
+    if (t === 8) return validGroupTarget(val);
+    if (t === 9) return validCapiServo(val);
+    return validPrefix(val);
+  }
+
   function parseBinding(csv) {
     var parts = String(csv || '').split(',');
     if (parts.length < 7 || parts.length > 9) return null;
     var nums = parts.slice(0, 7).map(function (x) { return parseInt(x, 10); });
     if (nums.some(isNaN)) return null;
+    var t = nums[2];
+    if (t < 0 || t > 9) return null;
     var p = parts[7] || '', ap = parts[8] || '';
-    if (!validPrefix(p) || !validPrefix(ap)) return null;
+    if (!validBindingTarget(t, p) || !validBindingTarget(t, ap)) return null;
     return {
-      u: 1, s: nums[0], src: nums[1], t: nums[2], a: nums[3],
+      u: 1, s: nums[0], src: nums[1], t: t, a: nums[3],
       min: nums[4], max: nums[5], inv: nums[6] ? 1 : 0, p: p, ap: ap
     };
   }
@@ -265,6 +319,23 @@
       if (cand.t === 3 && o.t === 3) return 'Dome position is already set on the ' + side + ' controller';
       if (cand.t === 2 && o.t === 2 && (cand.s === o.s || cand.a === o.a)) return 'Dome speed is already set on the ' + side + ' controller';
       if (cand.t === 4 && o.t === 4 && cand.a === o.a) return 'Servo ' + cand.a + ' is already controlled by the ' + side + ' controller';
+      if (cand.t === 6 && o.t === 6) {
+        var c = clashingCommand(cand.p, cand.ap, o.p, o.ap, false);
+        if (c) return 'Another input already sends ' + c;
+      }
+      if (cand.t === 8 && o.t === 8) {
+        for (var h = 0; h < 2; h++) {
+          var g1 = commandFor(cand.p, cand.ap, h === 1, false);
+          var g2 = commandFor(o.p, o.ap, h === 1, false);
+          if (g1 && g2 && g1.toLowerCase() === g2.toLowerCase()) {
+            return 'Another input already moves group ' + g1;
+          }
+        }
+      }
+      if (cand.t === 9 && o.t === 9) {
+        var cs = clashingCommand(cand.p, cand.ap, o.p, o.ap, false);
+        if (cs) return 'Another input already moves servo ' + cs;
+      }
       if (BIND_ONE_PER_SIDE[cand.t] && o.t === cand.t && o.s === cand.s) {
         return BIND_ONE_PER_SIDE[cand.t] + ' is already set on the ' + side + ' controller';
       }
