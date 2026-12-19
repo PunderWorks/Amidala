@@ -450,6 +450,7 @@ void test_audio_page_schema_keys() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'mindelay'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'maxdelay'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'ackon'"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'seqpausemuse'"));
 }
 
 void test_info_json_has_free_heap() {
@@ -633,7 +634,8 @@ static AmidalaParameters makeParams() {
     p.volume      = 50;
     p.startup     = true;
     p.rndon       = true;
-    p.ackon       = false;
+    p.ackon        = false;
+    p.seqpausemuse = true;
     p.goslow      = false;
     p.mix12       = false;
     p.autocorrect = false;
@@ -975,6 +977,7 @@ void test_full_config_json_bool_true_encodes_as_y() {
     String json = buildFullConfigJson(p);
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"startup\":\"y\""));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"rndon\":\"y\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"seqpausemuse\":\"y\""));
 }
 
 void test_full_config_json_bool_false_encodes_as_n() {

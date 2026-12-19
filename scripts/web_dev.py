@@ -397,6 +397,7 @@ def parse_dev_config(path):
         "maxdelay":      120,
         "musefolder":    "",
         "ackon":         "n",
+        "seqpausemuse":  "y",
         "goslow":        "n",
         "mix12":         "n",
         "auto":          "n",
@@ -564,7 +565,7 @@ def parse_dev_config(path):
                   "wcbquantity", "wcbid", "outboundserial", "hcrlink", "wifichannel",
                   "dps1powers", "dps2powers", "dpsbaud1", "dpsbaud2",
                   "powerloginterval", "powerlogmaxkb", "cannode", "maestrobaud", "maestrodev"}
-    _str_keys  = {"startup", "rndon", "ackon", "goslow", "mix12", "auto",
+    _str_keys  = {"startup", "rndon", "ackon", "seqpausemuse", "goslow", "mix12", "auto",
                   "i2cenable", "wifion", "wifissid", "wifipassword", "xbr", "xbl",
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",

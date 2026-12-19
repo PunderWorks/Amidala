@@ -57,6 +57,7 @@ public:
   void stopEmote() override { amidala.fHCR.StopEmote(); }
   uint32_t nowMs() override { return millis(); }
   void waitMs(uint32_t ms) override { delay(ms); }
+  uint32_t randomVal() override { return (uint32_t)random(); }
 };
 
 VocalizerPort sVocalizerPort;
@@ -120,18 +121,21 @@ void AmidalaAudio::process() {
   if (!fController) return;
   if (fController->params.audiohw != fActiveHw) select(fController->params.audiohw);
   active().process();
+  const AmidalaParameters &params = fController->params;
+  uint32_t now = millis();
+  bool seqActive = fController->isSequenceRunning() ||
+                   fController->fSequences.nameAt(now)[0] != '\0';
+  if (HcrAudio *h = hcr()) {
+    h->updateSequenceHold(seqActive, params.seqpausemuse, params.mindelay, params.maxdelay);
+  }
 #if AMIDALA_HAS_NATIVE_AUDIO
   if (NativeAudio *n = native()) {
     // Muse follows its settings live (unlike the HCR's, sent at start-up).
-    const AmidalaParameters &params = fController->params;
-    uint32_t now = millis();
     n->setMuse(params.rndon);
     n->muse().setRange(params.mindelay, params.maxdelay);
     n->muse().setFolder(params.musefolder);
-    // Quiet while e-stopped, while a timeline sequence runs, or just after
-    // a standalone sequence trigger (SequenceTracker).
-    bool hold = fController->isEstopActive() || fController->isSequenceRunning() ||
-                fController->fSequences.nameAt(now)[0] != '\0';
+    // Quiet while e-stopped, or while a sequence is active when enabled.
+    bool hold = fController->isEstopActive() || (params.seqpausemuse && seqActive);
     n->museTick(now, hold);
   }
 #endif

@@ -85,6 +85,11 @@ void test_default_ackon_false() {
     TEST_ASSERT_FALSE(gDefaultParams.ackon);
 }
 
+void test_default_seqpausemuse_true() {
+    gDefaultParams.init();
+    TEST_ASSERT_TRUE(gDefaultParams.seqpausemuse);
+}
+
 void test_default_btcontrolleron_false() {
     gDefaultParams.init();
     TEST_ASSERT_FALSE(gDefaultParams.btcontrolleron);
@@ -702,6 +707,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_default_startup_true);
     RUN_TEST(test_default_rndon_true);
     RUN_TEST(test_default_ackon_false);
+    RUN_TEST(test_default_seqpausemuse_true);
     RUN_TEST(test_default_btcontrolleron_false);
     RUN_TEST(test_default_wcbenable_false);
     RUN_TEST(test_default_wcb_identity_zeroed);

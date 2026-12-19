@@ -181,6 +181,8 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.maxdelay);
     fOutput->print(F("Ack Sound: "));
     fOutput->println(params.ackon ? F("On") : F("Off"));
+    fOutput->print(F("Pause Muse During Sequences: "));
+    fOutput->println(params.seqpausemuse ? F("On") : F("Off"));
     fOutput->print(F("Ack Types: "));
     fOutput->println("AutoDome,Disable,Slow-Mode");
     fOutput->println();
@@ -493,6 +495,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_rndon,
     &AmidalaConfig::cfg_musefolder,
     &AmidalaConfig::cfg_ackon,
+    &AmidalaConfig::cfg_seqpausemuse,
     &AmidalaConfig::cfg_mix12,
     &AmidalaConfig::cfg_autocorrect,
     &AmidalaConfig::cfg_goslow,

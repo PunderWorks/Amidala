@@ -43,6 +43,8 @@ public:
   virtual uint32_t nowMs() = 0;
   // Blocks for ms (pacing between back-to-back commands).
   virtual void waitMs(uint32_t ms) = 0;
+  // Random value for delayed muse resume after sequences.
+  virtual uint32_t randomVal() { return 0; }
 };
 
 class HcrAudio : public AudioBackend {
@@ -93,6 +95,10 @@ public:
     fSavedA = fSettings.volumeA;
     fSavedB = fSettings.volumeB;
     fMusing = fSettings.muse;
+    fMusePausedBySeq = false;
+    fMuseResumeWaiting = false;
+    fMuseResumeStartMs = 0;
+    fMuseResumeDelayMs = 0;
     fMuted = false;
     uint32_t now = fPort.nowMs();
     fLastVolumeUpdate = now - kVolumeThrottleMs;
@@ -103,6 +109,10 @@ public:
 
   void end() override {
     fInitPending = false;
+    fMusePausedBySeq = false;
+    fMuseResumeWaiting = false;
+    fMuseResumeStartMs = 0;
+    fMuseResumeDelayMs = 0;
     fWavs.reset();
   }
 
@@ -175,11 +185,66 @@ public:
   }
 
   void setMuse(bool on) override {
+    fMusePausedBySeq = false;
+    fMuseResumeWaiting = false;
     fMusing = on;
     fPort.setMuse(on);
   }
   // A local mirror: asking the HCR would need a reply round trip.
   bool musing() const override { return fMusing; }
+  bool musePausedBySequence() const { return fMusePausedBySeq; }
+
+  // Pauses HCR muse while a sequence is active (`hold`), and waits a random
+  // [minS, maxS] interval after `hold` clears before sending M1,QM so the
+  // HCR doesn't immediately chirp the moment a sequence finishes.
+  void updateSequenceHold(bool hold, bool enabled, uint32_t minS, uint32_t maxS) {
+    if (fInitPending) return;
+    if (!enabled) {
+      if (fMusePausedBySeq) {
+        fMusePausedBySeq = false;
+        fMuseResumeWaiting = false;
+        if (fMusing) fPort.setMuse(true);
+      }
+      return;
+    }
+    if (hold) {
+      if (!fMusing) return;
+      if (!fMusePausedBySeq) {
+        fMusePausedBySeq = true;
+        fMuseResumeWaiting = false;
+        fPort.setMuse(false);
+      } else if (fMuseResumeWaiting) {
+        // Another sequence started during cooldown; keep muse paused.
+        fMuseResumeWaiting = false;
+      }
+      return;
+    }
+    if (!fMusePausedBySeq) return;
+    if (!fMuseResumeWaiting) {
+      uint32_t lo = minS <= 3600u ? minS : 3600u;
+      uint32_t hi = maxS <= 3600u ? maxS : 3600u;
+      if (lo > hi) {
+        uint32_t tmp = lo;
+        lo = hi;
+        hi = tmp;
+      }
+      uint32_t delayS = lo + (fPort.randomVal() % ((hi - lo) + 1u));
+      fMuseResumeDelayMs = delayS * 1000u;
+      fMuseResumeStartMs = fPort.nowMs();
+      if (fMuseResumeDelayMs == 0u) {
+        fMusePausedBySeq = false;
+        fPort.setMuse(true);
+      } else {
+        fMuseResumeWaiting = true;
+      }
+      return;
+    }
+    if ((uint32_t)(fPort.nowMs() - fMuseResumeStartMs) >= fMuseResumeDelayMs) {
+      fMusePausedBySeq = false;
+      fMuseResumeWaiting = false;
+      fPort.setMuse(true);
+    }
+  }
 
 private:
   // The commands the HCR needs once it has booted. Sent back to back without
@@ -255,6 +320,10 @@ private:
   uint8_t fSavedB = 50;
   bool fMuted = false;
   bool fMusing = false;
+  bool fMusePausedBySeq = false;
+  bool fMuseResumeWaiting = false;
+  uint32_t fMuseResumeStartMs = 0;
+  uint32_t fMuseResumeDelayMs = 0;
   uint32_t fLastVolumeUpdate = 0;
   uint32_t fLastSend = 0;
 };
