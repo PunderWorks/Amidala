@@ -77,6 +77,30 @@ inline float ease(sequence_store::EasingKind kind, float u) {
   return u;
 }
 
+// Lightweight deterministic PRNG (xorshift32) for reproducible preview runs
+// and native unit tests. Live hardware runs use Executor::randomUint32().
+class Prng {
+public:
+  void seed(uint32_t s) { fState = s ? s : 0x6D2B79F5u; }
+
+  uint32_t next() {
+    uint32_t x = fState ? fState : 0x6D2B79F5u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    fState = x;
+    return x;
+  }
+
+  uint32_t range(uint32_t lo, uint32_t hi) {
+    if (lo >= hi) return lo;
+    return lo + (next() % ((hi - lo) + 1u));
+  }
+
+private:
+  uint32_t fState = 0x6D2B79F5u;
+};
+
 class Executor {
 public:
   virtual ~Executor() {}
@@ -125,12 +149,17 @@ public:
   virtual void relaxCapiServos(const char *board) { (void)board; }
   virtual void runOnStopSequence(const char *seqName) { (void)seqName; }
   virtual void log(const char *msg) { (void)msg; }
+  virtual uint32_t randomUint32() { return 0; }
 };
 
 class Runner {
 public:
   static constexpr uint8_t kMaxRemoteMoves = 24;
-  static constexpr uint8_t kMaxStaggeredMoves = 32;
+  static constexpr uint8_t kMaxStaggeredMoves = 64;
+  static constexpr uint8_t kMaxActiveFlutters = 8;
+  static constexpr uint16_t kDefaultFlutterLegMs = 200;
+  static constexpr uint16_t kMinFlutterLegMs = 50;
+  static constexpr uint16_t kMaxFlutterLegMs = 5000;
   static constexpr uint32_t kFastStepMs = 50;
   static constexpr uint32_t kSlowStepMs = 100;
   static constexpr uint32_t kDomePauseRefreshMs = 60000u;
@@ -150,16 +179,20 @@ public:
     fLoopIter = 0;
     fRunId = 0;
     fLastStopReason = StopReason::kNone;
+    fUseSeededRng = false;
+    fPrng.seed(0);
     clearRemoteMoves();
     clearStaggeredMoves();
+    clearFlutters();
   }
 
-  bool start(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec) {
-    return startInternal(seq, nowMs, exec, false);
+  bool start(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec,
+             uint32_t seed = 0) {
+    return startInternal(seq, nowMs, exec, false, seed);
   }
 
   bool startCleanup(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec) {
-    return startInternal(seq, nowMs, exec, true);
+    return startInternal(seq, nowMs, exec, true, 0);
   }
 
   void stop(StopReason reason = StopReason::kUser, Executor *exec = nullptr) {
@@ -177,6 +210,7 @@ public:
     fLastStopReason = reason;
     clearRemoteMoves();
     clearStaggeredMoves();
+    clearFlutters();
 
     if (!wasRunning || !exec) return;
 
@@ -275,11 +309,14 @@ public:
       if (!fireEventsUpTo(targetTlMs, false, false, nowMs, exec)) return;
     }
 
+    tickFlutters(nowMs, exec);
+    if (!fRunning) return;
     tickStaggeredMoves(nowMs, exec);
     tickRemoteMoves(nowMs, exec);
 
     if (fNextLoop >= fActive.loopCount && fNextEvent >= fActive.eventCount &&
-        !hasActiveStaggeredMove() && !hasActiveRemoteMove() && elapsed >= fTotalMs) {
+        !hasActiveFlutter() && !hasActiveStaggeredMove() && !hasActiveRemoteMove() &&
+        elapsed >= fTotalMs) {
       stop(StopReason::kCompleted, &exec);
     }
   }
@@ -378,6 +415,23 @@ private:
     uint32_t delayMs = 0;
   };
 
+  struct ActiveFlutter {
+    bool active = false;
+    char groupName[sequence_store::kMaxArgLen + 1] = {};
+    uint32_t originMs = 0;
+    uint32_t windowMs = 0;
+    uint32_t nextPulseOriginMs = 0;
+    uint32_t nextPulseDelayMs = 0;
+    uint16_t stagMinMs = 0;
+    uint16_t stagMaxMs = 0;
+    uint16_t legMs = kDefaultFlutterLegMs;
+    uint8_t minPct = 50;
+    uint8_t maxPct = 100;
+    uint8_t closePct = 0;
+    sequence_store::EasingKind easing = sequence_store::EasingKind::kLinear;
+    int8_t lastMemberIdx = -1;
+  };
+
   void clearRemoteMoves() {
     for (uint8_t i = 0; i < kMaxRemoteMoves; i++) fRemoteMoves[i].active = false;
     for (uint8_t i = 0; i < kMaxRemoteMoves; i++) fKnownPcts[i].valid = false;
@@ -385,6 +439,139 @@ private:
 
   void clearStaggeredMoves() {
     for (uint8_t i = 0; i < kMaxStaggeredMoves; i++) fStaggered[i].active = false;
+  }
+
+  void clearFlutters() {
+    for (uint8_t i = 0; i < kMaxActiveFlutters; i++) fFlutters[i].active = false;
+  }
+
+  bool hasActiveFlutter() const {
+    for (uint8_t i = 0; i < kMaxActiveFlutters; i++) {
+      if (fFlutters[i].active) return true;
+    }
+    return false;
+  }
+
+  uint32_t nextRand(Executor &exec) {
+    return fUseSeededRng ? fPrng.next() : exec.randomUint32();
+  }
+
+  uint32_t randRange(Executor &exec, uint32_t lo, uint32_t hi) {
+    if (lo >= hi) return lo;
+    return lo + (nextRand(exec) % ((hi - lo) + 1u));
+  }
+
+  bool enqueueStaggered(const servo_store::GroupMember &member, int8_t startPct, uint8_t endPct,
+                        uint32_t durationMs, sequence_store::EasingKind easing,
+                        uint32_t originMs, uint32_t delayMs) {
+    for (uint8_t k = 0; k < kMaxStaggeredMoves; k++) {
+      if (!fStaggered[k].active) {
+        StaggeredMove &sm = fStaggered[k];
+        sm.active = true;
+        sm.member = member;
+        sm.startPct = startPct;
+        sm.endPct = endPct;
+        sm.durationMs = durationMs;
+        sm.easing = easing;
+        sm.originMs = originMs;
+        sm.delayMs = delayMs;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool memberHasPendingMove(const servo_store::GroupMember &m) const {
+    for (uint8_t k = 0; k < kMaxStaggeredMoves; k++) {
+      const StaggeredMove &sm = fStaggered[k];
+      if (!sm.active) continue;
+      if (sm.member.kind == m.kind && sm.member.id == m.id &&
+          strcmp(sm.member.board, m.board) == 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static uint8_t collectEligibleMembers(const servo_store::NamedGroup &g, Executor &exec,
+                                        uint8_t *outIdx) {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < g.memberCount; i++) {
+      const servo_store::GroupMember &m = g.members[i];
+      if (m.kind == servo_store::MemberKind::kCapi && exec.isCapiServoManaged(m.board, (uint8_t)m.id)) {
+        continue;
+      }
+      outIdx[n++] = i;
+    }
+    return n;
+  }
+
+  uint32_t pickFlutterDelay(const ActiveFlutter &fl, Executor &exec) {
+    if (fl.stagMinMs == 0 && fl.stagMaxMs == 0) return fl.legMs;
+    uint32_t lo = fl.stagMinMs;
+    uint32_t hi = fl.stagMaxMs >= lo ? fl.stagMaxMs : lo;
+    if (lo < 50u) lo = 50u;
+    if (hi < lo) hi = lo;
+    return randRange(exec, lo, hi);
+  }
+
+  void fireFlutterPulse(ActiveFlutter &fl, const servo_store::NamedGroup &g,
+                        uint32_t nowMs, Executor &exec) {
+    uint8_t eligible[servo_store::kMaxGroupMembers];
+    uint8_t count = collectEligibleMembers(g, exec, eligible);
+    if (count == 0) return;
+
+    // Prefer panels not currently mid-pulse and not equal to lastMemberIdx.
+    uint8_t candidates[servo_store::kMaxGroupMembers];
+    uint8_t cCount = 0;
+    for (uint8_t i = 0; i < count; i++) {
+      uint8_t idx = eligible[i];
+      if (count > 1 && (int8_t)idx == fl.lastMemberIdx) continue;
+      if (memberHasPendingMove(g.members[idx])) continue;
+      candidates[cCount++] = idx;
+    }
+    if (cCount == 0) {
+      for (uint8_t i = 0; i < count; i++) {
+        uint8_t idx = eligible[i];
+        if (count > 1 && (int8_t)idx == fl.lastMemberIdx) continue;
+        candidates[cCount++] = idx;
+      }
+    }
+    if (cCount == 0) {
+      candidates[cCount++] = eligible[0];
+    }
+
+    uint8_t picked = candidates[randRange(exec, 0, (uint32_t)(cCount - 1u))];
+    fl.lastMemberIdx = (int8_t)picked;
+    uint8_t openPct = (uint8_t)randRange(exec, fl.minPct, fl.maxPct);
+    const servo_store::GroupMember &m = g.members[picked];
+    dispatchSingleGroupMember(m, -1, openPct, fl.legMs, fl.easing, nowMs, exec);
+    enqueueStaggered(m, -1, fl.closePct, fl.legMs, fl.easing, nowMs, fl.legMs);
+  }
+
+  void tickFlutters(uint32_t nowMs, Executor &exec) {
+    for (uint8_t i = 0; i < kMaxActiveFlutters; i++) {
+      ActiveFlutter &fl = fFlutters[i];
+      if (!fl.active) continue;
+      uint32_t elapsed = (uint32_t)(nowMs - fl.originMs);
+      if (elapsed + fl.legMs >= fl.windowMs) {
+        fl.active = false;
+        continue;
+      }
+      if ((uint32_t)(nowMs - fl.nextPulseOriginMs) < fl.nextPulseDelayMs) continue;
+      const servo_store::NamedGroup *g = exec.findServoGroup(fl.groupName);
+      if (!g || g->memberCount == 0) {
+        fl.active = false;
+        continue;
+      }
+      fireFlutterPulse(fl, *g, nowMs, exec);
+      fl.nextPulseOriginMs = nowMs;
+      fl.nextPulseDelayMs = pickFlutterDelay(fl, exec);
+      if (exec.isMotionStopped()) {
+        stop(StopReason::kEstop, &exec);
+        return;
+      }
+    }
   }
 
   bool hasActiveStaggeredMove() const {
@@ -501,8 +688,71 @@ private:
       return;
     }
     auto easing = (sequence_store::EasingKind)ev.subArg;
+    auto randMode = (sequence_store::RandMode)ev.subKind;
     uint16_t staggerMs = ev.intArg > 0 ? (uint16_t)ev.intArg : 0;
     uint16_t dur16 = ev.durationMs > 65535u ? 65535u : (uint16_t)ev.durationMs;
+
+    if (randMode == sequence_store::RandMode::kSubset) {
+      uint8_t eligible[servo_store::kMaxGroupMembers];
+      uint8_t poolLen = collectEligibleMembers(*g, exec, eligible);
+      if (poolLen == 0) return;
+      for (uint8_t i = poolLen - 1; i > 0; i--) {
+        uint8_t j = (uint8_t)randRange(exec, 0, i);
+        uint8_t tmp = eligible[i];
+        eligible[i] = eligible[j];
+        eligible[j] = tmp;
+      }
+      uint8_t pick = (ev.randCount == 0 || ev.randCount > poolLen) ? poolLen : ev.randCount;
+      uint32_t pctLo = ev.randMinPct <= ev.randMaxPct ? ev.randMinPct : ev.randMaxPct;
+      uint32_t pctHi = ev.randMinPct <= ev.randMaxPct ? ev.randMaxPct : ev.randMinPct;
+      uint32_t stagLo = staggerMs;
+      uint32_t stagHi = ev.randStaggerMaxMs >= stagLo ? ev.randStaggerMaxMs : stagLo;
+      uint32_t durLo = ev.durationMs;
+      uint32_t durHi = ev.randSpeedMs > durLo ? ev.randSpeedMs : durLo;
+      uint32_t cumDelay = 0;
+      for (uint8_t i = 0; i < pick; i++) {
+        uint8_t targetPct = (uint8_t)randRange(exec, pctLo, pctHi);
+        uint32_t moveDur = randRange(exec, durLo, durHi);
+        if (i == 0) {
+          dispatchSingleGroupMember(g->members[eligible[i]], ev.startPct, targetPct,
+                                    moveDur, easing, nowMs, exec);
+        } else {
+          cumDelay += randRange(exec, stagLo, stagHi);
+          enqueueStaggered(g->members[eligible[i]], ev.startPct, targetPct,
+                           moveDur, easing, nowMs, cumDelay);
+        }
+      }
+      return;
+    }
+
+    if (randMode == sequence_store::RandMode::kFlutter) {
+      int slot = -1;
+      for (uint8_t k = 0; k < kMaxActiveFlutters; k++) {
+        if (!fFlutters[k].active) { slot = (int)k; break; }
+      }
+      if (slot < 0) return;
+      ActiveFlutter &fl = fFlutters[slot];
+      fl = ActiveFlutter();
+      fl.active = true;
+      sequence_store::detail::copyStr(fl.groupName, sizeof(fl.groupName), ev.text);
+      fl.originMs = nowMs;
+      fl.windowMs = ev.durationMs;
+      fl.legMs = ev.randSpeedMs == 0 ? kDefaultFlutterLegMs
+               : ev.randSpeedMs < kMinFlutterLegMs ? kMinFlutterLegMs
+               : ev.randSpeedMs > kMaxFlutterLegMs ? kMaxFlutterLegMs
+               : ev.randSpeedMs;
+      fl.stagMinMs = staggerMs;
+      fl.stagMaxMs = ev.randStaggerMaxMs >= staggerMs ? ev.randStaggerMaxMs : staggerMs;
+      fl.minPct = ev.randMinPct <= ev.randMaxPct ? ev.randMinPct : ev.randMaxPct;
+      fl.maxPct = ev.randMinPct <= ev.randMaxPct ? ev.randMaxPct : ev.randMinPct;
+      fl.closePct = ev.startPct >= 0 ? (uint8_t)ev.startPct : 0;
+      fl.easing = easing;
+      fl.lastMemberIdx = -1;
+      fireFlutterPulse(fl, *g, nowMs, exec);
+      fl.nextPulseOriginMs = nowMs;
+      fl.nextPulseDelayMs = pickFlutterDelay(fl, exec);
+      return;
+    }
 
     if (staggerMs == 0) {
       struct RunnerGroupSink : public servo_group_dispatch::Sink {
@@ -565,20 +815,10 @@ private:
     // Staggered wave: fire member 0 immediately and schedule members 1..N-1.
     dispatchSingleGroupMember(g->members[0], ev.startPct, ev.endPct, ev.durationMs, easing, nowMs, exec);
     for (uint8_t i = 1; i < g->memberCount; i++) {
-      int slot = -1;
-      for (uint8_t k = 0; k < kMaxStaggeredMoves; k++) {
-        if (!fStaggered[k].active) { slot = (int)k; break; }
+      if (!enqueueStaggered(g->members[i], ev.startPct, ev.endPct, ev.durationMs,
+                            easing, nowMs, (uint32_t)i * (uint32_t)staggerMs)) {
+        break;
       }
-      if (slot < 0) break;
-      StaggeredMove &sm = fStaggered[slot];
-      sm.active = true;
-      sm.member = g->members[i];
-      sm.startPct = ev.startPct;
-      sm.endPct = ev.endPct;
-      sm.durationMs = ev.durationMs;
-      sm.easing = easing;
-      sm.originMs = nowMs;
-      sm.delayMs = (uint32_t)i * (uint32_t)staggerMs;
     }
   }
 
@@ -762,7 +1002,7 @@ private:
   }
 
   bool startInternal(const sequence_store::Sequence &seq, uint32_t nowMs, Executor &exec,
-                     bool isCleanup) {
+                     bool isCleanup, uint32_t seed) {
     if (exec.isMotionStopped() || seq.eventCount == 0) return false;
     if (fRunning) {
       stop(StopReason::kReplaced, &exec);
@@ -780,8 +1020,15 @@ private:
     fNextLoop = 0;
     fLoopIter = 0;
     fLastStopReason = StopReason::kNone;
+    if (seed != 0) {
+      fUseSeededRng = true;
+      fPrng.seed(seed);
+    } else {
+      fUseSeededRng = false;
+    }
     clearRemoteMoves();
     clearStaggeredMoves();
+    clearFlutters();
     fRunId++;
     if (fRunId == 0) fRunId = 1;
     if (fActive.pauseDome && !exec.isDomeStopped()) {
@@ -806,9 +1053,12 @@ private:
   uint8_t fLoopIter = 0;
   uint8_t fRunId = 0;
   StopReason fLastStopReason = StopReason::kNone;
+  bool fUseSeededRng = false;
+  Prng fPrng;
   RemoteMove fRemoteMoves[kMaxRemoteMoves];
   KnownPct fKnownPcts[kMaxRemoteMoves];
   StaggeredMove fStaggered[kMaxStaggeredMoves];
+  ActiveFlutter fFlutters[kMaxActiveFlutters];
 };
 
 }  // namespace sequence_runner

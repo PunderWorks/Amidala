@@ -22,12 +22,42 @@ var SequenceModel = (function () {
   var DEFAULT_MIN_CLIP_MS = 100;
 
   var EASING_OPTIONS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'bounce'];
+  var RAND_MODES = ['none', 'subset', 'flutter'];
   var DOME_OPS = ['goto', 'turn', 'front', 'stop', 'pause', 'resume'];
   var SERVO_OPS = ['home', 'relax'];
   var HCR_EMOTIONS = ['Happy', 'Sad', 'Mad', 'Scared', 'Overload'];
   var HCR_LEVELS = ['Moderate', 'Strong'];
 
   var _nextUid = 1;
+
+  function createPrng(seed) {
+    var s = (Number(seed) >>> 0) || 0x6D2B79F5;
+    return {
+      next: function () {
+        var x = s || 0x6D2B79F5;
+        x = (x ^ (x << 13)) >>> 0;
+        x = (x ^ (x >>> 17)) >>> 0;
+        x = (x ^ (x << 5)) >>> 0;
+        s = x >>> 0;
+        return s;
+      },
+      range: function (lo, hi) {
+        lo = Math.floor(Number(lo) || 0);
+        hi = Math.floor(Number(hi) || 0);
+        if (lo >= hi) return lo;
+        return lo + (this.next() % ((hi - lo) + 1));
+      }
+    };
+  }
+
+  function hasRandomizedEvents(seq) {
+    if (!seq || !Array.isArray(seq.events)) return false;
+    for (var i = 0; i < seq.events.length; i++) {
+      var e = seq.events[i];
+      if (e && e.type === 'servo_group' && e.rand_mode && e.rand_mode !== 'none') return true;
+    }
+    return false;
+  }
 
   function uid() {
     return 'ev_' + (_nextUid++);
@@ -200,7 +230,14 @@ var SequenceModel = (function () {
       ev.end_pct = clampInt(ev.end_pct, 0, 100, 100);
       ev.easing = EASING_OPTIONS.indexOf(ev.easing) >= 0 ? ev.easing : 'linear';
       ev.stagger_ms = clampInt(ev.stagger_ms, 0, 5000, 0);
-      if (ev.duration_ms === 0) ev.duration_ms = 600;
+      var rm = String(ev.rand_mode || 'none');
+      ev.rand_mode = RAND_MODES.indexOf(rm) >= 0 ? rm : 'none';
+      ev.rand_count = clampInt(ev.rand_count, 0, 24, 0);
+      ev.rand_min_pct = clampInt(ev.rand_min_pct, 0, 100, ev.rand_mode === 'flutter' ? 50 : 0);
+      ev.rand_max_pct = clampInt(ev.rand_max_pct, 0, 100, 100);
+      ev.rand_stagger_max_ms = clampInt(ev.rand_stagger_max_ms, 0, 5000, 0);
+      ev.rand_speed_ms = clampInt(ev.rand_speed_ms, 0, 60000, ev.rand_mode === 'flutter' ? 200 : 0);
+      if (ev.duration_ms === 0) ev.duration_ms = ev.rand_mode === 'flutter' ? 1500 : 600;
     } else if (ev.type === 'dome') {
       ev.op = DOME_OPS.indexOf(ev.op) >= 0 ? ev.op : 'goto';
       if (ev.op === 'goto') ev.arg = clampInt(ev.arg, 0, 359, 0);
@@ -670,8 +707,14 @@ var SequenceModel = (function () {
         lines.push(base + e.servo_kind + '|' + sanitizeText(e.board, MAX_BOARD) + '|' +
           e.id + '|' + e.start_pct + '|' + e.end_pct + '|' + e.easing + '|' + lbl);
       } else if (e.type === 'servo_group') {
-        lines.push(base + sanitizeText(e.group, MAX_ARG) + '|' + e.start_pct + '|' +
-          e.end_pct + '|' + e.easing + '|' + clampInt(e.stagger_ms, 0, 5000, 0) + '|' + lbl);
+        var sgLine = base + sanitizeText(e.group, MAX_ARG) + '|' + e.start_pct + '|' +
+          e.end_pct + '|' + e.easing + '|' + clampInt(e.stagger_ms, 0, 5000, 0) + '|' + lbl;
+        if (e.rand_mode && e.rand_mode !== 'none') {
+          sgLine += '|' + e.rand_mode + '|' + clampInt(e.rand_count, 0, 24, 0) + '|' +
+            clampInt(e.rand_min_pct, 0, 100, 0) + '|' + clampInt(e.rand_max_pct, 0, 100, 100) + '|' +
+            clampInt(e.rand_stagger_max_ms, 0, 5000, 0) + '|' + clampInt(e.rand_speed_ms, 0, 60000, 0);
+        }
+        lines.push(sgLine);
       } else if (e.type === 'dome') {
         lines.push(base + e.op + '|' + e.arg + '|' + lbl);
       } else if (e.type === 'servo_op') {
@@ -744,7 +787,7 @@ var SequenceModel = (function () {
             start_ms: parseInt(p[1], 10),
             duration_ms: parseInt(p[2], 10),
             type: kind,
-            label: p[p.length - 1]
+            label: kind === 'servo_group' && p.length >= 10 ? p[9] : p[p.length - 1]
           };
           if (kind === 'audio_native' && p.length === 6) {
             ev.ref = p[4];
@@ -755,9 +798,18 @@ var SequenceModel = (function () {
           } else if (kind === 'servo' && p.length === 11) {
             ev.servo_kind = p[4]; ev.board = p[5]; ev.id = parseInt(p[6], 10);
             ev.start_pct = parseInt(p[7], 10); ev.end_pct = parseInt(p[8], 10); ev.easing = p[9];
-          } else if (kind === 'servo_group' && p.length === 10) {
+          } else if (kind === 'servo_group' && (p.length === 10 || p.length === 16)) {
             ev.group = p[4]; ev.start_pct = parseInt(p[5], 10); ev.end_pct = parseInt(p[6], 10);
             ev.easing = p[7]; ev.stagger_ms = parseInt(p[8], 10);
+            if (p.length === 16) {
+              if (RAND_MODES.indexOf(p[10]) < 0) continue;
+              ev.rand_mode = p[10];
+              ev.rand_count = parseInt(p[11], 10);
+              ev.rand_min_pct = parseInt(p[12], 10);
+              ev.rand_max_pct = parseInt(p[13], 10);
+              ev.rand_stagger_max_ms = parseInt(p[14], 10);
+              ev.rand_speed_ms = parseInt(p[15], 10);
+            }
           } else if (kind === 'dome' && p.length === 7) {
             ev.op = p[4]; ev.arg = parseInt(p[5], 10);
           } else if (kind === 'servo_op' && p.length === 7) {
@@ -800,6 +852,14 @@ var SequenceModel = (function () {
       return fromTxt + ' \u2192 ' + ev.end_pct + '% · ' + (ev.easing || 'linear');
     }
     if (ev.type === 'servo_group') {
+      if (ev.rand_mode === 'subset') {
+        var nTxt = ev.rand_count > 0 ? ('Subset ' + ev.rand_count) : 'Shuffle all';
+        return (ev.group || 'Group') + ' · ' + nTxt + ' · ' + ev.rand_min_pct + '\u2013' + ev.rand_max_pct + '%';
+      }
+      if (ev.rand_mode === 'flutter') {
+        var spd = ev.rand_speed_ms > 0 ? ev.rand_speed_ms : 200;
+        return (ev.group || 'Group') + ' · Flutter ' + ev.rand_min_pct + '\u2013' + ev.rand_max_pct + '% · ' + spd + 'ms';
+      }
       var gFrom = (ev.start_pct !== undefined && ev.start_pct >= 0) ? (ev.start_pct + '%') : 'now';
       var stag = ev.stagger_ms > 0 ? (' · wave ' + ev.stagger_ms + 'ms') : '';
       return (ev.group || 'Group') + ': ' + gFrom + ' \u2192 ' + ev.end_pct + '% · ' + (ev.easing || 'linear') + stag;
@@ -1171,6 +1231,9 @@ var SequenceModel = (function () {
     DEFAULT_EMOTE_DUR_MS: DEFAULT_EMOTE_DUR_MS,
     DEFAULT_MIN_CLIP_MS: DEFAULT_MIN_CLIP_MS,
     EASING_OPTIONS: EASING_OPTIONS,
+    RAND_MODES: RAND_MODES,
+    createPrng: createPrng,
+    hasRandomizedEvents: hasRandomizedEvents,
     DOME_OPS: DOME_OPS,
     SERVO_OPS: SERVO_OPS,
     HCR_EMOTIONS: HCR_EMOTIONS,

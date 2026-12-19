@@ -25,6 +25,9 @@ public:
   uint8_t blockedServoIdx = 255;
   bool slowLink = false;
   bool capiEasing = true;
+  uint8_t managedServoIdx = 255;
+  uint32_t randCounter = 1;
+  uint32_t randCalls = 0;
   const servo_store::NamedGroup *groupPtr = nullptr;
   uint32_t nowMs = 0;
   std::vector<RecordedCall> calls;
@@ -39,6 +42,15 @@ public:
   bool supportsCapiEasing(const char *board) override {
     (void)board;
     return capiEasing;
+  }
+  bool isCapiServoManaged(const char *board, uint8_t idx) override {
+    (void)board;
+    return idx == managedServoIdx;
+  }
+  uint32_t randomUint32() override {
+    randCalls++;
+    randCounter = randCounter * 1664525u + 1013904223u;
+    return randCounter;
   }
   const servo_store::NamedGroup *findServoGroup(const char *name) override {
     if (groupPtr && strcmp(groupPtr->name, name) == 0) return groupPtr;
@@ -516,6 +528,166 @@ void test_servo_group_mask_native_easing_v03_fallback_and_stagger_rollover() {
   TEST_ASSERT_FALSE(runner->running());
 }
 
+void test_prng_determinism_and_bounds() {
+  Prng a, b;
+  a.seed(0);
+  b.seed(0x6D2B79F5u);
+  for (int i = 0; i < 20; i++) {
+    TEST_ASSERT_EQUAL_UINT32(a.next(), b.next());
+    uint32_t va = a.range(10, 20);
+    uint32_t vb = b.range(10, 20);
+    TEST_ASSERT_EQUAL_UINT32(va, vb);
+    TEST_ASSERT_TRUE(va >= 10 && va <= 20);
+  }
+  TEST_ASSERT_EQUAL_UINT32(7, a.range(7, 7));
+  TEST_ASSERT_EQUAL_UINT32(9, a.range(9, 4));
+}
+
+void test_random_subset_seeded_reproducible_skips_managed_and_respects_bounds() {
+  servo_store::NamedGroup grp;
+  strcpy(grp.name, "Pie Panels");
+  TEST_ASSERT_TRUE(servo_store::ServoStore::parseMemberList(
+      "c:ASTRO:0,c:ASTRO:1,~c:ASTRO:2,c:ASTRO:3,c:ASTRO:4",
+      grp.members, servo_store::kMaxGroupMembers, grp.memberCount));
+
+  const char *txt =
+      "seq=SubSeq\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Pies\n"
+      "ev=1|0|400|servo_group|Pie Panels|-1|100|ease-out|50|Sub|subset|3|40|90|100|800\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  auto runSeed = [&](uint32_t seed, std::vector<RecordedCall> &outCalls, uint32_t &liveCalls) {
+    FakeExecutor exec;
+    exec.groupPtr = &grp;
+    exec.managedServoIdx = 4;  // must never be picked
+    exec.nowMs = 1000;
+    TEST_ASSERT_TRUE(runner->start(seq, exec.nowMs, exec, seed));
+    for (uint32_t dt = 50; dt <= 1500; dt += 50) {
+      exec.nowMs = 1000 + dt;
+      runner->tick(exec.nowMs, exec);
+    }
+    outCalls = exec.calls;
+    liveCalls = exec.randCalls;
+  };
+
+  std::vector<RecordedCall> run1, run2, liveRun;
+  uint32_t live1 = 0, live2 = 0, live3 = 0;
+  runSeed(4242, run1, live1);
+  runSeed(4242, run2, live2);
+  TEST_ASSERT_EQUAL_UINT32(0, live1);
+  TEST_ASSERT_EQUAL_UINT32(0, live2);
+  TEST_ASSERT_EQUAL(3, (int)run1.size());
+  TEST_ASSERT_EQUAL(3, (int)run2.size());
+  for (size_t i = 0; i < run1.size(); i++) {
+    TEST_ASSERT_EQUAL_UINT32(run1[i].atMs, run2[i].atMs);
+    TEST_ASSERT_EQUAL_STRING(run1[i].detail.c_str(), run2[i].detail.c_str());
+    TEST_ASSERT_TRUE(run1[i].detail.find("ASTRO:4") == std::string::npos);
+  }
+  // Ensure all 3 picked servos are unique.
+  TEST_ASSERT_TRUE(run1[0].detail.substr(0, 7) != run1[1].detail.substr(0, 7));
+  TEST_ASSERT_TRUE(run1[0].detail.substr(0, 7) != run1[2].detail.substr(0, 7));
+  TEST_ASSERT_TRUE(run1[1].detail.substr(0, 7) != run1[2].detail.substr(0, 7));
+
+  // Live hardware RNG path (seed == 0) calls Executor::randomUint32().
+  runSeed(0, liveRun, live3);
+  TEST_ASSERT_TRUE(live3 > 0);
+  TEST_ASSERT_EQUAL(3, (int)liveRun.size());
+}
+
+void test_random_flutter_window_pairs_open_close_rolls_over_and_aborts_on_estop() {
+  servo_store::NamedGroup grp;
+  strcpy(grp.name, "Lower Panels");
+  TEST_ASSERT_TRUE(servo_store::ServoStore::parseMemberList(
+      "c:ASTRO:0,c:ASTRO:1,c:ASTRO:2",
+      grp.members, servo_store::kMaxGroupMembers, grp.memberCount));
+
+  const char *txt =
+      "seq=FlutSeq\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Lowers\n"
+      "ev=1|0|1000|servo_group|Lower Panels|0|100|linear|150|Flut|flutter|0|50|100|200|150\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  exec.groupPtr = &grp;
+  // Cross UINT32_MAX during the flutter window!
+  uint32_t t0 = 0xFFFFFE00u;  // 512 ms before wrap
+  exec.nowMs = t0;
+  TEST_ASSERT_TRUE(runner->start(seq, t0, exec, 777));
+  for (uint32_t dt = 50; dt <= 1500; dt += 50) {
+    exec.nowMs = t0 + dt;
+    runner->tick(exec.nowMs, exec);
+  }
+  TEST_ASSERT_FALSE(runner->running());
+
+  int opens = 0, closes = 0;
+  std::string prevOpenServo;
+  for (const auto &c : exec.calls) {
+    if (c.kind != "servo_capi") continue;
+    if (c.detail.find("=0@") != std::string::npos) {
+      closes++;
+    } else {
+      opens++;
+      std::string srv = c.detail.substr(0, 7);
+      TEST_ASSERT_TRUE(srv != prevOpenServo);  // never repeats back-to-back with 3 panels
+      prevOpenServo = srv;
+    }
+  }
+  TEST_ASSERT_TRUE(opens >= 3);
+  TEST_ASSERT_EQUAL(opens, closes);  // every open paired with a close!
+
+  // E-stop mid-flutter aborts cleanly without firing further moves.
+  exec.calls.clear();
+  exec.motionStopped = false;
+  exec.nowMs = 1000;
+  TEST_ASSERT_TRUE(runner->start(seq, 1000, exec, 777));
+  size_t countAtAbort = exec.calls.size();
+  exec.motionStopped = true;
+  exec.nowMs = 1200;
+  runner->tick(exec.nowMs, exec);
+  TEST_ASSERT_FALSE(runner->running());
+  TEST_ASSERT_EQUAL(StopReason::kEstop, runner->lastStopReason());
+  TEST_ASSERT_EQUAL(countAtAbort, exec.calls.size());
+}
+
+void test_loop_region_with_random_subset_rerolls_each_iteration() {
+  servo_store::NamedGroup grp;
+  strcpy(grp.name, "Pie Panels");
+  TEST_ASSERT_TRUE(servo_store::ServoStore::parseMemberList(
+      "c:ASTRO:0,c:ASTRO:1,c:ASTRO:2,c:ASTRO:3",
+      grp.members, servo_store::kMaxGroupMembers, grp.memberCount));
+
+  const char *txt =
+      "seq=LoopRand\n"
+      "track=0|audio|Audio\n"
+      "track=1|anim|Pies\n"
+      "loop=0|500|4|Spin\n"
+      "ev=1|0|200|servo_group|Pie Panels|-1|100|linear|0|Pick|subset|1|20|100|0|0\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  exec.groupPtr = &grp;
+  exec.nowMs = 100;
+  TEST_ASSERT_TRUE(runner->start(seq, 100, exec, 99));
+  for (uint32_t dt = 50; dt <= 2500; dt += 50) {
+    exec.nowMs = 100 + dt;
+    runner->tick(exec.nowMs, exec);
+  }
+  TEST_ASSERT_EQUAL(4, (int)exec.calls.size());
+  bool anyDifferent = false;
+  for (size_t i = 1; i < exec.calls.size(); i++) {
+    if (exec.calls[i].detail != exec.calls[0].detail) anyDifferent = true;
+  }
+  TEST_ASSERT_TRUE(anyDifferent);
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   UNITY_BEGIN();
@@ -527,5 +699,9 @@ int main(int argc, char **argv) {
   RUN_TEST(test_servo_op_and_lifecycle_hooks_with_rollover);
   RUN_TEST(test_loop_region_repeats_anim_skips_audio_and_handles_coarse_tick_and_rollover);
   RUN_TEST(test_servo_group_mask_native_easing_v03_fallback_and_stagger_rollover);
+  RUN_TEST(test_prng_determinism_and_bounds);
+  RUN_TEST(test_random_subset_seeded_reproducible_skips_managed_and_respects_bounds);
+  RUN_TEST(test_random_flutter_window_pairs_open_close_rolls_over_and_aborts_on_estop);
+  RUN_TEST(test_loop_region_with_random_subset_rerolls_each_iteration);
   return UNITY_END();
 }

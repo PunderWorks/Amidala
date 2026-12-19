@@ -308,3 +308,50 @@ test('servo_group events round-trip, summarize, and build bin assets', () => {
   assert.ok(grpAsset);
   assert.equal(grpAsset.badge, 'GROUP · 1');
 });
+
+test('servo_group randomization round-trips, summarizes, and checks hasRandomizedEvents', () => {
+  const seq = SM.createEmptySequence('Rand Show');
+  seq.events = [
+    {
+      track: 1, start_ms: 0, duration_ms: 600,
+      type: 'servo_group', group: 'Pie Panels', start_pct: -1, end_pct: 100,
+      easing: 'ease-out', stagger_ms: 50, label: 'Rand Sub',
+      rand_mode: 'subset', rand_count: 3, rand_min_pct: 40, rand_max_pct: 95,
+      rand_stagger_max_ms: 180, rand_speed_ms: 1200
+    },
+    {
+      track: 1, start_ms: 1000, duration_ms: 1500,
+      type: 'servo_group', group: 'Lower Panels', start_pct: 0, end_pct: 100,
+      easing: 'linear', stagger_ms: 80, label: 'Rand Flut',
+      rand_mode: 'flutter', rand_count: 0, rand_min_pct: 50, rand_max_pct: 100,
+      rand_stagger_max_ms: 240, rand_speed_ms: 200
+    }
+  ];
+  assert.equal(SM.hasRandomizedEvents(seq), true);
+  assert.equal(SM.hasRandomizedEvents(SM.createEmptySequence('Plain')), false);
+
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^ev=1\|0\|600\|servo_group\|Pie Panels\|-1\|100\|ease-out\|50\|Rand Sub\|subset\|3\|40\|95\|180\|1200$/m);
+  assert.match(txt, /^ev=1\|1000\|1500\|servo_group\|Lower Panels\|0\|100\|linear\|80\|Rand Flut\|flutter\|0\|50\|100\|240\|200$/m);
+
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].events.length, 2);
+  assert.equal(parsed[0].events[0].label, 'Rand Sub');
+  assert.equal(parsed[0].events[0].rand_mode, 'subset');
+  assert.equal(parsed[0].events[0].rand_count, 3);
+  assert.equal(parsed[0].events[0].rand_min_pct, 40);
+  assert.equal(parsed[0].events[0].rand_max_pct, 95);
+  assert.equal(parsed[0].events[0].rand_stagger_max_ms, 180);
+  assert.equal(parsed[0].events[0].rand_speed_ms, 1200);
+  assert.match(SM.clipSummary(parsed[0].events[0]), /Subset 3/);
+
+  assert.equal(parsed[0].events[1].label, 'Rand Flut');
+  assert.equal(parsed[0].events[1].rand_mode, 'flutter');
+  assert.equal(parsed[0].events[1].rand_speed_ms, 200);
+  assert.match(SM.clipSummary(parsed[0].events[1]), /Flutter 50–100%/);
+
+  const p1 = SM.createPrng(1234);
+  const p2 = SM.createPrng(1234);
+  assert.equal(p1.range(10, 50), p2.range(10, 50));
+  assert.equal(p1.range(10, 50), p2.range(10, 50));
+});

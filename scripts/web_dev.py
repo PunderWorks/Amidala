@@ -1146,6 +1146,7 @@ loop=1000|2800|3|Beat Loop
 ev=0|0|2000|audio_native|happy/whistle|whistle.wav
 ev=0|2800|1000|audio_emote|0|1|HCR Happy Strong
 ev=1|200|800|servo_group|Pie Panels|0|100|ease-in-out|80|Pie Wave Open
+ev=1|2800|1400|servo_group|Lower Panels|0|100|ease-out|120|Lower Flutter|flutter|0|50|100|260|180
 ev=1|1200|700|servo|capi|ASTRO|0|100|0|ease-out|Top Panel 1 Close
 ev=1|2000|600|servo|capi|ASTRO|0|0|100|ease-in|Top Panel 1 Open
 ev=2|100|2500|capi|ASTRO|DM:LEIA|ASTRO Leia
@@ -1236,7 +1237,8 @@ def _parse_sequences_text(text):
             p = s[3:].split("|")
             if len(p) >= 6:
                 tr, st, dur, kind = int(p[0]), int(p[1]), int(p[2]), p[3]
-                ev = {"track": tr, "start_ms": st, "duration_ms": dur, "type": kind, "label": p[-1]}
+                ev = {"track": tr, "start_ms": st, "duration_ms": dur, "type": kind,
+                      "label": p[9] if (kind == "servo_group" and len(p) >= 10) else p[-1]}
                 if kind == "audio_native":
                     ev["ref"] = p[4]
                 elif kind == "audio_hcr":
@@ -1248,9 +1250,16 @@ def _parse_sequences_text(text):
                 elif kind == "servo" and len(p) >= 11:
                     ev["servo_kind"] = p[4]; ev["board"] = p[5]; ev["id"] = int(p[6])
                     ev["start_pct"] = int(p[7]); ev["end_pct"] = int(p[8]); ev["easing"] = p[9]
-                elif kind == "servo_group" and len(p) >= 10:
+                elif kind == "servo_group" and len(p) in (10, 16):
                     ev["group"] = p[4]; ev["start_pct"] = int(p[5]); ev["end_pct"] = int(p[6])
                     ev["easing"] = p[7]; ev["stagger_ms"] = int(p[8])
+                    if len(p) == 16 and p[10] in ("none", "subset", "flutter"):
+                        ev["rand_mode"] = p[10]
+                        ev["rand_count"] = int(p[11])
+                        ev["rand_min_pct"] = int(p[12])
+                        ev["rand_max_pct"] = int(p[13])
+                        ev["rand_stagger_max_ms"] = int(p[14])
+                        ev["rand_speed_ms"] = int(p[15])
                 elif kind == "dome" and len(p) >= 7:
                     ev["op"] = p[4]; ev["arg"] = int(p[5])
                 elif kind == "servo_op" and len(p) >= 7:
@@ -1285,7 +1294,12 @@ def _serialize_sequences_store():
             elif k == "audio_hcr": lines.append(f"{base}{e['ch']}|{e['wav']}|{lbl}")
             elif k == "audio_emote": lines.append(f"{base}{e['emotion']}|{e['level']}|{lbl}")
             elif k == "servo": lines.append(f"{base}{e['servo_kind']}|{e['board']}|{e['id']}|{e['start_pct']}|{e['end_pct']}|{e['easing']}|{lbl}")
-            elif k == "servo_group": lines.append(f"{base}{e['group']}|{e['start_pct']}|{e['end_pct']}|{e['easing']}|{e.get('stagger_ms', 0)}|{lbl}")
+            elif k == "servo_group":
+                sg = f"{base}{e['group']}|{e['start_pct']}|{e['end_pct']}|{e['easing']}|{e.get('stagger_ms', 0)}|{lbl}"
+                if e.get("rand_mode", "none") != "none":
+                    sg += (f"|{e['rand_mode']}|{e.get('rand_count', 0)}|{e.get('rand_min_pct', 0)}"
+                           f"|{e.get('rand_max_pct', 100)}|{e.get('rand_stagger_max_ms', 0)}|{e.get('rand_speed_ms', 0)}")
+                lines.append(sg)
             elif k == "dome": lines.append(f"{base}{e['op']}|{e['arg']}|{lbl}")
             elif k == "servo_op": lines.append(f"{base}{e['op']}|{e.get('board','*')}|{lbl}")
             elif k == "capi": lines.append(f"{base}{e['board']}|{e['cmd']}|{lbl}")

@@ -667,7 +667,7 @@ public:
   sequence_runner::Runner &sequenceRunner();
   bool isSequenceRunning() const { return fSeqRunner && fSeqRunner->running(); }
   bool startSequence(const char *name);
-  bool startPreviewSequence(const sequence_store::Sequence &seq);
+  bool startPreviewSequence(const sequence_store::Sequence &seq, uint32_t seed = 0);
   void stopSequence(sequence_runner::StopReason reason = sequence_runner::StopReason::kUser);
   void tickSequences(uint32_t nowMs);
   bool moveLocalServoTimed(uint8_t index, int8_t startPct, uint8_t endPct,

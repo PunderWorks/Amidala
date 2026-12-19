@@ -312,6 +312,14 @@ public:
     ctrl.fConsole.println(msg);
   }
 
+  uint32_t randomUint32() override {
+#if defined(ESP32) && !defined(UNIT_TEST)
+    return esp_random();
+#else
+    return (uint32_t)random();
+#endif
+  }
+
 private:
   AmidalaController &ctrl;
 };
@@ -482,9 +490,9 @@ bool AmidalaController::startSequence(const char *name) {
   return startPreviewSequence(*seq);
 }
 
-bool AmidalaController::startPreviewSequence(const sequence_store::Sequence &seq) {
+bool AmidalaController::startPreviewSequence(const sequence_store::Sequence &seq, uint32_t seed) {
   ControllerSequenceExecutor exec(*this);
-  bool ok = sequenceRunner().start(seq, millis(), exec);
+  bool ok = sequenceRunner().start(seq, millis(), exec, seed);
   if (ok) {
     fSequences.start(seq.name, millis());
     noteCommandSent(seq.name);
