@@ -49,3 +49,18 @@ test('renderLightsHtml renders controls, swatches, modes, random, and blackout',
   assert.match(html, /Scan/);
   assert.match(html, /Random/);
 });
+
+// Regression: the Lights tab spanned the whole window instead of Droid
+// Control's centred column, because its HTML wasn't wrapped in .ctrl-section
+// like every other tab's.
+test('renderLightsHtml stays inside the centred .ctrl-section column', () => {
+  const wrapped = (html) => {
+    assert.ok(html.startsWith('<div class="ctrl-section">'), html.slice(0, 60));
+    assert.ok(html.endsWith('</div>'));
+  };
+  wrapped(LightsUI.renderLightsHtml(null));
+  wrapped(LightsUI.renderLightsHtml({ boards: [{ id: 'BODY', name: 'Body Controller', status: 'reporting', zones: [] }] }));
+  wrapped(LightsUI.renderLightsHtml({
+    boards: [{ id: 'PERI', status: 'reporting', zones: [{ index: 0, label: 'Ring', state: 'on', canPower: true }] }]
+  }));
+});

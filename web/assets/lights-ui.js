@@ -122,10 +122,11 @@
   }
 
   function renderLightsHtml(data) {
+    // .ctrl-section is Droid Control's centred column; every tab's HTML sits in it.
     if (!hasLights(data)) {
-      return '<div class="empty-note">No lighting boards detected yet. Boards reporting the <code>LIGHT</code> capability will appear here automatically.</div>';
+      return '<div class="ctrl-section"><div class="empty-note">No lighting boards detected yet. Boards reporting the <code>LIGHT</code> capability will appear here automatically.</div></div>';
     }
-    var h = '';
+    var h = '<div class="ctrl-section">';
     data.boards.forEach(function (b) {
       var online = (b.status === 'reporting' || b.status === 'ok');
       var title = b.id + (b.name && b.name !== b.id ? ' \u2014 ' + b.name : '');
@@ -149,7 +150,7 @@
         });
       }
     });
-    return h;
+    return h + '</div>';
   }
 
   var api = {
