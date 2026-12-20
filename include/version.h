@@ -13,9 +13,9 @@
 // Plain C string literals — usable in web_api.h and anywhere F() can't be used
 // The version as numbers (the app descriptor and DroneCAN's GetNodeInfo carry
 // them) and as text, built from them so the two can't disagree.
-#define FIRMWARE_MAJOR     1
-#define FIRMWARE_MINOR     4
-#define FIRMWARE_PATCH     1
+#define FIRMWARE_MAJOR     2
+#define FIRMWARE_MINOR     0
+#define FIRMWARE_PATCH     0
 #define AMIDALA_STR_(x)    #x
 #define AMIDALA_STR(x)     AMIDALA_STR_(x)
 #define FIRMWARE_VERSION   AMIDALA_STR(FIRMWARE_MAJOR) "." AMIDALA_STR(FIRMWARE_MINOR) "." AMIDALA_STR(FIRMWARE_PATCH)
