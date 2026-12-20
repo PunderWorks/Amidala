@@ -21,6 +21,23 @@ var SequenceModel = (function () {
   var DEFAULT_EMOTE_DUR_MS = 1000;
   var DEFAULT_MIN_CLIP_MS = 100;
 
+  var DECK_DEFAULT_HEIGHT = 220;
+  var DECK_MIN_HEIGHT = 120;
+  var DECK_MAX_HEIGHT = 560;
+
+  var BIN_CATEGORIES = ['audio', 'servo', 'axis', 'light', 'dome', 'capi', 'library', 'serial', 'timing'];
+  var BIN_CATEGORY_LABELS = {
+    audio: 'Audio',
+    servo: 'Servos',
+    axis: 'Axes',
+    light: 'Lights',
+    dome: 'Dome',
+    capi: 'Boards',
+    library: 'Library',
+    serial: 'Serial',
+    timing: 'Timing'
+  };
+
   var EASING_OPTIONS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'bounce'];
   var RAND_MODES = ['none', 'subset', 'flutter'];
   var DOME_OPS = ['goto', 'turn', 'front', 'stop', 'pause', 'resume'];
@@ -1429,11 +1446,12 @@ var SequenceModel = (function () {
     return 'A'.repeat(p.ml || 1);
   }
 
-  function buildLibraryAssets(lib, picker) {
+  function buildLibraryAssets(lib, picker, disabledIds) {
     var out = [];
     if (!lib || !Array.isArray(lib.devices) || !picker) return out;
+    var off = Array.isArray(disabledIds) ? disabledIds : [];
     lib.devices.forEach(function (dev) {
-      if (!dev || !dev.id || dev.id === 'sequences') return;
+      if (!dev || !dev.id || dev.id === 'sequences' || off.indexOf(dev.id) >= 0) return;
       (dev.cmds || []).forEach(function (cmd) {
         if (!cmd || !cmd.id) return;
         var vals = picker.defaults(dev, cmd);
@@ -1451,6 +1469,7 @@ var SequenceModel = (function () {
           deviceName: dev.name,
           kindLabel: dev.name,
           label: cmd.name,
+          desc: cmd.desc || '',
           badge: dev.name,
           cmdPreview: built,
           event: {
@@ -1651,6 +1670,92 @@ var SequenceModel = (function () {
     }];
   }
 
+  function assetMatchesQuery(asset, query) {
+    var q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    var tokens = q.split(/\s+/).filter(Boolean);
+    if (!tokens.length) return true;
+    var cat = (asset && asset.category) || '';
+    var catLbl = BIN_CATEGORY_LABELS[cat] || '';
+    var hay = [
+      asset && asset.label,
+      asset && asset.kindLabel,
+      asset && asset.badge,
+      asset && asset.deviceName,
+      asset && asset.desc,
+      asset && asset.cmdPreview,
+      cat,
+      catLbl
+    ].join(' ').toLowerCase();
+    for (var i = 0; i < tokens.length; i++) {
+      if (hay.indexOf(tokens[i]) < 0) return false;
+    }
+    return true;
+  }
+
+  function filterBinAssets(assetsByCat, opts) {
+    var o = opts || {};
+    var activeCat = o.activeCategory || 'audio';
+    var q = String(o.query || '').trim();
+    var searching = q.length > 0;
+    var tabLocked = !!(searching && o.searchTabLocked);
+    var libDev = o.libDeviceFilter || '';
+    var map = assetsByCat || {};
+    var counts = {};
+    var matchedByCat = {};
+    var totalMatches = 0;
+
+    BIN_CATEGORIES.forEach(function (cat) {
+      var list = Array.isArray(map[cat]) ? map[cat] : [];
+      if (cat === 'library' && libDev && (!searching || tabLocked) && activeCat === 'library') {
+        list = list.filter(function (a) { return a && a.deviceId === libDev; });
+      }
+      var hits = searching ? list.filter(function (a) { return assetMatchesQuery(a, q); }) : list;
+      counts[cat] = hits.length;
+      matchedByCat[cat] = hits;
+      totalMatches += hits.length;
+    });
+
+    if (searching && !tabLocked) {
+      var groups = [];
+      var flat = [];
+      BIN_CATEGORIES.forEach(function (cat) {
+        var hits = matchedByCat[cat];
+        if (!hits.length) return;
+        groups.push({ cat: cat, label: BIN_CATEGORY_LABELS[cat] || cat, items: hits });
+        for (var i = 0; i < hits.length; i++) flat.push(hits[i]);
+      });
+      return {
+        searching: true,
+        crossCategory: true,
+        counts: counts,
+        totalMatches: totalMatches,
+        groups: groups,
+        items: flat
+      };
+    }
+
+    var activeItems = matchedByCat[activeCat] || [];
+    return {
+      searching: searching,
+      crossCategory: false,
+      counts: counts,
+      totalMatches: searching ? totalMatches : activeItems.length,
+      groups: [{ cat: activeCat, label: BIN_CATEGORY_LABELS[activeCat] || activeCat, items: activeItems }],
+      items: activeItems
+    };
+  }
+
+  function clampDeckHeight(px, viewportHeight) {
+    var vh = Number(viewportHeight) || 0;
+    var maxH = vh >= 480
+      ? Math.max(DECK_MIN_HEIGHT, Math.min(DECK_MAX_HEIGHT, Math.floor(vh * 0.65)))
+      : DECK_MAX_HEIGHT;
+    var val = Number(px);
+    if (!isFinite(val) || val <= 0) val = DECK_DEFAULT_HEIGHT;
+    return Math.round(Math.max(DECK_MIN_HEIGHT, Math.min(maxH, val)));
+  }
+
   return {
     MAX_SEQUENCES: MAX_SEQUENCES,
     MAX_TRACKS: MAX_TRACKS,
@@ -1667,6 +1772,11 @@ var SequenceModel = (function () {
     DEFAULT_UNKNOWN_DUR_MS: DEFAULT_UNKNOWN_DUR_MS,
     DEFAULT_EMOTE_DUR_MS: DEFAULT_EMOTE_DUR_MS,
     DEFAULT_MIN_CLIP_MS: DEFAULT_MIN_CLIP_MS,
+    DECK_DEFAULT_HEIGHT: DECK_DEFAULT_HEIGHT,
+    DECK_MIN_HEIGHT: DECK_MIN_HEIGHT,
+    DECK_MAX_HEIGHT: DECK_MAX_HEIGHT,
+    BIN_CATEGORIES: BIN_CATEGORIES,
+    BIN_CATEGORY_LABELS: BIN_CATEGORY_LABELS,
     EASING_OPTIONS: EASING_OPTIONS,
     RAND_MODES: RAND_MODES,
     createPrng: createPrng,
@@ -1725,6 +1835,9 @@ var SequenceModel = (function () {
     buildCapiAssets: buildCapiAssets,
     buildSerialAssets: buildSerialAssets,
     buildLibraryAssets: buildLibraryAssets,
-    buildTimingAssets: buildTimingAssets
+    buildTimingAssets: buildTimingAssets,
+    assetMatchesQuery: assetMatchesQuery,
+    filterBinAssets: filterBinAssets,
+    clampDeckHeight: clampDeckHeight
   };
 })();

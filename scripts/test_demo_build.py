@@ -88,6 +88,8 @@ class TestDemoBuild(unittest.TestCase):
                 "droid-control/index.html",
                 "config/controllers/index.html",
                 "config/buttons/index.html",
+                "config/library/index.html",
+                "config/gadgets/index.html",
                 "power-circuit/index.html",
                 "power/circuit/index.html",
             ):

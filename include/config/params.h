@@ -46,6 +46,20 @@
 
 #include "audio/audio_backend.h"
 
+// Valid `liboff` setting (params.liboff): comma-separated lowercase Command
+// Library device IDs ([a-z0-9,-] only, so safe unescaped in JSON/config.txt).
+inline bool validLibOff(const char *s) {
+  if (!s) return false;
+  size_t n = strlen(s);
+  if (n >= 128) return false;
+  for (size_t i = 0; i < n; i++) {
+    char c = s[i];
+    bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == ',';
+    if (!ok) return false;
+  }
+  return true;
+}
+
 // ---- Controller type selection (issue #203) ---------------------------------
 // Purely a persisted "what do I have" declaration for the web UI (which nav
 // cards/help banners to show, how to label the button-config page) -- it does
@@ -344,6 +358,9 @@ struct AmidalaParameters {
   // Muse on Amidala's own player: the sound library folder its random
   // sounds come from, "" for the whole library (native_muse.h).
   char musefolder[32];
+  // Disabled Command Library device IDs, comma-separated ("" = all enabled).
+  static constexpr size_t kLibOffLen = 128;
+  char liboff[kLibOffLen];
   bool ackon;
   // Pause random/muse playback while a sequence is running (live setting).
   // HCR waits a random mindelay..maxdelay after the sequence ends before
@@ -728,6 +745,7 @@ struct AmidalaParameters {
       serialbaud = 9600;
       serialdelim = ':';
       serialeol = 13;
+      liboff[0] = '\0';
       autocorrect = false;
       audiohw = AUDIO_HW_HCR;
       hcrlink = 0;

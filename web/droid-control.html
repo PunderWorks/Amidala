@@ -509,7 +509,7 @@ function renderGadgets() {
       '<div class="cs-icon">&#9881;</div>' +
       '<div class="cs-title">No Gadgets Configured</div>' +
       '<div class="cs-text">Configure which accessories are installed in your build on the ' +
-      '<a href="/config/gadgets">Gadgets config page</a>.</div>' +
+      '<a href="/config/library#gadgets">Command Library</a>.</div>' +
       '</div>';
     return;
   }
@@ -547,7 +547,7 @@ function renderGadgets() {
         h += '</div>';
       }
     } else if (slots.length === 0 && catItems.length === 0) {
-      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/gadgets">Configure</a> or set category in <a href="/config/serial-strings">Commands</a>.</div>';
+      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/library#gadgets">Configure</a> or set category in <a href="/config/serial-strings">Commands</a>.</div>';
     } else {
       h += '<div class="cmd-grid">';
       slots.forEach(function(idx) {

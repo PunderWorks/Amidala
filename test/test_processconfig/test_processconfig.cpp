@@ -1226,6 +1226,37 @@ void test_wcbpassword_defaults_to_empty_string() {
     TEST_ASSERT_EQUAL_STRING("", p.wcbpassword);
 }
 
+void test_valid_liboff_accepts_valid_values() {
+    TEST_ASSERT_TRUE(validLibOff(""));
+    TEST_ASSERT_TRUE(validLibOff("flthyhp"));
+    TEST_ASSERT_TRUE(validLibOff("flthyhp,wcb,rgb-dpl"));
+    TEST_ASSERT_TRUE(validLibOff("dev1,dev-2,dev3"));
+    char maxOk[AmidalaParameters::kLibOffLen];
+    memset(maxOk, 'a', sizeof(maxOk) - 1);
+    maxOk[sizeof(maxOk) - 1] = '\0';
+    TEST_ASSERT_TRUE(validLibOff(maxOk));
+}
+
+void test_valid_liboff_rejects_invalid_and_oversized_values() {
+    TEST_ASSERT_FALSE(validLibOff(nullptr));
+    TEST_ASSERT_FALSE(validLibOff("WCB"));
+    TEST_ASSERT_FALSE(validLibOff("flthyhp, wcb"));
+    TEST_ASSERT_FALSE(validLibOff("bad\"quote"));
+    TEST_ASSERT_FALSE(validLibOff("bad;semi"));
+    TEST_ASSERT_FALSE(validLibOff("bad\\slash"));
+    char tooLong[AmidalaParameters::kLibOffLen + 1];
+    memset(tooLong, 'a', sizeof(tooLong) - 1);
+    tooLong[sizeof(tooLong) - 1] = '\0';
+    TEST_ASSERT_FALSE(validLibOff(tooLong));
+}
+
+void test_liboff_defaults_to_empty_string() {
+    AmidalaParameters p;
+    memset(&p, 0, sizeof(p));
+    p.init(true);
+    TEST_ASSERT_EQUAL_STRING("", p.liboff);
+}
+
 // ---- main -------------------------------------------------------------------
 
 int main(int argc, char **argv) {
@@ -1355,6 +1386,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_wcbpassword_parse_stores_value);
     RUN_TEST(test_wcbpassword_parse_truncates_to_39_chars);
     RUN_TEST(test_wcbpassword_defaults_to_empty_string);
+    RUN_TEST(test_valid_liboff_accepts_valid_values);
+    RUN_TEST(test_valid_liboff_rejects_invalid_and_oversized_values);
+    RUN_TEST(test_liboff_defaults_to_empty_string);
 
     return UNITY_END();
 }

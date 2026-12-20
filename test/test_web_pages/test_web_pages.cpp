@@ -119,7 +119,7 @@ static const char* WEB_PAGE_AUDIO = nullptr;
 static const char* WEB_PAGE_RC_RADIO = nullptr;
 static const char* WEB_PAGE_DRIVE = nullptr;
 static const char* WEB_PAGE_SERIAL_STRINGS = nullptr;
-static const char* WEB_PAGE_GADGETS = nullptr;
+static const char* WEB_PAGE_LIBRARY = nullptr;
 static const char* WEB_PAGE_SERVOS = nullptr;
 static const char* WEB_PAGE_PINS = nullptr;
 static const char* WEB_PAGE_SERIAL_PORTS = nullptr;
@@ -144,7 +144,7 @@ static void initWebPages() {
     WEB_PAGE_RC_RADIO            = loadResolvedPage(WEB_PAGE_RC_RADIO_GZ, WEB_PAGE_RC_RADIO_GZ_LEN);
     WEB_PAGE_DRIVE               = loadResolvedPage(WEB_PAGE_DRIVE_GZ, WEB_PAGE_DRIVE_GZ_LEN);
     WEB_PAGE_SERIAL_STRINGS      = loadResolvedPage(WEB_PAGE_SERIAL_STRINGS_GZ, WEB_PAGE_SERIAL_STRINGS_GZ_LEN);
-    WEB_PAGE_GADGETS             = loadResolvedPage(WEB_PAGE_GADGETS_GZ, WEB_PAGE_GADGETS_GZ_LEN);
+    WEB_PAGE_LIBRARY             = loadResolvedPage(WEB_PAGE_LIBRARY_GZ, WEB_PAGE_LIBRARY_GZ_LEN);
     WEB_PAGE_SERVOS              = loadResolvedPage(WEB_PAGE_SERVOS_GZ, WEB_PAGE_SERVOS_GZ_LEN);
     WEB_PAGE_PINS                = loadResolvedPage(WEB_PAGE_PINS_GZ, WEB_PAGE_PINS_GZ_LEN);
     WEB_PAGE_SERIAL_PORTS        = loadResolvedPage(WEB_PAGE_SERIAL_PORTS_GZ, WEB_PAGE_SERIAL_PORTS_GZ_LEN);
@@ -188,14 +188,14 @@ void test_home_page_has_all_config_nav_links() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "Serial &amp; I&#178;C"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/connectivity"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/serial-strings"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/gadgets"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/library"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "/config/rc-radio"));
 }
 
 void test_home_page_cards_are_alphabetized_in_each_section() {
     const char *cfgOrder[] = {
-        ">Audio<", ">Commands<", ">Connectivity<", ">Controllers<",
-        ">Drive Systems<", ">Gadgets<", ">Pins<", ">RC Radio<",
+        ">Audio<", ">Command Library<", ">Commands<", ">Connectivity<", ">Controllers<",
+        ">Drive Systems<", ">Pins<", ">RC Radio<",
         ">Safety<", ">Serial &amp; I&#178;C<", ">Servos<"
     };
     const char *pos = strstr(WEB_PAGE_HOME, ">CONFIGURATION<");
@@ -655,6 +655,13 @@ void test_full_config_json_has_the_muse_folder() {
     TEST_ASSERT_NOT_NULL(strstr(json.c_str(), "\"musefolder\":\"happy\""));
 }
 
+void test_full_config_json_has_liboff() {
+    AmidalaParameters p = makeParams();
+    strcpy(p.liboff, "flthyhp,wcb");
+    String json = buildFullConfigJson(p);
+    TEST_ASSERT_NOT_NULL(strstr(json.c_str(), "\"liboff\":\"flthyhp,wcb\""));
+}
+
 void test_full_config_json_wraps_in_braces() {
     AmidalaParameters p = makeParams();
     String json = buildFullConfigJson(p);
@@ -1105,39 +1112,42 @@ void test_full_config_json_sstr_with_entries() {
 }
 
 // ---------------------------------------------------------------------------
-// Gadgets config page
+// Command Library config page (formerly Gadgets)
 // ---------------------------------------------------------------------------
 
-void test_gadgets_page_uses_config_endpoint() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "/api/config"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "href=\"/\""));
+void test_library_page_uses_config_endpoint() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "/api/config"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "href=\"/\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "Command Library"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "var COMMAND_LIBRARY ="));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "liboff"));
 }
 
-void test_gadgets_page_has_gadget_cmd_endpoint() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "/api/gadget-cmd"));
+void test_library_page_has_gadget_cmd_endpoint() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "/api/gadget-cmd"));
 }
 
-void test_gadgets_page_has_periscope_and_uppity_spinner() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "Periscope"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "Uppity Spinner"));
+void test_library_page_has_periscope_and_uppity_spinner() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "Periscope"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "Uppity Spinner"));
 }
 
-void test_gadgets_page_has_uppity_ops_and_cfg_commands() {
+void test_library_page_has_uppity_ops_and_cfg_commands() {
     // Operational commands
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, ":PH"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, ":PMG"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, ":PH"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, ":PMG"));
     // Calibration commands
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "#PSC"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "#PRESTART"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "#PSC"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "#PRESTART"));
 }
 
-void test_gadgets_page_has_droid_control_link() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_GADGETS, "/droid-control"));
+void test_library_page_has_droid_control_link() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "/droid-control"));
 }
 
-void test_gadgets_page_has_no_sequence_store_endpoint() {
+void test_library_page_has_no_sequence_store_endpoint() {
     // Sequence storage was removed — Uppity holds sequences in its own EEPROM
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_GADGETS, "/api/periscope/seq"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_LIBRARY, "/api/periscope/seq"));
 }
 
 void test_droid_control_periscope_uses_category_filter() {
@@ -1295,7 +1305,7 @@ void test_pages_use_transport_neutral_command_and_monitor_labels() {
     // Commands and the Monitor aren't serial-only (CAN bus is coming), so
     // no page should call them "Serial Commands" or "Serial Monitor".
     const char *pages[] = {WEB_PAGE_HOME, WEB_PAGE_MONITOR, WEB_PAGE_SERIAL_STRINGS,
-                           WEB_PAGE_DROID_CONTROL, WEB_PAGE_GADGETS, WEB_PAGE_CONTROLLERS,
+                           WEB_PAGE_DROID_CONTROL, WEB_PAGE_LIBRARY, WEB_PAGE_CONTROLLERS,
                            WEB_PAGE_SAFETY, WEB_PAGE_DEBUGGING, WEB_PAGE_POWER};
     for (const char *page : pages) {
         TEST_ASSERT_FALSE(contains(page, "Serial Commands"));
@@ -1662,7 +1672,7 @@ void test_every_page_keeps_hidden_elements_hidden() {
         {"AUDIO", WEB_PAGE_AUDIO},
         {"RC_RADIO", WEB_PAGE_RC_RADIO},
         {"DRIVE", WEB_PAGE_DRIVE},
-        {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
+        {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"LIBRARY", WEB_PAGE_LIBRARY},
         {"SERVOS", WEB_PAGE_SERVOS}, {"PINS", WEB_PAGE_PINS},
         {"SERIAL_PORTS", WEB_PAGE_SERIAL_PORTS}, {"CONTROLLERS", WEB_PAGE_CONTROLLERS},
         {"DROID_CONTROL", WEB_PAGE_DROID_CONTROL}, {"SAFETY", WEB_PAGE_SAFETY},
@@ -1957,7 +1967,7 @@ void test_no_embedded_page_mentions_gpio() {
         {"CONFIG_CONNECTIVITY", WEB_PAGE_CONFIG_CONNECTIVITY},
         {"AUDIO", WEB_PAGE_AUDIO},
         {"RC_RADIO", WEB_PAGE_RC_RADIO}, {"DRIVE", WEB_PAGE_DRIVE},
-        {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"GADGETS", WEB_PAGE_GADGETS},
+        {"SERIAL_STRINGS", WEB_PAGE_SERIAL_STRINGS}, {"LIBRARY", WEB_PAGE_LIBRARY},
         {"SERVOS", WEB_PAGE_SERVOS}, {"PINS", WEB_PAGE_PINS},
         {"SERIAL_PORTS", WEB_PAGE_SERIAL_PORTS}, {"CONTROLLERS", WEB_PAGE_CONTROLLERS},
         {"DROID_CONTROL", WEB_PAGE_DROID_CONTROL}, {"SAFETY", WEB_PAGE_SAFETY},
@@ -2505,6 +2515,10 @@ void test_sequences_page_has_editor_deck_ripple_and_unsaved_guard() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sequences/preview"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sequences/stop"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "/api/sounds/file"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"deck-resize-handle\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "id=\"bin-filter-clear\""));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "filterBinAssets"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SEQUENCES, "clampDeckHeight"));
 }
 
 void test_controllers_and_droid_control_integrate_sequences() {
@@ -2631,13 +2645,13 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_serial_strings_page_has_library_picker);
     RUN_TEST(test_serial_strings_page_respects_user_cnt);
 
-    // Gadgets config page
-    RUN_TEST(test_gadgets_page_uses_config_endpoint);
-    RUN_TEST(test_gadgets_page_has_gadget_cmd_endpoint);
-    RUN_TEST(test_gadgets_page_has_periscope_and_uppity_spinner);
-    RUN_TEST(test_gadgets_page_has_uppity_ops_and_cfg_commands);
-    RUN_TEST(test_gadgets_page_has_droid_control_link);
-    RUN_TEST(test_gadgets_page_has_no_sequence_store_endpoint);
+    // Command Library config page (formerly Gadgets)
+    RUN_TEST(test_library_page_uses_config_endpoint);
+    RUN_TEST(test_library_page_has_gadget_cmd_endpoint);
+    RUN_TEST(test_library_page_has_periscope_and_uppity_spinner);
+    RUN_TEST(test_library_page_has_uppity_ops_and_cfg_commands);
+    RUN_TEST(test_library_page_has_droid_control_link);
+    RUN_TEST(test_library_page_has_no_sequence_store_endpoint);
 
     // Safety page
     RUN_TEST(test_safety_page_uses_config_endpoint);
@@ -2657,6 +2671,7 @@ int main(int /*argc*/, char** /*argv*/) {
 
     // buildFullConfigJson
     RUN_TEST(test_full_config_json_has_the_muse_folder);
+    RUN_TEST(test_full_config_json_has_liboff);
     RUN_TEST(test_full_config_json_wraps_in_braces);
     RUN_TEST(test_full_config_json_no_trailing_comma);
     RUN_TEST(test_full_config_json_general_keys);

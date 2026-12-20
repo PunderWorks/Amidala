@@ -305,3 +305,32 @@ test('CAPI CMD v1 extensions: groups, flags, signed int, rgb, enum, bool, str te
   assert.equal(badRange.length, 1);
   CP.setCapiBoards([]);
 });
+
+test('liboff helpers parse, filter configured devices, and format cleanly', () => {
+  assert.deepEqual(plain(CP.disabledDevices({})), []);
+  assert.deepEqual(plain(CP.disabledDevices({ liboff: 'flthyhp, wcb, , FLTHYHP' })), ['flthyhp', 'wcb']);
+  assert.equal(CP.isDeviceEnabled({ liboff: 'flthyhp,wcb' }, 'flthyhp'), false);
+  assert.equal(CP.isDeviceEnabled({ liboff: 'flthyhp,wcb' }, 'psipro'), true);
+  assert.equal(CP.formatDisabledDevices(['WCB', 'flthyhp', 'bad id!', 'wcb', 'rgb-dpl']), 'wcb,flthyhp,rgb-dpl');
+
+  const cfgAll = { domehw: 'roboclaw', audiohw: 'native', maestroport: 'serial1', i2cenable: 'y', wcbenable: 'y', liboff: '' };
+  assert.deepEqual(plain(CP.configured(cfgAll)), ['dome', 'sounds', 'amidala', 'i2c', 'wcb']);
+  const cfgOff = { ...cfgAll, liboff: 'wcb,dome' };
+  assert.deepEqual(plain(CP.configured(cfgOff)), ['sounds', 'amidala', 'i2c']);
+});
+
+test('CommandPicker handles all devices disabled gracefully in open() and draw()', () => {
+  const host = { innerHTML: '', querySelectorAll: () => [] };
+  const domCtx = vm.createContext({
+    document: { getElementById: () => host },
+  });
+  for (const f of ['web/assets/command-library.js', 'web/assets/command-picker.js'])
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), domCtx, { filename: f });
+  const DomCP = domCtx.CommandPicker;
+  const allIds = DomCP.devices().map((d) => d.id);
+  DomCP.attach('pk-host', { mine: [], hidden: allIds, delim: ':', onString: () => {} }, '');
+  DomCP.open();
+  assert.match(host.innerHTML, /No command library devices are enabled/);
+  assert.match(host.innerHTML, /\/config\/library/);
+  assert.equal(DomCP.problem(), '');
+});

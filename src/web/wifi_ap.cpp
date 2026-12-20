@@ -70,7 +70,7 @@ static void handleMonitor()             { sendPage(WEB_PAGE_MONITOR_GZ, WEB_PAGE
 static void handleUpdatePage()          { sendPage(WEB_PAGE_UPDATE_GZ, WEB_PAGE_UPDATE_GZ_LEN);          }
 static void handleBackupPage()          { sendPage(WEB_PAGE_BACKUP_GZ, WEB_PAGE_BACKUP_GZ_LEN);          }
 static void handleDroidControl()        { sendPage(WEB_PAGE_DROID_CONTROL_GZ, WEB_PAGE_DROID_CONTROL_GZ_LEN);   }
-static void handleConfigGadgets()       { sendPage(WEB_PAGE_GADGETS_GZ, WEB_PAGE_GADGETS_GZ_LEN);         }
+static void handleConfigLibrary()       { sendPage(WEB_PAGE_LIBRARY_GZ, WEB_PAGE_LIBRARY_GZ_LEN);         }
 static void handleSafety()              { sendPage(WEB_PAGE_SAFETY_GZ, WEB_PAGE_SAFETY_GZ_LEN);           }
 static void handlePower()               { sendPage(WEB_PAGE_POWER_GZ, WEB_PAGE_POWER_GZ_LEN);            }
 static void handleSounds()              { sendPage(WEB_PAGE_SOUNDS_GZ, WEB_PAGE_SOUNDS_GZ_LEN);           }
@@ -235,7 +235,8 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     sServer.on("/config/pins",           HTTP_GET, handleConfigPins);
     sServer.on("/config/serial-ports",   HTTP_GET, handleConfigSerialPorts);
     sServer.on("/config/serial-strings", HTTP_GET, handleConfigSerialStrings);
-    sServer.on("/config/gadgets",        HTTP_GET, handleConfigGadgets);
+    sServer.on("/config/library",        HTTP_GET, handleConfigLibrary);
+    sServer.on("/config/gadgets",        HTTP_GET, handleConfigLibrary);  // legacy alias
     sServer.on("/droid-control",        HTTP_GET, handleDroidControl);
     sServer.on("/safety",               HTTP_GET,  handleSafety);
     sServer.on("/power",                HTTP_GET,  handlePower);

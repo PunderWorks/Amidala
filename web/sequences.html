@@ -81,7 +81,13 @@
         </div>
         <div class="bin-tools-right">
           <select id="bin-lib-device" class="sb-select bin-lib-select" aria-label="Filter library device" hidden></select>
-          <input type="search" id="bin-filter" class="sb-input bin-filter" placeholder="Filter assets…" aria-label="Filter assets">
+          <search class="bin-search-wrap" aria-label="Search assets">
+            <label for="bin-filter" class="visually-hidden">Search all assets</label>
+            <svg class="bin-search-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><line x1="10.4" y1="10.4" x2="14" y2="14"/></svg>
+            <input type="search" id="bin-filter" class="sb-input bin-filter" placeholder="Search all assets…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button type="button" id="bin-filter-clear" class="bin-filter-clear" aria-label="Clear search" hidden>&#10005;</button>
+          </search>
+          <span id="bin-search-status" class="bin-search-status" role="status" aria-live="polite" hidden></span>
           <span class="bin-hint" id="bin-hint">Drag onto timeline or click to insert at playhead</span>
           <span class="help" id="bin-timing-help" hidden><button type="button" class="help-btn" aria-expanded="false" aria-label="About Loop Regions" title="About Loop Regions" onclick="toggleHelp(this, event)">?</button><span class="help-pop" role="note" hidden>Drag <strong>Loop Region</strong> onto the timeline ruler or lanes (or click to insert at the playhead). Any animation clips inside the shaded band replay 2–50&times; in order before the sequence continues. Drag the bar to reposition, drag its edges to resize (snaps to clip edges), and click it to set the repeat count.</span></span>
         </div>
@@ -89,6 +95,12 @@
       <div class="bin-scroll scroller">
         <div id="bin-grid" class="bin-grid"></div>
       </div>
+    </div>
+    <div id="deck-resize-handle" class="deck-resize-handle" role="separator"
+         aria-orientation="horizontal" aria-label="Resize asset bin height"
+         aria-controls="deck-body" aria-valuemin="120" aria-valuemax="560" aria-valuenow="220"
+         tabindex="0" title="Drag to resize Asset Bin (double-click to reset)">
+      <span class="deck-resize-grip" aria-hidden="true"></span>
     </div>
   </section>
 

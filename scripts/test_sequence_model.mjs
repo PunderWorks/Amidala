@@ -542,3 +542,70 @@ test('buildCapiAssets prefills template defaults and carries group/admin/destruc
   assert.equal(assets[1].template, true);
   assert.equal(assets[1].event.cmd, 'DM:RGB:0A84FF:pulse');
 });
+
+test('buildLibraryAssets respects disabledIds and preserves desc for search', () => {
+  const libCtx = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(root, 'web/assets/command-library.js'), 'utf8'), libCtx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'web/assets/command-picker.js'), 'utf8'), libCtx);
+
+  const all = SM.buildLibraryAssets(libCtx.COMMAND_LIBRARY, libCtx.CommandPicker);
+  const filtered = SM.buildLibraryAssets(libCtx.COMMAND_LIBRARY, libCtx.CommandPicker, ['flthyhp', 'wcb']);
+  assert.ok(filtered.length < all.length);
+  assert.equal(filtered.some((a) => a.deviceId === 'flthyhp'), false);
+  assert.equal(filtered.some((a) => a.deviceId === 'wcb'), false);
+  assert.ok(filtered.every((a) => typeof a.desc === 'string'));
+  assert.ok(filtered.some((a) => a.desc.length > 0));
+});
+
+test('assetMatchesQuery and filterBinAssets support cross-category search and tab locking', () => {
+  const bin = {
+    audio: [{ id: 'a1', category: 'audio', kindLabel: 'Sound', label: 'Leia Beep', badge: 'WAV' }],
+    servo: [{ id: 's1', category: 'servo', kindLabel: 'Servo', label: 'Pie Panel 1', badge: 'P1' }],
+    axis: [],
+    light: [{ id: 'l1', category: 'light', kindLabel: 'Light Mode', label: 'Dome Ring', badge: 'ASTRO', desc: 'Leia blue pulse' }],
+    dome: [],
+    capi: [],
+    library: [
+      { id: 'lib1', category: 'library', deviceId: 'flthyhp', deviceName: 'FlthyHP', kindLabel: 'FlthyHP', label: 'Leia', badge: 'FlthyHP', desc: 'Random shades of blue', cmdPreview: 'F001' },
+      { id: 'lib2', category: 'library', deviceId: 'psipro', deviceName: 'PSI Pro', kindLabel: 'PSI Pro', label: 'Pattern', badge: 'PSI Pro', desc: 'Triggers mode', cmdPreview: '0T6' },
+    ],
+    serial: [],
+    timing: [{ id: 't1', category: 'timing', kindLabel: 'Timing', label: 'Loop Region', badge: '2-50x' }],
+  };
+
+  assert.equal(SM.assetMatchesQuery(bin.light[0], 'leia pulse'), true);
+  assert.equal(SM.assetMatchesQuery(bin.light[0], 'leia red'), false);
+  assert.equal(SM.assetMatchesQuery(bin.library[1], '0t6'), true);
+  assert.equal(SM.assetMatchesQuery(bin.library[0], ''), true);
+
+  const cross = SM.filterBinAssets(bin, { activeCategory: 'audio', query: 'leia', libDeviceFilter: 'psipro', searchTabLocked: false });
+  assert.equal(cross.searching, true);
+  assert.equal(cross.crossCategory, true);
+  assert.equal(cross.totalMatches, 3);
+  assert.equal(cross.counts.audio, 1);
+  assert.equal(cross.counts.light, 1);
+  assert.equal(cross.counts.library, 1);
+  assert.deepEqual(Array.from(cross.groups.map((g) => g.cat)), ['audio', 'light', 'library']);
+
+  const locked = SM.filterBinAssets(bin, { activeCategory: 'light', query: 'leia', libDeviceFilter: '', searchTabLocked: true });
+  assert.equal(locked.searching, true);
+  assert.equal(locked.crossCategory, false);
+  assert.equal(locked.items.length, 1);
+  assert.equal(locked.items[0].id, 'l1');
+
+  const browseLib = SM.filterBinAssets(bin, { activeCategory: 'library', query: '', libDeviceFilter: 'psipro', searchTabLocked: false });
+  assert.equal(browseLib.searching, false);
+  assert.equal(browseLib.items.length, 1);
+  assert.equal(browseLib.items[0].id, 'lib2');
+});
+
+test('clampDeckHeight enforces min, max, viewport 65% cap, and default fallback', () => {
+  assert.equal(SM.clampDeckHeight(50, 1000), SM.DECK_MIN_HEIGHT);
+  assert.equal(SM.clampDeckHeight(999, 1000), SM.DECK_MAX_HEIGHT);
+  assert.equal(SM.clampDeckHeight(500, 600), Math.floor(600 * 0.65));
+  assert.equal(SM.clampDeckHeight(300, 1000), 300);
+  assert.equal(SM.clampDeckHeight('not-a-number', 1000), SM.DECK_DEFAULT_HEIGHT);
+  assert.equal(SM.clampDeckHeight(240, 0), 240);
+  // Transient tiny viewports (e.g. mobile keyboard) should not crush height
+  assert.equal(SM.clampDeckHeight(340, 200), 340);
+});

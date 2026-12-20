@@ -434,6 +434,15 @@ bool AmidalaConfig::cfg_musefolder(const char *cmd) {
 }
 static_assert(sizeof(AmidalaParameters::musefolder) == NativeMuse::kFolderLen, "musefolder holds a folder name");
 
+// Disabled Command Library device IDs (comma-separated, "" = all enabled).
+bool AmidalaConfig::cfg_liboff(const char *cmd) {
+  if (!startswith(cmd, "liboff="))
+    return false;
+  if (!validLibOff(cmd)) return false;
+  strcpy(P().liboff, cmd);
+  return true;
+}
+
 bool AmidalaConfig::cfg_rndon(const char *cmd) {
   return boolparam(cmd, "rndon=", P().rndon);
 }

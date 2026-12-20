@@ -35,6 +35,7 @@ import web_dev    # noqa: E402
 ROUTE_ALIASES = [
     ("power-circuit.html", "power/circuit"),
     ("config/controllers.html", "config/buttons"),
+    ("config/library.html", "config/gadgets"),
 ]
 
 # Strict sandbox CSP: allows fonts if online, but locks connect-src to 'self'

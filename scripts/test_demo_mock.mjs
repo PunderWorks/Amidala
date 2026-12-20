@@ -318,6 +318,10 @@ test('sbind targets 8/9 and button toggle actions 21/22 in demo mock', () => {
     eng.handleRequest('POST', '/api/config', 'key=sbind_4&value=' + encodeURIComponent('0,0,9,0,0,100,0,ASTRO:8')).status,
     200
   );
+  // liboff validation and persistence
+  assert.equal(eng.handleRequest('POST', '/api/config', 'key=liboff&value=flthyhp,wcb').status, 200);
+  assert.equal(JSON.parse(eng.handleRequest('GET', '/api/config').body).liboff, 'flthyhp,wcb');
+  assert.equal(eng.handleRequest('POST', '/api/config', 'key=liboff&value=BAD%20ID').status, 400);
   assert.equal(
     eng.handleRequest('POST', '/api/config', 'key=sbind_5&value=' + encodeURIComponent('1,0,9,0,0,100,0,ASTRO:8')).status,
     409
