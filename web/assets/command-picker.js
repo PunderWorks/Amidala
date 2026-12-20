@@ -558,7 +558,7 @@ var CommandPicker = (function () {
     if (!ui.sel) {
       root.innerHTML = '<div class="pk"><div class="pk-head"><span class="pk-title">Build from library</span>' +
         '<button type="button" class="pk-x" onclick="CommandPicker.close()" title="Edit as text">Edit as text</button></div>' +
-        '<div class="pk-desc">No command library devices are enabled. Enable devices in <a href="/config/library" style="color:var(--accent);text-decoration:underline">Command Library</a>.</div></div>';
+        '<div class="pk-desc">No library devices are enabled. Enable devices in <a href="/config/library" style="color:var(--accent);text-decoration:underline">Library</a>.</div></div>';
       return;
     }
     var dev = device(ui.sel.dev), cmd = command(dev, ui.sel.cmd), mine = ui.ctx.mine || [];

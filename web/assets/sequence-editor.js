@@ -832,7 +832,7 @@
     var grid = $('bin-grid');
     if (!res.items.length) {
       if (!res.searching && _state.binCategory === 'library' && !_assets.library.length) {
-        grid.innerHTML = '<div class="bin-empty">All library devices are disabled. Enable devices in <a href="/config/library">Command Library</a>.</div>';
+        grid.innerHTML = '<div class="bin-empty">All library devices are disabled. Enable devices in <a href="/config/library">Library</a>.</div>';
       } else if (res.searching) {
         grid.innerHTML = '<div class="bin-empty">No assets match “' + escHtml(_state.binFilter.trim()) + '”.</div>';
       } else {

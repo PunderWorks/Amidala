@@ -120,7 +120,6 @@
   <button class="tab" data-tab="sequences"  onclick="showHashTab('sequences')">Sequences</button>
   <button class="tab" data-tab="axes"       onclick="showHashTab('axes')" id="axes-tab" hidden>Axes</button>
   <button class="tab" data-tab="lights"     onclick="showHashTab('lights')" id="lights-tab" hidden>Lights</button>
-  <button class="tab" data-tab="gadgets"    onclick="showHashTab('gadgets')">Gadgets</button>
   <button class="tab" data-tab="hcr"        onclick="showHashTab('hcr')" id="hcr-tab" hidden>HCR</button>
 </div>
 <div id="main"><div id="status">LOADING&#8230;</div></div>
@@ -138,14 +137,7 @@ var _lightsPoller = null;
 var _tab = 'favorites';
 
 var ANGLES    = [0,45,90,135,180,225,270,315];
-var GADGET_NAMES = ['Periscope','Lifeform Scanner','Lightsaber Launcher','Bubble Gun','Zapper Arm','Gripper','Data Probe'];
 var HCR_EMOS  = ['Happy','Sad','Mad','Scared'];
-
-function isGadgetSstr(oneBasedIdx) {
-  return (_cfg.gadgets_cfg || []).some(function(g) {
-    return g && g.type > 0 && (g.sstr || []).indexOf(oneBasedIdx) >= 0;
-  });
-}
 
 function sstrCatFor(oneIdx) {
   var cats = _cfg.sstr_cats || [];
@@ -157,16 +149,6 @@ function sstrCatFor(oneIdx) {
 
 function sstrIsHidden(oneIdx) {
   return (_cfg.sstr_hidden || []).indexOf(oneIdx) >= 0;
-}
-
-// True when catName exactly matches an enabled gadget name (used to route commands to Gadgets tab)
-function isGadgetCat(catName) {
-  if (!catName) return false;
-  var gCfg = _cfg.gadgets_cfg || [];
-  for (var i = 0; i < GADGET_NAMES.length; i++) {
-    if (GADGET_NAMES[i] === catName && gCfg[i] && gCfg[i].type > 0) return true;
-  }
-  return false;
 }
 
 function load() {
@@ -218,7 +200,6 @@ function render() {
   else if (_tab === 'sequences') renderSequences();
   else if (_tab === 'axes')      { renderAxes(); startAxesPoll(); }
   else if (_tab === 'lights')    { renderLights(); startLightsPoll(); }
-  else if (_tab === 'gadgets')   renderGadgets();
   else if (_tab === 'hcr')       renderHCR();
 }
 
@@ -435,22 +416,19 @@ function renderSequences() {
     h += '</div>';
   }
 
-  // Filter: not hidden, not assigned to a gadget via legacy sstr[] assignment,
-  // and not categorized as an enabled gadget name
+  // Filter: not hidden
   var visItems = [];
   sstr.forEach(function(s, i) {
     var oneIdx = i + 1;
     if (sstrIsHidden(oneIdx)) return;    // hidden from Sequences tab
-    if (isGadgetSstr(oneIdx)) return;    // legacy gadget assignment
     var cat = sstrCatFor(oneIdx);
-    if (isGadgetCat(cat)) return;        // categorized as enabled gadget
     visItems.push({s: s, idx: oneIdx, cat: cat});
   });
 
   if (visItems.length === 0 && sstr.length === 0) {
     h += '<div class="empty-note">No commands configured. <a href="/config/serial-strings">Add some in Commands.</a></div>';
   } else if (visItems.length === 0) {
-    h += '<div class="empty-note">All commands are hidden or assigned to gadgets.</div>';
+    h += '<div class="empty-note">All commands are hidden.</div>';
   } else {
     // Group by category, sort categories alphabetically (empty = "Uncategorized" last)
     var catMap = {};
@@ -494,73 +472,6 @@ function renderHCR() {
     h += '<button class="grid-btn" onclick="hcrPost(\'emote\',' + ei + ',1)">' + emo + '<br><span style="font-size:.72rem;opacity:.7">Strong</span></button>';
   });
   h += '</div>';
-  h += '</div>';
-  document.getElementById('main').innerHTML = h;
-}
-
-function renderGadgets() {
-  var gCfg = _cfg.gadgets_cfg || [];
-  var sstr = _cfg.sstr || [];
-  var hasEnabled = gCfg.some(function(g) { return g && g.type > 0; });
-
-  if (!hasEnabled) {
-    document.getElementById('main').innerHTML =
-      '<div class="coming-soon">' +
-      '<div class="cs-icon">&#9881;</div>' +
-      '<div class="cs-title">No Gadgets Configured</div>' +
-      '<div class="cs-text">Configure which accessories are installed in your build on the ' +
-      '<a href="/config/library#gadgets">Command Library</a>.</div>' +
-      '</div>';
-    return;
-  }
-
-  var h = '<div class="ctrl-section">';
-  gCfg.forEach(function(g, i) {
-    if (!g || g.type === 0) return;
-    var gadgetName = GADGET_NAMES[i];
-    h += '<div class="sec-hdr">' + gadgetName + '</div>';
-
-    // Commands from legacy explicit sstr[] assignment
-    var slots = (g.sstr || []).filter(function(idx) { return idx > 0 && idx <= sstr.length; });
-    // Commands from category matching this gadget name
-    var catItems = [];
-    var cats = _cfg.sstr_cats || [];
-    cats.forEach(function(c) {
-      if (c.name !== gadgetName) return;
-      (c.idx || []).forEach(function(oneIdx) {
-        if (oneIdx >= 1 && oneIdx <= sstr.length && slots.indexOf(oneIdx) < 0) {
-          catItems.push({s: sstr[oneIdx - 1], idx: oneIdx});
-        }
-      });
-    });
-
-    if (i === 0 && g.type === 2) {
-      // Periscope (Uppity Spinner): show commands categorized as "Periscope"
-      if (catItems.length === 0) {
-        h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands yet. Create commands and set their category to <strong>Periscope</strong> in <a href="/config/serial-strings">Commands</a>.</div>';
-      } else {
-        h += '<div class="cmd-grid">';
-        catItems.sort(function(a, b) { return a.s.n.toLowerCase() < b.s.n.toLowerCase() ? -1 : 1; });
-        catItems.forEach(function(item) {
-          h += '<button class="grid-btn" onclick="serialPost(' + item.idx + ')">' + esc(item.s.n) + '</button>';
-        });
-        h += '</div>';
-      }
-    } else if (slots.length === 0 && catItems.length === 0) {
-      h += '<div style="padding:.3rem 0 .6rem;color:var(--muted);font-size:.78rem">No commands assigned. <a href="/config/library#gadgets">Configure</a> or set category in <a href="/config/serial-strings">Commands</a>.</div>';
-    } else {
-      h += '<div class="cmd-grid">';
-      slots.forEach(function(idx) {
-        var s = sstr[idx - 1];
-        if (s) h += '<button class="grid-btn" onclick="serialPost(' + idx + ')">' + esc(s.n) + '</button>';
-      });
-      catItems.sort(function(a, b) { return a.s.n.toLowerCase() < b.s.n.toLowerCase() ? -1 : 1; });
-      catItems.forEach(function(item) {
-        h += '<button class="grid-btn" onclick="serialPost(' + item.idx + ')">' + esc(item.s.n) + '</button>';
-      });
-      h += '</div>';
-    }
-  });
   h += '</div>';
   document.getElementById('main').innerHTML = h;
 }
