@@ -116,7 +116,7 @@ The full 15-combination `DRIVE_SYSTEM` x `DOME_DRIVE` matrix (`build-firmware-ma
 
 **Every release has an entry in `CHANGELOG.md`, and that entry is its release notes.** The GitHub release page shows it, and the firmware shows it once after an update (`scripts/release_notes.py` builds it into release images; only the first 6 KB fit, so lead with what matters most: anything a builder must do before updating, then new features, then fixes).
 
-CI's `changelog` job runs on every PR and fails if `include/version.h` names a version with no dated entry (`python3 scripts/changelog.py check`). So a version bump brings its entry in the same PR. Day to day, a PR can add a line under `## Unreleased`; the bump PR turns that into the version's heading.
+CI's `changelog` job runs on every PR and fails if `include/version.h` names a version with no dated entry (`python3 scripts/changelog.py check`). So a version bump brings its entry in the same PR. Every entry is a release: there's no `## Unreleased` section (the check refuses one), so the changelog only ever lists what shipped. Whoever bumps the version writes the entry from the PRs since the last release (`git log --oneline vX.Y.Z..HEAD`).
 
 To cut a release:
 1. Open a PR that bumps `FIRMWARE_MAJOR`/`MINOR`/`PATCH` in `include/version.h` and adds the entry, newest first, in the form `## [X.Y.Z](https://github.com/PunderWorks/Amidala/releases/tag/vX.Y.Z) - YYYY-MM-DD`. Use `###` headings inside it (Before you update, Added, Changed, Fixed, ...), and give PR numbers.
