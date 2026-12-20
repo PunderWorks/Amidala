@@ -353,7 +353,10 @@ function renderCapi(d) {
 }
 
 function capiFind() { post('/api/capi/find'); }
-function capiPost(op, id) { post('/api/capi/'+op+'?id='+encodeURIComponent(id), op === 'register' ? 'Registered' : 'Reading it again'); }
+function capiPost(op, id) {
+  var msg = op === 'register' ? 'Registered' : op === 'ping' ? 'Pinging ' + id + '…' : 'Reading it again';
+  post('/api/capi/'+op+'?id='+encodeURIComponent(id), msg);
+}
 function capiWifiAp(id, on) {
   post('/api/capi/wifiap?id='+encodeURIComponent(id)+'&on='+(on ? '1' : '0'), on ? 'Turning Wi-Fi on…' : 'Turning Wi-Fi off…');
 }

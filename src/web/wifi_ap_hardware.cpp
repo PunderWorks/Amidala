@@ -55,17 +55,21 @@ static void handleApiCapiFind() {
     sServer.send(200, "text/plain", "OK");
 }
 
-// POST /api/capi/register|forget|reread?id=ID
-enum class CapiOp { kRegister, kForget, kReread };
+// POST /api/capi/register|forget|reread|ping?id=ID
+enum class CapiOp { kRegister, kForget, kReread, kPing };
 static void handleApiCapiBoard(CapiOp op) {
     if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
     String id = sServer.arg("id");
     capi_hub::Hub &hub = sCtrl->capi();
     bool ok = op == CapiOp::kRegister ? hub.registerBoard(id.c_str(), millis())
             : op == CapiOp::kForget   ? hub.forgetBoard(id.c_str())
+            : op == CapiOp::kPing     ? hub.pingBoard(id.c_str(), millis())
                                       : hub.reread(id.c_str(), millis());
     if (!ok) {
-        sServer.send(404, "text/plain", op == CapiOp::kRegister ? "no board with that id" : "that board isn't registered");
+        const char *msg = op == CapiOp::kRegister ? "no board with that id"
+                        : op == CapiOp::kPing     ? "board isn't registered or has a duplicate ID"
+                                                  : "that board isn't registered";
+        sServer.send(404, "text/plain", msg);
         return;
     }
     sServer.send(200, "text/plain", "OK");
@@ -1068,6 +1072,7 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/capi/register", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kRegister); });
     sServer.on("/api/capi/forget", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kForget); });
     sServer.on("/api/capi/reread", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kReread); });
+    sServer.on("/api/capi/ping", HTTP_POST, []() { handleApiCapiBoard(CapiOp::kPing); });
     sServer.on("/api/capi/wifiap", HTTP_POST, handleApiCapiWifiAp);
     sServer.on("/api/capi/sys", HTTP_POST, handleApiCapiSys);
     sServer.on("/api/axes", HTTP_GET, handleApiAxes);

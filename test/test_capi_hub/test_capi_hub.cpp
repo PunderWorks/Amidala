@@ -466,6 +466,76 @@ void test_reread_sends_caps_again() {
   TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,CAPS?", t.mainLines[0].c_str());
 }
 
+void test_manual_ping_board_checks_single_board_and_recovers_status() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  uint32_t now = 0;
+  hub.startRollCall(now);
+  std::string rc = nonceOf(t.mainLines[0]);
+  feedMainLine(hub, here("ASTRO", rc, "1.0+gabc", "7"), now + 10);
+  hub.feedMesh(4, here("BODY", rc, "1.0+gdef", "3").c_str(), now + 20);
+  while (hub.rollCallRunning()) {
+    now += 50;
+    hub.tick(now);
+  }
+
+  TEST_ASSERT_FALSE(hub.pingBoard("NOPE", now));
+  TEST_ASSERT_FALSE(hub.pingBoard("ASTRO", now));  // unregistered
+
+  TEST_ASSERT_TRUE(hub.registerBoard("ASTRO", now));
+  TEST_ASSERT_TRUE(hub.registerBoard("BODY", now));
+  hub.tick(now);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,0,ASTRO"), now + 5);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,CAP,SERVO,1,1"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 15);
+  hub.feedMesh(4, signed_("CAPI,BODY,CAPS,END").c_str(), now + 15);
+  now += 20;
+  hub.tick(now);  // SERVO,LIST?
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,END"), now + 5);
+  now += 10;
+  hub.takeCacheChanged();
+  while (hub.takeLog()) {}
+
+  // Manual ping hits ASTRO only (nothing sent to BODY on mesh).
+  t.clear();
+  TEST_ASSERT_TRUE(hub.pingBoard("ASTRO", now));
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL(0, t.mainLines[0].find("CAPI,ASTRO,WHO?,"));
+  TEST_ASSERT_EQUAL(0, (int)t.meshSends.size());
+  TEST_ASSERT_EQUAL(0, (int)t.meshBroadcasts.size());
+
+  // Timeout marks ASTRO not reporting and logs it.
+  now += 600;
+  hub.tick(now);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"id\":\"ASTRO\""));
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"not reporting\""));
+  bool logged = false;
+  while (const char *l = hub.takeLog()) logged = logged || strstr(l, "ASTRO isn't answering");
+  TEST_ASSERT_TRUE(logged);
+
+  // Second manual ping answers with bumped config_rev -> recovers to reporting and refreshes list.
+  t.clear();
+  TEST_ASSERT_TRUE(hub.pingBoard("ASTRO", now));
+  std::string nonce = nonceOf(t.mainLines[0]);
+  feedMainLine(hub, here("ASTRO", nonce, "1.0+gabc", "8"), now + 10);
+  TEST_ASSERT_FALSE(contains(json(hub), "\"status\":\"not reporting\""));
+  TEST_ASSERT_TRUE(hub.extra(0).wantServoList);
+  t.clear();
+  now += 20;
+  hub.tick(now);
+  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,LIST?", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,END"), now + 5);
+  TEST_ASSERT_TRUE(hub.takeCacheChanged());
+
+  // Duplicate ID board cannot be pinged manually.
+  hub.startRollCall(now + 20);
+  std::string dupNonce = nonceOf(t.mainLines.back());
+  feedMainLine(hub, here("ASTRO", dupNonce), now + 30);
+  feedMainLine(hub, here("ASTRO", dupNonce), now + 40);
+  TEST_ASSERT_FALSE(hub.pingBoard("ASTRO", now + 50));
+}
+
 // ---- The registry file ----
 
 void test_registry_round_trip_and_startup_ping() {
@@ -1627,6 +1697,7 @@ int main(int, char **) {
   RUN_TEST(test_forget_stops_pings_and_unregisters);
   RUN_TEST(test_forget_offline_and_unknown_board_removes_immediately);
   RUN_TEST(test_reread_sends_caps_again);
+  RUN_TEST(test_manual_ping_board_checks_single_board_and_recovers_status);
   RUN_TEST(test_registry_round_trip_and_startup_ping);
   RUN_TEST(test_registry_rejects_malformed_lines);
   RUN_TEST(test_reflash_after_restart_rereads_and_resaves);
