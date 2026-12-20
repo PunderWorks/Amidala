@@ -73,9 +73,17 @@ test('info and config reflect V2 Full preset and persist in sessionStorage until
   const storage = makeMemoryStorage();
   const eng = DemoMock.createDemoEngine(SEED, storage);
 
+  const versionHeader = fs.readFileSync(path.join(root, 'include', 'version.h'), 'utf8');
+  const expectedVersion = ['MAJOR', 'MINOR', 'PATCH'].map((k) => {
+    const m = versionHeader.match(new RegExp(`#define\\s+FIRMWARE_${k}\\s+(\\d+)`));
+    assert.ok(m, `Missing FIRMWARE_${k} in include/version.h`);
+    return m[1];
+  }).join('.');
+
   const infoRes = eng.handleRequest('GET', '/api/info');
   assert.equal(infoRes.status, 200);
   const info = JSON.parse(infoRes.body);
+  assert.equal(info.version, expectedVersion);
   assert.equal(info.board, 'V2');
   assert.equal(info.audio, 'native');
   assert.equal(info.power_seen, true);
