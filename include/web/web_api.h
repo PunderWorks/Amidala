@@ -316,6 +316,8 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"mindelay\":"      + String(p.mindelay)                  + ",";
     // validMuseFolder(): nothing to escape.
     json += "\"musefolder\":\""  + String(p.musefolder)                + "\",";
+    // validLibOff(): [a-z0-9,-] only, nothing to escape.
+    json += "\"liboff\":\""      + String(p.liboff)                    + "\",";
     json += "\"maxdelay\":"      + String(p.maxdelay)                  + ",";
     json += "\"ackon\":\""       + String(p.ackon       ? "y" : "n")  + "\",";
     json += "\"seqpausemuse\":\"" + String(p.seqpausemuse ? "y" : "n") + "\",";

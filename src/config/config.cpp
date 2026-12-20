@@ -494,6 +494,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_startup,
     &AmidalaConfig::cfg_rndon,
     &AmidalaConfig::cfg_musefolder,
+    &AmidalaConfig::cfg_liboff,
     &AmidalaConfig::cfg_ackon,
     &AmidalaConfig::cfg_seqpausemuse,
     &AmidalaConfig::cfg_mix12,

@@ -436,6 +436,7 @@ def parse_dev_config(path):
         "mindelay":      60,
         "maxdelay":      120,
         "musefolder":    "",
+        "liboff":        "",
         "ackon":         "n",
         "seqpausemuse":  "y",
         "goslow":        "n",
@@ -610,7 +611,7 @@ def parse_dev_config(path):
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "drivecenter", "can", "dpscan",
-                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport", "musefolder"}
+                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport", "musefolder", "liboff"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -2563,6 +2564,8 @@ class _Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", "/config/drive#dome")
             self.end_headers()
             return
+        if path == "/config/gadgets":
+            self.path = "/config/library.html"
 
         # Map extension-less paths to .html (e.g. /config/drive → drive.html)
         local = os.path.join(_WEB_DIR, path.lstrip("/"))
@@ -3498,6 +3501,15 @@ class _Handler(SimpleHTTPRequestHandler):
         # Amidala's own player: full V2 only (AMIDALA_HAS_NATIVE_AUDIO).
         if key == "audiohw" and value == "native" and _BOARD["board"] != "V2":
             self._text("This board has no audio output of its own: use an HCR.", 400)
+            return
+
+        # liboff — disabled Command Library device IDs (comma-separated [a-z0-9-])
+        if key == "liboff":
+            if len(value) >= 128 or not re.match(r"^[a-z0-9,-]*$", value):
+                self._text("invalid liboff value", 400)
+                return
+            _config["liboff"] = value
+            self._text("OK")
             return
 
         # gadget_N_type — set gadget type

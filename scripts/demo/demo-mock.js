@@ -1486,6 +1486,11 @@
         cfg[key] = value;
         return textRes('OK');
       }
+      if (key === 'liboff') {
+        if (!/^[a-z0-9,-]{0,127}$/.test(value)) return textRes('invalid liboff value', 400);
+        cfg.liboff = value;
+        return textRes('OK');
+      }
       if (/^gadget_\d+_type$/.test(key)) {
         var gi = parseInt(key.slice(7, -5), 10);
         if (cfg.gadgets_cfg[gi]) cfg.gadgets_cfg[gi].type = parseInt(value, 10) || 0;

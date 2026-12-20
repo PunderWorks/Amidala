@@ -441,9 +441,11 @@ function attachPicker(s) {
     if (mine.indexOf(id) < 0) mine.push(id);
   });
   _autoName = '';
+  var hidden = CommandPicker.disabledDevices(_cfg).slice();
+  if (_cfg.i2cenable !== 'y' && hidden.indexOf('i2c') < 0) hidden.push('i2c');
   CommandPicker.attach('pk-host', {
     mine: mine,
-    hidden: _cfg.i2cenable === 'y' ? [] : ['i2c'],
+    hidden: hidden,
     delim: _cfg.serialdelim ? String.fromCharCode(_cfg.serialdelim) : '',
     onString: pickerString
   }, s);

@@ -342,16 +342,47 @@ var CommandPicker = (function () {
     return null;
   }
 
+  // Disabled Command Library device IDs from cfg.liboff (comma-separated).
+  function disabledDevices(cfg) {
+    var raw = (cfg && typeof cfg.liboff === 'string') ? cfg.liboff : '';
+    if (!raw) return [];
+    var out = [], seen = {};
+    raw.split(',').forEach(function (part) {
+      var id = part.trim().toLowerCase();
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      out.push(id);
+    });
+    return out;
+  }
+
+  function isDeviceEnabled(cfg, id) {
+    return disabledDevices(cfg).indexOf(id) < 0;
+  }
+
+  function formatDisabledDevices(ids) {
+    var out = [], seen = {};
+    (ids || []).forEach(function (raw) {
+      var id = String(raw || '').trim().toLowerCase();
+      if (!id || seen[id] || !/^[a-z0-9-]+$/.test(id)) return;
+      seen[id] = true;
+      out.push(id);
+    });
+    return out.join(',');
+  }
+
   // The devices this droid's own settings point at (cfg: /api/config).
   function configured(cfg) {
     var ids = [];
+    var off = disabledDevices(cfg);
+    function add(id) { if (off.indexOf(id) < 0) ids.push(id); }
     // Dome commands need a RoboClaw dome; sound commands work when audio hardware is set.
-    if (cfg.domehw === 'roboclaw') ids.push('dome');
-    if (cfg.audiohw && cfg.audiohw !== 'none') ids.push('sounds');
-    if (cfg.maestroport && cfg.maestroport !== 'none') ids.push('amidala');
-    if (cfg.i2cenable === 'y') ids.push('i2c');
+    if (cfg.domehw === 'roboclaw') add('dome');
+    if (cfg.audiohw && cfg.audiohw !== 'none') add('sounds');
+    if (cfg.maestroport && cfg.maestroport !== 'none') add('amidala');
+    if (cfg.i2cenable === 'y') add('i2c');
     // The main serial port goes to a WCB unless the Maestro has it.
-    if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') ids.push('wcb');
+    if (cfg.maestroport !== 'main' || cfg.wcbenable === 'y') add('wcb');
     return ids;
   }
 
@@ -407,8 +438,14 @@ var CommandPicker = (function () {
   }
 
   function open() {
-    var ids = listed(), dev = device(ids[0]);
+    var ids = listed();
     ui.open = true; ui.note = '';
+    if (!ids.length) {
+      ui.sel = null;
+      draw();
+      return;
+    }
+    var dev = device(ids[0]);
     ui.sel = {dev: dev.id, cmd: dev.cmds[0].id, vals: defaults(dev, dev.cmds[0]), via: null};
     draw(); emit();
   }
@@ -431,7 +468,9 @@ var CommandPicker = (function () {
 
   function setShowAll(on) {
     ui.showAll = on;
-    if (listed().indexOf(ui.sel.dev) < 0) { setDevice(listed()[0]); return; }
+    var ids = listed();
+    if (!ids.length) { ui.sel = null; draw(); return; }
+    if (!ui.sel || ids.indexOf(ui.sel.dev) < 0) { setDevice(ids[0]); return; }
     draw();
   }
 
@@ -516,6 +555,12 @@ var CommandPicker = (function () {
         (ui.note ? '<div class="pk-note">' + esc(ui.note) + '</div>' : '');
       return;
     }
+    if (!ui.sel) {
+      root.innerHTML = '<div class="pk"><div class="pk-head"><span class="pk-title">Build from library</span>' +
+        '<button type="button" class="pk-x" onclick="CommandPicker.close()" title="Edit as text">Edit as text</button></div>' +
+        '<div class="pk-desc">No command library devices are enabled. Enable devices in <a href="/config/library" style="color:var(--accent);text-decoration:underline">Command Library</a>.</div></div>';
+      return;
+    }
     var dev = device(ui.sel.dev), cmd = command(dev, ui.sel.cmd), mine = ui.ctx.mine || [];
     var h = '<div class="pk"><div class="pk-head"><span class="pk-title">Build from library</span>' +
       '<button type="button" class="pk-x" onclick="CommandPicker.close()" title="Edit as text">Edit as text</button></div>';
@@ -556,7 +601,7 @@ var CommandPicker = (function () {
     }
     h += '<div class="pk-desc">' + esc(cmd.desc) + '</div>';
     params(dev, cmd).forEach(function (p) { h += row(p, p.k, ui.sel.vals[p.k]); });
-    if (routable(dev)) {
+    if (routable(dev) && (ui.sel.via || (ui.ctx.hidden || []).indexOf('wcb') < 0)) {
       h += '<label class="pk-row" for="pk-via"><span class="pk-lbl">Sent</span><select id="pk-via" onchange="CommandPicker.setVia(this.value===\'wcb\')">' +
         '<option value="direct"' + (ui.sel.via ? '' : ' selected') + '>As is</option>' +
         '<option value="wcb"' + (ui.sel.via ? ' selected' : '') + '>Through a WCB serial port</option></select></label>';
@@ -596,6 +641,8 @@ var CommandPicker = (function () {
     devices: devices, device: device, command: command, params: params,
     defaults: defaults, check: check, fill: fill, match: match, build: build,
     problems: problems, parse: parse, routable: routable, configured: configured,
+    disabledDevices: disabledDevices, isDeviceEnabled: isDeviceEnabled,
+    formatDisabledDevices: formatDisabledDevices,
     inUse: inUse, delimiterSplit: delimiterSplit, MAX_LEN: MAX_LEN,
     formatDuration: formatDuration, setCapiBoards: setCapiBoards, capiDeviceIds: capiDeviceIds,
     // form
