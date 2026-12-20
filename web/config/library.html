@@ -59,11 +59,14 @@
 <script src="/assets/command-picker.js"></script>
 <script>
 var _cfg = null;
+var _savedLibOff = '';
 var _savingLib = false;
+var _pendingLibOff = null;
 
 function load() {
   fetch('/api/config').then(function(r) { return r.json(); }).then(function(d) {
     _cfg = d;
+    _savedLibOff = (d && d.liboff) || '';
     render();
   }).catch(function() { document.getElementById('status').textContent = 'Failed to load.'; });
 }
@@ -80,40 +83,59 @@ function detectedDeviceIds() {
   return window.CommandPicker.configured(probe);
 }
 
-function saveLibOff(nextDisabledIds, prevLibOff) {
-  if (_savingLib) return;
-  _savingLib = true;
+function queueLibOff(nextDisabledIds) {
   var encoded = window.CommandPicker.formatDisabledDevices(nextDisabledIds);
   _cfg.liboff = encoded;
   updateLibControls();
+  if (_savingLib) {
+    _pendingLibOff = encoded;
+    return;
+  }
+  flushLibOff(encoded);
+}
+
+function flushLibOff(encoded) {
+  _savingLib = true;
+  _pendingLibOff = null;
   postConfig('liboff', encoded).then(function(r) {
-    _savingLib = false;
     if (r.ok) {
+      _savedLibOff = encoded;
+      if (_pendingLibOff !== null) {
+        var next = _pendingLibOff;
+        _pendingLibOff = null;
+        if (next !== _savedLibOff) {
+          flushLibOff(next);
+          return;
+        }
+      }
+      _savingLib = false;
+      updateLibControls();
       showToast('Saved');
     } else {
-      _cfg.liboff = prevLibOff;
+      _savingLib = false;
+      _pendingLibOff = null;
+      _cfg.liboff = _savedLibOff;
       updateLibControls();
       showToast('Failed', true);
     }
   }).catch(function() {
     _savingLib = false;
-    _cfg.liboff = prevLibOff;
+    _pendingLibOff = null;
+    _cfg.liboff = _savedLibOff;
     updateLibControls();
     showToast('Network error', true);
   });
 }
 
 function toggleLibDevice(devId, enabled) {
-  var prev = (_cfg && _cfg.liboff) || '';
   var off = window.CommandPicker.disabledDevices(_cfg).filter(function(id) { return id !== devId; });
   if (!enabled) off.push(devId);
-  saveLibOff(off, prev);
+  queueLibOff(off);
 }
 
 function setAllLibDevices(enabled) {
-  var prev = (_cfg && _cfg.liboff) || '';
   var next = enabled ? [] : libDevices().map(function(d) { return d.id; });
-  saveLibOff(next, prev);
+  queueLibOff(next);
 }
 
 function updateLibControls() {
@@ -126,7 +148,7 @@ function updateLibControls() {
     var cb = document.getElementById('lib-dev-' + d.id);
     if (cb) {
       cb.checked = on;
-      cb.disabled = _savingLib;
+      cb.disabled = false;
     }
     var row = document.getElementById('lib-row-' + d.id);
     if (row) row.classList.toggle('is-off', !on);
@@ -135,8 +157,8 @@ function updateLibControls() {
   if (cnt) cnt.textContent = enabledCount + ' of ' + devs.length + ' enabled';
   var bAll = document.getElementById('lib-enable-all');
   var bNone = document.getElementById('lib-disable-all');
-  if (bAll) bAll.disabled = _savingLib || enabledCount === devs.length;
-  if (bNone) bNone.disabled = _savingLib || enabledCount === 0;
+  if (bAll) bAll.disabled = (enabledCount === devs.length);
+  if (bNone) bNone.disabled = (enabledCount === 0);
 }
 
 function render() {
