@@ -30,7 +30,7 @@
     }
     var h = '';
     boards.forEach(function (b) {
-      var online = (b.status === 'reporting' || b.status === 'ok');
+      var online = (b.status !== 'duplicate');
       var title = b.id + (b.name && b.name !== b.id ? ' \u2014 ' + b.name : '');
       var bidJs = esc(JSON.stringify(String(b.id)));
       h += '<div class="tp-board">';
@@ -100,7 +100,7 @@
     }
     var h = '';
     boards.forEach(function (b) {
-      var online = (b.status === 'reporting' || b.status === 'ok');
+      var online = (b.status !== 'duplicate');
       var title = b.id + (b.name && b.name !== b.id ? ' \u2014 ' + b.name : '');
       var bidJs = esc(JSON.stringify(String(b.id)));
       h += '<div class="tp-board">';

@@ -88,6 +88,8 @@ test('warnings for a duplicate ID or prefix clash, and the hint to register', ()
     'Prefix "X:" is declared by A, B and C. Amidala routes it to neither until one board stops declaring it.',
   ]);
   assert.match(C.hint(d), /^Register the board you want/);
+  assert.match(C.hint(d), /without periodic pings/);
+  assert.doesNotMatch(C.hint(d), /every 30 seconds/);
   assert.equal(C.hint({rollcall: true, boards: d.boards}), '');
   assert.equal(C.hint({rollcall: false, boards: [board()]}), '');
 });
@@ -167,7 +169,7 @@ test('wifi AP v2 controls, status line, error, and flag-only v1', () => {
   assert.doesNotMatch(v1Html, /capiWifiAp/);
 });
 
-test('SYS buttons: Save only when unsaved, Reboot when reporting', () => {
+test('SYS buttons: Save only when unsaved, kept enabled when not reporting, hidden on duplicate', () => {
   const cleanHtml = C.rowHtml(board({caps: [{name: 'SYS', version: 1, count: null}], unsaved: false}));
   assert.match(cleanHtml, /capiSys\('ASTRO','reboot'\)/);
   assert.doesNotMatch(cleanHtml, /capiSys\('ASTRO','save'\)/);
@@ -177,11 +179,25 @@ test('SYS buttons: Save only when unsaved, Reboot when reporting', () => {
   assert.match(dirtyHtml, /capiSys\('ASTRO','reboot'\)/);
 
   const offlineHtml = C.rowHtml(board({
-    caps: [{name: 'SYS', version: 1, count: null}],
+    caps: [{name: 'SYS', version: 1, count: null}, {name: 'WIFIAP', version: 2, count: null}],
     unsaved: true,
     status: 'not reporting',
+    wifiAp: {controllable: true, known: true, busy: false, state: 'on', ssid: 'AP', ip: '192.168.4.1', error: ''},
   }));
-  assert.doesNotMatch(offlineHtml, /capiSys/);
+  assert.match(offlineHtml, /capiSys\('ASTRO','save'\)/);
+  assert.match(offlineHtml, /capiSys\('ASTRO','reboot'\)/);
+  assert.match(offlineHtml, /<button class="wifi-on" onclick="capiWifiAp\('ASTRO',0\)">/);
+  assert.match(offlineHtml, /capiForget\('ASTRO'\)/);
+
+  const dupHtml = C.rowHtml(board({
+    caps: [{name: 'SYS', version: 1, count: null}, {name: 'WIFIAP', version: 2, count: null}],
+    unsaved: true,
+    status: 'duplicate',
+    wifiAp: {controllable: true, known: true, busy: false, state: 'on', ssid: 'AP', ip: '192.168.4.1', error: ''},
+  }));
+  assert.doesNotMatch(dupHtml, /capiSys/);
+  assert.match(dupHtml, /<button class="wifi-on" disabled onclick="capiWifiAp\('ASTRO',0\)">/);
+  assert.match(dupHtml, /capiForget\('ASTRO'\)/);
 });
 
 test('TELEM F/W pills show on board rows when faults or warnings are non-zero', () => {

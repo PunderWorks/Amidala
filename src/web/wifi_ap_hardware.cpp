@@ -84,7 +84,7 @@ static void handleApiCapiWifiAp() {
         return;
     }
     if (!sCtrl->capi().setWifiAp(id.c_str(), on, millis())) {
-        sServer.send(409, "text/plain", "board doesn't support Wi-Fi AP control or isn't reporting");
+        sServer.send(409, "text/plain", "board doesn't support Wi-Fi AP control or isn't ready");
         return;
     }
     sServer.send(200, "text/plain", "OK");
@@ -105,7 +105,7 @@ static void handleApiCapiSys() {
         return;
     }
     if (!sCtrl->capi().queueSysOp(id.c_str(), verb, millis())) {
-        sServer.send(409, "text/plain", "board doesn't support system commands or isn't reporting");
+        sServer.send(409, "text/plain", "board doesn't support system commands or isn't ready");
         return;
     }
     sServer.send(200, "text/plain", "OK");

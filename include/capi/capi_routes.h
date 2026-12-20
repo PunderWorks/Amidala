@@ -60,7 +60,7 @@ inline bool match(const capi_hub::Hub &hub, const char *piece, Target &out) {
     const capabilities::KnownBoard &b = hub.client().board(i);
     const capi_hub::BoardExtra &x = hub.extra(i);
     if (!x.registered || !x.capsRead || x.readingCaps() || !b.portKnown ||
-        b.status != capabilities::BoardStatus::kReporting) {
+        b.status == capabilities::BoardStatus::kDuplicate) {
       continue;
     }
     for (uint8_t p = 0; p < x.prefixCount; p++) {

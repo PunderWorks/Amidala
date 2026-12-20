@@ -81,7 +81,10 @@ static void findRegisterAndCaps(capi_hub::Hub &hub, FakeTransport &t, const char
                                 bool hasServoCap, uint32_t &now) {
   hub.startRollCall(now);
   feedMainLine(hub, here(id, nonceOf(t.mainLines.back())), now + 50);
-  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+  while (hub.rollCallRunning()) {
+    now += 50;
+    hub.tick(now);
+  }
   TEST_ASSERT_TRUE(hub.registerBoard(id, now));
   t.clear();
   hub.tick(now);
@@ -163,17 +166,19 @@ void test_config_rev_change_reloads_servo_list() {
   now += 30;
   TEST_ASSERT_EQUAL(1, hub.servos(0).count());
 
-  // Next ping answers with bumped config_rev (8 instead of 7).
-  now += capi_hub::kPingMs + 100;
+  // Explicit roll call answers with bumped config_rev (8 instead of 7).
   t.clear();
-  hub.tick(now);
+  TEST_ASSERT_TRUE(hub.startRollCall(now));
   std::string ping = t.mainLines.back();
-  feedMainLine(hub, here("BODY", nonceOf(ping), "1.0+gabc", "8"), now + 10);
-
   t.clear();
-  hub.tick(now + 20);
-  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
-  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,SERVO,LIST?", t.mainLines[0].c_str());
+  feedMainLine(hub, here("BODY", nonceOf(ping), "1.0+gabc", "8"), now + 10);
+  while (hub.rollCallRunning()) {
+    now += 50;
+    hub.tick(now);
+  }
+
+  TEST_ASSERT_TRUE(t.mainLines.size() >= 1);
+  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,SERVO,LIST?", t.mainLines.back().c_str());
 
   feedMainLine(hub, signed_("CAPI,BODY,SERVO,REC,0,M0,Body/Doors,0,P,1050,1980,420,,idle,Left door"), now + 30);
   feedMainLine(hub, signed_("CAPI,BODY,SERVO,END"), now + 40);
@@ -581,12 +586,12 @@ void test_moves_bitmask_easing_coalescing_drop_and_v03_fallback() {
   TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SERVO,MOVE,1,0%", t.mainLines.back().c_str());
   feedMainLine(hub, signed_("CAPI,ASTRO,SERVO,OK,MOVE,1"), now + 110);
 
-  // Reflash resets compat flags cleanly.
+  // Reflash via explicit roll call resets compat flags cleanly.
   t.clear();
-  hub.tick(now + 31000);
+  TEST_ASSERT_TRUE(hub.startRollCall(now + 120));
   std::string who = t.mainLines.back();
   std::string nonce = who.substr(who.rfind(',') + 1);
-  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HERE," + nonce + ",1,ASTRO,2.0,2026-12-18,9"), now + 31010);
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,HERE," + nonce + ",1,ASTRO,2.0,2026-12-18,9"), now + 130);
   TEST_ASSERT_TRUE(hub.boardSupportsEasing("ASTRO"));
   TEST_ASSERT_FALSE(hub.servos(0).movesUnsupported());
 }

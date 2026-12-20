@@ -3,6 +3,7 @@
 // port and the mesh, registering and forgetting boards, pings, reading
 // capabilities, the registry file and the Network page's JSON.
 
+#include <memory>
 #include <string>
 #include <vector>
 #include "arduino_mock.h"
@@ -185,7 +186,7 @@ void test_registering_reads_capabilities() {
   TEST_ASSERT_TRUE(contains(j, "\"unsaved\":true"));
 }
 
-void test_registered_board_is_pinged_on_its_port_every_interval() {
+void test_registered_board_is_not_periodically_pinged() {
   FakeTransport t;
   capi_hub::Hub hub(t, 1);
   uint32_t now = 0;
@@ -194,10 +195,10 @@ void test_registered_board_is_pinged_on_its_port_every_interval() {
   feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), now + 10);
   t.clear();
   uint32_t start = now;
-  for (; now < start + capi_hub::kPingMs + 1000; now += 100) hub.tick(now);
-  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
-  TEST_ASSERT_EQUAL(0, t.mainLines[0].find("CAPI,ASTRO,WHO?,"));
+  for (; now < start + 3 * capi_hub::kPingMs; now += 500) hub.tick(now);
+  TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
   TEST_ASSERT_EQUAL(0, (int)t.meshBroadcasts.size());
+  TEST_ASSERT_EQUAL(0, (int)t.meshSends.size());
 }
 
 void test_board_that_stops_answering_is_marked_not_reporting() {
@@ -416,8 +417,11 @@ void test_forget_stops_pings_and_unregisters() {
   uint32_t now = 0;
   findAndRegister(hub, t, "ASTRO", now);
   hub.takeRegistryChanged();
+  hub.takeCacheChanged();
   TEST_ASSERT_TRUE(hub.forgetBoard("ASTRO"));
   TEST_ASSERT_TRUE(hub.takeRegistryChanged());
+  TEST_ASSERT_TRUE(hub.takeCacheChanged());
+  TEST_ASSERT_FALSE(contains(json(hub), "\"id\":\"ASTRO\""));
   TEST_ASSERT_FALSE(hub.forgetBoard("ASTRO"));
   TEST_ASSERT_FALSE(hub.forgetBoard("NOPE"));
   TEST_ASSERT_FALSE(hub.registerBoard("NOPE", now));
@@ -425,6 +429,26 @@ void test_forget_stops_pings_and_unregisters() {
   for (uint32_t end = now + 2 * capi_hub::kPingMs; now < end; now += 500) hub.tick(now);
   TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
   TEST_ASSERT_EQUAL(0, hub.registeredCount());
+
+  // A forgotten board reappears when an explicit roll call finds it again.
+  hub.startRollCall(now);
+  feedMainLine(hub, here("ASTRO", nonceOf(t.mainLines.back())), now + 50);
+  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"id\":\"ASTRO\""));
+  TEST_ASSERT_TRUE(contains(json(hub), "\"registered\":false"));
+}
+
+void test_forget_offline_and_unknown_board_removes_immediately() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  TEST_ASSERT_TRUE(hub.loadRegistryLine("OFF,Offline board,1.0+gabc,2026-12-16,1"));
+  hub.tick(0);  // uncached legacy entry sends startup ping
+  for (uint32_t now = 50; now <= 1000; now += 50) hub.tick(now);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"not reporting\""));
+  TEST_ASSERT_TRUE(hub.forgetBoard("OFF"));
+  TEST_ASSERT_FALSE(contains(json(hub), "\"id\":\"OFF\""));
+  TEST_ASSERT_EQUAL(0, hub.registeredCount());
+  TEST_ASSERT_FALSE(hub.hasCachedData());
 }
 
 void test_reread_sends_caps_again() {
@@ -891,25 +915,48 @@ void test_wifiap_v2_error_timeout_and_reconnect_refresh() {
   feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,ERR,ON,-,readonly"), now + 10);
   TEST_ASSERT_TRUE(contains(json(hub), "\"error\":\"readonly\""));
 
-  // Timeout records "no answer" and marks board not reporting.
+  // Timeout records "no answer" and marks board not reporting (advisory only).
   now += 30;
   TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", true, now));
   now += 600;
   hub.tick(now);
-  TEST_ASSERT_EQUAL(cap::BoardStatus::kNotReporting, hub.client().board(0).status);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"not reporting\""));
   TEST_ASSERT_TRUE(contains(json(hub), "\"error\":\"no answer\""));
 
-  // When the board answers a ping again, STATUS? is automatically refreshed.
+  // A timed-out board is NOT locked out: follow-up Wi-Fi AP toggle still sends.
   t.clear();
-  now += capi_hub::kPingMs + 100;
-  hub.tick(now);
-  TEST_ASSERT_EQUAL(0, t.mainLines[0].find("CAPI,ASTRO,WHO?,"));
-  feedMainLine(hub, here("ASTRO", nonceOf(t.mainLines[0])), now + 10);
-  t.clear();
-  now += 20;
-  hub.tick(now);
+  now += 30;
+  TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", false, now));
   TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,OFF", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,OK,OFF,-"), now + 10);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"reporting\""));
+
+  // Complete the follow-up STATUS? refresh, then confirm roll call HERE also refreshes.
+  now += 20;
+  t.clear();
+  hub.tick(now);
   TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,WIFIAP,STATUS?", t.mainLines[0].c_str());
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,off,AP,"), now + 10);
+  feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
+
+  // Force another timeout, then send an explicit roll call HERE -> STATUS? refreshes.
+  now += 30;
+  TEST_ASSERT_TRUE(hub.setWifiAp("ASTRO", true, now));
+  now += 600;
+  hub.tick(now);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"not reporting\""));
+
+  t.clear();
+  hub.startRollCall(now);
+  std::string rcNonce = nonceOf(t.mainLines[0]);
+  feedMainLine(hub, here("ASTRO", rcNonce), now + 10);
+  for (uint32_t end = now + 2000; now <= end; now += 50) hub.tick(now);
+  bool sawStatus = false;
+  for (const auto &l : t.mainLines) {
+    if (l == "CAPI,ASTRO,WIFIAP,STATUS?") sawStatus = true;
+  }
+  TEST_ASSERT_TRUE(sawStatus);
 }
 
 void test_wifiap_v1_flag_only_is_not_controllable() {
@@ -1011,14 +1058,14 @@ void test_sys_ops_save_reset_reboot_stop_and_refusal() {
   feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,STAT,on,AP,192.168.4.1"), now + 10);
   feedMainLine(hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 20);
 
-  // REBOOT marks pingDue and clears wifiAp.known.
+  // REBOOT clears wifiAp.known and does not schedule an immediate ping.
   t.clear();
   now += 30;
   TEST_ASSERT_TRUE(hub.queueSysOp("ASTRO", cap::Verb::kReboot, now));
   TEST_ASSERT_EQUAL_STRING("CAPI,ASTRO,SYS,REBOOT", t.mainLines[0].c_str());
   feedMainLine(hub, signed_("CAPI,ASTRO,SYS,OK,REBOOT,-"), now + 10);
   TEST_ASSERT_FALSE(hub.extra(0).wifiAp.known);
-  TEST_ASSERT_TRUE(hub.extra(0).pingDue);
+  TEST_ASSERT_FALSE(hub.extra(0).pingDue);
 
   // STOP works; invalid verb rejected.
   t.clear();
@@ -1138,19 +1185,31 @@ void test_unregistered_and_not_reporting_boards_do_not_route() {
   TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN", '|', hub, sender, rest, sizeof(rest)));
   TEST_ASSERT_EQUAL_STRING("DM:OPEN", rest);
 
-  // Register and read prefixes, then let ASTRO go silent (not reporting).
+  // Register and read prefixes, then let a CAPI request time out (advisory not reporting).
   setupBoardWithPrefixes(hub, t, "ASTRO", capi_hub::kMainPort, 0, {"DM:"}, now);
   TEST_ASSERT_EQUAL_UINT8(1, capi_routes::routeCommand("DM:OPEN", '|', hub, sender, rest, sizeof(rest)));
 
-  now += capi_hub::kPingMs + 100;
-  hub.tick(now);  // sends WHO? ping
+  TEST_ASSERT_TRUE(hub.reread("ASTRO", now));
+  hub.tick(now);  // sends CAPS?, never answered
   for (uint32_t end = now + 1000; now < end; now += 50) hub.tick(now);
-  TEST_ASSERT_EQUAL(cap::BoardStatus::kNotReporting, hub.client().board(0).status);
+  TEST_ASSERT_TRUE(contains(json(hub), "\"status\":\"not reporting\""));
 
+  // Registered board STILL routes its declared prefixes even after a missed CAPI reply.
   FakeSender sender2;
-  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN", '|', hub, sender2, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_UINT8(1, capi_routes::routeCommand("DM:OPEN", '|', hub, sender2, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender2.mainSent.size());
+
+  // Duplicate ID board must NOT route.
+  hub.startRollCall(now);
+  std::string dupNonce = nonceOf(t.mainLines.back());
+  feedMainLine(hub, here("ASTRO", dupNonce), now + 10);
+  feedMainLine(hub, here("ASTRO", dupNonce), now + 20);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kDuplicate, hub.client().board(0).status);
+  FakeSender sender3;
+  TEST_ASSERT_EQUAL_UINT8(0, capi_routes::routeCommand("DM:OPEN", '|', hub, sender3, rest, sizeof(rest)));
   TEST_ASSERT_EQUAL_STRING("DM:OPEN", rest);
-  TEST_ASSERT_TRUE(sender2.mainSent.empty());
+  TEST_ASSERT_TRUE(sender3.mainSent.empty());
 }
 
 void test_each_link_type_picks_right_send() {
@@ -1316,18 +1375,236 @@ void test_load_registry_pings_immediately_near_millis_rollover() {
   capi_hub::Hub hub(t, 1);
   TEST_ASSERT_TRUE(hub.loadRegistryLine("ASTRO,Astro board,1.0+gabc,2026-12-16,7"));
 
-  // First tick starts near UINT32_MAX: must ping immediately rather than waiting ~24.85 days.
+  // First tick starts near UINT32_MAX: must ping immediately for legacy uncached entry.
   hub.tick(0xFFFFF000u);
   TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
   TEST_ASSERT_EQUAL(0, t.mainLines[0].find("CAPI,ASTRO,WHO?,"));
 
   std::string nonce = nonceOf(t.mainLines[0]);
   feedMainLine(hub, here("ASTRO", nonce), 0xFFFFF100u);
+  hub.tick(0xFFFFF120u);  // CAPS?
+  feedMainLine(hub, signed_("CAPI,ASTRO,CAPS,END"), 0xFFFFF140u);
   t.clear();
 
-  // Advancing across UINT32_MAX past kPingMs must trigger the next ping cleanly.
-  hub.tick(0xFFFFF100u + capi_hub::kPingMs);
-  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
+  // Advancing across UINT32_MAX past kPingMs must NOT trigger periodic pings.
+  hub.tick(0xFFFFF140u + capi_hub::kPingMs);
+  hub.tick(0xFFFFF140u + 2 * capi_hub::kPingMs);
+  TEST_ASSERT_EQUAL(0, (int)t.mainLines.size());
+}
+
+static void feedCacheText(capi_hub::Hub &hub, const std::string &text) {
+  hub.beginCacheLoad();
+  size_t pos = 0;
+  while (pos < text.size()) {
+    size_t nl = text.find('\n', pos);
+    if (nl == std::string::npos) nl = text.size();
+    hub.loadCacheLine(text.substr(pos, nl - pos).c_str());
+    pos = nl + 1;
+  }
+  hub.finishCacheLoad();
+}
+
+void test_cache_round_trip_all_capabilities_no_boot_pings() {
+  std::string cacheText;
+  std::string regLines[3];
+
+  {
+    FakeTransport t;
+    t.can = true;
+    t.canNode = 30;
+    auto hub = std::unique_ptr<capi_hub::Hub>(new capi_hub::Hub(t, 1));
+    uint32_t now = 0;
+    hub->startRollCall(now);
+    std::string rc = nonceOf(t.mainLines[0]);
+    feedMainLine(*hub, here("ASTRO", rc, "1.0+gabc", "7"), now + 10);
+    hub->feedMesh(4, here("BODY", rc, "2.0+gdef", "9").c_str(), now + 20);
+    std::string canHere = here("PERI", rc, "3.0+gghi", "11");
+    hub->clientForCan().receive(capi_hub::kCanPort, canHere.c_str(), canHere.size(), now + 30);
+    for (uint32_t end = now + 2000; now <= end; now += 50) hub->tick(now);
+
+    TEST_ASSERT_TRUE(hub->registerBoard("ASTRO", now));
+    TEST_ASSERT_TRUE(hub->registerBoard("BODY", now));
+    TEST_ASSERT_TRUE(hub->registerBoard("PERI", now));
+    hub->takeCacheChanged();  // false while discovery is busy
+    TEST_ASSERT_TRUE(hub->discoveryBusy());
+
+    // Drain all CAPS? and LIST? requests until discoveryBusy() becomes false.
+    for (int step = 0; step < 30 && hub->discoveryBusy(); step++) {
+      t.clear();
+      hub->tick(now);
+      now += 10;
+      for (const auto &req : t.mainLines) {
+        if (req == "CAPI,ASTRO,CAPS?") {
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,HDR,1,ESP32,1.0+gabc,2026-12-16,7,1,Astro"), now);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,CAP,CMD,1,1"), now + 1);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,CAP,SERVO,1,1"), now + 2);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,CAP,LIGHT,1,1"), now + 3);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,CAP,WIFIAP,2"), now + 4);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,CAP,SYS,1"), now + 5);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,PREFIX,DM:,IW"), now + 6);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CAPS,END"), now + 7);
+        } else if (req == "CAPI,ASTRO,WIFIAP,STATUS?") {
+          feedMainLine(*hub, signed_("CAPI,ASTRO,WIFIAP,STAT,on,AstroAP,192.168.4.1"), now);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,WIFIAP,END"), now + 5);
+        } else if (req == "CAPI,ASTRO,SERVO,LIST?") {
+          feedMainLine(*hub, signed_("CAPI,ASTRO,SERVO,REC,0,M0,Head/Panels,0,P,1000,2000,500,10,idle,Top"), now);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,SERVO,END"), now + 5);
+        } else if (req == "CAPI,ASTRO,LIGHT,LIST?") {
+          feedMainLine(*hub, signed_("CAPI,ASTRO,LIGHT,REC,0,Head,PBCMR,on,80,FF00AA,1,1,Front"), now);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,LIGHT,END"), now + 5);
+        } else if (req == "CAPI,ASTRO,LIGHT,MODES?,0") {
+          feedMainLine(*hub, signed_("CAPI,ASTRO,LIGHT,MODE,0,0,Swipe"), now);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,LIGHT,END"), now + 5);
+        } else if (req == "CAPI,ASTRO,CMD,LIST?") {
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CMD,REC,0,1500,DM:WAVE,Motion,DT"), now);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CMD,ARG,0,0,spd,int,O,1,100,50,pct"), now + 2);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CMD,DESC,0,Wave, slowly"), now + 4);
+          feedMainLine(*hub, signed_("CAPI,ASTRO,CMD,END"), now + 6);
+        }
+      }
+      for (const auto &ms : t.meshSends) {
+        const std::string &req = ms.second;
+        if (req == "CAPI,BODY,CAPS?") {
+          hub->feedMesh(4, signed_("CAPI,BODY,CAPS,HDR,1,ESP32,2.0+gdef,2026-12-16,9,0,Body").c_str(), now);
+          hub->feedMesh(4, signed_("CAPI,BODY,CAPS,CAP,AXIS,1,1").c_str(), now + 1);
+          hub->feedMesh(4, signed_("CAPI,BODY,CAPS,PREFIX,BD:").c_str(), now + 2);
+          hub->feedMesh(4, signed_("CAPI,BODY,CAPS,END").c_str(), now + 3);
+        } else if (req == "CAPI,BODY,AXIS,LIST?") {
+          hub->feedMesh(4, signed_("CAPI,BODY,AXIS,REC,0,Body,HRVWM,pct,0,100,25,idle,Lift").c_str(), now);
+          hub->feedMesh(4, signed_("CAPI,BODY,AXIS,END").c_str(), now + 5);
+        }
+      }
+      for (const auto &req : t.canLines) {
+        if (req == "CAPI,PERI,CAPS?") {
+          std::string pHdr = signed_("CAPI,PERI,CAPS,HDR,1,ESP32-S3,3.0+gghi,2026-12-16,11,0,Peri");
+          std::string pCapT = signed_("CAPI,PERI,CAPS,CAP,TELEM,1,1");
+          std::string pCapP = signed_("CAPI,PERI,CAPS,CAP,PARAM,1,1");
+          std::string pPx = signed_("CAPI,PERI,CAPS,PREFIX,PS:");
+          std::string pEnd = signed_("CAPI,PERI,CAPS,END");
+          hub->clientForCan().receive(capi_hub::kCanPort, pHdr.c_str(), pHdr.size(), now);
+          hub->clientForCan().receive(capi_hub::kCanPort, pCapT.c_str(), pCapT.size(), now + 1);
+          hub->clientForCan().receive(capi_hub::kCanPort, pCapP.c_str(), pCapP.size(), now + 2);
+          hub->clientForCan().receive(capi_hub::kCanPort, pPx.c_str(), pPx.size(), now + 3);
+          hub->clientForCan().receive(capi_hub::kCanPort, pEnd.c_str(), pEnd.size(), now + 4);
+        } else if (req == "CAPI,PERI,TELEM,LIST?") {
+          std::string tr = signed_("CAPI,PERI,TELEM,REC,0,Power,rail,dec,V,W,12.1,Rail");
+          std::string te = signed_("CAPI,PERI,TELEM,END");
+          hub->clientForCan().receive(capi_hub::kCanPort, tr.c_str(), tr.size(), now);
+          hub->clientForCan().receive(capi_hub::kCanPort, te.c_str(), te.size(), now + 5);
+        } else if (req == "CAPI,PERI,PARAM,LIST?") {
+          std::string pr = signed_("CAPI,PERI,PARAM,REC,0,Motion,mode,enum,RAB,,,2,fast,Mode");
+          std::string pe = signed_("CAPI,PERI,PARAM,END");
+          hub->clientForCan().receive(capi_hub::kCanPort, pr.c_str(), pr.size(), now);
+          hub->clientForCan().receive(capi_hub::kCanPort, pe.c_str(), pe.size(), now + 5);
+        } else if (req == "CAPI,PERI,PARAM,OPTS?,0") {
+          std::string po = signed_("CAPI,PERI,PARAM,OPT,0,0,fast");
+          std::string pe = signed_("CAPI,PERI,PARAM,END");
+          hub->clientForCan().receive(capi_hub::kCanPort, po.c_str(), po.size(), now);
+          hub->clientForCan().receive(capi_hub::kCanPort, pe.c_str(), pe.size(), now + 5);
+        }
+      }
+      now += 10;
+    }
+
+    TEST_ASSERT_FALSE(hub->discoveryBusy());
+    TEST_ASSERT_TRUE(hub->takeCacheChanged());
+    TEST_ASSERT_FALSE(hub->takeCacheChanged());
+    TEST_ASSERT_TRUE(hub->hasCachedData());
+
+    char lineBuf[capi_hub::kRegistryLineSize];
+    for (uint8_t i = 0; i < 3; i++) {
+      TEST_ASSERT_TRUE(hub->registryLine(i, lineBuf, sizeof(lineBuf)));
+      regLines[i] = lineBuf;
+    }
+    TEST_ASSERT_TRUE(hub->writeCacheTo([&](const char *d, size_t n) {
+      cacheText.append(d, n);
+      return true;
+    }));
+  }
+
+  // Restore into a fresh Hub and verify zero boot traffic + full functionality.
+  FakeTransport t2;
+  t2.can = true;
+  t2.canNode = 0;  // verify cached CAN node fallback works before CAN learns it
+  auto hub2 = std::unique_ptr<capi_hub::Hub>(new capi_hub::Hub(t2, 99));
+  for (int i = 0; i < 3; i++) TEST_ASSERT_TRUE(hub2->loadRegistryLine(regLines[i].c_str()));
+  feedCacheText(*hub2, cacheText);
+  TEST_ASSERT_FALSE(hub2->takeCacheChanged());
+
+  for (uint32_t now = 0; now <= 120000; now += 1000) hub2->tick(now);
+  TEST_ASSERT_TRUE(t2.mainLines.empty());
+  TEST_ASSERT_TRUE(t2.meshBroadcasts.empty());
+  TEST_ASSERT_TRUE(t2.meshSends.empty());
+  TEST_ASSERT_TRUE(t2.canLines.empty());
+
+  std::string j = json(*hub2);
+  TEST_ASSERT_TRUE(contains(j, "\"id\":\"ASTRO\""));
+  TEST_ASSERT_TRUE(contains(j, "\"link\":\"main\""));
+  TEST_ASSERT_TRUE(contains(j, "\"id\":\"BODY\""));
+  TEST_ASSERT_TRUE(contains(j, "\"link\":\"mesh\",\"node\":4"));
+  TEST_ASSERT_TRUE(contains(j, "\"id\":\"PERI\""));
+  TEST_ASSERT_TRUE(contains(j, "\"link\":\"can\",\"node\":30"));
+  TEST_ASSERT_TRUE(contains(j, "\"status\":\"reporting\""));
+
+  TEST_ASSERT_EQUAL(1, hub2->commands(0).count());
+  TEST_ASSERT_EQUAL(1, hub2->commands(0).argCount());
+  TEST_ASSERT_EQUAL_STRING("Wave, slowly", hub2->commands(0).item(0).description);
+  TEST_ASSERT_EQUAL(1, hub2->servos(0).count());
+  TEST_ASSERT_EQUAL(1, hub2->lights(0).count());
+  TEST_ASSERT_EQUAL(1, hub2->lights(0).modeCountTotal());
+  TEST_ASSERT_EQUAL(1, hub2->axes(1).count());
+  TEST_ASSERT_EQUAL(1, hub2->telem(2).count());
+  TEST_ASSERT_EQUAL(1, hub2->params(2).count());
+  TEST_ASSERT_EQUAL(1, hub2->params(2).optCountTotal());
+
+  // Command routing works immediately without any ping.
+  FakeSender sender;
+  char rest[128];
+  TEST_ASSERT_EQUAL_UINT8(2, capi_routes::routeCommand("dm: wave|BD:UP", '|', *hub2, sender, rest, sizeof(rest)));
+  TEST_ASSERT_EQUAL_STRING("", rest);
+  TEST_ASSERT_EQUAL(1, (int)sender.mainSent.size());
+  TEST_ASSERT_EQUAL(1, (int)sender.meshSent.size());
+  TEST_ASSERT_EQUAL(4, sender.meshSent[0].first);
+
+  // Ops across all capabilities work immediately on the restored hub.
+  TEST_ASSERT_TRUE(hub2->queueServoMove("ASTRO", 0, true, 50, false, 0, 120010) != 0);
+  feedMainLine(*hub2, signed_("CAPI,ASTRO,SERVO,OK,MOVE,0"), 120020);
+  TEST_ASSERT_TRUE(hub2->queueLightPower("ASTRO", 0, false, 120030) != 0);
+  feedMainLine(*hub2, signed_("CAPI,ASTRO,LIGHT,OK,POWER,0"), 120040);
+  TEST_ASSERT_TRUE(hub2->setWifiAp("ASTRO", false, 120050));
+  feedMainLine(*hub2, signed_("CAPI,ASTRO,WIFIAP,OK,OFF,-"), 120060);
+  TEST_ASSERT_TRUE(hub2->queueSysOp("ASTRO", cap::Verb::kSave, 120070));
+  feedMainLine(*hub2, signed_("CAPI,ASTRO,SYS,OK,SAVE,-"), 120080);
+  TEST_ASSERT_TRUE(hub2->queueAxisMove("BODY", 0, 50, false, 0, 120090) != 0);
+  TEST_ASSERT_EQUAL(4, t2.meshSends.back().first);
+  TEST_ASSERT_TRUE(hub2->requestTelemPoll("PERI", 120100, true));
+  TEST_ASSERT_TRUE(!t2.canLines.empty());
+  std::string pv = signed_("CAPI,PERI,TELEM,VAL,0,,12.0");
+  std::string pe = signed_("CAPI,PERI,TELEM,END");
+  hub2->clientForCan().receive(capi_hub::kCanPort, pv.c_str(), pv.size(), 120110);
+  hub2->clientForCan().receive(capi_hub::kCanPort, pe.c_str(), pe.size(), 120115);
+  TEST_ASSERT_TRUE(hub2->queueParamSet("PERI", 0, "slow", 120120) != 0);
+}
+
+void test_cache_ignores_corrupt_unknown_and_truncated_lines() {
+  FakeTransport t;
+  capi_hub::Hub hub(t, 1);
+  TEST_ASSERT_TRUE(hub.loadRegistryLine("ASTRO,Astro,1.0,2026-12-16,1"));
+  std::string bad =
+      "# comment\n"
+      "V,1\n"
+      "GARBAGE\n"
+      "LINK,NOPE,main,0\n"
+      "LINK,ASTRO,bogus,0\n"
+      "LINK,ASTRO,main,0\n"
+      "CAPI,NOPE,CAPS,CAP,CMD,1,1*00\n"
+      "CAPI,ASTRO,CAPS,CAP,CMD,1,1*00\n"  // bad checksum
+      + signed_("CAPI,ASTRO,CMD,REC,0,,DM:OPEN") + "\n";  // no DONE line -> incomplete
+  feedCacheText(hub, bad);
+  TEST_ASSERT_FALSE(hub.commands(0).loaded());
+  TEST_ASSERT_FALSE(hub.commands(0).loading());
+  TEST_ASSERT_EQUAL(0, hub.extra(0).capCount);
+  TEST_ASSERT_TRUE(hub.extra(0).wantCaps);  // not marked complete without DONE
 }
 
 int main(int, char **) {
@@ -1336,7 +1613,7 @@ int main(int, char **) {
   RUN_TEST(test_found_boards_are_not_pinged_until_registered);
   RUN_TEST(test_non_capi_lines_and_bad_checksums_are_ignored);
   RUN_TEST(test_registering_reads_capabilities);
-  RUN_TEST(test_registered_board_is_pinged_on_its_port_every_interval);
+  RUN_TEST(test_registered_board_is_not_periodically_pinged);
   RUN_TEST(test_board_that_stops_answering_is_marked_not_reporting);
   RUN_TEST(test_mesh_board_gets_requests_by_unicast_to_its_node);
   RUN_TEST(test_main_port_held_by_maestro_sends_nothing_there);
@@ -1348,6 +1625,7 @@ int main(int, char **) {
   RUN_TEST(test_duplicate_id_different_info_across_main_and_mesh_still_flagged);
   RUN_TEST(test_duplicate_id_across_can_and_mesh_still_flagged);
   RUN_TEST(test_forget_stops_pings_and_unregisters);
+  RUN_TEST(test_forget_offline_and_unknown_board_removes_immediately);
   RUN_TEST(test_reread_sends_caps_again);
   RUN_TEST(test_registry_round_trip_and_startup_ping);
   RUN_TEST(test_registry_rejects_malformed_lines);
@@ -1377,5 +1655,7 @@ int main(int, char **) {
   RUN_TEST(test_am_commands_are_never_routed);
   RUN_TEST(test_multi_piece_command_splits_across_boards_and_fallback);
   RUN_TEST(test_load_registry_pings_immediately_near_millis_rollover);
+  RUN_TEST(test_cache_round_trip_all_capabilities_no_boot_pings);
+  RUN_TEST(test_cache_ignores_corrupt_unknown_and_truncated_lines);
   return UNITY_END();
 }

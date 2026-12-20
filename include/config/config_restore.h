@@ -43,6 +43,7 @@ struct FilePaths {
 constexpr FilePaths kConfigPaths = {kConfigPath, kNewPath, kBackupPath, kSwapPath};
 constexpr FilePaths kServosPaths = {"/servos.txt", "/servos.new", "/servos.bak", "/servos.swp"};
 constexpr FilePaths kSequencesPaths = {"/sequences.txt", "/sequences.new", "/sequences.bak", "/sequences.swp"};
+constexpr FilePaths kCapiCachePaths = {"/capi_cache.txt", "/capi_cache.new", "/capi_cache.bak", "/capi_cache.swp"};
 
 enum class Why : uint8_t {
   kRejected,  // the parser didn't accept it: unknown setting or bad value
