@@ -97,6 +97,84 @@ void rewriteCapiRegistry() {
     }
 }
 
+void loadCapiCache() {
+    if (!sCtrl) return;
+    capi_hub::Hub &hub = sCtrl->capi();
+    hub.beginCacheLoad();
+    File f = SD.open(config_restore::kCapiCachePaths.live, "r");
+    if (!f) {
+        hub.finishCacheLoad();
+        return;
+    }
+    char buf[capabilities::kMaxReplyLength + 16];
+    size_t pos = 0;
+    bool overflow = false;
+    while (f.available()) {
+        int ch = f.read();
+        if (ch < 0) break;
+        if (ch == '\r' || ch == '\n') {
+            if (!overflow && pos > 0) {
+                buf[pos] = '\0';
+                hub.loadCacheLine(buf);
+            }
+            pos = 0;
+            overflow = false;
+            continue;
+        }
+        if (pos < sizeof(buf) - 1) {
+            buf[pos++] = (char)ch;
+        } else {
+            overflow = true;
+        }
+    }
+    if (!overflow && pos > 0) {
+        buf[pos] = '\0';
+        hub.loadCacheLine(buf);
+    }
+    f.close();
+    hub.finishCacheLoad();
+}
+
+void saveCapiCache() {
+    if (!sCtrl) return;
+    const capi_hub::Hub &hub = sCtrl->capi();
+    const char *path = config_restore::kCapiCachePaths.live;
+    if (!hub.hasCachedData()) {
+        if (SD.exists(path)) SD.remove(path);
+        return;
+    }
+    const char *staged = config_restore::kCapiCachePaths.staged;
+    if (SD.exists(staged)) SD.remove(staged);
+    File wf = SD.open(staged, "w");
+    if (!wf) {
+        monAppend("CAPI: couldn't write /capi_cache.new", 'i');
+        return;
+    }
+    bool ok = hub.writeCacheTo([&](const char *data, size_t len) -> bool {
+        return wf.write((const uint8_t *)data, len) == len;
+    });
+    wf.close();
+    if (!ok) {
+        SD.remove(staged);
+        monAppend("CAPI: couldn't save /capi_cache.txt", 'i');
+        return;
+    }
+    const char *backup = config_restore::kCapiCachePaths.backup;
+    if (SD.exists(path)) {
+        if (SD.exists(backup)) SD.remove(backup);
+        if (!SD.rename(path, backup)) {
+            SD.remove(staged);
+            monAppend("CAPI: couldn't back up /capi_cache.txt", 'i');
+            return;
+        }
+    }
+    if (!SD.rename(staged, path)) {
+        if (SD.exists(backup) && !SD.exists(path)) SD.rename(backup, path);
+        SD.remove(staged);
+        monAppend("CAPI: couldn't replace /capi_cache.txt", 'i');
+    }
+}
+
 // ---- Servos & sequences SD loaders -----------------------------------------
 
 bool readLimitedFile(const char *path, String &text) {

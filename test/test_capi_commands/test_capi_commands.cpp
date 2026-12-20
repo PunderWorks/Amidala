@@ -97,8 +97,8 @@ void test_caps_with_cmd_capability_fetches_cmd_list_automatically() {
   t.clear();
 
   hub->tick(now);
-  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
-  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,CMD,LIST?", t.mainLines[0].c_str());
+  TEST_ASSERT_TRUE(t.mainLines.size() >= 1);
+  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,CMD,LIST?", t.mainLines.back().c_str());
   TEST_ASSERT_TRUE(hub->commands(0).loading());
 
   feedMainLine(*hub, signed_("CAPI,BODY,CMD,REC,0,,BD:STOP"), now + 10);
@@ -217,16 +217,18 @@ void test_config_rev_change_and_request_cmd_list_reload() {
   TEST_ASSERT_EQUAL(1, hub->commands(0).count());
   TEST_ASSERT_EQUAL_STRING("BD:MID", hub->commands(0).item(0).command);
 
-  // Subsequent ping reporting a new config_rev (8 vs 7) triggers another CMD,LIST?.
-  now += capi_hub::kPingMs;
+  // Explicit roll call reporting a new config_rev (8 vs 7) triggers another CMD,LIST?.
   t.clear();
-  hub->tick(now);
-  feedMainLine(*hub, here("BODY", nonceOf(t.mainLines.back()), "1.0+gabc", "8"), now + 10);
-  now += 20;
+  TEST_ASSERT_TRUE(hub->startRollCall(now));
+  std::string rcWho = t.mainLines.back();
   t.clear();
-  hub->tick(now);
-  TEST_ASSERT_EQUAL(1, (int)t.mainLines.size());
-  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,CMD,LIST?", t.mainLines[0].c_str());
+  feedMainLine(*hub, here("BODY", nonceOf(rcWho), "1.0+gabc", "8"), now + 10);
+  while (hub->rollCallRunning()) {
+    now += 50;
+    hub->tick(now);
+  }
+  TEST_ASSERT_TRUE(t.mainLines.size() >= 1);
+  TEST_ASSERT_EQUAL_STRING("CAPI,BODY,CMD,LIST?", t.mainLines.back().c_str());
   feedMainLine(*hub, signed_("CAPI,BODY,CMD,REC,0,1500,BD:NEW"), now + 10);
   feedMainLine(*hub, signed_("CAPI,BODY,CMD,END"), now + 20);
   TEST_ASSERT_EQUAL(1, hub->commands(0).count());

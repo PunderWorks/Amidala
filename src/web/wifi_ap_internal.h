@@ -73,6 +73,8 @@ String buildGadgetsCfgJson();
 void injectBuiltinSerialCmds();
 void loadCapiRegistry();
 void rewriteCapiRegistry();
+void loadCapiCache();
+void saveCapiCache();
 bool readLimitedFile(const char *path, String &text);
 void loadServoStore();
 void loadSequenceStore();

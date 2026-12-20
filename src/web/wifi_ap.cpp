@@ -133,9 +133,11 @@ void AmidalaWiFiAP::begin(const char* ssid, const char* password, AmidalaControl
     };
     loadGadgetConfig();
     loadCapiRegistry();
+    loadCapiCache();
     loadServoStore();
     loadSequenceStore();
     sCtrl->fCapiSave = rewriteCapiRegistry;
+    sCtrl->fCapiCacheSave = saveCapiCache;
     sUserSerialCount = sCtrl->params.serialcount; // snapshot before builtin injection
     injectBuiltinSerialCmds();
 

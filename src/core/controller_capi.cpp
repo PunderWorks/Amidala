@@ -132,6 +132,7 @@ void AmidalaController::tickCapi(uint32_t nowMs) {
     fConsole.println(line);
   }
   if (fCapiSave && hub.takeRegistryChanged()) fCapiSave();
+  if (fCapiCacheSave && hub.takeCacheChanged()) fCapiCacheSave();
 }
 
 namespace {

@@ -77,7 +77,7 @@ var CapiBoards = (function () {
       return '<button onclick="capiPost(\'register\',\'' + id + '\')">Register</button>';
     var out = [];
     if (b.wifiAp && b.wifiAp.controllable) {
-      var dis = b.status === 'reporting' ? '' : ' disabled';
+      var dis = b.status === 'duplicate' ? ' disabled' : '';
       if (b.wifiAp.busy)
         out.push('<button disabled>Wi-Fi…</button>');
       else if (b.wifiAp.known && b.wifiAp.state === 'on')
@@ -85,7 +85,7 @@ var CapiBoards = (function () {
       else
         out.push('<button' + dis + ' onclick="capiWifiAp(\'' + id + '\',1)">Wi-Fi On</button>');
     }
-    if (hasCap(b, 'SYS') && b.status === 'reporting') {
+    if (hasCap(b, 'SYS') && b.status !== 'duplicate') {
       if (b.unsaved) out.push('<button onclick="capiSys(\'' + id + '\',\'save\')">Save</button>');
       out.push('<button onclick="capiSys(\'' + id + '\',\'reboot\')">Reboot</button>');
     }
@@ -205,8 +205,9 @@ var CapiBoards = (function () {
     if (d.rollcall) return '';
     var found = d.boards.filter(function (b) { return !b.registered; }).length;
     if (!found) return '';
-    return 'Register the board' + (found === 1 ? '' : 's') + ' you want Amidala to keep track of. '
-      + 'It checks on registered boards every 30 seconds, and reads them again when their firmware or settings change. '
+    return 'Register the board' + (found === 1 ? '' : 's') + ' you want Amidala to remember. '
+      + 'Amidala caches registered boards and their commands locally and assumes they stay present without periodic pings. '
+      + 'Use Re-read after firmware or settings changes, or Find boards to run a roll call. '
       + 'The others are forgotten when Amidala restarts.';
   }
 

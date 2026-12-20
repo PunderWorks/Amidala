@@ -156,6 +156,23 @@ public:
     copySpan(m.label, sizeof(m.label), rec.label);
   }
 
+  void addCachedMode(const cap::LightModeRecord &rec) {
+    if (fModeCount >= kMaxLightModesPerBoard) return;
+    LightModeItem &m = fModes[fModeCount++];
+    m.zoneIndex = rec.zoneIndex;
+    m.modeIndex = rec.modeIndex;
+    copySpan(m.label, sizeof(m.label), rec.label);
+  }
+
+  void finishCacheLoad() {
+    fLoading = false;
+    fLoadingModes = false;
+    fLoaded = true;
+    for (uint8_t i = 0; i < fCount; i++) {
+      fItems[i].modesLoaded = true;
+    }
+  }
+
   void finishModes(bool ok) {
     fLoadingModes = false;
     if (LightItem *item = findByIndexMut(fLoadingModesZone)) {

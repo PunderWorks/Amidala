@@ -148,6 +148,23 @@ public:
     copySpan(o.value, sizeof(o.value), opt.value);
   }
 
+  void addCachedOpt(const cap::ParamOptionRecord &opt) {
+    if (fOptCount >= kMaxParamOptsPerBoard) return;
+    ParamOptionItem &o = fOpts[fOptCount++];
+    o.paramIndex = opt.paramIndex;
+    o.optionIndex = opt.optionIndex;
+    copySpan(o.value, sizeof(o.value), opt.value);
+  }
+
+  void finishCacheLoad() {
+    fLoading = false;
+    fLoadingOpts = false;
+    fLoaded = true;
+    for (uint8_t i = 0; i < fCount; i++) {
+      fItems[i].optsLoaded = true;
+    }
+  }
+
   void finishOpts(bool ok) {
     fLoadingOpts = false;
     if (ParamItem *p = findByIndexMut(fLoadingOptsParam)) {
@@ -224,6 +241,7 @@ public:
   bool loading() const { return fLoading; }
   uint8_t count() const { return fCount; }
   uint8_t optCountTotal() const { return fOptCount; }
+  const ParamOptionItem &optItem(uint8_t i) const { return fOpts[i]; }
   const ParamItem &item(uint8_t i) const { return fItems[i]; }
   const OpResult &lastOp() const { return fLastOp; }
 

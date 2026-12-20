@@ -364,7 +364,7 @@ function capiSys(id, op) {
   post('/api/capi/sys?id='+encodeURIComponent(id)+'&op='+encodeURIComponent(op), msg);
 }
 function capiForget(id) {
-  if (!confirm('Forget '+id+'? Amidala stops checking on it until you register it again.')) return;
+  if (!confirm('Remove '+id+'? Amidala removes it and its cached commands/capabilities until you find and register it again.')) return;
   post('/api/capi/forget?id='+encodeURIComponent(id), 'Forgotten');
 }
 

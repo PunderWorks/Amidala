@@ -48,4 +48,19 @@ test('renderParamsHtml renders typed inputs, RO/Admin/Reboot badges, and showAdm
   assert.match(withAdmin, /RO/);
   assert.match(withAdmin, /Admin/);
   assert.match(withAdmin, /disabled/);
+
+  const offlineHtml = UI.renderParamsHtml({
+    boards: [{
+      id: 'PERI', name: 'Periscope', status: 'not reporting', unsaved: false,
+      params: [
+        { index: 0, group: 'Motion', key: 'spd', label: 'Max Speed', type: 'int', min: 10, max: 100, value: '80', readonly: false, admin: false, rebootRequired: false, options: [] },
+      ],
+    }],
+  }, false);
+  assert.doesNotMatch(offlineHtml, /disabled/);
+
+  const dupTelem = UI.renderTelemHtml({
+    boards: [{ id: 'PERI', name: 'Periscope', status: 'duplicate', faults: 0, warnings: 0, channels: [] }],
+  });
+  assert.match(dupTelem, /disabled/);
 });

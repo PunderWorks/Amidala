@@ -661,6 +661,8 @@ public:
   void tickCapi(uint32_t nowMs);
   // Set by the web server: writes the registry to config.txt.
   void (*fCapiSave)() = nullptr;
+  // Set by the web server: writes cached board data to /capi_cache.txt.
+  void (*fCapiCacheSave)() = nullptr;
 
   // Persistent store for manual / Maestro servos and Amidala-side label/group
   // overrides (/servos.txt, #359 part 2). Allocated lazily in PSRAM.
