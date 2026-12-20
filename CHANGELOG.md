@@ -10,6 +10,20 @@ names a version with no dated entry here. Every entry is a release: there's no
 "Unreleased" section, and the PR that bumps the version writes its entry. See
 "Releases" in `AGENTS.md`.
 
+## [2.0.1](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.1) - 2026-12-20
+
+### Changed
+- **The Gadgets page is now the Library.** The new **Library** card on the Home screen (Devices · commands) lists the boards in the command library, each with an on/off checkbox. A board you switch off drops out of the command pickers and the Sequence Builder's Asset Bin. Commands and sequence steps you've already saved keep working and can still be edited. Old `/config/gadgets` links open the Library. (#426, #428)
+- **Uppity Spinner periscope commands are in the library**, as their own device. **The Gadgets tab on Droid Control is gone**: use the Library and the command pickers instead. Backups that contain `gadget=` lines still restore. (#426, #428)
+
+### Added
+- **Search the Sequence Builder's Asset Bin** across every category at once. Each tab shows how many matches it has, and Escape clears the search. (#425, #428)
+- **Resize the Asset Bin** by dragging the bar under it, or with the arrow keys. Double-click resets it, and it remembers its height. (#427, #428)
+
+### Fixed
+- **Library checkboxes no longer stay greyed out after a change.** They stay usable while saving, and quick clicks are saved in order. (#429)
+- **The live demo shows the real firmware version** instead of an old one. (#430)
+
 ## [2.0.0](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.0) - 2026-12-19
 
 Amidala 2.0 is the firmware for the new **Amidala V2** and **V2 Lite** boards. It adds CAN, daughter boards that describe themselves, sequences, native audio, power monitoring and a rebuilt web UI. That's over 200 changes since 1.4.1.
