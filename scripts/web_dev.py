@@ -12,6 +12,7 @@ Then open http://localhost:8080 in your browser.
 """
 
 import copy
+import datetime
 import glob
 import json
 import math
@@ -863,11 +864,42 @@ _SAMPLE_NOTES = """### Added
 ### Fixed
 - **E-Stop stays on screen on phones.** The page header wraps instead of pushing it off the edge. (#320)
 - Long `config.txt` lines are kept whole at boot. (#316)"""
-_whatsnew = {"from": "1.2", "pending": True,
+def read_firmware_version(version_h_path=None):
+    """Parse FIRMWARE_MAJOR/MINOR/PATCH from include/version.h."""
+    path = version_h_path or os.path.join(_PROJECT_DIR, "include", "version.h")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    parts = []
+    for name in ("MAJOR", "MINOR", "PATCH"):
+        m = re.search(rf"#define\s+FIRMWARE_{name}\s+(\d+)", text)
+        if not m:
+            raise ValueError(f"FIRMWARE_{name} not found in {path}")
+        parts.append(m.group(1))
+    return ".".join(parts)
+
+
+def _previous_version(version: str) -> str:
+    major, minor, patch = (int(x) for x in version.split("."))
+    if patch > 0:
+        return f"{major}.{minor}.{patch - 1}"
+    if minor > 0:
+        return f"{major}.{minor - 1}.0"
+    if major > 0:
+        return f"{major - 1}.0.0"
+    return "0.0.0"
+
+
+def _format_build_date(d=None) -> str:
+    today = d or datetime.date.today()
+    return f"{today.strftime('%b')} {today.day} {today.year}"
+
+
+_FW_VERSION = read_firmware_version()
+_whatsnew = {"from": _previous_version(_FW_VERSION), "pending": True,
              "notes": "" if "--no-notes" in sys.argv[1:] else _SAMPLE_NOTES}
 
 _info = {
-    "version":   "1.3",
+    "version":   _FW_VERSION,
     "board": _BOARD["board"],
     "can_available": _BOARD["board_rev"].startswith("2"),
     "board_rev": _BOARD["board_rev"],
@@ -876,7 +908,7 @@ _info = {
     "mcu":       "ESP32-S3 N16R8",
     "reset_reason": "watchdog",
     "reset_unexpected": True,
-    "date":      "Jun 23 2026",
+    "date":      _format_build_date(),
     "drive":    "roboteq-pwm",
     "dome":     "roboclaw",
     "audio":    _config.get("audiohw", "hcr"),

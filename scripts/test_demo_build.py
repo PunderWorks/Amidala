@@ -16,6 +16,7 @@ if SCRIPT_DIR not in sys.path:
 
 import build_demo  # noqa: E402
 import embed_web   # noqa: E402
+import web_dev     # noqa: E402
 
 _SCRIPT_BLOCK_RE = re.compile(r"<script\b[^>]*>.*?</script>", re.IGNORECASE | re.DOTALL)
 _ATTR_URL_RE = re.compile(r'(?:href|src)\s*=\s*["\']([^"\']+)["\']')
@@ -97,6 +98,25 @@ class TestDemoBuild(unittest.TestCase):
                     os.path.isfile(os.path.join(tmp, expected_route)),
                     f"Missing expected route {expected_route}",
                 )
+
+    def test_demo_seed_version_matches_version_h(self) -> None:
+        with open(os.path.join(REPO_ROOT, "include", "version.h"), encoding="utf-8") as f:
+            header = f.read()
+        parts = []
+        for name in ("MAJOR", "MINOR", "PATCH"):
+            m = re.search(rf"#define\s+FIRMWARE_{name}\s+(\d+)", header)
+            self.assertIsNotNone(m, f"Missing FIRMWARE_{name}")
+            parts.append(m.group(1))
+        expected = ".".join(parts)
+
+        self.assertEqual(web_dev.read_firmware_version(), expected)
+        self.assertEqual(web_dev.build_demo_seed()["info"]["version"], expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            build_demo.build_demo(tmp)
+            with open(os.path.join(tmp, "assets", "demo-seed.js"), encoding="utf-8") as f:
+                seed_js = f.read()
+            self.assertIn(f'"version":"{expected}"', seed_js)
+            self.assertNotIn('"version":"1.3"', seed_js)
 
 
 if __name__ == "__main__":
