@@ -12,6 +12,9 @@ jobs:
   # the firmware tests and builds, a firmware-only PR skips the Stackup check.
   # Pushes to main always run everything. Editing this workflow counts as both.
   # `firmware` is 'true'/'false' with the push-to-main override already applied.
+  # A few files under scripts/ don't feed the firmware build or its tests
+  # (NOT_FIRMWARE below), so a PR that only touches those, CHANGELOG.md or docs
+  # runs no firmware jobs.
   #
   # `pcb_versions` is a JSON list of the hardware versions (PCB/<version>/) to
   # check: those a PR touched, or every version when the PR changes something
@@ -22,7 +25,7 @@ jobs:
     name: Detect Changed Areas
     runs-on: ubuntu-latest
     outputs:
-      firmware: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware == 'true' }}
+      firmware: ${{ github.event_name != 'pull_request' || steps.firmware.outputs.changed == 'true' }}
       pcb_versions: ${{ steps.pcb.outputs.versions }}
       installer: ${{ github.event_name != 'pull_request' || steps.filter.outputs.installer == 'true' }}
     steps:
@@ -54,6 +57,24 @@ jobs:
               - 'wizard/**'
               - '.github/workflows/build-firmware-matrix.yml'
               - '.github/workflows/ci.yml'
+
+      # paths-filter can't take a path out of `firmware` while its other
+      # patterns stay OR'ed, so drop these from its file list here.
+      # scripts/changelog.py is only imported by release builds
+      # (scripts/release_notes.py, with AMIDALA_RELEASE_TAG set), and the
+      # `changelog` job tests it.
+      - name: Did firmware change?
+        id: firmware
+        env:
+          FILES: ${{ steps.filter.outputs.firmware_files }}
+          NOT_FIRMWARE: |
+            scripts/changelog.py
+            scripts/test_changelog.py
+        run: |
+          skip=$(printf '%s' "$NOT_FIRMWARE" | jq -Rsc 'split("\n") | map(select(length > 0))')
+          left=$(echo "${FILES:-[]}" | jq -r --argjson skip "$skip" '.[] | select(. as $f | $skip | index($f) | not)')
+          echo "Firmware files changed:"; echo "${left:-(none)}"
+          echo "changed=$([ -n "$left" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: List the PCB versions to check
         id: pcb
