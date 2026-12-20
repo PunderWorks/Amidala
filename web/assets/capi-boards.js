@@ -89,6 +89,7 @@ var CapiBoards = (function () {
       if (b.unsaved) out.push('<button onclick="capiSys(\'' + id + '\',\'save\')">Save</button>');
       out.push('<button onclick="capiSys(\'' + id + '\',\'reboot\')">Reboot</button>');
     }
+    out.push('<button' + (b.status === 'duplicate' ? ' disabled' : '') + ' onclick="capiPost(\'ping\',\'' + id + '\')">Ping</button>');
     out.push('<button onclick="capiPost(\'reread\',\'' + id + '\')">Re-read</button>');
     out.push('<button onclick="capiForget(\'' + id + '\')">Forget</button>');
     return '<div class="c-acts">' + out.join('') + '</div>';

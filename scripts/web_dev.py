@@ -2784,7 +2784,7 @@ class _Handler(SimpleHTTPRequestHandler):
             _capi["rollcall_until"] = time.time() + 1.5
             self._text("OK")
             return
-        if path in ("/api/capi/register", "/api/capi/forget", "/api/capi/reread"):
+        if path in ("/api/capi/register", "/api/capi/forget", "/api/capi/reread", "/api/capi/ping"):
             bid = parse_qs(urlparse(self.path).query).get("id", [""])[0]
             known = {b["id"] for b in _capi_json()["boards"]}
             op = path.rsplit("/", 1)[1]

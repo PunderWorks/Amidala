@@ -38,6 +38,7 @@
     '/api/capi/register',
     '/api/capi/forget',
     '/api/capi/reread',
+    '/api/capi/ping',
     '/api/capi/wifiap',
     '/api/capi/sys',
     '/api/capi/commands',
@@ -2245,7 +2246,7 @@
           state.rollcallUntil = nowMsFn() + 1200;
           return textRes('OK');
         }
-        if (path === '/api/capi/register' || path === '/api/capi/forget' || path === '/api/capi/reread') {
+        if (path === '/api/capi/register' || path === '/api/capi/forget' || path === '/api/capi/reread' || path === '/api/capi/ping') {
           var cid = query.id || '';
           var known = capiJson().boards.map(function (b) { return b.id; });
           var cOp = path.split('/').pop();
@@ -2255,6 +2256,10 @@
           } else {
             if (state.capiRegistered.indexOf(cid) < 0) return textRes('that board isn’t registered', 404);
             if (cOp === 'forget') state.capiRegistered = state.capiRegistered.filter(function (x) { return x !== cid; });
+            if (cOp === 'ping') {
+              var pb = state.capiBoards.find(function (x) { return x.id === cid; });
+              if (pb) pb.status = 'reporting';
+            }
           }
           return textRes('OK');
         }

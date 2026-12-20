@@ -413,6 +413,18 @@ public:
     return true;
   }
 
+  // Sends a single WHO? ping to one registered, non-duplicate board (the
+  // Network page's Ping button).
+  bool pingBoard(const char *id, uint32_t nowMs) {
+    int i = find(id);
+    if (i < 0 || !fExtra[i].registered || fClient.board(i).status == cap::BoardStatus::kDuplicate) {
+      return false;
+    }
+    fExtra[i].pingDue = true;
+    tick(nowMs);
+    return true;
+  }
+
   // ---- The registry file ----
 
   // One registered board from the file: "id,name,firmware,date,rev", rev

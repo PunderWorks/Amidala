@@ -62,10 +62,12 @@ test('registered boards first, then by ID', () => {
 
 test('rows: buttons by registration, and text is escaped', () => {
   const reg = C.rowHtml(board());
+  assert.match(reg, /<button onclick="capiPost\('ping','ASTRO'\)">Ping<\/button>/);
   assert.match(reg, /capiPost\('reread','ASTRO'\)/);
   assert.match(reg, /capiForget\('ASTRO'\)/);
   const found = C.rowHtml(board({registered: false}));
   assert.match(found, /capiPost\('register','ASTRO'\)/);
+  assert.doesNotMatch(found, /capiPost\('ping'/);
   assert.doesNotMatch(found, /Forget/);
   assert.match(C.rowHtml(board({name: '<b>x</b>'})), /&lt;b&gt;x&lt;\/b&gt;/);
   assert.match(C.rowHtml(board({status: 'not reporting'})), /<tr class="off">/);
@@ -187,6 +189,7 @@ test('SYS buttons: Save only when unsaved, kept enabled when not reporting, hidd
   assert.match(offlineHtml, /capiSys\('ASTRO','save'\)/);
   assert.match(offlineHtml, /capiSys\('ASTRO','reboot'\)/);
   assert.match(offlineHtml, /<button class="wifi-on" onclick="capiWifiAp\('ASTRO',0\)">/);
+  assert.match(offlineHtml, /<button onclick="capiPost\('ping','ASTRO'\)">Ping<\/button>/);
   assert.match(offlineHtml, /capiForget\('ASTRO'\)/);
 
   const dupHtml = C.rowHtml(board({
@@ -197,6 +200,7 @@ test('SYS buttons: Save only when unsaved, kept enabled when not reporting, hidd
   }));
   assert.doesNotMatch(dupHtml, /capiSys/);
   assert.match(dupHtml, /<button class="wifi-on" disabled onclick="capiWifiAp\('ASTRO',0\)">/);
+  assert.match(dupHtml, /<button disabled onclick="capiPost\('ping','ASTRO'\)">Ping<\/button>/);
   assert.match(dupHtml, /capiForget\('ASTRO'\)/);
 });
 
