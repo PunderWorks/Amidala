@@ -1,9 +1,11 @@
 // sequence-editor.js -- Interactive multi-track Sequence Builder UI (#352, #353).
-// Relies on edit.js (showToast, esc) and sequence-model.js (SequenceModel).
+// Relies on edit.js (showToast, esc), sequence-model.js (SequenceModel) and
+// sequence-import.js (SequenceImport).
 (function () {
   'use strict';
 
   var SM = window.SequenceModel;
+  var SI = window.SequenceImport;
   var DECK_STORAGE_KEY = 'amidala-seq-deck-collapsed';
   var DECK_HEIGHT_STORAGE_KEY = 'amidala-seq-deck-height';
 
@@ -383,6 +385,48 @@
         setDirty(false);
         renderAll();
       });
+    });
+  }
+
+  function nameTaken(name) {
+    var k = String(name).toLowerCase();
+    return _state.index.some(function (e) { return e.name.toLowerCase() === k; });
+  }
+
+  // Opens an imported sequence as a new, unsaved one. Its name is asked for,
+  // starting from a free one ("Leia 2" when there's a "Leia"); keeping a taken
+  // name means Save replaces that sequence, so that's confirmed first.
+  function openImported(seq, eventLines) {
+    var taken = {};
+    _state.index.forEach(function (e) { taken[e.name.toLowerCase()] = true; });
+    var name0 = SM.sanitizeText(seq.name, SM.MAX_SEQ_NAME) || 'Imported';
+    var initial = nameTaken(name0) ? SI.freeName(name0, taken) : name0;
+    askName('Import Sequence', 'Sequence name', initial, SM.MAX_SEQ_NAME).then(function (name) {
+      if (!name) return;
+      var replacing = nameTaken(name);
+      if (replacing && !confirm('There\u2019s already a sequence called "' + name + '". Saving will replace it. Go on?')) return;
+      if (!replacing && _state.index.length >= SM.MAX_SEQUENCES) {
+        showToast('Maximum ' + SM.MAX_SEQUENCES + ' sequences reached', true);
+        return;
+      }
+      stopPlayback(true);
+      seq.name = SM.sanitizeText(name, SM.MAX_SEQ_NAME);
+      _state.currentSeq = seq;
+      _state.savedName = '';
+      _state.activeIndex = -1;
+      _state.selectedId = seq.events[0] ? seq.events[0]._id : null;
+      _state.undoStack = [];
+      _state.redoStack = [];
+      updateHistoryButtons();
+      setDirty(true);
+      renderAll();
+      var dropped = eventLines - seq.events.length;
+      if (dropped > 0) {
+        showToast('Imported "' + seq.name + '", but ' + dropped + (dropped === 1 ? ' step wasn\u2019t' : ' steps weren\u2019t')
+          + ' understood and ' + (dropped === 1 ? 'was' : 'were') + ' left out. Save to keep it.', true);
+      } else {
+        showToast('Imported "' + seq.name + '". Save to keep it.');
+      }
     });
   }
 
@@ -2503,6 +2547,52 @@
           return loadAllData();
         })
         .catch(function () { showToast('Network error deleting sequence', true); });
+    };
+
+    // Import: opens one shared sequence in the editor, unsaved, for a look
+    // before Save. The file picker opens first, while the click still counts
+    // as a user gesture; the unsaved-changes check comes after.
+    $('btn-seq-import').onclick = function () {
+      var inp = $('seq-import-file');
+      inp.value = '';
+      inp.click();
+    };
+    $('seq-import-file').onchange = function () {
+      var file = this.files && this.files[0];
+      if (!file) return;
+      if (file.size > SI.MAX_FILE_BYTES) {
+        showToast('That file is too big to be a sequence', true);
+        return;
+      }
+      file.text().then(function (text) {
+        var one = SI.pickOne(text);
+        if (!one.ok) {
+          showToast(one.error === 'several'
+            ? 'That file has ' + one.count + ' sequences. Import it on the Backup & Restore page.'
+            : one.error === 'stray'
+              ? 'Line ' + one.line + ' comes before the sequence (a seq= line), so that isn\u2019t a sequence file.'
+              : 'That file has no sequence in it.', true);
+          return;
+        }
+        var parsed = SM.parseText(one.text)[0];
+        guardUnsaved(function () { openImported(parsed, SI.eventLineCount(one.text)); });
+      });
+    };
+
+    $('btn-seq-export').onclick = function () {
+      var seq = currentSeq();
+      if (!seq) return;
+      var body = '# Amidala sequence. Import it with Import in the Sequences editor,\n'
+        + '# or on the Backup & Restore page to add it straight to the droid.\n'
+        + SM.serializeSequence(seq);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain' }));
+      a.download = SI.exportFileName(seq.name);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      if (_state.dirty) showToast('Exported "' + seq.name + '" with its unsaved changes');
     };
 
     $('vp-cues').onclick = function () {

@@ -31,6 +31,9 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
 .problems strong{color:var(--danger)}
 .problems ul{margin:.5rem 0 0;padding-left:1.1rem}
 .problems code{font:.75rem/1.5 ui-monospace,'SF Mono',Menlo,monospace;word-break:break-all}
+.check-row{display:flex;gap:.55rem;align-items:flex-start;font-size:.78rem;line-height:1.5;padding:.7rem 0 0;cursor:pointer}
+.check-row input{accent-color:var(--accent);inline-size:16px;block-size:16px;margin:.1rem 0 0;flex-shrink:0;cursor:pointer}
+.check-row small{display:block;color:var(--muted);font-size:.72rem}
 </style>
 <script>!function(){var t=localStorage.getItem("amidala-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}()</script>
 </head>
@@ -98,14 +101,19 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
   </div>
 
   <div class="section-label" style="margin-top:2.4rem">Sequences (sequences.txt)</div>
-  <div class="note">Timeline sequences live in <code>sequences.txt</code> on the SD card.</div>
+  <div class="note">Timeline sequences live in <code>sequences.txt</code> on the SD card.
+    Importing a file adds its sequences to the ones already here, so you can share sequences
+    or bring in someone else&rsquo;s. To share just one, use Export in the Sequences editor.</div>
   <div class="row">
     <div class="row-label">sequences.txt</div>
     <button class="be-action" id="sq-download-btn" onclick="downloadSequencesBackup()">Download</button>
   </div>
   <div id="sq-restore-form">
     <div class="file-row"><input type="file" id="sq-restore-file" accept=".txt,text/plain"></div>
-    <button class="danger-btn" id="sq-restore-btn" disabled>Restore Sequences</button>
+    <label class="check-row"><input type="checkbox" id="sq-overwrite" checked>
+      <span>Replace sequences with the same name
+        <small>Untick to keep yours and bring the imported one in as &ldquo;Name 2&rdquo;.</small></span></label>
+    <button class="danger-btn" id="sq-restore-btn" disabled>Import Sequences</button>
   </div>
   <div id="sq-restore-prog" hidden>
     <div class="prog-wrap">
@@ -115,12 +123,13 @@ progress.busy::-webkit-progress-value{animation:prog-pulse 1.2s ease-in-out infi
   </div>
   <div id="sq-problems" class="problems" hidden></div>
   <div class="row has-note" style="margin-top:1rem">
-    <div class="row-label">sequences.txt from before the last restore</div>
+    <div class="row-label">sequences.txt from before the last import</div>
     <button class="be-action" id="sq-previous-btn" onclick="restorePreviousSequences()" disabled>Restore Previous</button>
     <div class="edit-note" id="sq-previous-note">Checking&hellip;</div>
   </div>
 </main>
 <script src="/assets/edit.js"></script>
+<script src="/assets/sequence-import.js"></script>
 <script>
 var MAX_BYTES = 64 * 1024;  // config_restore::kMaxBytes
 var droidName = 'amidala';
@@ -163,7 +172,7 @@ function setupTxtBackup(opts) {
       el('previous-btn').disabled = !d.previous;
       el('previous-note').textContent = d.previous
         ? opts.hasPrevNote
-        : 'Nothing to restore yet: there\u2019s a previous ' + opts.filename + ' only after a restore.';
+        : 'Nothing to restore yet: there\u2019s a previous ' + opts.filename + ' only after ' + (opts.afterWhat || 'a restore') + '.';
     }).catch(function() {
       el('previous-note').textContent = 'Couldn\u2019t check the SD card.';
     });
@@ -193,28 +202,41 @@ function setupTxtBackup(opts) {
     });
   }
 
+  // Where line n of the uploaded text came from, for files the page built
+  // (an import merged into the current sequences.txt).
+  var lineMap = null;
+
+  function lineName(n) {
+    var src = lineMap && lineMap[n - 1];
+    if (!src) return 'Line ' + n;
+    return src.from === 'import' ? 'Line ' + src.line : 'Line ' + src.line + ' of the current ' + opts.filename;
+  }
+
   function showProblems(rep) {
     var box = el('problems');
     var html;
-    if (rep.tooBig) {
-      html = '<strong>Not restored:</strong> that file is too big to be a ' + opts.filename + '.';
+    var NOT = '<strong>' + (opts.notDone || 'Not restored') + ':</strong> ';
+    if (rep.message) {
+      html = NOT + esc(rep.message);
+    } else if (rep.tooBig) {
+      html = NOT + 'that file is too big to be a ' + opts.filename + '.';
     } else if (opts.restarts && rep.outOfMemory) {
-      html = '<strong>Not restored:</strong> Amidala didn\u2019t have the memory to check it. Try again.';
+      html = NOT + 'Amidala didn\u2019t have the memory to check it. Try again.';
     } else if (!rep.settings) {
-      html = '<strong>Not restored:</strong> that file has no ' + opts.emptyNoun + ' in it.';
+      html = NOT + 'that file has no ' + opts.emptyNoun + ' in it.';
     } else {
       var n = rep.problemCount;
-      html = '<strong>Not restored:</strong> ' + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
+      html = NOT + n + ' of ' + rep.settings + ' line' + (rep.settings === 1 ? '' : 's')
         + (n === 1 ? ' wasn\u2019t' : ' weren\u2019t') + ' accepted, so nothing was changed.<ul>'
         + rep.problems.map(function(pr) {
             var why = pr.why === 'tooLong' ? ' (too long)' : '';
-            return '<li>Line ' + pr.line + why + ': <code>' + esc(pr.text) + '</code></li>';
+            return '<li>' + lineName(pr.line) + why + ': <code>' + esc(pr.text) + '</code></li>';
           }).join('')
         + (n > rep.problems.length ? '<li>\u2026and ' + (n - rep.problems.length) + ' more</li>' : '')
         + '</ul>';
       if (rep.canForce) {
         html += '<div class="note">' + opts.forceNote + '</div>'
-          + '<button class="danger-btn" id="' + pre + 'force-btn">Restore Anyway</button>';
+          + '<button class="danger-btn" id="' + pre + 'force-btn">' + (opts.forceLabel || 'Restore Anyway') + '</button>';
       }
     }
     box.innerHTML = html;
@@ -241,6 +263,8 @@ function setupTxtBackup(opts) {
     }, 3000);
   }
 
+  var doneMsg = null;
+
   function startRestore(text, force) {
     lastText = text;
     el('problems').hidden = true;
@@ -264,7 +288,7 @@ function setupTxtBackup(opts) {
           onRestarting(newSsid);
         } else {
           showForm();
-          showToast(opts.restoredMsg);
+          showToast(doneMsg || opts.restoredMsg);
           loadTxtInfo();
         }
         return;
@@ -294,13 +318,31 @@ function setupTxtBackup(opts) {
   restoreBtn.onclick = function() {
     var file = fileInput.files[0];
     if (!file) return;
-    if (file.size > MAX_BYTES) {
+    if (file.size > (opts.maxBytes || MAX_BYTES)) {
       showProblems({tooBig: true});
       return;
     }
     file.text().then(function(text) {
-      if (!confirm(opts.confirmReplace)) return;
-      startRestore(text);
+      if (!opts.prepare) {
+        if (!confirm(opts.confirmReplace)) return;
+        lineMap = null;
+        doneMsg = null;
+        startRestore(text);
+        return;
+      }
+      el('problems').hidden = true;
+      restoreBtn.disabled = true;
+      opts.prepare(text).then(function(p) {
+        restoreBtn.disabled = false;
+        if (p.problem) { showProblems({message: p.problem}); return; }
+        if (!confirm(p.confirm)) return;
+        lineMap = p.lineMap;
+        doneMsg = p.doneMsg;
+        startRestore(p.text);
+      }, function(e) {
+        restoreBtn.disabled = false;
+        showToast(e.message || 'Couldn\u2019t read the current ' + opts.filename, true);
+      });
     });
   };
 
@@ -369,13 +411,48 @@ var _svBackup = setupTxtBackup({
 });
 var _sqBackup = setupTxtBackup({
   prefix: 'sq', endpoint: '/api/sequencesfile', filename: 'sequences.txt',
-  slug: 'sequences', emptyNoun: 'sequence entries', restoredMsg: 'Sequences restored', prevMsg: 'Previous sequences restored',
-  hasPrevNote: 'Swaps the two back and reloads immediately without restarting.',
-  forceNote: 'Loading skips lines it doesn\u2019t accept. The valid entries can still be restored.',
-  confirmReplace: 'Replace sequences.txt with this backup?',
-  confirmForce: 'Restore sequences.txt without the invalid lines?',
-  confirmPrev: 'Put back the previous sequences.txt?'
+  slug: 'sequences', emptyNoun: 'sequence entries', restoredMsg: 'Sequences imported', prevMsg: 'Previous sequences restored',
+  maxBytes: SequenceImport.MAX_FILE_BYTES,
+  notDone: 'Not imported', forceLabel: 'Import Anyway', afterWhat: 'an import',
+  hasPrevNote: 'Undoes the last import: swaps the two back and reloads immediately without restarting.',
+  forceNote: 'Loading skips lines it doesn\u2019t accept. The valid entries can still be imported.',
+  confirmForce: 'Import the sequences without the invalid lines?',
+  confirmPrev: 'Put back sequences.txt from before the last import?',
+  prepare: prepareSequenceImport
 });
+
+// Merges the chosen file into the current sequences.txt (SequenceImport).
+function prepareSequenceImport(text) {
+  return fetch('/api/sequencesfile', { cache: 'no-store' }).then(function(r) {
+    if (r.status === 404) return '';
+    if (!r.ok) throw new Error('Couldn\u2019t read the current sequences.txt');
+    return r.text();
+  }).then(function(current) {
+    var overwrite = document.getElementById('sq-overwrite').checked;
+    var res = SequenceImport.mergeText(current, text, { overwrite: overwrite });
+    if (!res.ok) {
+      var why = res.error === 'empty' ? 'that file has no sequences in it.'
+        : res.error === 'stray' ? 'line ' + res.line + ' comes before the file\u2019s first sequence (a seq= line).'
+        : res.error === 'tooMany' ? 'that would make ' + res.count + ' sequences, and the droid holds '
+            + SequenceImport.MAX_SEQUENCES + '. Delete some first, or tick \u201cReplace sequences with the same name\u201d.'
+        : 'together with the sequences already here, that\u2019s more than the droid\u2019s '
+            + (SequenceImport.MAX_FILE_BYTES / 1024) + ' KB limit for sequences.txt.';
+      return { problem: why };
+    }
+    var n = res.added.length + res.replaced.length + res.renamed.length;
+    var lines = ['Import ' + n + ' sequence' + (n === 1 ? '' : 's') + '?'];
+    if (res.added.length) lines.push('\u2022 ' + res.added.length + ' new');
+    if (res.replaced.length) lines.push('\u2022 ' + res.replaced.length + ' replacing yours: ' + listNames(res.replaced));
+    if (res.renamed.length) lines.push('\u2022 ' + res.renamed.length + ' renamed: '
+      + listNames(res.renamed.map(function(r) { return r.from + ' \u2192 ' + r.to; })));
+    return { text: res.text, lineMap: res.lineMap, confirm: lines.join('\n'), doneMsg: SequenceImport.summary(res) };
+  });
+}
+
+function listNames(names) {
+  var shown = names.slice(0, 6).join(', ');
+  return names.length > 6 ? shown + ' and ' + (names.length - 6) + ' more' : shown;
+}
 
 function downloadBackup() { _cfgBackup.download(); }
 function restorePrevious() { _cfgBackup.restorePrevious(); }

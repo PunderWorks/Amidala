@@ -28,6 +28,9 @@
       <button type="button" class="sb-btn" id="btn-seq-dup">Duplicate</button>
       <button type="button" class="sb-btn" id="btn-seq-ren">Rename</button>
       <button type="button" class="sb-btn danger" id="btn-seq-del">Delete</button>
+      <button type="button" class="sb-btn" id="btn-seq-import" title="Open a sequence file someone shared">Import</button>
+      <button type="button" class="sb-btn" id="btn-seq-export" title="Download this sequence to share">Export</button>
+      <input type="file" id="seq-import-file" accept=".txt,text/plain" hidden>
     </div>
     <div class="seq-bar-right">
       <button type="button" class="sb-btn icon" id="btn-undo" title="Undo (Ctrl/Cmd+Z)" disabled>&#8630; Undo</button>
@@ -237,6 +240,7 @@
 <script src="/assets/command-library.js"></script>
 <script src="/assets/command-picker.js"></script>
 <script src="/assets/sequence-model.js"></script>
+<script src="/assets/sequence-import.js"></script>
 <script src="/assets/sequence-editor.js"></script>
 </body>
 </html>
