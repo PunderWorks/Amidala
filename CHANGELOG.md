@@ -12,6 +12,71 @@ a version heading, or add a section like those below. See "Releases" in
 
 ## Unreleased
 
+## [2.0.0](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.0) - 2026-12-19
+
+Amidala 2.0 is the firmware for the new **Amidala V2** and **V2 Lite** boards. It adds CAN, daughter boards that describe themselves, sequences, native audio, power monitoring and a rebuilt web UI. That's over 200 changes since 1.4.1.
+
+### Before you update
+- **Prebuilt images are for Amidala V2 and V2 Lite only.** The web installer and the attached `*-factory.bin` / `*-ota.bin` files cover those two boards, in every drive and dome combination. The V1 shield still builds from source (`pio run -e esp32s3-n16r8`).
+- **Only the N16R8 ESP32-S3 module is supported.** N8R2 builds are gone.
+- **VMusic audio is gone.** Use an HCR board, or the native player on the full V2.
+- **General Settings is gone.** Its options moved to Foot Drive, Gestures, and Serial & I2C. "Serial Commands" and "Serial Monitor" are now **Commands** and **Monitor**.
+- **Five unused settings were removed** (`acktype`, `b9`, `ackgest`, `slowgest`, `domegest`). Restoring an older backup lists them as problems; you can restore it anyway.
+- **Back up first:** the **Backup & Restore** card on the Home screen saves your `config.txt`, and restores it.
+
+### New boards
+- **Amidala V2**: built-in CAN, a microSD slot, a PCM5102A audio output, GP headers and doubled servo headers. **V2 Lite**: a smaller board with no native audio and no GP or I2C headers. Each has its own firmware build. On V2 boards the main serial port is labelled **SERIAL 3**, as on the silkscreen.
+- 3D-printable standoffs and solder jigs for both boards are in `PCB/`.
+
+### CAN and daughter boards (V2)
+- **A Network page** finds boards on CAN, the WCB mesh and serial using the **Capabilities API**, and registers them. Registered boards are cached, and **Ping** checks one on request.
+- **Commands are routed** to a board by the prefixes it declares.
+- **Daughter boards' servos, axes, lights, telemetry and parameters** show up on the Servos, Droid Control and Droid Status pages, and in sequences and button actions.
+- **Firmware updates over CAN** from the Network page. Updates refuse an image built for a different board.
+- **A motion permit on CAN.** E-stop, a power stop, or switching the motors off stops the matching CAN boards, and they also stop if Amidala goes quiet.
+
+### Sequences
+- **Sequence Builder**: a timeline of servo moves, sounds, commands and lights, with loops, repeat regions and randomized servo-group clips. Sequences run without blocking the droid.
+- Start them from buttons, gestures, Droid Control, or `AM,SEQ,<name>` from another board. E-stop and power stops cut them off.
+
+### Audio
+- **Native player on the full V2**: play sounds from the SD card. The **Sounds page** has folders, uploads and drag-and-drop.
+- **Muse** plays random sounds from a folder, and **Pause Muse During Sequences** keeps it quiet while a sequence runs.
+- **HCR WAV list** with play and stop, a **Play a Sound** button action, volume sliders, and one-press mute.
+- `AM,AUDIO` commands from other boards, and audio services over CAN.
+
+### Power
+- **DroidPowerSense support**: a Power page with live graphs, session peaks and an SD log. Each circuit has a capacity in Ah and a list of what it powers. Every cutoff stops the motors. It connects over serial, a WCB, the WCB mesh, or CAN.
+
+### Controllers and commands
+- **Snips controllers**: drive, dome, dome flick, analog triggers and tilt, status screen, connection status, and battery level.
+- **Controllers page redesign**: controller diagrams, editing buttons in place, and a searchable action picker.
+- **Command library**: known commands for the boards your droid talks to (including registered CAPI boards), used on the Commands page, in button actions and in sequences.
+- **Pololu Maestro** on Amidala's own serial port, or on the main port when no WCB is there.
+- **Analog triggers** can stream percent commands (`DM:PIEPCT`, `DM:WAVEPCT`), with smoothing. Settings that would fight over one output are refused.
+- **XBee encryption** (EE/KY) on the Connectivity page, and the coordinator stays open to joins.
+- **RC aux channels** as momentary, 2-position or 3-position switches. An opt-in **I2C bus** with `AM,I2C` commands. `AM,DOME` commands from other boards.
+
+### Safety
+- **Drive modes**, each with its own top speed and smoothing, on a new **Foot Drive** page.
+- The drive only turns on once its stick is centered.
+- The droid restarts if its main loop hangs, and stops its motors if Amidala goes quiet.
+- No restarts or updates while the droid is moving.
+- E-stop centers only the drive's and dome's own servo channels, and drops queued daughter-board servo moves.
+
+### Web UI
+- **Works on phones**: E-Stop stays on screen, Droid Control comes first, and settings can be edited.
+- **"Updated to X.Y.Z"** and these notes appear once after an update.
+- Help text moved into **?** popovers. The Home screen is tidier, and Droid Status shows more.
+- A **live demo** of the web UI runs in your browser without a droid; the link is in the README.
+
+### Fixes
+- Fixed timer bugs that appeared after about 49.7 days of uptime (`millis()` rollover) and after about 71.6 minutes (`micros()` rollover).
+- Fixed memory leaks and reduced internal RAM use. The web UI loads faster.
+- Dome random mode stays in its range.
+- Long `config.txt` lines stay whole at boot. A stopped RoboClaw dome stays stopped.
+- The Hall sensor and serial swap settings persist again.
+
 ## [1.4.1](https://github.com/PunderWorks/Amidala/releases/tag/v1.4.1) - 2026-09-19
 
 ### Fixed
