@@ -194,8 +194,8 @@ void test_home_page_has_all_config_nav_links() {
 
 void test_home_page_cards_are_alphabetized_in_each_section() {
     const char *cfgOrder[] = {
-        ">Audio<", ">Command Library<", ">Commands<", ">Connectivity<", ">Controllers<",
-        ">Drive Systems<", ">Pins<", ">RC Radio<",
+        ">Audio<", ">Commands<", ">Connectivity<", ">Controllers<",
+        ">Drive Systems<", ">Library<", ">Pins<", ">RC Radio<",
         ">Safety<", ">Serial &amp; I&#178;C<", ">Servos<"
     };
     const char *pos = strstr(WEB_PAGE_HOME, ">CONFIGURATION<");
@@ -1112,53 +1112,32 @@ void test_full_config_json_sstr_with_entries() {
 }
 
 // ---------------------------------------------------------------------------
-// Command Library config page (formerly Gadgets)
+// Library config page (formerly Gadgets)
 // ---------------------------------------------------------------------------
 
 void test_library_page_uses_config_endpoint() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "/api/config"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "href=\"/\""));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "Command Library"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "<title>Library"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "var COMMAND_LIBRARY ="));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "liboff"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_LIBRARY, "gadgets_cfg"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_LIBRARY, "/api/gadget-cmd"));
 }
 
-void test_library_page_has_gadget_cmd_endpoint() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "/api/gadget-cmd"));
-}
-
-void test_library_page_has_periscope_and_uppity_spinner() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "Periscope"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "Uppity Spinner"));
-}
-
-void test_library_page_has_uppity_ops_and_cfg_commands() {
-    // Operational commands
+void test_library_page_includes_uppity_spinner_in_library() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "\"id\":\"uppity\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, ":PH"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, ":PMG"));
-    // Calibration commands
     TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "#PSC"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "#PRESTART"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_LIBRARY, "gadgets_cfg"));
 }
 
-void test_library_page_has_droid_control_link() {
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_LIBRARY, "/droid-control"));
-}
-
-void test_library_page_has_no_sequence_store_endpoint() {
-    // Sequence storage was removed — Uppity holds sequences in its own EEPROM
-    TEST_ASSERT_FALSE(contains(WEB_PAGE_LIBRARY, "/api/periscope/seq"));
-}
-
-void test_droid_control_periscope_uses_category_filter() {
-    // Periscope gadget tab shows commands categorized as "Periscope"
-    // via the existing isGadgetCat mechanism, not hardcoded button lists
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "isGadgetCat"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "catItems"));
-    // Auto-shown Axes tab (AXIS v1)
+void test_droid_control_has_axes_tab() {
+    // Auto-shown Axes tab (AXIS v1); legacy Gadgets tab was retired
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "id=\"axes-tab\""));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "/api/axes"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "var AxesUI"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_DROID_CONTROL, "data-tab=\"gadgets\""));
 }
 
 // ---------------------------------------------------------------------------
@@ -1349,9 +1328,10 @@ void test_droid_control_page_uses_config_endpoint() {
 }
 
 void test_droid_control_page_has_three_tabs() {
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "Favorites"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "Dome"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "Sequences"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL, "Gadgets"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_DROID_CONTROL, "data-tab=\"gadgets\""));
 }
 
 // ---------------------------------------------------------------------------
@@ -2645,13 +2625,9 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_serial_strings_page_has_library_picker);
     RUN_TEST(test_serial_strings_page_respects_user_cnt);
 
-    // Command Library config page (formerly Gadgets)
+    // Library config page (formerly Gadgets)
     RUN_TEST(test_library_page_uses_config_endpoint);
-    RUN_TEST(test_library_page_has_gadget_cmd_endpoint);
-    RUN_TEST(test_library_page_has_periscope_and_uppity_spinner);
-    RUN_TEST(test_library_page_has_uppity_ops_and_cfg_commands);
-    RUN_TEST(test_library_page_has_droid_control_link);
-    RUN_TEST(test_library_page_has_no_sequence_store_endpoint);
+    RUN_TEST(test_library_page_includes_uppity_spinner_in_library);
 
     // Safety page
     RUN_TEST(test_safety_page_uses_config_endpoint);
@@ -2667,7 +2643,7 @@ int main(int /*argc*/, char** /*argv*/) {
     // Droid control page
     RUN_TEST(test_droid_control_page_uses_config_endpoint);
     RUN_TEST(test_droid_control_page_has_three_tabs);
-    RUN_TEST(test_droid_control_periscope_uses_category_filter);
+    RUN_TEST(test_droid_control_has_axes_tab);
 
     // buildFullConfigJson
     RUN_TEST(test_full_config_json_has_the_muse_folder);

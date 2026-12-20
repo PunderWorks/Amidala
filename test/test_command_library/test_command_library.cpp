@@ -440,7 +440,7 @@ void test_every_command_fills_in_to_a_valid_command() {
     bool ok = checkLibrary(count);
     TEST_ASSERT_TRUE_MESSAGE(ok, sProblem.c_str());
     // The devices P3.1, P3.7, #351 and sequence porting asked for, so a bad edit can't quietly drop one.
-    TEST_ASSERT_EQUAL(11, count.devices);
+    TEST_ASSERT_EQUAL(12, count.devices);
     TEST_ASSERT_TRUE(count.commands >= 50);
     TEST_ASSERT_TRUE(count.filled > count.commands * 3);
 }

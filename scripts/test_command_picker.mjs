@@ -330,7 +330,29 @@ test('CommandPicker handles all devices disabled gracefully in open() and draw()
   const allIds = DomCP.devices().map((d) => d.id);
   DomCP.attach('pk-host', { mine: [], hidden: allIds, delim: ':', onString: () => {} }, '');
   DomCP.open();
-  assert.match(host.innerHTML, /No command library devices are enabled/);
+  assert.match(host.innerHTML, /No library devices are enabled/);
   assert.match(host.innerHTML, /\/config\/library/);
   assert.equal(DomCP.problem(), '');
+});
+
+test('Uppity Spinner periscope commands build and parse cleanly', () => {
+  const cases = [
+    ['home', {s: ''}, ':PH'],
+    ['home', {s: '50'}, ':PH50'],
+    ['pos', {p: '100', s: '40'}, ':PP100,40'],
+    ['angle', {a: '-90', s: ''}, ':PA-90'],
+    ['spin', {v: '-30'}, ':PR-30'],
+    ['anim', {m: 'G'}, ':PMG'],
+    ['anim', {m: ''}, ':PM'],
+    ['wait', {r: 'R', n: '10'}, ':PWR10'],
+    ['stop', {}, ':PX'],
+    ['cal', {}, '#PSC'],
+    ['aggr', {v: '2'}, '#PAGGRESSION2'],
+    ['restart', {}, '#PRESTART'],
+  ];
+  for (const [cmd, vals, expected] of cases) {
+    assert.equal(CP.build({dev: 'uppity', cmd, vals, via: null}), expected);
+    const parsed = plain(CP.parse(expected, ['uppity']));
+    assert.deepEqual(parsed, {dev: 'uppity', cmd, vals, via: null}, expected);
+  }
 });
