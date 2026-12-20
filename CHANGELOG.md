@@ -6,11 +6,9 @@ shows it once on the update page after an update (only the first 6 KB fit, so
 put what matters most first).
 
 A version bump has to bring its entry: CI fails a PR when `include/version.h`
-names a version with no dated entry here. To add one, change `## Unreleased` to
-a version heading, or add a section like those below. See "Releases" in
-`AGENTS.md`.
-
-## Unreleased
+names a version with no dated entry here. Every entry is a release: there's no
+"Unreleased" section, and the PR that bumps the version writes its entry. See
+"Releases" in `AGENTS.md`.
 
 ## [2.0.0](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.0) - 2026-12-19
 

@@ -15,10 +15,6 @@ GOOD = """# Changelog
 
 Intro text.
 
-## Unreleased
-
-- Something coming.
-
 ## [2.0.0](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.0) - 2026-12-19
 
 ### Added
@@ -38,9 +34,9 @@ Intro text.
 class ParseTest(unittest.TestCase):
     def test_reads_entries_in_order(self):
         entries = changelog.parse(GOOD)
-        self.assertEqual([e.version for e in entries], ["Unreleased", "2.0.0", "1.4.1"])
-        self.assertEqual(entries[1].date, "2026-12-19")
-        self.assertIsNone(entries[0].date)
+        self.assertEqual([e.version for e in entries], ["2.0.0", "1.4.1"])
+        self.assertEqual(entries[0].date, "2026-12-19")
+        self.assertEqual(entries[1].date, "2026-09-19")
 
     def test_heading_in_code_fence_stays_in_the_body(self):
         body = changelog.notes(GOOD, "2.0.0")
@@ -72,9 +68,6 @@ class ProblemsTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("no entry for 2.0.1", found[0])
 
-    def test_unreleased_does_not_count_as_the_release(self):
-        text = "## Unreleased\n\n- x\n\n## 1.0.0 - 2026-01-01\n\n- y\n"
-        self.assertIn("no entry for 1.1.0", changelog.problems(text, "1.1.0")[0])
 
     def test_entry_needs_a_date(self):
         text = "## [1.1.0](link)\n\n- x\n\n## 1.0.0 - 2026-01-01\n\n- y\n"
@@ -99,9 +92,20 @@ class ProblemsTest(unittest.TestCase):
         found = changelog.problems(text, "1.1.0")
         self.assertTrue(any("appears twice" in p for p in found))
 
-    def test_unreleased_must_be_first(self):
-        text = "## 1.1.0 - 2026-12-19\n\n- x\n\n## Unreleased\n\n- y\n"
-        self.assertIn("has to be the first", changelog.problems(text, "1.1.0")[0])
+    def test_unreleased_section_is_refused(self):
+        for heading in ("## Unreleased", "## [Unreleased]", "## unreleased - 2026-12-19"):
+            text = heading + "\n\n- x\n\n## 1.1.0 - 2026-12-19\n\n- y\n"
+            found = changelog.problems(text, "1.1.0")
+            self.assertEqual(len(found), 1, heading)
+            self.assertIn("no 'Unreleased' section", found[0])
+
+    def test_empty_unreleased_is_refused_too(self):
+        found = changelog.problems("## Unreleased\n\n## 1.1.0 - 2026-12-19\n\n- x\n", "1.1.0")
+        self.assertIn("no 'Unreleased' section", found[0])
+
+    def test_unreleased_inside_a_code_fence_is_just_text(self):
+        text = "## 1.1.0 - 2026-12-19\n\n```\n## Unreleased\n```\n"
+        self.assertEqual(changelog.problems(text, "1.1.0"), [])
 
     def test_malformed_heading_is_reported_not_raised(self):
         found = changelog.problems("## Notes\n", "1.0.0")

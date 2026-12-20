@@ -5,9 +5,13 @@ Each release is a level-2 heading with its version and date, newest first:
 
     ## [2.0.0](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.0) - 2026-12-19
 
-(the link is optional: `## 2.0.0 - 2026-12-19` works too), plus an optional
-`## Unreleased` at the top. Everything up to the next level-2 heading is that
-release's notes. Headings inside ``` code fences don't count.
+(the link is optional: `## 2.0.0 - 2026-12-19` works too). Everything up to the
+next level-2 heading is that release's notes. Headings inside ``` code fences
+don't count.
+
+Every entry is a release: there's no `## Unreleased` section. Notes are written
+in the PR that bumps include/version.h, so what's in the changelog is what
+shipped (or what the bump PR is about to ship).
 
 Commands:
     changelog.py check            CHANGELOG.md has a dated, non-empty entry for
@@ -27,11 +31,12 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 _HEADING = re.compile(
-    r"^##\s+\[?(?P<version>\d+\.\d+\.\d+|Unreleased)\]?(?:\([^)]*\))?"
+    r"^##\s+\[?(?P<version>\d+\.\d+\.\d+)\]?(?:\([^)]*\))?"
     r"(?:\s+-\s+(?P<date>.+?))?\s*$",
     re.IGNORECASE,
 )
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_UNRELEASED = re.compile(r"unreleased", re.IGNORECASE)
 
 RELEASE_FOOTER = (
     "Prebuilt binaries for this release are attached automatically by CI shortly "
@@ -42,7 +47,7 @@ RELEASE_FOOTER = (
 
 class Entry:
     def __init__(self, version, date, body, line):
-        self.version = version  # "2.0.0", or "Unreleased"
+        self.version = version  # "2.0.0"
         self.date = date        # "2026-12-19", or None
         self.body = body        # the notes, stripped
         self.line = line        # 1-based line of the heading
@@ -63,16 +68,16 @@ def parse(text):
             fence = not fence
         if not fence and line.startswith("## "):
             m = _HEADING.match(line)
+            if not m and _UNRELEASED.search(line):
+                raise ValueError("line %d: no 'Unreleased' section: every entry is a "
+                                 "release, written in the PR that bumps "
+                                 "include/version.h" % n)
             if not m:
                 raise ValueError("line %d: %r isn't a release heading "
-                                 "(want '## [X.Y.Z](link) - YYYY-MM-DD' or "
-                                 "'## Unreleased')" % (n, line))
+                                 "(want '## [X.Y.Z](link) - YYYY-MM-DD')" % (n, line))
             if current:
                 entries.append(Entry(current[0], current[1], "\n".join(body).strip(), current[2]))
-            version = m.group("version")
-            if version.lower() == "unreleased":
-                version = "Unreleased"
-            current = (version, m.group("date"), n)
+            current = (m.group("version"), m.group("date"), n)
             body = []
         elif current:
             body.append(line)
@@ -107,17 +112,13 @@ def problems(text, version):
         return [str(err)]
     found = []
     seen = set()
-    released = [e for e in entries if e.version != "Unreleased"]
-    for i, e in enumerate(entries):
-        if e.version == "Unreleased" and i != 0:
-            found.append("line %d: 'Unreleased' has to be the first entry" % e.line)
-    for e in released:
+    for e in entries:
         if e.version in seen:
             found.append("line %d: %s appears twice" % (e.line, e.version))
         seen.add(e.version)
         if not e.date or not _DATE.match(e.date):
             found.append("line %d: %s needs a date as YYYY-MM-DD" % (e.line, e.version))
-    for a, b in zip(released, released[1:]):
+    for a, b in zip(entries, entries[1:]):
         if _key(a.version) <= _key(b.version):
             found.append("line %d: %s comes after %s, but entries go newest first"
                          % (b.line, b.version, a.version))
