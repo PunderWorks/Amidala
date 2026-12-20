@@ -1627,6 +1627,12 @@ void test_cache_round_trip_all_capabilities_no_boot_pings() {
   TEST_ASSERT_EQUAL(1, hub2->params(2).count());
   TEST_ASSERT_EQUAL(1, hub2->params(2).optCountTotal());
 
+  // Restored port uses CapabilitiesAPI v0.5.1 restorePort(): portKnown=true,
+  // status stays kUnknown internally (reported as "reporting" in Hub JSON)
+  // with zero wire traffic until the first reply completes.
+  TEST_ASSERT_TRUE(hub2->client().board(0).portKnown);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kUnknown, hub2->client().board(0).status);
+
   // Command routing works immediately without any ping.
   FakeSender sender;
   char rest[128];
@@ -1639,12 +1645,21 @@ void test_cache_round_trip_all_capabilities_no_boot_pings() {
   // Ops across all capabilities work immediately on the restored hub.
   TEST_ASSERT_TRUE(hub2->queueServoMove("ASTRO", 0, true, 50, false, 0, 120010) != 0);
   feedMainLine(*hub2, signed_("CAPI,ASTRO,SERVO,OK,MOVE,0"), 120020);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kReporting, hub2->client().board(0).status);
   TEST_ASSERT_TRUE(hub2->queueLightPower("ASTRO", 0, false, 120030) != 0);
   feedMainLine(*hub2, signed_("CAPI,ASTRO,LIGHT,OK,POWER,0"), 120040);
   TEST_ASSERT_TRUE(hub2->setWifiAp("ASTRO", false, 120050));
   feedMainLine(*hub2, signed_("CAPI,ASTRO,WIFIAP,OK,OFF,-"), 120060);
   TEST_ASSERT_TRUE(hub2->queueSysOp("ASTRO", cap::Verb::kSave, 120070));
   feedMainLine(*hub2, signed_("CAPI,ASTRO,SYS,OK,SAVE,-"), 120080);
+
+  // Timeout marks CapiClient kNotReporting; a subsequent completed op recovers it to kReporting.
+  TEST_ASSERT_TRUE(hub2->queueLightPower("ASTRO", 0, true, 120085) != 0);
+  hub2->tick(120700);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kNotReporting, hub2->client().board(0).status);
+  TEST_ASSERT_TRUE(hub2->queueLightPower("ASTRO", 0, false, 120710) != 0);
+  feedMainLine(*hub2, signed_("CAPI,ASTRO,LIGHT,OK,POWER,0"), 120720);
+  TEST_ASSERT_EQUAL(cap::BoardStatus::kReporting, hub2->client().board(0).status);
   TEST_ASSERT_TRUE(hub2->queueAxisMove("BODY", 0, 50, false, 0, 120090) != 0);
   TEST_ASSERT_EQUAL(4, t2.meshSends.back().first);
   TEST_ASSERT_TRUE(hub2->requestTelemPoll("PERI", 120100, true));
