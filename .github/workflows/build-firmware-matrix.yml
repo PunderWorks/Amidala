@@ -83,19 +83,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       # The update page shows the release's notes once after an update, and the
-      # droid's network has no internet, so they're built into the image
-      # (scripts/release_notes.py, which also fails the build if the tag
-      # doesn't match include/version.h).
-      - name: Fetch release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release view "${{ steps.tag.outputs.tag }}" --json body -q .body > "$RUNNER_TEMP/release_notes.md"
-
+      # droid's network has no internet, so they're built into the image from
+      # the tag's CHANGELOG.md entry (scripts/release_notes.py, which fails the
+      # build if the tag doesn't match include/version.h or has no entry).
       - name: Build firmware
         env:
           PLATFORMIO_BUILD_FLAGS: "-D DRIVE_SYSTEM=${{ matrix.drive.value }} -D DOME_DRIVE=${{ matrix.dome.value }}"
           AMIDALA_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
-          AMIDALA_RELEASE_NOTES_FILE: ${{ runner.temp }}/release_notes.md
         run: pio run -e ${{ matrix.board }}
 
       - name: Rename factory and OTA images

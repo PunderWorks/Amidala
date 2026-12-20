@@ -6,11 +6,12 @@ The droid's network has no internet, so they can't be fetched from GitHub.
 Writes amidala_release_notes.h into the build folder with AMIDALA_RELEASE_NOTES,
 a string literal. Release builds (build-firmware-matrix.yml) set:
     AMIDALA_RELEASE_TAG         the release's tag, e.g. v1.5.0
-    AMIDALA_RELEASE_NOTES_FILE  a file holding the release's notes (Markdown)
+and the notes are that version's entry in CHANGELOG.md (scripts/changelog.py).
 Any other build has no notes, and the page links to the release instead.
 
-The tag must match FIRMWARE_MAJOR/MINOR/PATCH in include/version.h, or the
-build fails: an image built for a release has to say that release's version.
+The build fails if the tag doesn't match FIRMWARE_MAJOR/MINOR/PATCH in
+include/version.h (an image built for a release has to say that release's
+version), or if CHANGELOG.md has no entry for it.
 
 PlatformIO pre-build script:
     extra_scripts = pre:scripts/release_notes.py
@@ -23,18 +24,6 @@ import sys
 Import("env")  # noqa: F821 -- SCons Import
 
 MAX_BYTES = 6 * 1024  # notes past this are cut, with a pointer to the full ones
-
-
-def firmware_version(project_dir):
-    with open(os.path.join(project_dir, "include", "version.h"), encoding="utf-8") as f:
-        text = f.read()
-    parts = []
-    for name in ("MAJOR", "MINOR", "PATCH"):
-        m = re.search(r"#define\s+FIRMWARE_%s\s+(\d+)" % name, text)
-        if not m:
-            sys.exit("release_notes.py: FIRMWARE_%s not found in include/version.h" % name)
-        parts.append(m.group(1))
-    return ".".join(parts)
 
 
 def clean(notes):
@@ -60,16 +49,21 @@ def literal(text):
 
 project_dir = env.subst("$PROJECT_DIR")  # noqa: F821
 tag = os.environ.get("AMIDALA_RELEASE_TAG", "").strip()
-notes_file = os.environ.get("AMIDALA_RELEASE_NOTES_FILE", "").strip()
 notes = ""
 if tag:
-    version = firmware_version(project_dir)
+    # SCons runs this file without __file__, so find changelog.py from the project.
+    sys.path.insert(0, os.path.join(project_dir, "scripts"))
+    import changelog  # noqa: E402
+
+    version = changelog.firmware_version(project_dir)
     if tag.lstrip("vV") != version:
         sys.exit("release_notes.py: release tag %s doesn't match FIRMWARE_VERSION %s in "
                  "include/version.h; bump the version before releasing" % (tag, version))
-    if notes_file:
-        with open(notes_file, encoding="utf-8") as f:
-            notes = clean(f.read())
+    entry = changelog.notes(changelog.read(project_dir), version)
+    if entry is None:
+        sys.exit("release_notes.py: CHANGELOG.md has no entry for %s; add its notes "
+                 "before releasing" % version)
+    notes = clean(entry)
 
 build_dir = env.subst("$BUILD_DIR")  # noqa: F821
 gen_dir = os.path.join(build_dir, "generated")
