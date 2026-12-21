@@ -16,6 +16,11 @@
 // sent yet goes out on a later tick(); one that goes unanswered (SerialHost
 // already tries twice) is retried kRetryMs later, kRounds times in all.
 //
+// A bridge in its bootloader (NodeStatus mode maintenance or software
+// update: its app is being replaced, or an update was cut short) has no
+// port to ask about, so it isn't asked; it's listed as kBootloader until it
+// identifies again running its app.
+//
 // Labels are matched ignoring case: "Dome-Front-PSI" and "dome-front-psi"
 // are the same label, and two bridges that have it are a duplicate, which
 // find() reports rather than picking one.
@@ -48,6 +53,7 @@ public:
     kKnown,    // answered: the fields below are valid
     kNoAnswer, // kRounds requests went unanswered
     kNoPort,   // answered, but it has no port 0
+    kBootloader, // in its bootloader: not asked
   };
 
   struct Bridge {
@@ -65,7 +71,7 @@ public:
 
   // What changed, for the log: a bridge's info arrived (kKnown), it stopped
   // answering (kNoAnswer), or it went offline.
-  enum class Event : uint8_t { kKnown, kNoAnswer, kNoPort, kOffline };
+  enum class Event : uint8_t { kKnown, kNoAnswer, kNoPort, kOffline, kBootloader };
   typedef void (*Logger)(void *ctx, const Bridge &b, Event ev);
 
   enum class Find : uint8_t { kFound, kNotFound, kDuplicate };
@@ -81,7 +87,7 @@ public:
 
   // Registers a node listener (1). Once, at boot, after host.attach(node).
   // False if the node's listener table is full.
-  bool attach(punder_can::Node &node, punder_can::SerialHost &host) {
+  bool attach(punder_can::Node &node, punder_can::SerialHostBase &host) {
     fNode = &node;
     fHost = &host;
     punder_can::NodeListener l;
@@ -183,6 +189,7 @@ public:
     case Info::kKnown: return "known";
     case Info::kNoAnswer: return "no answer";
     case Info::kNoPort: return "no port";
+    case Info::kBootloader: return "bootloader";
     default: return "none";
     }
   }
@@ -207,6 +214,10 @@ private:
   }
 
   Slot &slot(const Bridge &b) { return fSlots[&b - fBridges]; }
+
+  // NodeStatus MODE_MAINTENANCE (2) or MODE_SOFTWARE_UPDATE (3): the
+  // bootloader, or an app handing over to it.
+  static bool inBootloader(const punder_can::NodeInfo &n) { return n.mode == 2 || n.mode == 3; }
 
   static bool isBridgeName(const punder_can::NodeInfo &n) {
     return n.info == punder_can::NodeInfo::Info::kKnown && strcmp(n.name, kNodeName) == 0;
@@ -289,10 +300,17 @@ private:
       }
       {
         Slot &s = slot(b);
-        s.want = true;
         s.waiting = false;
         s.rounds = 0;
         if (s.pending) s.stale = true;
+        if (inBootloader(info)) {
+          s.want = false;
+          b.refreshing = false;
+          b.info = Info::kBootloader;
+          log(b, Event::kBootloader);
+          return;
+        }
+        s.want = true;
       }
       return;
     case NodeEvent::kNoInfo:
@@ -325,7 +343,7 @@ private:
   }
 
   punder_can::Node *fNode = nullptr;
-  punder_can::SerialHost *fHost = nullptr;
+  punder_can::SerialHostBase *fHost = nullptr;
   Logger fLog = nullptr;
   void *fLogCtx = nullptr;
   uint32_t fNowMs = 0;

@@ -990,7 +990,7 @@ private:
   CanCommands &fCanCommands;
   // DroidCANBridge boards (can_bridges.h), read through the serial host that
   // will also carry their bytes.
-  punder_can::SerialHost fSerialHost;
+  punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99)
   CanBridges &fCanBridges;
   // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
   punder_can::TextCommandServer fCanText;

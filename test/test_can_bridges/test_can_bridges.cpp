@@ -1,5 +1,5 @@
 // Tests for the DroidCANBridge registry (can_bridges.h), on real PunderCAN
-// nodes: Amidala's (AmidalaNode, with SerialHost) and bridges built from
+// nodes: Amidala's (AmidalaNode, with AmidalaSerialHost) and bridges built from
 // the library's own SerialBridge (BridgeNode), joined by an in-memory bus.
 // So GetNodeInfo, GetPortInfo, the node table and its events are the real
 // ones; only the bus and the UART are fakes.
@@ -67,7 +67,7 @@ static uint32_t sNow = 1000;
 
 struct Rig {
   punder_can::AmidalaNode amidala;
-  punder_can::SerialHost host;
+  punder_can::AmidalaSerialHost host;
   CanBridges bridges;
   Port pa;
   std::vector<Bridge *> boards;
@@ -78,7 +78,7 @@ struct Rig {
     TEST_ASSERT_TRUE(bridges.attach(amidala, host));
     bridges.setLogger(
         [](void *ctx, const CanBridges::Bridge &b, CanBridges::Event ev) {
-          static const char *kNames[] = {"known", "no answer", "no port", "offline"};
+          static const char *kNames[] = {"known", "no answer", "no port", "offline", "bootloader"};
           std::string line = std::to_string(b.id) + " " + kNames[(int)ev] + " " + b.label;
           static_cast<Rig *>(ctx)->log.push_back(line);
         },
@@ -317,7 +317,7 @@ void test_amidala_leaving_the_bus_forgets_bridges() {
 
 void test_requests_beyond_the_free_slots_wait_their_turn() {
   Rig r;
-  // More bridges than SerialHost's four GetPortInfo slots, all at once.
+  // More bridges than AmidalaSerialHost's GetPortInfo slots, all at once.
   Bridge b0(70, kProfilePsiPro, "a", 2400), b1(71, kProfilePsiPro, "b", 2400), b2(72, kProfilePsiPro, "c", 2400),
       b3(73, kProfilePsiPro, "d", 2400), b4(74, kProfilePsiPro, "e", 2400), b5(75, kProfilePsiPro, "f", 2400);
   Bridge *all[] = {&b0, &b1, &b2, &b3, &b4, &b5};
@@ -378,6 +378,52 @@ void test_network_json_before_the_answer_gives_only_info() {
   TEST_ASSERT_TRUE(j.find("\"bridge\":{\"info\":\"asking\"}") != std::string::npos);
 }
 
+void test_a_bridge_in_its_bootloader_is_not_asked() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "dome-front-psi", 2400);
+  psi.node.setMode(2);  // MODE_MAINTENANCE: its app is gone
+  r.add(psi);
+  r.run(8000);
+  const CanBridges::Bridge *b = r.bridges.bridge(72);
+  TEST_ASSERT_NOT_NULL(b);
+  TEST_ASSERT_EQUAL((int)CanBridges::Info::kBootloader, (int)b->info);
+  TEST_ASSERT_EQUAL(1, (int)r.log.size());  // no "no answer" after it
+  TEST_ASSERT_EQUAL_STRING("72 bootloader ", r.log[0].c_str());
+  uint8_t id;
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kNotFound, (int)r.bridges.find("dome-front-psi", &id));
+  NetworkInfo info;
+  info.enabled = true;
+  info.bridges = &r.bridges;
+  std::string j = buildNetworkJson(r.amidala, info).c_str();
+  TEST_ASSERT_TRUE(j.find("\"bridge\":{\"info\":\"bootloader\"}") != std::string::npos);
+  // The update done, it restarts into its app and is read.
+  psi.node.stop();
+  psi.node.setMode(0);
+  psi.node.start(72, &psi.bus, sNow);
+  r.run(4000);
+  TEST_ASSERT_EQUAL((int)CanBridges::Info::kKnown, (int)r.bridges.bridge(72)->info);
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("dome-front-psi", &id));
+}
+
+void test_every_bridge_in_the_block_is_found() {
+  Rig r;
+  // A full bridge block: 30 bridges, more than the old 16-row node table.
+  std::vector<Bridge *> all;
+  char label[16];
+  for (uint8_t id = punder_can::node_ids::kBridgeMin; id <= punder_can::node_ids::kBridgeMax; id++) {
+    snprintf(label, sizeof(label), "bridge-%u", (unsigned)id);
+    all.push_back(new Bridge(id, kProfilePsiPro, label, 2400));
+    r.add(*all.back());
+  }
+  r.run(15000);
+  TEST_ASSERT_EQUAL(CanBridges::kMaxBridges, r.bridges.count());
+  uint8_t id;
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("BRIDGE-99", &id));
+  TEST_ASSERT_EQUAL(99, id);
+  TEST_ASSERT_EQUAL_UINT32(0, r.amidala.stats().evicted);
+  for (Bridge *b : all) delete b;
+}
+
 void test_names() {
   char buf[16];
   TEST_ASSERT_EQUAL_STRING("PSI Pro", CanBridges::profileName(kProfilePsiPro, buf, sizeof(buf)));
@@ -396,6 +442,7 @@ void test_names() {
   TEST_ASSERT_EQUAL_STRING("no answer", CanBridges::infoName(CanBridges::Info::kNoAnswer));
   TEST_ASSERT_EQUAL_STRING("no port", CanBridges::infoName(CanBridges::Info::kNoPort));
   TEST_ASSERT_EQUAL_STRING("none", CanBridges::infoName(CanBridges::Info::kNone));
+  TEST_ASSERT_EQUAL_STRING("bootloader", CanBridges::infoName(CanBridges::Info::kBootloader));
   TEST_ASSERT_EQUAL(30, CanBridges::kMaxBridges);
 }
 
@@ -416,6 +463,8 @@ int main() {
   RUN_TEST(test_network_json_names_bridges_by_label);
   RUN_TEST(test_network_json_shows_an_unknown_profile_by_number);
   RUN_TEST(test_network_json_before_the_answer_gives_only_info);
+  RUN_TEST(test_a_bridge_in_its_bootloader_is_not_asked);
+  RUN_TEST(test_every_bridge_in_the_block_is_found);
   RUN_TEST(test_names);
   return UNITY_END();
 }

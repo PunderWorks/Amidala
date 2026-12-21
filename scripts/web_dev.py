@@ -2184,7 +2184,8 @@ def _network_json():
              "info": "none"},
         ]
         # DroidCANBridge boards (can_bridges.h): two labelled, one whose
-        # label clashes with another, and one still being read.
+        # label clashes with another, one still being read, and one in its
+        # bootloader (sw 0.0, maintenance mode).
         bridge = {"online": True, "health": "ok", "mode": "operational", "uptime_s": 7370,
                   "info": "known", "name": "com.punderworks.droidcanbridge", "sw": "1.0", "vcs": "5696be10", "hw": "1.0"}
         for nid, b in [
@@ -2195,10 +2196,15 @@ def _network_json():
             (74, {"info": "known", "label": "", "profile": "HCR Vocalizer", "profile_id": 4,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 0}),
             (75, {"info": "asking"}),
+            (77, {"info": "bootloader"}),
             (76, {"info": "known", "label": "Body-Maestro", "profile": "Maestro", "profile_id": 3,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 73}),
         ]:
-            d["nodes"].append(dict(bridge, id=nid, bridge=b))
+            n = dict(bridge, id=nid, bridge=b)
+            if b["info"] == "bootloader":
+                n.update(sw="0.0", mode="maintenance", health="warning", uptime_s=40)
+            d["nodes"].append(n)
+        d["nodes"].sort(key=lambda n: n["id"])  # network_json.h lists by ID
     img = _can_update["image"]
     for n in d["nodes"]:
         n["fits"] = bool(img and n.get("name") == img["board"] and n.get("hw", "").startswith("1."))
