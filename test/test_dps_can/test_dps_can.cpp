@@ -346,7 +346,7 @@ struct Rig {
     boards.push_back(&b);
     b.nodeStatus();
     pump();
-    step(1);  // GetNodeInfo
+    step(node.askDelayMs() + 1);  // GetNodeInfo, after the node's ask delay
     step(1);
     b.boardStatus(0, 30);
     pump();
@@ -500,7 +500,7 @@ void test_gives_up_on_a_node_that_never_answers_node_info() {
   rig.boards.push_back(&mute);
   mute.nodeStatus();
   rig.pump();
-  rig.step(1);
+  rig.step(rig.node.askDelayMs() + 1);
   for (int i = 0; i < 5; i++) rig.step(DpsCanLink::kRetryMs);
   TEST_ASSERT_EQUAL(DpsCanLink::kTries, rig.sentOf(UAVCAN_PROTOCOL_GETNODEINFO_ID, true));
 }
@@ -537,7 +537,7 @@ void test_rereads_a_board_that_restarts() {
   b.uptime = 1;  // went backwards
   b.nodeStatus();
   rig.pump();
-  rig.step(1);  // the node asks who it is again
+  rig.step(rig.node.askDelayMs() + 1);  // the node asks who it is again
   rig.step(1);  // then the link reads it
   TEST_ASSERT_EQUAL(4, b.presetRequests);
   b.event(kEventBoot, 0);
@@ -555,7 +555,7 @@ void test_rereads_a_board_that_comes_back() {
   b.uptime += 10;
   b.nodeStatus();
   rig.pump();
-  rig.step(1);
+  rig.step(rig.node.askDelayMs() + 1);
   rig.step(1);
   TEST_ASSERT_EQUAL(1, rig.link.boardCount());
   TEST_ASSERT_EQUAL(4, b.presetRequests);
@@ -800,7 +800,7 @@ void test_a_node_that_stops_being_a_dps_is_dropped() {
   b.uptime = 1;
   b.nodeStatus();
   rig.pump();
-  rig.step(1);
+  rig.step(rig.node.askDelayMs() + 1);
   rig.step(1);
   TEST_ASSERT_EQUAL(0, rig.link.boardCount());
 }

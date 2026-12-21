@@ -109,7 +109,7 @@ struct Rig {
     boards.push_back(&b);
     b.status();
     pump();
-    step(1);
+    step(node.askDelayMs() + 1);  // the node waits before asking GetNodeInfo
     step(1);
   }
 };
