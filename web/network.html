@@ -139,6 +139,7 @@ function bridgeName(n) {
   var b = n.bridge;
   if (b.info !== 'known') {
     var why = b.info === 'asking' ? 'reading its port…'
+      : b.info === 'bootloader' ? 'in its bootloader, waiting for a firmware update'
       : b.info === 'no port' ? 'has no serial port' : 'didn’t say what’s attached';
     return {name: 'DroidCANBridge', full: '<span class="full">'+esc(why)+'</span>'};
   }

@@ -362,6 +362,9 @@ void AmidalaController::logCanBridge(const CanBridges::Bridge &b, CanBridges::Ev
   case CanBridges::Event::kOffline:
     snprintf(line, sizeof(line), "CAN: %s went offline", who);
     break;
+  case CanBridges::Event::kBootloader:
+    snprintf(line, sizeof(line), "CAN: %s is in its bootloader, waiting for a firmware update", who);
+    break;
   }
   fConsole.println(line);
   if (ev != CanBridges::Event::kKnown) return;

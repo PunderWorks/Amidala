@@ -182,7 +182,11 @@ inline String buildNetworkJsonUnavailable() { return String("{\"available\":fals
 inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &info) {
   using namespace network_json;
   String json;
-  json.reserve(256 + (size_t)node.nodeCapacity() * 300);
+  // Sized for the nodes heard, not the table (48 rows on Amidala).
+  size_t heard = 0;
+  for (uint8_t i = 0; i < node.nodeCapacity(); i++)
+    if (node.nodeAt(i).id) heard++;
+  json.reserve(256 + heard * 300);
   char buf[160];
   snprintf(buf, sizeof(buf), "{\"available\":true,\"enabled\":%s,\"node\":%u,\"self\":{\"state\":\"%s\",\"id\":%u},",
            info.enabled ? "true" : "false", (unsigned)info.nodeId, nodeStateName(node.state()),
