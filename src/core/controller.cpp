@@ -48,6 +48,7 @@ AmidalaController::AmidalaController()
       fDpsCan(allocInPSRAM<dps::DpsCanLink>(false, fPower)),
       fCanUpdate(allocInPSRAM<CanUpdate>(false, psramRealloc, heap_caps_free)),
       fCanCommands(allocInPSRAM<CanCommands>(false)),
+      fCanBridges(allocInPSRAM<CanBridges>(false)),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
       fSounds(allocInPSRAM<SoundLibrary>(false)),
@@ -271,6 +272,11 @@ void AmidalaController::setup() {
   if (!fDpsCan.attach(fCanNode)) fConsole.println(F("CAN: power boards didn't attach"));
   if (!fCanUpdate.attach(fCanNode)) fConsole.println(F("CAN: firmware updates didn't attach"));
   fCanSafety.attach(fCanNode);
+  if (!fSerialHost.attach(fCanNode) || !fCanBridges.attach(fCanNode, fSerialHost))
+    fConsole.println(F("CAN: serial bridges didn't attach"));
+  fCanBridges.setLogger([](void *ctx, const CanBridges::Bridge &b, CanBridges::Event ev) {
+    static_cast<AmidalaController *>(ctx)->logCanBridge(b, ev);
+  }, this);
   // Another board's text command: Amidala's own (AM,...) run; anything else
   // is answered "unknown". The result codes are amcmd::Result's.
   if (!fCanText.attach(fCanNode, [](void *ctx, uint8_t caller, const char *text, char *reply,

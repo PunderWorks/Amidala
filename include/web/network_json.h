@@ -19,6 +19,13 @@
 //
 //    "routes":["30,BD:","","","","","","",""]
 //
+//    a DroidCANBridge's node also has (can_bridges.h):
+//    "bridge":{"info":"known","label":"dome-front-psi","profile":"PSI Pro",
+//              "profile_id":2,"baud":2400,"format":"8N1","host":10,"shares":0}
+//
+// `shares` is another online bridge with the same label (ignoring case), or
+// 0; `host` is the node that claimed the port, 0 for none. Until `info` is
+// "known", only `info` is given.
 // `routes` are canroute1-canroute8 (can_routes.h), "" when unused.
 // `safety` is the motion permit Amidala broadcasts (can_safety.h).
 // `handed_off`: the board restarted into its bootloader before reading
@@ -40,6 +47,7 @@
 #include "can/can_update.h"
 #include "can/can_safety.h"
 #include "can/can_routes.h"
+#include "can/can_bridges.h"
 #include "punder_can/safety.h"
 
 namespace network_json {
@@ -115,6 +123,7 @@ struct NetworkInfo {
   const CanUpdate *update = nullptr;  // firmware updates over CAN
   const punder_can::SafetyPublisher *safety = nullptr;  // the motion permit
   const can_routes::Route *routes = nullptr;  // kMaxRoutes of them: commands over CAN
+  const CanBridges *bridges = nullptr;        // DroidCANBridge boards
 };
 
 namespace network_json {
@@ -149,6 +158,23 @@ inline void appendUpdate(String &json, const CanUpdate &u) {
   json += buf;
 }
 
+inline void appendBridge(String &json, const CanBridges &bridges, const CanBridges::Bridge &b) {
+  json += ",\"bridge\":{\"info\":\"";
+  json += CanBridges::infoName(b.info);
+  json += '"';
+  if (b.info == CanBridges::Info::kKnown) {
+    json += ",\"label\":\"";
+    json_text::appendEscaped(json, b.label);
+    char buf[140], profile[16];
+    snprintf(buf, sizeof(buf),
+             "\",\"profile\":\"%s\",\"profile_id\":%u,\"baud\":%lu,\"format\":\"%s\",\"host\":%u,\"shares\":%u",
+             CanBridges::profileName(b.profile, profile, sizeof(profile)), (unsigned)b.profile, (unsigned long)b.baud, CanBridges::formatName(b.format),
+             (unsigned)b.host, (unsigned)bridges.sharesLabel(b));
+    json += buf;
+  }
+  json += '}';
+}
+
 }  // namespace network_json
 
 inline String buildNetworkJsonUnavailable() { return String("{\"available\":false}"); }
@@ -156,7 +182,7 @@ inline String buildNetworkJsonUnavailable() { return String("{\"available\":fals
 inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &info) {
   using namespace network_json;
   String json;
-  json.reserve(256 + (size_t)node.nodeCapacity() * 200);
+  json.reserve(256 + (size_t)node.nodeCapacity() * 300);
   char buf[160];
   snprintf(buf, sizeof(buf), "{\"available\":true,\"enabled\":%s,\"node\":%u,\"self\":{\"state\":\"%s\",\"id\":%u},",
            info.enabled ? "true" : "false", (unsigned)info.nodeId, nodeStateName(node.state()),
@@ -194,6 +220,8 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
       json += buf;
     }
     if (info.update) json += info.update->fits(*n) ? ",\"fits\":true" : ",\"fits\":false";
+    if (info.bridges)
+      if (const CanBridges::Bridge *b = info.bridges->bridge(n->id)) appendBridge(json, *info.bridges, *b);
     json += '}';
   }
   json += ']';

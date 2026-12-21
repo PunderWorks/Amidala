@@ -2183,6 +2183,22 @@ def _network_json():
             {"id": 62, "online": False, "health": "ok", "mode": "operational", "uptime_s": 120,
              "info": "none"},
         ]
+        # DroidCANBridge boards (can_bridges.h): two labelled, one whose
+        # label clashes with another, and one still being read.
+        bridge = {"online": True, "health": "ok", "mode": "operational", "uptime_s": 7370,
+                  "info": "known", "name": "com.punderworks.droidcanbridge", "sw": "1.0", "vcs": "5696be10", "hw": "1.0"}
+        for nid, b in [
+            (72, {"info": "known", "label": "dome-front-psi", "profile": "PSI Pro", "profile_id": 2,
+                  "baud": 2400, "format": "8N1", "host": node, "shares": 0}),
+            (73, {"info": "known", "label": "body-maestro", "profile": "Maestro", "profile_id": 3,
+                  "baud": 9600, "format": "8N1", "host": 0, "shares": 76}),
+            (74, {"info": "known", "label": "", "profile": "HCR Vocalizer", "profile_id": 4,
+                  "baud": 9600, "format": "8N1", "host": 0, "shares": 0}),
+            (75, {"info": "asking"}),
+            (76, {"info": "known", "label": "Body-Maestro", "profile": "Maestro", "profile_id": 3,
+                  "baud": 9600, "format": "8N1", "host": 0, "shares": 73}),
+        ]:
+            d["nodes"].append(dict(bridge, id=nid, bridge=b))
     img = _can_update["image"]
     for n in d["nodes"]:
         n["fits"] = bool(img and n.get("name") == img["board"] and n.get("hw", "").startswith("1."))
@@ -3533,6 +3549,11 @@ class _Handler(SimpleHTTPRequestHandler):
         # Amidala's own player: full V2 only (AMIDALA_HAS_NATIVE_AUDIO).
         if key == "audiohw" and value == "native" and _BOARD["board"] != "V2":
             self._text("This board has no audio output of its own: use an HCR.", 400)
+            return
+
+        # core.h's canNodeIsBridges(): 70-99 are DroidCANBridge's block.
+        if key == "cannode" and value.strip().isdigit() and 70 <= int(value) <= 99:
+            self._text("70-99 are for DroidCANBridge boards", 409)
             return
 
         # liboff — disabled Command Library device IDs (comma-separated [a-z0-9-])

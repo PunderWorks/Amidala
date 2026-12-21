@@ -131,8 +131,23 @@ var KNOWN = {
   'com.punderworks.amidala': 'Amidala',
   'com.punderworks.body': 'Body controller',
   'com.punderworks.wirelesscan': 'WirelessCAN',
-  'com.punderworks.canbridge': 'CAN to UART bridge'
+  'com.punderworks.droidcanbridge': 'DroidCANBridge'
 };
+
+// A DroidCANBridge's row: its label as the name, and what's attached below.
+function bridgeName(n) {
+  var b = n.bridge;
+  if (b.info !== 'known') {
+    var why = b.info === 'asking' ? 'reading its port…'
+      : b.info === 'no port' ? 'has no serial port' : 'didn’t say what’s attached';
+    return {name: 'DroidCANBridge', full: '<span class="full">'+esc(why)+'</span>'};
+  }
+  var full = '<span class="full">DroidCANBridge · '+esc(b.profile)+' · '+b.baud+' '+esc(b.format)
+    + (b.host ? ' · host '+b.host : '')+'</span>';
+  if (!b.label) full += '<span class="full st-bad">no label: sequences can’t send to it</span>';
+  else if (b.shares) full += '<span class="full st-bad">node '+b.shares+' has the same label: sequences won’t send to either</span>';
+  return {name: b.label || 'DroidCANBridge', full: full};
+}
 
 function duration(s) {
   if (s < 60) return s+' s';
@@ -167,7 +182,7 @@ function settingsHtml(d) {
     + '<div class="lg-row"><label for="can-on">CAN</label><select id="can-on" onchange="saveSetting(\'can\', this.value)">'
     + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
     + '<div class="lg-row"><label for="can-node">Amidala’s node ID</label><input id="can-node" type="number" min="1" max="125" value="'+d.node+'"'
-    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board</span></div>';
+    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board; 70–99 are for DroidCANBridge boards</span></div>';
   if (on) {
     var self = d.self.state;
     var bus = d.bus.state;
@@ -232,6 +247,7 @@ function nodesHtml(d) {
   var rows = d.nodes.map(function(n) {
     var name = n.name ? (KNOWN[n.name] || n.name) : (n.info === 'none' ? 'Didn’t say' : 'Asking…');
     var full = n.name && KNOWN[n.name] ? '<span class="full">'+esc(n.name)+'</span>' : '';
+    if (n.bridge) { var bn = bridgeName(n); name = bn.name; full = bn.full; }
     var px = prefixesFor(d, n.id);
     if (px.length) full += '<span class="full">commands: '+esc(px.join(' '))+'</span>';
     var ver = n.sw ? esc(n.sw)+(n.vcs && n.vcs !== '00000000' ? ' <span class="full">'+esc(n.vcs)+'</span>' : '') : '—';
