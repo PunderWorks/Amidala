@@ -111,6 +111,7 @@ private:
 #include "can/can_commands.h"
 #include "can/can_routes.h"
 #include "can/can_audio_server.h"
+#include "can/can_bridges.h"
 #include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 #endif
@@ -369,6 +370,8 @@ public:
   CanUpdate &canUpdate() { return fCanUpdate; }
   // The motion permit Amidala broadcasts on CAN (can_safety.h).
   const punder_can::SafetyPublisher &canSafety() const { return fCanSafety; }
+  // The DroidCANBridge boards on the bus, by node ID and label.
+  const CanBridges &canBridges() const { return fCanBridges; }
   // Runs the CAN bus once now: for a web handler that blocks the loop for
   // seconds (an image upload), so the node doesn't drop off the bus.
   void serviceCan() { pollCan(millis()); }
@@ -749,6 +752,8 @@ public:
   // loop, so a change applies live), moves its frames, and runs the CAN
   // features (the power boards while params.dpscan).
   void pollCan(uint32_t nowMs);
+  // One line on the console for a bridge's news, naming it by label.
+  void logCanBridge(const CanBridges::Bridge &b, CanBridges::Event ev);
   // Sets the CAN motion permit from fMotorLock; sends it at once if it
   // changed.
   static bool sendCanCommand(void *ctx, uint8_t node, const char *text) {
@@ -983,6 +988,10 @@ private:
   CanUpdate &fCanUpdate;
   punder_can::SafetyPublisher fCanSafety;
   CanCommands &fCanCommands;
+  // DroidCANBridge boards (can_bridges.h), read through the serial host that
+  // will also carry their bytes.
+  punder_can::SerialHost fSerialHost;
+  CanBridges &fCanBridges;
   // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
   punder_can::TextCommandServer fCanText;
   CanAudioServer fCanAudio;  // punderworks.audio: Play, Control, Status

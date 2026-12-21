@@ -185,8 +185,13 @@ static void handleApiConfigPost() {
         // Falls through to the generic processConfig() + save below.
     }
 
-    // Amidala's own DroneCAN node ID can't be a power board's.
+    // Amidala's own DroneCAN node ID can't be a power board's, or in the
+    // bridges' block.
     if (key == "cannode") {
+        if (canNodeIsBridges((uint32_t)value.toInt())) {
+            sServer.send(409, "text/plain", "70-99 are for DroidCANBridge boards");
+            return;
+        }
         uint8_t used = sCtrl->power().model().circuitUsingNode((uint8_t)value.toInt());
         if (used) {
             String why = "power board " + String(used) + " uses that node ID";

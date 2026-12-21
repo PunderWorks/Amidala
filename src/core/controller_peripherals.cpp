@@ -296,6 +296,7 @@ void AmidalaController::pollCan(uint32_t nowMs) {
     }
     fDpsCan.tick(nowMs);  // forgets its boards
     fCanUpdate.tick(nowMs);  // an update running times out
+    fCanBridges.tick(nowMs);  // forgets its bridges
     return;
   }
   // A driver that failed to start stays failed until CAN is turned off and
@@ -321,6 +322,8 @@ void AmidalaController::pollCan(uint32_t nowMs) {
   fDpsCan.setEnabled(params.dpscan);
   fDpsCan.tick(nowMs);
   fCanUpdate.tick(nowMs);
+  fSerialHost.tick(nowMs);
+  fCanBridges.tick(nowMs);
   // The motion permit: every loop, so any change to fMotorLock goes out
   // within one loop, and at 10 Hz besides.
   updateCanSafety();
@@ -340,6 +343,35 @@ void AmidalaController::pollCan(uint32_t nowMs) {
 
 // audio.Play: the own player only, tagged with the caller and its token so
 // audio.Status can say when it ends.
+void AmidalaController::logCanBridge(const CanBridges::Bridge &b, CanBridges::Event ev) {
+  char who[64];
+  if (b.label[0]) snprintf(who, sizeof(who), "bridge %s (node %u)", b.label, (unsigned)b.id);
+  else snprintf(who, sizeof(who), "bridge on node %u", (unsigned)b.id);
+  char line[160], profile[16];
+  switch (ev) {
+  case CanBridges::Event::kKnown:
+    snprintf(line, sizeof(line), "CAN: %s: %s, %lu %s%s", who, CanBridges::profileName(b.profile, profile, sizeof(profile)),
+             (unsigned long)b.baud, CanBridges::formatName(b.format), b.label[0] ? "" : ", no label");
+    break;
+  case CanBridges::Event::kNoAnswer:
+    snprintf(line, sizeof(line), "CAN: %s didn't say what's attached (its firmware may predate port info)", who);
+    break;
+  case CanBridges::Event::kNoPort:
+    snprintf(line, sizeof(line), "CAN: %s has no serial port 0", who);
+    break;
+  case CanBridges::Event::kOffline:
+    snprintf(line, sizeof(line), "CAN: %s went offline", who);
+    break;
+  }
+  fConsole.println(line);
+  if (ev != CanBridges::Event::kKnown) return;
+  if (uint8_t other = fCanBridges.sharesLabel(b)) {
+    snprintf(line, sizeof(line), "CAN: bridges %u and %u share the label \"%s\"; nothing is sent to it until one is relabelled",
+             (unsigned)(other < b.id ? other : b.id), (unsigned)(other < b.id ? b.id : other), b.label);
+    fConsole.println(line);
+  }
+}
+
 uint8_t AmidalaController::canAudioPlay(uint8_t caller, const char *ref, bool queue, uint8_t token) {
   uint8_t result = can_audio::kResultNoAudio;
 #if AMIDALA_HAS_NATIVE_AUDIO

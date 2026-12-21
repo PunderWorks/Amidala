@@ -17,6 +17,7 @@ static void handleApiNetwork() {
     info.update = &sCtrl->canUpdate();
     info.safety = &sCtrl->canSafety();
     info.routes = sCtrl->params.canRoutes;
+    info.bridges = &sCtrl->canBridges();
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");

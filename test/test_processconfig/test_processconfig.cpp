@@ -1088,6 +1088,17 @@ void test_dps_can_params_parse_and_clamp() {
     TEST_ASSERT_TRUE(parseCanNode("cannode=34", p.cannode));
     TEST_ASSERT_EQUAL(34, p.cannode);
     TEST_ASSERT_FALSE(parseCanNode("can=y", p.cannode));
+    // DroidCANBridge's block (70-99) is refused, and the ID stays as it was.
+    TEST_ASSERT_FALSE(parseCanNode("cannode=70", p.cannode));
+    TEST_ASSERT_EQUAL(34, p.cannode);
+    TEST_ASSERT_FALSE(parseCanNode("cannode=99", p.cannode));
+    TEST_ASSERT_FALSE(parseCanNode("dpscannode=85", p.cannode));
+    TEST_ASSERT_EQUAL(34, p.cannode);
+    TEST_ASSERT_TRUE(parseCanNode("cannode=69", p.cannode));
+    TEST_ASSERT_EQUAL(69, p.cannode);
+    TEST_ASSERT_TRUE(parseCanNode("cannode=100", p.cannode));
+    TEST_ASSERT_EQUAL(100, p.cannode);
+    TEST_ASSERT_FALSE(canNodeIsBridges(punder_can::node_ids::kAmidala));
 }
 
 void test_hcrlink_defaults_to_serial() {

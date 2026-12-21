@@ -620,7 +620,11 @@ bool AmidalaConfig::cfg_can(const char *cmd) {
   return boolparam(cmd, "can=", P().can);
 }
 bool AmidalaConfig::cfg_cannode(const char *cmd) {
-  return parseCanNode(cmd, P().cannode);
+  if (parseCanNode(cmd, P().cannode)) return true;
+  uint8_t id = 0;
+  if (fOutput && (intparam(cmd, "cannode=", id, 1, 125) || intparam(cmd, "dpscannode=", id, 1, 125)))
+    fOutput->println(F("CAN node ID rejected: 70-99 are for DroidCANBridge boards"));
+  return false;
 }
 // canroute1-canroute8: "node,prefix", or empty (can_routes.h).
 bool AmidalaConfig::cfg_canroute(const char *cmd) {
