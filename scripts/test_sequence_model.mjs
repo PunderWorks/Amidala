@@ -453,6 +453,61 @@ test('serial commands preserve pipes and buildLibraryAssets builds valid library
   assert.equal(parsed[0].events[2].label, 'Holo Leia');
 });
 
+test('bridge events round-trip with pipes, summarize, and build bin assets', () => {
+  const seq = SM.createEmptySequence('Bridges');
+  seq.events = [
+    {track: 1, start_ms: 0, duration_ms: 800, type: 'bridge', bridge: 'dome-front-psi', eol: 'auto', cmd: '4T6|20', label: 'Leia'},
+    {track: 1, start_ms: 1000, duration_ms: 500, type: 'bridge', bridge: 'body-hcr', eol: 'none', cmd: '<SH1>', label: ''},
+  ];
+  const txt = SM.serializeAll([seq]);
+  assert.match(txt, /^ev=1\|0\|800\|bridge\|dome-front-psi\|auto\|4T6\|20\|Leia$/m);
+  assert.match(txt, /^ev=1\|1000\|500\|bridge\|body-hcr\|none\|<SH1>\|body-hcr: <SH1>$/m);
+  const parsed = SM.parseText(txt);
+  assert.equal(parsed[0].events[0].type, 'bridge');
+  assert.equal(parsed[0].events[0].bridge, 'dome-front-psi');
+  assert.equal(parsed[0].events[0].eol, 'auto');
+  assert.equal(parsed[0].events[0].cmd, '4T6|20');
+  assert.equal(parsed[0].events[0].label, 'Leia');
+  assert.equal(parsed[0].events[1].eol, 'none');
+  assert.equal(SM.clipSummary(parsed[0].events[0]), 'dome-front-psi · 4T6|20');
+  assert.equal(SM.serializeAll(parsed), txt);
+
+  // Never empty, a known line ending, and a label no longer than a bridge's.
+  const ev = SM.normalizeEvent({type: 'bridge', track: 1, bridge: '', eol: 'sideways', cmd: ''}, 2);
+  assert.equal(ev.bridge, 'bridge-label');
+  assert.equal(ev.eol, 'auto');
+  assert.equal(ev.cmd, 'text');
+  assert.equal(SM.normalizeEvent({type: 'bridge', track: 1, bridge: 'x'.repeat(40), cmd: 'a'}, 2).bridge.length,
+               SM.MAX_BRIDGE_LABEL);
+  // Bridge text is the device's, so Amidala's command rules don't touch it.
+  assert.equal(SM.normalizeEvent({type: 'bridge', track: 1, bridge: 'b', cmd: 'AM,SEQ,x'}, 2).cmd, 'AM,SEQ,x');
+
+  const network = {nodes: [
+    {id: 61, name: 'com.punderworks.droidpowersense'},
+    {id: 72, bridge: {info: 'known', label: 'dome-front-psi', profile: 'PSI Pro'}},
+    {id: 73, bridge: {info: 'known', label: 'Body-Maestro', profile: 'Maestro'}},
+    {id: 76, bridge: {info: 'known', label: 'body-maestro', profile: 'Maestro'}},
+    {id: 74, bridge: {info: 'known', label: '', profile: 'HCR Vocalizer'}},
+    {id: 75, bridge: {info: 'asking'}},
+  ]};
+  const assets = SM.buildBridgeAssets(network);
+  assert.deepEqual(Array.from(assets, (a) => a.label), ['dome-front-psi', 'Body-Maestro', 'Text to a Bridge…']);
+  for (const a of assets) {
+    assert.equal(a.category, 'bridge');
+    assert.equal(a.event.type, 'bridge');
+  }
+  assert.equal(assets[0].event.bridge, 'dome-front-psi');
+  assert.equal(assets[0].kindLabel, 'PSI Pro');
+  assert.deepEqual(Array.from(SM.buildBridgeAssets(null), (a) => a.id), ['bridge_custom']);
+  assert.deepEqual(Array.from(SM.bridgeLabels(network)), ['Body-Maestro', 'dome-front-psi']);
+  assert.ok(SM.BIN_CATEGORIES.includes('bridge'));
+});
+
+test('the bridge label limit matches the firmware', () => {
+  const store = fs.readFileSync(path.join(root, 'include/sequences/sequence_store.h'), 'utf8');
+  assert.match(store, new RegExp('kMaxBridgeLabelLen = ' + SM.MAX_BRIDGE_LABEL + ';'));
+});
+
 test('axis events round-trip, summarize, and build bin assets', () => {
   const axesPayload = {
     boards: [{

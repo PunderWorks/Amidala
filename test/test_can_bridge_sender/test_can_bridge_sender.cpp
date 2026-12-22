@@ -1,0 +1,284 @@
+// Tests for sending text to a DroidCANBridge by label (can_bridge_sender.h),
+// on real PunderCAN nodes: Amidala's (AmidalaNode, AmidalaSerialHost,
+// CanBridges) and bridges built from the library's own SerialBridge, on an
+// in-memory bus. What reaches each bridge's UART is what its device gets.
+#include <string.h>
+#include <string>
+#include <vector>
+
+#include "can/can_bridge_sender.h"
+#include "can/can_bridges.h"
+#include "punder_can/serial_bridge.h"
+#include "punder_can/static_node.h"
+#include <unity.h>
+
+using punder_can::serial::kProfileMaestro;
+using punder_can::serial::kProfilePsiPro;
+using sequence_store::BridgeEol;
+typedef CanBridgeSender::Result Result;
+
+void setUp() {}
+void tearDown() {}
+
+struct Port : punder_can::CanBus {
+  std::vector<CanardCANFrame> out;
+  bool up = true;
+  bool send(const CanardCANFrame &f) override {
+    if (up) out.push_back(f);
+    return true;
+  }
+};
+
+struct FakeUart : punder_can::UartControl {
+  uint32_t rate;
+  explicit FakeUart(uint32_t r) : rate(r) {}
+  uint8_t apply(uint32_t baud, uint8_t, uint32_t *actual) override {
+    if (baud) rate = baud;
+    *actual = rate;
+    return punder_can::serial::kResultOk;
+  }
+  uint32_t baud() const override { return rate; }
+  uint8_t format() const override { return punder_can::serial::kFormat8N1; }
+};
+
+struct Bridge {
+  punder_can::BridgeNode node;
+  punder_can::SerialBridge serial;
+  FakeUart uart;
+  uint8_t rx[64], tx[512];
+  punder_can::SerialBridgePort port{0, rx, sizeof(rx), tx, sizeof(tx), uart};
+  Port bus;
+  uint8_t id;
+  std::string device;  // every byte its UART sent the device
+  uint8_t profile;
+  std::string label;
+
+  Bridge(uint8_t nodeId, uint8_t prof, const char *lbl, uint32_t baud)
+      : uart(baud), id(nodeId), profile(prof), label(lbl) {
+    punder_can::Identity ident;
+    ident.name = CanBridges::kNodeName;
+    node.setIdentity(ident);
+    TEST_ASSERT_TRUE(serial.add(port));
+    TEST_ASSERT_TRUE(serial.attach(node));
+    TEST_ASSERT_TRUE(port.setInfo(profile, label.c_str()));
+  }
+  // A reboot: the claim and buffers live in RAM.
+  void reboot(uint32_t now) {
+    node.stop();
+    port.~SerialBridgePort();
+    new (&port) punder_can::SerialBridgePort(0, rx, sizeof(rx), tx, sizeof(tx), uart);
+    serial.~SerialBridge();
+    new (&serial) punder_can::SerialBridge();
+    TEST_ASSERT_TRUE(serial.add(port));
+    TEST_ASSERT_TRUE(serial.attach(node));
+    TEST_ASSERT_TRUE(port.setInfo(profile, label.c_str()));  // from its flash
+    node.start(id, &bus, now);
+  }
+};
+
+static uint32_t sNow = 1000;
+
+struct Rig {
+  punder_can::AmidalaNode amidala;
+  punder_can::AmidalaSerialHost host;
+  CanBridges bridges;
+  CanBridgeSender *sender = new CanBridgeSender();  // ~31 KB: off the stack
+  Port pa;
+  std::vector<Bridge *> boards;
+
+  Rig() {
+    TEST_ASSERT_TRUE(host.attach(amidala));
+    TEST_ASSERT_TRUE(bridges.attach(amidala, host));
+    sender->attach(amidala, host, bridges);
+    amidala.start(10, &pa, sNow);
+  }
+  ~Rig() { delete sender; }
+
+  void add(Bridge &b) {
+    boards.push_back(&b);
+    b.node.start(b.id, &b.bus, sNow);
+  }
+
+  void run(uint32_t ms) {
+    uint32_t to = sNow + ms;
+    for (uint32_t now = sNow + 10; now <= to; now += 10) {
+      sNow = now;
+      amidala.tick(now);
+      host.tick(now);
+      bridges.tick(now);
+      sender->tick();
+      for (Bridge *b : boards) {
+        b->node.tick(now);
+        b->serial.tick(now);
+        uint8_t buf[64];
+        for (uint16_t n; (n = b->port.nextUartTx(buf, sizeof(buf))) > 0;) b->device.append((const char *)buf, n);
+      }
+      for (int guard = 0; guard < 200; guard++) {
+        bool any = !pa.out.empty();
+        for (Bridge *b : boards) any = any || !b->bus.out.empty();
+        if (!any) break;
+        std::vector<CanardCANFrame> fromAmidala;
+        fromAmidala.swap(pa.out);
+        for (Bridge *b : boards) {
+          std::vector<CanardCANFrame> fromBridge;
+          fromBridge.swap(b->bus.out);
+          for (const CanardCANFrame &f : fromBridge) {
+            amidala.onFrame(f, now);
+            for (Bridge *o : boards)
+              if (o != b) o->node.onFrame(f, now);
+          }
+        }
+        for (const CanardCANFrame &f : fromAmidala)
+          for (Bridge *b : boards) b->node.onFrame(f, now);
+      }
+    }
+  }
+};
+
+void test_text_reaches_the_device_behind_the_labelled_bridge() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "dome-front-psi", 2400);
+  Bridge other(73, kProfilePsiPro, "dome-rear-psi", 2400);
+  r.add(psi);
+  r.add(other);
+  r.run(4000);
+  CanBridgeSender::Outcome o = r.sender->send("Dome-Front-PSI", "4T6|20", BridgeEol::kAuto);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)o.result);
+  TEST_ASSERT_EQUAL(72, o.node);
+  TEST_ASSERT_EQUAL(7, o.written);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("4T6|20\r", psi.device.c_str());  // auto: CR for a PSI Pro
+  TEST_ASSERT_EQUAL_STRING("", other.device.c_str());
+  TEST_ASSERT_EQUAL(10, psi.port.host());  // Amidala claimed the port
+  TEST_ASSERT_TRUE(r.sender->used(72));
+  TEST_ASSERT_FALSE(r.sender->used(73));
+}
+
+void test_line_endings() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  Bridge hcr(74, CanBridges::kProfileHcr, "hcr", 9600);
+  Bridge maestro(75, kProfileMaestro, "maestro", 9600);
+  r.add(psi);
+  r.add(hcr);
+  r.add(maestro);
+  r.run(4000);
+  r.sender->send("hcr", "<SH1>", BridgeEol::kAuto);
+  r.sender->send("maestro", "x", BridgeEol::kAuto);
+  r.sender->send("psi", "a", BridgeEol::kNone);
+  r.sender->send("psi", "b", BridgeEol::kLf);
+  r.sender->send("psi", "c", BridgeEol::kCrLf);
+  r.sender->send("psi", "d", BridgeEol::kCr);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("<SH1>", hcr.device.c_str());  // auto: none for the HCR
+  TEST_ASSERT_EQUAL_STRING("x", maestro.device.c_str());  // and a Maestro
+  TEST_ASSERT_EQUAL_STRING("ab\nc\r\nd\r", psi.device.c_str());
+  TEST_ASSERT_TRUE(BridgeEol::kCr == CanBridgeSender::autoEol(punder_can::serial::kProfileAstroPixels));
+  TEST_ASSERT_TRUE(BridgeEol::kCr == CanBridgeSender::autoEol(punder_can::serial::kProfileCustom));
+  TEST_ASSERT_TRUE(BridgeEol::kCr == CanBridgeSender::autoEol(42));
+}
+
+void test_a_missing_or_shared_label_sends_nothing() {
+  Rig r;
+  Bridge a(72, kProfilePsiPro, "dome-psi", 2400);
+  Bridge b(75, kProfilePsiPro, "DOME-PSI", 2400);
+  r.add(a);
+  r.add(b);
+  r.run(4000);
+  CanBridgeSender::Outcome o = r.sender->send("dome-psi", "x", BridgeEol::kCr);
+  TEST_ASSERT_EQUAL((int)Result::kDuplicate, (int)o.result);
+  TEST_ASSERT_EQUAL(72, o.node);
+  o = r.sender->send("body-psi", "x", BridgeEol::kCr);
+  TEST_ASSERT_EQUAL((int)Result::kNotFound, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Result::kBadText, (int)r.sender->send("dome-psi", "", BridgeEol::kCr).result);
+  TEST_ASSERT_EQUAL((int)Result::kBadText, (int)r.sender->send("", "x", BridgeEol::kCr).result);
+  TEST_ASSERT_EQUAL((int)Result::kBadText, (int)r.sender->send(nullptr, "x", BridgeEol::kCr).result);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("", a.device.c_str());
+  TEST_ASSERT_EQUAL_STRING("", b.device.c_str());
+  TEST_ASSERT_EQUAL(0, a.port.host());  // never claimed
+}
+
+void test_the_estop_stops_everything_until_lifted() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  r.add(psi);
+  r.run(4000);
+  // Queued but not yet sent when the e-stop comes: dropped.
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->send("psi", "before", BridgeEol::kCr).result);
+  r.sender->setEstop(true);
+  TEST_ASSERT_EQUAL(0, r.sender->linkFor(72).queued());
+  TEST_ASSERT_EQUAL((int)Result::kEstop, (int)r.sender->send("psi", "during", BridgeEol::kCr).result);
+  r.run(2000);
+  TEST_ASSERT_EQUAL_STRING("", psi.device.c_str());
+  r.sender->setEstop(false);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->send("psi", "after", BridgeEol::kCr).result);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("after\r", psi.device.c_str());
+}
+
+void test_a_restarted_bridge_is_claimed_again() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  r.add(psi);
+  r.run(4000);
+  r.sender->send("psi", "one", BridgeEol::kCr);
+  r.run(1000);
+  psi.reboot(sNow);
+  TEST_ASSERT_EQUAL(0, psi.port.host());  // its RAM, and the claim, are gone
+  r.run(4000);
+  TEST_ASSERT_EQUAL(10, psi.port.host());  // claimed again without a send
+  r.sender->send("psi", "two", BridgeEol::kCr);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("one\rtwo\r", psi.device.c_str());
+}
+
+void test_text_waits_while_the_buffer_is_full() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  r.add(psi);
+  r.run(4000);
+  psi.bus.up = false;  // the bridge can't give credit: everything waits
+  std::string chunk(70, 'x');
+  int queued = 0;
+  for (int i = 0; i < 10; i++)
+    if (r.sender->send("psi", chunk.c_str(), BridgeEol::kCr).result == Result::kQueued) queued++;
+  TEST_ASSERT_EQUAL(CanBridgeSender::kTxBytes / 71, queued);  // whole commands only
+  TEST_ASSERT_EQUAL((int)Result::kFull, (int)r.sender->send("psi", chunk.c_str(), BridgeEol::kCr).result);
+  TEST_ASSERT_EQUAL(queued * 71, r.sender->linkFor(72).queued());
+}
+
+void test_nothing_is_sent_while_amidala_is_off_the_bus() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  r.add(psi);
+  r.run(4000);
+  r.amidala.stop();
+  r.bridges.tick(sNow);
+  TEST_ASSERT_EQUAL((int)Result::kOff, (int)r.sender->send("psi", "x", BridgeEol::kCr).result);
+  CanBridgeSender unattached;
+  TEST_ASSERT_EQUAL((int)Result::kOff, (int)unattached.send("psi", "x", BridgeEol::kCr).result);
+}
+
+void test_result_text() {
+  TEST_ASSERT_EQUAL_STRING("sent", CanBridgeSender::resultText(Result::kQueued));
+  TEST_ASSERT_EQUAL_STRING("not sent: the e-stop is on", CanBridgeSender::resultText(Result::kEstop));
+  TEST_ASSERT_EQUAL_STRING("not sent: two bridges have that label", CanBridgeSender::resultText(Result::kDuplicate));
+  TEST_ASSERT_EQUAL_STRING("not sent: no bridge on the bus has that label", CanBridgeSender::resultText(Result::kNotFound));
+  TEST_ASSERT_EQUAL_STRING("not sent: CAN is off", CanBridgeSender::resultText(Result::kOff));
+  TEST_ASSERT_EQUAL_STRING("not sent: nothing to send", CanBridgeSender::resultText(Result::kBadText));
+  TEST_ASSERT_EQUAL_STRING("not sent: the bridge is still busy with earlier text", CanBridgeSender::resultText(Result::kFull));
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_text_reaches_the_device_behind_the_labelled_bridge);
+  RUN_TEST(test_line_endings);
+  RUN_TEST(test_a_missing_or_shared_label_sends_nothing);
+  RUN_TEST(test_the_estop_stops_everything_until_lifted);
+  RUN_TEST(test_a_restarted_bridge_is_claimed_again);
+  RUN_TEST(test_text_waits_while_the_buffer_is_full);
+  RUN_TEST(test_nothing_is_sent_while_amidala_is_off_the_bus);
+  RUN_TEST(test_result_text);
+  return UNITY_END();
+}

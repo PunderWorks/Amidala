@@ -145,6 +145,10 @@ public:
   virtual void runDomeOp(sequence_store::DomeOp op, int16_t arg) = 0;
   virtual void sendCapiCmd(const char *board, const char *cmd) = 0;
   virtual void sendSerialCmd(const char *cmd) = 0;
+  // Text to the DroidCANBridge labelled `bridge` (can_bridge_sender.h).
+  virtual void sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol) {
+    (void)bridge; (void)text; (void)eol;
+  }
   virtual void homeCapiServos(const char *board) { (void)board; }
   virtual void relaxCapiServos(const char *board) { (void)board; }
   virtual void homeAllServos() { homeCapiServos("*"); }
@@ -648,6 +652,9 @@ private:
         if (!sequence_store::isForbiddenCommand(ev.text)) {
           exec.sendSerialCmd(ev.text);
         }
+        break;
+      case sequence_store::EventType::kBridge:
+        exec.sendBridgeText(ev.board, ev.text, (sequence_store::BridgeEol)ev.subKind);
         break;
       case sequence_store::EventType::kServoOp:
         if ((sequence_store::ServoOp)ev.subKind == sequence_store::ServoOp::kRelax) {

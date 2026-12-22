@@ -112,6 +112,9 @@ public:
   void sendSerialCmd(const char *cmd) override {
     calls.push_back({nowMs, "serial", cmd});
   }
+  void sendBridgeText(const char *bridge, const char *text, BridgeEol eol) override {
+    calls.push_back({nowMs, "bridge", std::string(bridge) + ":" + bridgeEolName(eol) + ":" + text});
+  }
   void homeCapiServos(const char *board) override {
     calls.push_back({nowMs, "servo_home", board ? board : ""});
   }
@@ -753,6 +756,32 @@ void test_axis_events_fire_and_respect_motion_stop() {
   TEST_ASSERT_EQUAL_STRING("PERI:255:stop:0", axisCalls[2].detail.c_str());
 }
 
+void test_bridge_events_fire_on_time() {
+  const char *txt =
+      "seq=BridgeRun\n"
+      "track=1|anim|PSI\n"
+      "ev=1|0|300|bridge|dome-front-psi|auto|4T6|20|Leia\n"
+      "ev=1|200|300|bridge|body-hcr|none|<SH1>|Hello\n";
+  Sequence seq;
+  TEST_ASSERT_TRUE(SequenceStore::parseSingleSequence(txt, strlen(txt), seq));
+  std::unique_ptr<Runner> runner(new Runner());
+  FakeExecutor exec;
+  TEST_ASSERT_TRUE(runner->start(seq, 0, exec));
+  runner->tick(0, exec);
+  runner->tick(100, exec);
+  std::vector<RecordedCall> bridgeCalls;
+  for (const auto &c : exec.calls)
+    if (c.kind == "bridge") bridgeCalls.push_back(c);
+  TEST_ASSERT_EQUAL(1, (int)bridgeCalls.size());
+  runner->tick(200, exec);
+  bridgeCalls.clear();
+  for (const auto &c : exec.calls)
+    if (c.kind == "bridge") bridgeCalls.push_back(c);
+  TEST_ASSERT_EQUAL(2, (int)bridgeCalls.size());
+  TEST_ASSERT_EQUAL_STRING("dome-front-psi:auto:4T6|20", bridgeCalls[0].detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("body-hcr:none:<SH1>", bridgeCalls[1].detail.c_str());
+}
+
 void test_light_events_fire_on_time() {
   const char *txt =
       "seq=LightRun\n"
@@ -798,5 +827,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_loop_region_with_random_subset_rerolls_each_iteration);
   RUN_TEST(test_axis_events_fire_and_respect_motion_stop);
   RUN_TEST(test_light_events_fire_on_time);
+  RUN_TEST(test_bridge_events_fire_on_time);
   return UNITY_END();
 }

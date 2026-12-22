@@ -39,9 +39,10 @@
     redoStack: []
   };
 
-  var _assets = { audio: [], servo: [], axis: [], light: [], dome: [], capi: [], library: [], serial: [], timing: [] };
+  var _assets = { audio: [], servo: [], axis: [], light: [], dome: [], capi: [], library: [], serial: [], bridge: [], timing: [] };
   var _axesData = null;
   var _lightsData = null;
+  var _network = null;  // /api/network: the DroidCANBridges on the bus (V2 and later)
   var _cfg = {};
   var _dragAsset = null;
   var _playRaf = null;
@@ -304,7 +305,8 @@
       fetch('/api/servos', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/capi/commands', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/axes', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
-      fetch('/api/lights', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; })
+      fetch('/api/lights', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch('/api/network', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; })
     ]).then(function (res) {
       var seqPayload = res[0] || {};
       _cfg = res[1] || {};
@@ -314,6 +316,7 @@
       var capiCmdsData = res[5] || {};
       _axesData = res[6] || {};
       _lightsData = res[7] || {};
+      _network = res[8] || {};
 
       _state.index = seqPayload.sequences || [];
       _state.stoppedBySafety = !!seqPayload.stopped;
@@ -331,6 +334,10 @@
         ? SM.buildLibraryAssets(window.COMMAND_LIBRARY, window.CommandPicker, disabledLibDevs)
         : [];
       _assets.serial = SM.buildSerialAssets(_cfg);
+      // Bridges are CAN boards: only boards with CAN (V2 and later) get the tab.
+      _assets.bridge = _network.available ? SM.buildBridgeAssets(_network) : [];
+      var bridgeTab = document.querySelector('.bin-tab[data-cat="bridge"]');
+      if (bridgeTab) bridgeTab.hidden = !_network.available;
       _assets.timing = SM.buildTimingAssets();
 
       var libSel = $('bin-lib-device');
@@ -1602,7 +1609,7 @@
       h += '<div class="field"><label for="f-track">Track</label><select id="f-track" class="sb-select">' + trackOpts + '</select></div>';
     }
 
-    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'axis' || ev.type === 'light' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'dome') {
+    if (ev.type === 'audio_emote' || ev.type === 'servo' || ev.type === 'servo_group' || ev.type === 'servo_op' || ev.type === 'axis' || ev.type === 'light' || ev.type === 'capi' || ev.type === 'serial' || ev.type === 'bridge' || ev.type === 'dome') {
       h += '<div class="field"><label for="f-dur">Duration (sec)</label><input id="f-dur" type="number" class="sb-input" min="0.1" max="3600" step="0.1" value="' + (SM.effectiveDurationMs(ev) / 1000).toFixed(2) + '"></div>';
     } else {
       h += '<div class="field"><label>Duration</label><div class="sb-input" style="opacity:.75">' + SM.formatTime(SM.effectiveDurationMs(ev)) + ' (WAV)</div></div>';
@@ -1745,7 +1752,26 @@
     } else if (ev.type === 'capi') {
       h += '<div class="field"><label for="f-capi-board">Board</label><input id="f-capi-board" class="sb-input" maxlength="' + SM.MAX_BOARD + '" value="' + escHtml(ev.board) + '"></div>';
       h += '<div class="field"><label for="f-capi-cmd">Command</label><input id="f-capi-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"></div>';
+    } else if (ev.type === 'bridge') {
+      var known = SM.bridgeLabels(_network);
+      var onBus = known.some(function (l) { return l.toLowerCase() === String(ev.bridge).toLowerCase(); });
+      h += '<div class="field"><label for="f-br-label">Bridge</label><input id="f-br-label" class="sb-input" list="f-br-labels" maxlength="' + SM.MAX_BRIDGE_LABEL + '" value="' + escHtml(ev.bridge) + '">' +
+        '<datalist id="f-br-labels">' + known.map(function (l) { return '<option value="' + escHtml(l) + '">'; }).join('') + '</datalist>' +
+        (onBus ? '' : '<div class="field-err">No bridge on the bus has this label right now.</div>') + '</div>';
+      h += '<div class="field"><label for="f-br-eol">Line ending</label><select id="f-br-eol" class="sb-select">' +
+        SM.BRIDGE_EOLS.map(function (e) { return '<option value="' + e + '"' + (e === ev.eol ? ' selected' : '') + '>' + escHtml(SM.BRIDGE_EOL_LABELS[e]) + '</option>'; }).join('') +
+      '</select></div>';
+      h += '<div class="field" style="grid-column:1 / -1"><label for="f-br-cmd">Text</label><input id="f-br-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '">' +
+        '<div class="field-hint">Sent to the device behind the bridge exactly as written, then the line ending. Auto adds CR, or nothing for an HCR Vocalizer or a Maestro.</div>' +
+        '<button type="button" id="f-br-to-serial" class="sb-btn as-link">Send through Amidala’s serial routes instead</button></div>';
     } else if (ev.type === 'serial') {
+      var bridgesHere = SM.bridgeLabels(_network);
+      if (bridgesHere.length) {
+        h += '<div class="field"><label for="f-ser-to">Send to</label><select id="f-ser-to" class="sb-select">' +
+          '<option value="" selected>Amidala’s serial routes</option>' +
+          bridgesHere.map(function (l) { return '<option value="' + escHtml(l) + '">Bridge: ' + escHtml(l) + '</option>'; }).join('') +
+        '</select></div>';
+      }
       h += '<div class="field" style="grid-column:1 / -1"><label for="f-ser-cmd">Serial Command</label><input id="f-ser-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"><div id="f-cmd-err" class="field-err" hidden></div></div>';
       h += '<div id="seq-cmd-picker" class="seq-cmd-picker"></div>';
     } else if (ev.type === 'audio_hcr') {
@@ -2058,6 +2084,65 @@
         ev.cmd = SM.sanitizeText(this.value, SM.MAX_ARG);
         setDirty(true);
         renderTimelineAndViews();
+      };
+    }
+    if ($('f-br-label')) {
+      // A step's type change: keep its timing, label and text.
+      var retype = function (fields) {
+        pushUndo();
+        Object.keys(fields).forEach(function (k) {
+          if (fields[k] === undefined) delete ev[k];
+          else ev[k] = fields[k];
+        });
+        var fresh = SM.normalizeEvent(ev, currentSeq().tracks.length);
+        Object.keys(fresh).forEach(function (k) { ev[k] = fresh[k]; });
+        setDirty(true);
+        renderTimelineAndViews();
+        renderInspector();
+      };
+      $('f-br-label').onchange = function () {
+        var v = SM.sanitizeText(this.value.trim(), SM.MAX_BRIDGE_LABEL);
+        if (!v) { renderInspector(); return; }
+        pushUndo();
+        ev.bridge = v;
+        setDirty(true);
+        renderTimelineAndViews();
+        renderInspector();
+      };
+      $('f-br-eol').onchange = function () {
+        pushUndo();
+        ev.eol = this.value;
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-br-cmd').onchange = function () {
+        var v = SM.sanitizeCommandText(this.value, SM.MAX_ARG);
+        if (!v) { renderInspector(); return; }
+        pushUndo();
+        ev.cmd = v;
+        setDirty(true);
+        renderTimelineAndViews();
+      };
+      $('f-br-to-serial').onclick = function () {
+        if (SM.isForbiddenCommand(ev.cmd)) {
+          showToast('AM,DRIVE and AM,SEQ commands cannot be used inside sequences', true);
+          return;
+        }
+        retype({ type: 'serial', bridge: undefined, eol: undefined });
+      };
+    }
+    if ($('f-ser-to')) {
+      $('f-ser-to').onchange = function () {
+        if (!this.value) return;
+        pushUndo();
+        ev.type = 'bridge';
+        ev.bridge = this.value;
+        ev.eol = 'auto';
+        var fresh = SM.normalizeEvent(ev, currentSeq().tracks.length);
+        Object.keys(fresh).forEach(function (k) { ev[k] = fresh[k]; });
+        setDirty(true);
+        renderTimelineAndViews();
+        renderInspector();
       };
     }
     if ($('f-ser-cmd')) {

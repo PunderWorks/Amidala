@@ -482,6 +482,68 @@ void test_serial_events_preserve_pipe_delimiter_in_command() {
   TEST_ASSERT_FALSE(SequenceStore::checkText(bad, strlen(bad)).ok());
 }
 
+void test_bridge_events_round_trip_json_and_validation() {
+  const char *src =
+      "seq=Bridges\n"
+      "track=1|anim|PSI\n"
+      "ev=1|0|800|bridge|dome-front-psi|auto|4T6|20|Front PSI Leia\n"
+      "ev=1|1000|500|bridge|Body HCR|none|<SH1>|\n"
+      "ev=1|2000|500|bridge|a-label-that-is-32-chars-long-xx|crlf|hello|Hi\n";
+  config_restore::Report rep = SequenceStore::checkText(src, strlen(src));
+  TEST_ASSERT_TRUE(rep.ok());
+  std::unique_ptr<SequenceStore> store(new SequenceStore());
+  store->loadText(src, strlen(src));
+  const Sequence &s = store->at(0);
+  TEST_ASSERT_EQUAL_UINT8(3, s.eventCount);
+  TEST_ASSERT_TRUE(EventType::kBridge == s.events[0].type);
+  TEST_ASSERT_EQUAL_STRING("dome-front-psi", s.events[0].board);
+  TEST_ASSERT_TRUE(BridgeEol::kAuto == (BridgeEol)s.events[0].subKind);
+  TEST_ASSERT_EQUAL_STRING("4T6|20", s.events[0].text);  // '|' kept in the text
+  TEST_ASSERT_EQUAL_STRING("Front PSI Leia", s.events[0].label);
+  TEST_ASSERT_TRUE(BridgeEol::kNone == (BridgeEol)s.events[1].subKind);
+  TEST_ASSERT_EQUAL_STRING("<SH1>", s.events[1].label);  // blank label: the text
+  TEST_ASSERT_EQUAL_STRING("a-label-that-is-32-chars-long-xx", s.events[2].board);
+  TEST_ASSERT_TRUE(BridgeEol::kCrLf == (BridgeEol)s.events[2].subKind);
+
+  String ser = store->serialize();
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|0|800|bridge|dome-front-psi|auto|4T6|20|Front PSI Leia\n"));
+  TEST_ASSERT_NOT_NULL(strstr(ser.c_str(), "ev=1|1000|500|bridge|Body HCR|none|<SH1>|<SH1>\n"));
+  std::unique_ptr<SequenceStore> again(new SequenceStore());
+  again->loadText(ser.c_str(), ser.length());
+  TEST_ASSERT_EQUAL_STRING(ser.c_str(), again->serialize().c_str());
+
+  String json = SequenceStore::buildOneJson(store->at(0));
+  TEST_ASSERT_NOT_NULL(strstr(json.c_str(),
+      "\"type\":\"bridge\",\"label\":\"Front PSI Leia\",\"bridge\":\"dome-front-psi\",\"eol\":\"auto\",\"cmd\":\"4T6|20\""));
+
+  // A blank label with '|' in the text drops the '|' (a label can't hold it).
+  const char *pipe = "seq=P\nev=1|0|500|bridge|x|cr|4T6|20|\n";
+  std::unique_ptr<SequenceStore> ps(new SequenceStore());
+  ps->loadText(pipe, strlen(pipe));
+  TEST_ASSERT_EQUAL_STRING("4T620", ps->at(0).events[0].label);
+
+  const char *bad[] = {
+      "seq=B\nev=1|0|500|bridge||auto|x|L\n",                                   // no bridge label
+      "seq=B\nev=1|0|500|bridge|a-label-that-is-33-chars-long-xxx|auto|x|L\n", // label too long
+      "seq=B\nev=1|0|500|bridge|psi|sideways|x|L\n",                            // unknown line ending
+      "seq=B\nev=1|0|500|bridge|psi|auto||L\n",                                 // no text
+      "seq=B\nev=1|0|500|bridge|psi|auto|L\n",                                  // too few fields
+      "seq=B\nev=0|0|500|bridge|psi|auto|x|L\n",                                // on the audio track
+  };
+  for (const char *b : bad) TEST_ASSERT_FALSE_MESSAGE(SequenceStore::checkText(b, strlen(b)).ok(), b);
+}
+
+void test_bridge_line_ending_names() {
+  BridgeEol e;
+  const char *names[] = {"auto", "none", "cr", "lf", "crlf"};
+  for (const char *n : names) {
+    TEST_ASSERT_TRUE(bridgeEolFromName(n, e));
+    TEST_ASSERT_EQUAL_STRING(n, bridgeEolName(e));
+  }
+  TEST_ASSERT_FALSE(bridgeEolFromName("CR", e));
+  TEST_ASSERT_FALSE(bridgeEolFromName(nullptr, e));
+}
+
 void test_axis_events_round_trip_json_and_validation() {
   const char *src =
       "seq=Periscope\n"
@@ -575,6 +637,8 @@ int main(int argc, char **argv) {
   RUN_TEST(test_servo_group_event_round_trip_validation_and_json);
   RUN_TEST(test_servo_group_randomization_round_trip_json_and_validation);
   RUN_TEST(test_serial_events_preserve_pipe_delimiter_in_command);
+  RUN_TEST(test_bridge_events_round_trip_json_and_validation);
+  RUN_TEST(test_bridge_line_ending_names);
   RUN_TEST(test_axis_events_round_trip_json_and_validation);
   RUN_TEST(test_light_events_round_trip_json_and_validation);
   return UNITY_END();

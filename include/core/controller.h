@@ -112,6 +112,7 @@ private:
 #include "can/can_routes.h"
 #include "can/can_audio_server.h"
 #include "can/can_bridges.h"
+#include "can/can_bridge_sender.h"
 #include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 #endif
@@ -302,6 +303,9 @@ public:
   // screens.
   void estop() {
     fMotorLock.setEstop(true);
+#if AMIDALA_HAS_CAN
+    fCanBridgeSender.setEstop(true);  // drops text still waiting for a bridge
+#endif
     stopSequence(sequence_runner::StopReason::kEstop);
     emergencyStop();
     domeEmergencyStop();
@@ -372,6 +376,9 @@ public:
   const punder_can::SafetyPublisher &canSafety() const { return fCanSafety; }
   // The DroidCANBridge boards on the bus, by node ID and label.
   const CanBridges &canBridges() const { return fCanBridges; }
+  // A sequence's bridge event: text to the bridge with this label, logged
+  // either way (can_bridge_sender.h).
+  void sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol);
   // Runs the CAN bus once now: for a web handler that blocks the loop for
   // seconds (an image upload), so the node doesn't drop off the bus.
   void serviceCan() { pollCan(millis()); }
@@ -992,6 +999,7 @@ private:
   // will also carry their bytes.
   punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99)
   CanBridges &fCanBridges;
+  CanBridgeSender &fCanBridgeSender;  // sequences' text to bridges (~31 KB, PSRAM)
   // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
   punder_can::TextCommandServer fCanText;
   CanAudioServer fCanAudio;  // punderworks.audio: Play, Control, Status
