@@ -101,9 +101,21 @@ void test_binary_bytes_and_blank_lines_show_nothing() {
   TEST_ASSERT_EQUAL(0, sMonCount);
 }
 
+void test_vocalizer_can_replies_get_their_own_line() {
+  BridgeReplyMonitor m;
+  feed(m, 50, "vocalizer", "HC", 100);
+  feed(m, 99, "psi", "OK\r", 100);
+  feed(m, 50, "vocalizer", "R\r", 105);
+  TEST_ASSERT_EQUAL(2, sMonCount);
+  TEST_ASSERT_EQUAL_STRING("psi: OK", line(0).text);
+  TEST_ASSERT_EQUAL_STRING("vocalizer: HCR", line(1).text);
+}
+
 void test_ids_outside_the_bridge_block_are_ignored() {
   BridgeReplyMonitor m;
   feed(m, 10, "amidala", "x\r", 100);
+  feed(m, 49, "x", "x\r", 100);
+  feed(m, 51, "x", "x\r", 100);
   feed(m, 100, "x", "x\r", 100);
   m.feed(72, "psi", nullptr, 3, 100);
   TEST_ASSERT_EQUAL(0, sMonCount);
@@ -119,6 +131,7 @@ int main() {
   RUN_TEST(test_the_pause_is_measured_across_millis_rollover);
   RUN_TEST(test_a_relabelled_bridge_uses_its_new_name_from_the_next_line);
   RUN_TEST(test_binary_bytes_and_blank_lines_show_nothing);
+  RUN_TEST(test_vocalizer_can_replies_get_their_own_line);
   RUN_TEST(test_ids_outside_the_bridge_block_are_ignored);
   return UNITY_END();
 }

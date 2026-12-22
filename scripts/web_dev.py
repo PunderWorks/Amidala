@@ -2263,7 +2263,8 @@ def _network_json():
         ]
         # DroidCANBridge boards (can_bridges.h): two labelled, one whose
         # label clashes with another, one still being read, and one in its
-        # bootloader (sw 0.0, maintenance mode).
+        # bootloader (sw 0.0, maintenance mode). Node 50 is Vocalizer CAN,
+        # which shows the bus a one-port bridge too (the droid's one vocalizer).
         bridge = {"online": True, "health": "ok", "mode": "operational", "uptime_s": 7370,
                   "info": "known", "name": "com.punderworks.droidcanbridge", "sw": "1.0", "vcs": "5696be10", "hw": "1.0"}
         for nid, b in [
@@ -2271,7 +2272,7 @@ def _network_json():
                   "baud": 2400, "format": "8N1", "host": node, "shares": 0}),
             (73, {"info": "known", "label": "body-maestro", "profile": "Maestro", "profile_id": 3,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 76}),
-            (74, {"info": "known", "label": "", "profile": "HCR Vocalizer", "profile_id": 4,
+            (50, {"info": "known", "label": "vocalizer", "profile": "HCR Vocalizer", "profile_id": 4,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 0}),
             (75, {"info": "asking"}),
             (77, {"info": "bootloader"}),
@@ -2282,6 +2283,8 @@ def _network_json():
                 st = _bridge_sent.get(nid, {"sent": 0, "bytes": 0, "refused": 0, "received": 0})
                 b = dict(b, amidala=dict(st, claimed=bool(st["sent"]) or b.get("host") == node))
             n = dict(bridge, id=nid, bridge=b)
+            if nid == 50:
+                n.update(name="com.punderworks.vocalizercan", sw="1.0", vcs="0c4e7a21")
             if b["info"] == "bootloader":
                 n.update(sw="0.0", mode="maintenance", health="warning", uptime_s=40)
             d["nodes"].append(n)
@@ -3743,9 +3746,9 @@ class _Handler(SimpleHTTPRequestHandler):
         if key in ("wcanenable", "wcbenable") and value == "y":
             _config["wcbenable" if key == "wcanenable" else "wcanenable"] = "n"
 
-        # core.h's canNodeIsBridges(): 70-99 are DroidCANBridge's block.
-        if key == "cannode" and value.strip().isdigit() and 70 <= int(value) <= 99:
-            self._text("70-99 are for DroidCANBridge boards", 409)
+        # core.h's canNodeIsBridges(): 50 is Vocalizer CAN's, 70-99 DroidCANBridge's block.
+        if key == "cannode" and value.strip().isdigit() and (int(value) == 50 or 70 <= int(value) <= 99):
+            self._text("50 and 70-99 are for Vocalizer CAN and DroidCANBridge boards", 409)
             return
 
         # liboff — disabled Command Library device IDs (comma-separated [a-z0-9-])

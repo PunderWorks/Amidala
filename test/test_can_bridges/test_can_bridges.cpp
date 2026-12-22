@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "arduino_mock.h"
+#include "can/bridge_slots.h"
 #include "can/can_bridges.h"
 #include "web/network_json.h"
 #include "punder_can/node_ids.h"
@@ -416,7 +417,7 @@ void test_every_bridge_in_the_block_is_found() {
     r.add(*all.back());
   }
   r.run(15000);
-  TEST_ASSERT_EQUAL(CanBridges::kMaxBridges, r.bridges.count());
+  TEST_ASSERT_EQUAL(bridge_slots::kBlock, r.bridges.count());
   uint8_t id;
   TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("BRIDGE-99", &id));
   TEST_ASSERT_EQUAL(99, id);
@@ -443,7 +444,76 @@ void test_names() {
   TEST_ASSERT_EQUAL_STRING("no port", CanBridges::infoName(CanBridges::Info::kNoPort));
   TEST_ASSERT_EQUAL_STRING("none", CanBridges::infoName(CanBridges::Info::kNone));
   TEST_ASSERT_EQUAL_STRING("bootloader", CanBridges::infoName(CanBridges::Info::kBootloader));
-  TEST_ASSERT_EQUAL(30, CanBridges::kMaxBridges);
+  TEST_ASSERT_EQUAL(31, CanBridges::kMaxBridges);  // the 70-99 block, plus Vocalizer CAN
+}
+
+void test_vocalizer_can_at_node_50_is_a_bridge() {
+  Rig r;
+  // Vocalizer CAN: an HCR with a CAN wrapper, one HCR-profile port.
+  Bridge voc(punder_can::node_ids::kVocalizer, CanBridges::kProfileHcr, "vocalizer", 9600,
+             CanBridges::kVocalizerName);
+  Bridge psi(72, kProfilePsiPro, "dome-front-psi", 2400);
+  r.add(voc);
+  r.add(psi);
+  r.run(4000);
+  const CanBridges::Bridge *b = r.bridges.bridge(50);
+  TEST_ASSERT_NOT_NULL(b);
+  TEST_ASSERT_EQUAL(50, b->id);
+  TEST_ASSERT_EQUAL((int)CanBridges::Info::kKnown, (int)b->info);
+  TEST_ASSERT_EQUAL(CanBridges::kProfileHcr, b->profile);
+  TEST_ASSERT_EQUAL_UINT32(9600, b->baud);
+  TEST_ASSERT_EQUAL(2, r.bridges.count());
+  // hcrbridge=vocalizer finds it, ignoring case, beside the bridges' block.
+  uint8_t id = 0;
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("Vocalizer", &id));
+  TEST_ASSERT_EQUAL(50, id);
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("dome-front-psi", &id));
+  TEST_ASSERT_EQUAL(72, id);
+  // Listed first: at() runs in node-ID order.
+  TEST_ASSERT_EQUAL(50, r.bridges.at(0).id);
+}
+
+void test_each_id_takes_only_its_own_board() {
+  Rig r;
+  // A DroidCANBridge never takes node 50, and Vocalizer CAN never takes an
+  // ID in the bridges' block: either one there is something else.
+  Bridge bridgeAt50(50, CanBridges::kProfileHcr, "vocalizer", 9600);
+  Bridge vocAt72(72, CanBridges::kProfileHcr, "vocalizer", 9600, CanBridges::kVocalizerName);
+  r.add(bridgeAt50);
+  r.add(vocAt72);
+  r.run(4000);
+  TEST_ASSERT_EQUAL(0, r.bridges.count());
+  TEST_ASSERT_NULL(r.bridges.bridge(50));
+  TEST_ASSERT_NULL(r.bridges.bridge(72));
+}
+
+void test_bridge_slots_map_ids_both_ways() {
+  TEST_ASSERT_EQUAL(31, bridge_slots::kCount);
+  TEST_ASSERT_TRUE(bridge_slots::has(50));
+  TEST_ASSERT_TRUE(bridge_slots::has(70));
+  TEST_ASSERT_TRUE(bridge_slots::has(99));
+  TEST_ASSERT_FALSE(bridge_slots::has(49));
+  TEST_ASSERT_FALSE(bridge_slots::has(51));
+  TEST_ASSERT_FALSE(bridge_slots::has(69));
+  TEST_ASSERT_FALSE(bridge_slots::has(100));
+  TEST_ASSERT_FALSE(bridge_slots::has(0));
+  TEST_ASSERT_EQUAL(0, bridge_slots::slot(50));
+  TEST_ASSERT_EQUAL(1, bridge_slots::slot(70));
+  TEST_ASSERT_EQUAL(30, bridge_slots::slot(99));
+  // Every slot holds one ID, and every tracked ID one slot.
+  bool seen[bridge_slots::kCount] = {};
+  for (uint8_t i = 0; i < bridge_slots::kCount; i++) {
+    uint8_t id = bridge_slots::id(i);
+    TEST_ASSERT_TRUE(bridge_slots::has(id));
+    TEST_ASSERT_EQUAL(i, bridge_slots::slot(id));
+    TEST_ASSERT_FALSE(seen[i]);
+    seen[i] = true;
+    if (i) TEST_ASSERT_TRUE(id > bridge_slots::id(i - 1));  // in ID order
+  }
+  TEST_ASSERT_EQUAL_STRING("com.punderworks.vocalizercan", bridge_slots::expectedName(50));
+  TEST_ASSERT_EQUAL_STRING("com.punderworks.droidcanbridge", bridge_slots::expectedName(85));
+  // Amidala's serial host has a link for every slot.
+  TEST_ASSERT_TRUE(punder_can::AmidalaSerialHost::kMaxLinks >= bridge_slots::kCount);
 }
 
 int main() {
@@ -466,5 +536,8 @@ int main() {
   RUN_TEST(test_a_bridge_in_its_bootloader_is_not_asked);
   RUN_TEST(test_every_bridge_in_the_block_is_found);
   RUN_TEST(test_names);
+  RUN_TEST(test_vocalizer_can_at_node_50_is_a_bridge);
+  RUN_TEST(test_each_id_takes_only_its_own_board);
+  RUN_TEST(test_bridge_slots_map_ids_both_ways);
   return UNITY_END();
 }

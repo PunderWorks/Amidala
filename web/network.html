@@ -152,19 +152,22 @@ var KNOWN = {
   'com.punderworks.amidala': 'Amidala',
   'com.punderworks.body': 'Body controller',
   'com.punderworks.wirelesscan': 'WirelessCAN',
-  'com.punderworks.droidcanbridge': 'DroidCANBridge'
+  'com.punderworks.droidcanbridge': 'DroidCANBridge',
+  'com.punderworks.vocalizercan': 'Vocalizer CAN'
 };
 
-// A DroidCANBridge's row: its label as the name, and what's attached below.
+// A DroidCANBridge's row (or Vocalizer CAN's, which shows the bus the same
+// one port): its label as the name, and what's attached below.
 function bridgeName(n) {
   var b = n.bridge;
+  var kind = KNOWN[n.name] || 'DroidCANBridge';
   if (b.info !== 'known') {
     var why = b.info === 'asking' ? 'reading its port…'
       : b.info === 'bootloader' ? 'in its bootloader, waiting for a firmware update'
       : b.info === 'no port' ? 'has no serial port' : 'didn’t say what’s attached';
-    return {name: 'DroidCANBridge', full: '<span class="full">'+esc(why)+'</span>'};
+    return {name: kind, full: '<span class="full">'+esc(why)+'</span>'};
   }
-  var full = '<span class="full">DroidCANBridge · '+esc(b.profile)+' · '+b.baud+' '+esc(b.format)
+  var full = '<span class="full">'+esc(kind)+' · '+esc(b.profile)+' · '+b.baud+' '+esc(b.format)
     + (b.host ? ' · host '+b.host : '')+'</span>';
   var am = b.amidala;
   if (am && (am.sent || am.refused || am.claimed)) {
@@ -175,7 +178,7 @@ function bridgeName(n) {
   }
   if (!b.label) full += '<span class="full st-bad">no label: sequences can’t send to it</span>';
   else if (b.shares) full += '<span class="full st-bad">node '+b.shares+' has the same label: sequences won’t send to either</span>';
-  return {name: b.label || 'DroidCANBridge', full: full};
+  return {name: b.label || kind, full: full};
 }
 
 function duration(s) {
@@ -211,7 +214,7 @@ function settingsHtml(d) {
     + '<div class="lg-row"><label for="can-on">CAN</label><select id="can-on" onchange="saveSetting(\'can\', this.value)">'
     + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
     + '<div class="lg-row"><label for="can-node">Amidala’s node ID</label><input id="can-node" type="number" min="1" max="125" value="'+d.node+'"'
-    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board; 70–99 are for DroidCANBridge boards</span></div>';
+    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board; 50 and 70–99 are for Vocalizer CAN and DroidCANBridge boards</span></div>';
   if (on) {
     var self = d.self.state;
     var bus = d.bus.state;
