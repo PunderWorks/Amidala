@@ -595,8 +595,16 @@ bool AmidalaConfig::cfg_wcbid(const char *cmd) {
 bool AmidalaConfig::cfg_outboundserial(const char *cmd) {
   return intparam(cmd, "outboundserial=", P().outboundserial, 0, 1);
 }
+// 2 (a DroidCANBridge) only on a board with CAN.
 bool AmidalaConfig::cfg_hcrlink(const char *cmd) {
-  return intparam(cmd, "hcrlink=", P().hcrlink, 0, 1);
+  return intparam(cmd, "hcrlink=", P().hcrlink, 0, AMIDALA_HAS_CAN ? HCR_LINK_CAN_BRIDGE : HCR_LINK_WCB_NATIVE);
+}
+bool AmidalaConfig::cfg_hcrbridge(const char *cmd) {
+  if (!startswith(cmd, "hcrbridge="))
+    return false;
+  if (!hcrValidBridgeLabel(cmd)) return false;
+  strcpy(P().hcrbridge, cmd);
+  return true;
 }
 // Read live by AmidalaController::animatePower() every tick, so no setter.
 bool AmidalaConfig::cfg_dps1powers(const char *cmd) {

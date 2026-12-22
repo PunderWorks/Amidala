@@ -85,10 +85,18 @@ public:
   void logTx(const char *text, bool viaMesh) override {
     if (fTxLog) fTxLog(text, viaMesh);
   }
+  // Set by the controller on a board with CAN (hcrlink 2).
+  void setBridge(bool (*send)(void *ctx, const char *frame), void *ctx) {
+    fBridge = send;
+    fBridgeCtx = ctx;
+  }
+  bool sendBridge(const char *frame) override { return fBridge && fBridge(fBridgeCtx, frame); }
 
 private:
   WCBClientController &fWCB;
   void (*&fTxLog)(const char *, bool);
+  bool (*fBridge)(void *ctx, const char *frame) = nullptr;
+  void *fBridgeCtx = nullptr;
 };
 
 #include "buttons/button_actions.h"
@@ -670,7 +678,7 @@ public:
   // the Maestro has the port: nothing reads it then. These are the only
   // readers of the port: the HCR driver doesn't read it (audio.cpp).
   void feedMainPort(uint8_t b) {
-    fAudio.onHcrByte(b);  // the HCR's replies (its WAV list)
+    if (params.hcrlink != HCR_LINK_CAN_BRIDGE) fAudio.onHcrByte(b);  // the HCR's replies (its WAV list)
     capi().feedMain((char)b, millis());  // daughter boards' CAPI replies
     if (fMainLines.feed(b) && amcmd::isMine(fMainLines.line()))
       runAmidalaCommand(fMainLines.line(), MAIN_SERIAL_TAG);

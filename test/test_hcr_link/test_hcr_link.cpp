@@ -22,6 +22,8 @@ struct FakeSink : HcrLinkSink {
   std::vector<std::string> host;    // lines handed to sendMeshToHost (incl. refused ones)
   std::vector<std::string> serial;  // byte strings handed to writeSerial
   std::vector<std::pair<std::string, bool>> logs;  // (text, viaMesh) handed to logTx
+  std::vector<std::string> bridge;  // frames handed to sendBridge
+  bool bridgeOk = true;
 
   bool sendMesh(const char *line) override {
     mesh.push_back(line);
@@ -33,6 +35,19 @@ struct FakeSink : HcrLinkSink {
   }
   void writeSerial(const char *bytes) override { serial.push_back(bytes); }
   void logTx(const char *text, bool viaMesh) override { logs.push_back({text, viaMesh}); }
+  bool sendBridge(const char *frame) override {
+    bridge.push_back(frame);
+    return bridgeOk;
+  }
+};
+
+// A sink that doesn't override sendBridge: a board with no CAN.
+struct NoCanSink : HcrLinkSink {
+  int other = 0;
+  bool sendMesh(const char *) override { return ++other, true; }
+  bool sendMeshToHost(const char *) override { return ++other, true; }
+  void writeSerial(const char *) override { ++other; }
+  void logTx(const char *, bool) override { ++other; }
 };
 
 }  // namespace
@@ -247,6 +262,94 @@ void test_every_sent_frame_is_logged_exactly_once_on_its_link() {
   }
 }
 
+// ---- DroidCANBridge ---------------------------------------------------------
+
+void test_bridge_gets_the_bare_frame_and_nothing_else_does() {
+  for (int wantMesh = 0; wantMesh <= 1; wantMesh++) {
+    FakeSink s;
+    TEST_ASSERT_TRUE(hcrLinkRoute(HCR_LINK_CAN_BRIDGE, wantMesh, kFrame, s));  // the library never writes UART0
+    TEST_ASSERT_EQUAL(1, (int)s.bridge.size());
+    TEST_ASSERT_EQUAL_STRING(kFrame, s.bridge[0].c_str());
+    TEST_ASSERT_EQUAL(0, (int)s.mesh.size());
+    TEST_ASSERT_EQUAL(0, (int)s.host.size());
+    TEST_ASSERT_EQUAL(0, (int)s.serial.size());
+    TEST_ASSERT_EQUAL(0, (int)s.logs.size());  // the bridge sender logs it, in the CAN log
+  }
+}
+
+void test_a_frame_the_bridge_refuses_still_never_reaches_uart0() {
+  FakeSink s;
+  s.bridgeOk = false;  // unknown label, CAN off, e-stop
+  TEST_ASSERT_TRUE(hcrLinkRoute(HCR_LINK_CAN_BRIDGE, false, kFrame, s));
+  TEST_ASSERT_EQUAL(0, (int)s.serial.size());
+  TEST_ASSERT_EQUAL(0, (int)s.mesh.size());
+}
+
+void test_an_empty_frame_isnt_sent_to_the_bridge() {
+  FakeSink s;
+  TEST_ASSERT_TRUE(hcrLinkRoute(HCR_LINK_CAN_BRIDGE, false, "", s));
+  TEST_ASSERT_TRUE(hcrLinkRoute(HCR_LINK_CAN_BRIDGE, false, nullptr, s));
+  TEST_ASSERT_EQUAL(0, (int)s.bridge.size());
+}
+
+void test_a_board_without_can_sends_bridge_frames_nowhere() {
+  NoCanSink s;
+  TEST_ASSERT_TRUE(hcrLinkRoute(HCR_LINK_CAN_BRIDGE, true, kFrame, s));
+  TEST_ASSERT_EQUAL(0, s.other);
+}
+
+void test_bridge_label_rules() {
+  TEST_ASSERT_TRUE(hcrValidBridgeLabel(""));
+  TEST_ASSERT_TRUE(hcrValidBridgeLabel("hcr"));
+  TEST_ASSERT_TRUE(hcrValidBridgeLabel("Dome HCR #2 (body)"));
+  std::string max(HCR_LINK_MAX_BRIDGE_LABEL, 'a');
+  TEST_ASSERT_TRUE(hcrValidBridgeLabel(max.c_str()));
+  TEST_ASSERT_FALSE(hcrValidBridgeLabel((max + "a").c_str()));
+  TEST_ASSERT_FALSE(hcrValidBridgeLabel("say \"hi\""));   // would break the config JSON
+  TEST_ASSERT_FALSE(hcrValidBridgeLabel("back\\slash"));
+  TEST_ASSERT_FALSE(hcrValidBridgeLabel("tab\there"));
+  TEST_ASSERT_FALSE(hcrValidBridgeLabel("caf\xc3\xa9"));
+  TEST_ASSERT_FALSE(hcrValidBridgeLabel(nullptr));
+}
+
+// ---- HcrPortOpener ----------------------------------------------------------
+
+namespace {
+int sOpens = 0;
+void countOpen(void *) { sOpens++; }
+}  // namespace
+
+void test_a_wired_hcr_opens_its_port_once() {
+  sOpens = 0;
+  HcrPortOpener o;
+  o.set(countOpen, nullptr);
+  o.openFor(HCR_LINK_SERIAL);
+  o.openFor(HCR_LINK_WCB_NATIVE);
+  TEST_ASSERT_EQUAL(1, sOpens);
+  TEST_ASSERT_TRUE(o.opened());
+}
+
+void test_an_hcr_on_a_bridge_never_opens_the_port() {
+  sOpens = 0;
+  HcrPortOpener o;
+  o.set(countOpen, nullptr);
+  o.openFor(HCR_LINK_CAN_BRIDGE);
+  o.openFor(HCR_LINK_CAN_BRIDGE);
+  TEST_ASSERT_EQUAL(0, sOpens);
+  TEST_ASSERT_FALSE(o.opened());
+  o.openFor(HCR_LINK_SERIAL);  // switched off the bridge: open before the next command
+  TEST_ASSERT_EQUAL(1, sOpens);
+  o.openFor(HCR_LINK_CAN_BRIDGE);  // and back: it stays open, unused
+  o.openFor(HCR_LINK_SERIAL);
+  TEST_ASSERT_EQUAL(1, sOpens);
+}
+
+void test_no_opener_set_is_harmless() {
+  HcrPortOpener o;
+  o.openFor(HCR_LINK_SERIAL);
+  TEST_ASSERT_FALSE(o.opened());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_wrap_prefixes_raw_verb);
@@ -272,5 +375,13 @@ int main(int, char **) {
   RUN_TEST(test_native_mesh_failure_logs_once_on_uart0);
   RUN_TEST(test_native_unsendable_frame_logs_nothing);
   RUN_TEST(test_every_sent_frame_is_logged_exactly_once_on_its_link);
+  RUN_TEST(test_bridge_gets_the_bare_frame_and_nothing_else_does);
+  RUN_TEST(test_a_frame_the_bridge_refuses_still_never_reaches_uart0);
+  RUN_TEST(test_an_empty_frame_isnt_sent_to_the_bridge);
+  RUN_TEST(test_a_board_without_can_sends_bridge_frames_nowhere);
+  RUN_TEST(test_bridge_label_rules);
+  RUN_TEST(test_a_wired_hcr_opens_its_port_once);
+  RUN_TEST(test_an_hcr_on_a_bridge_never_opens_the_port);
+  RUN_TEST(test_no_opener_set_is_harmless);
   return UNITY_END();
 }

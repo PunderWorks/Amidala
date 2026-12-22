@@ -283,6 +283,16 @@ void AmidalaController::setup() {
     AmidalaController &c = *static_cast<AmidalaController *>(ctx);
     const CanBridges::Bridge *b = c.fCanBridges.bridge(bridge);
     c.fBridgeReplies.feed(bridge, b ? b->label : "", data, len, millis());
+    // The HCR's replies (its WAV list), when it's wired to this bridge.
+    if (b && c.params.hcrlink == HCR_LINK_CAN_BRIDGE && strcasecmp(b->label, c.params.hcrbridge) == 0)
+      for (uint8_t i = 0; i < len; i++) c.fAudio.onHcrByte(data[i]);
+  }, this);
+  // An HCR wired to a DroidCANBridge (hcrlink 2): its frames go out through
+  // the same sender as sequence steps, so the e-stop and label checks apply.
+  fHcrLinkSink.setBridge([](void *ctx, const char *frame) {
+    AmidalaController &c = *static_cast<AmidalaController *>(ctx);
+    return c.bridgeSend(c.params.hcrbridge, frame, sequence_store::BridgeEol::kNone).result ==
+           CanBridgeSender::Result::kQueued;
   }, this);
   fCanBridges.setLogger([](void *ctx, const CanBridges::Bridge &b, CanBridges::Event ev) {
     static_cast<AmidalaController *>(ctx)->logCanBridge(b, ev);
@@ -336,7 +346,7 @@ void AmidalaController::setup() {
       return;
     }
     // An HCR behind a WCB may answer over the mesh (its WAV list).
-    if (strchr(command, '<')) {
+    if (self->params.hcrlink != HCR_LINK_CAN_BRIDGE && strchr(command, '<')) {
       for (const char *c = command; *c; c++) self->fAudio.onHcrByte((uint8_t)*c);
       self->fAudio.onHcrByte('\n');
     }

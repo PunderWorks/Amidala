@@ -376,6 +376,10 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     // Audio
     json += "\"audiohw\":\""      + String(hw)                        + "\",";
     json += "\"hcrlink\":"        + String(p.hcrlink)                 + ",";
+    // Whether hcrlink 2 (a DroidCANBridge) is offered: boards with CAN.
+    json += "\"can_available\":"  + String(AMIDALA_HAS_CAN ? "true" : "false") + ",";
+    // hcrValidBridgeLabel(): no '"' or '\\', nothing to escape.
+    json += "\"hcrbridge\":\""    + String(p.hcrbridge)               + "\",";
     json += "\"dps1powers\":"     + String(p.dps1powers)              + ",";
     json += "\"powerlog\":\""     + String(p.powerlog ? "y" : "n")   + "\",";
     json += "\"powerloginterval\":" + String(p.powerloginterval)      + ",";
