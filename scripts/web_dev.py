@@ -2180,6 +2180,8 @@ def _servos_json():
 # update that walks the Updater's states on a timer.
 # The CAN motion permit (can_safety.h): everything stops on an e-stop.
 _can_safety = {"estop": False}
+# What Amidala has sent each bridge (can_bridge_sender.h's Stats), by node.
+_bridge_sent = {72: {"sent": 12, "bytes": 84, "refused": 1}}
 
 _can_update = {"image": None, "target": 0, "started": 0.0, "result": "none"}
 
@@ -2240,6 +2242,9 @@ def _network_json():
             (76, {"info": "known", "label": "Body-Maestro", "profile": "Maestro", "profile_id": 3,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 73}),
         ]:
+            if b["info"] == "known":
+                st = _bridge_sent.get(nid, {"sent": 0, "bytes": 0, "refused": 0})
+                b = dict(b, amidala=dict(st, claimed=bool(st["sent"]) or b.get("host") == node))
             n = dict(bridge, id=nid, bridge=b)
             if b["info"] == "bootloader":
                 n.update(sw="0.0", mode="maintenance", health="warning", uptime_s=40)
@@ -3268,6 +3273,41 @@ class _Handler(SimpleHTTPRequestHandler):
             else:
                 _capi_servo_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             self._json({"ok": True, "seq": seq})
+            return
+        if path == "/api/network/bridge/send":
+            form = parse_qs(body, keep_blank_values=True) if body else {}
+            label = form.get("label", [""])[0].strip()
+            text = form.get("text", [""])[0]
+            if not label or len(label) > 32:
+                self._text("a bridge's label is 1 to 32 characters", 400)
+                return
+            if not text or len(text) > 79:
+                self._text("text is 1 to 79 characters", 400)
+                return
+            if any(ord(c) < 0x20 for c in text):
+                self._text("the text can't hold control characters", 400)
+                return
+            # can_bridge_sender.h's checks, in its order
+            if _can_safety["estop"]:
+                self._text("not sent: the e-stop is on", 409)
+                return
+            if _config.get("can") != "y":
+                self._text("not sent: CAN is off", 409)
+                return
+            hits = [n for n in _network_json().get("nodes", [])
+                    if n.get("online") and (n.get("bridge") or {}).get("info") == "known"
+                    and n["bridge"].get("label", "").lower() == label.lower()]
+            if not hits:
+                self._text("not sent: no bridge on the bus has that label", 409)
+                return
+            if len(hits) > 1:
+                self._text("not sent: two bridges have that label", 409)
+                return
+            st = _bridge_sent.setdefault(hits[0]["id"], {"sent": 0, "bytes": 0, "refused": 0})
+            eol = 0 if hits[0]["bridge"].get("profile_id") in (3, 4) else 1
+            st["sent"] += 1
+            st["bytes"] += len(text) + eol
+            self._text("OK")
             return
         if path == "/api/network/clear":
             if _can_update_json()["busy"]:

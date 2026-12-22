@@ -25,6 +25,11 @@
 .nodes button:hover:not(:disabled),.fw-row button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .nodes button:disabled,.fw-row button:disabled{opacity:.45;cursor:default}
 .fw-row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}
+.bt-row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.4rem 0}
+.bt-row select,.bt-row input{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.74rem;padding:.3rem .45rem}
+.bt-row input{flex:1 1 12rem;min-width:0}
+.bt-row button{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.66rem;padding:.3rem .8rem}
+.bt-row button:hover{border-color:var(--accent);color:var(--accent)}
 .alert.ok{border:1px solid var(--accent)}
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
@@ -98,6 +103,15 @@
   <div id="settings"></div>
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
+  <div id="bridge-try" hidden>
+    <div class="pw-sec">Try a DroidCANBridge</div>
+    <div class="react">Sends text to the device behind a bridge, with the bridge&#8217;s line ending, as a sequence step or <code>AM,BRIDGE</code> would. Nothing goes while the e-stop is on.</div>
+    <div class="bt-row">
+      <select id="bt-label" aria-label="Bridge"></select>
+      <input id="bt-text" maxlength="79" placeholder="Text, e.g. 0T1" aria-label="Text to send" onkeydown="if(event.key==='Enter')bridgeTry()">
+      <button onclick="bridgeTry()">Send</button>
+    </div>
+  </div>
   </div>
   <div id="capi-routes-sec">
     <div class="pw-sec">Command routes</div>
@@ -145,6 +159,12 @@ function bridgeName(n) {
   }
   var full = '<span class="full">DroidCANBridge · '+esc(b.profile)+' · '+b.baud+' '+esc(b.format)
     + (b.host ? ' · host '+b.host : '')+'</span>';
+  var am = b.amidala;
+  if (am && (am.sent || am.refused || am.claimed)) {
+    full += '<span class="full">from Amidala: '+am.sent+' sent ('+am.bytes+' bytes)'
+      + (am.refused ? ' · <span class="st-bad">'+am.refused+' refused</span>' : '')
+      + (am.claimed ? ' · port held' : '')+'</span>';
+  }
   if (!b.label) full += '<span class="full st-bad">no label: sequences can’t send to it</span>';
   else if (b.shares) full += '<span class="full st-bad">node '+b.shares+' has the same label: sequences won’t send to either</span>';
   return {name: b.label || 'DroidCANBridge', full: full};
@@ -344,6 +364,7 @@ function render(d) {
   var a = document.activeElement;
   if (!(a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') && el.contains(a))) el.innerHTML = settingsHtml(d);
   document.getElementById('nodes').innerHTML = nodesHtml(d);
+  renderBridgeTry(d);
   document.getElementById('fw-sec').hidden = !d.update;
   var cmd = document.getElementById('cmd-sec');
   cmd.hidden = !d.routes;
@@ -351,6 +372,37 @@ function render(d) {
   var a2 = document.activeElement;
   if (d.routes && !(a2 && rt.contains(a2))) rt.innerHTML = routesHtml(d);
   document.getElementById('fw-state').innerHTML = fwStateHtml(d);
+}
+
+// The bridges a test line can go to: online, labelled, and not sharing the
+// label. The picker isn't rebuilt while it's in use.
+function renderBridgeTry(d) {
+  var labels = [];
+  (d.enabled ? d.nodes : []).forEach(function(n) {
+    var b = n.bridge;
+    if (n.online && b && b.info === 'known' && b.label && !b.shares) labels.push(b.label);
+  });
+  labels.sort(function(a, c) { return a.toLowerCase() < c.toLowerCase() ? -1 : 1; });
+  document.getElementById('bridge-try').hidden = !labels.length;
+  var sel = document.getElementById('bt-label');
+  if (document.activeElement === sel) return;
+  var cur = sel.value;
+  sel.innerHTML = labels.map(function(l) {
+    return '<option value="'+esc(l)+'"'+(l === cur ? ' selected' : '')+'>'+esc(l)+'</option>';
+  }).join('');
+}
+
+function bridgeTry() {
+  var label = document.getElementById('bt-label').value;
+  var text = document.getElementById('bt-text').value;
+  if (!label || !text) { showToast('Pick a bridge and type some text', true); return; }
+  fetch('/api/network/bridge/send', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+                                     body:'label='+encodeURIComponent(label)+'&text='+encodeURIComponent(text)})
+    .then(function(r) {
+      if (r.ok) { showToast('Sent to '+label); load(); }
+      else r.text().then(function(t){ showToast(t || 'Not sent', true); });
+    })
+    .catch(function(){ showToast('Not sent', true); });
 }
 
 // ---- Daughter boards (Capabilities API, capi-boards.js) ----

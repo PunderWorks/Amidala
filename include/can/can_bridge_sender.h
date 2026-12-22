@@ -58,6 +58,16 @@ public:
     uint16_t written = 0;  // bytes queued
   };
 
+  // What Amidala has sent one bridge since it started, for the Network page.
+  // A send counts against a bridge once its label found that bridge: sent
+  // (queued, all of it), or refused (its buffer was full, or it isn't set up
+  // for a Maestro).
+  struct Stats {
+    uint32_t sent = 0;     // sends queued
+    uint32_t bytes = 0;    // their bytes, line endings included
+    uint32_t refused = 0;  // sends it turned away
+  };
+
   CanBridgeSender() {
     for (uint8_t i = 0; i < kLinks; i++) construct(i);
   }
@@ -121,6 +131,13 @@ public:
     }
   }
 
+  // For the Network page: what's been sent each bridge, and whether Amidala
+  // holds its port now.
+  Stats stats(uint8_t bridge) const {
+    return punder_can::node_ids::isBridge(bridge) ? fStats[index(bridge)] : Stats();
+  }
+  bool claimed(uint8_t bridge) const { return used(bridge) && linkAt(index(bridge)).configured(); }
+
   // For the tests and the console.
   const punder_can::SerialLink &linkFor(uint8_t bridge) const { return linkAt(index(bridge)); }
   bool used(uint8_t bridge) const { return punder_can::node_ids::isBridge(bridge) && fUsed[index(bridge)]; }
@@ -158,11 +175,12 @@ private:
     case CanBridges::Find::kFound: break;
     }
     const CanBridges::Bridge *b = fBridges->bridge(o.node);
+    uint8_t i = index(o.node);
     if (maestro && !takesMaestro(b->profile)) {
       o.result = Result::kNotMaestro;
+      fStats[i].refused++;
       return o;
     }
-    uint8_t i = index(o.node);
     if (!fUsed[i]) {
       if (!fHost->add(link(i))) return o;  // no room: can't happen with a link per bridge
       fUsed[i] = true;
@@ -181,11 +199,14 @@ private:
     uint16_t room = (uint16_t)(kTxBytes - link(i).queued());
     if ((uint32_t)len + endLen > room) {
       o.result = Result::kFull;
+      fStats[i].refused++;
       return o;
     }
     o.written = link(i).write(data, len);
     o.written += link(i).write((const uint8_t *)end, endLen);
     o.result = Result::kQueued;
+    fStats[i].sent++;
+    fStats[i].bytes += o.written;
     return o;
   }
 
@@ -237,5 +258,6 @@ private:
   uint8_t fTx[kLinks][kTxBytes];
   bool fUsed[kLinks] = {};
   bool fClaiming[kLinks] = {};
+  Stats fStats[kLinks];
   Slot fSlot[kLinks];
 };
