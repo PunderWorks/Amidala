@@ -12,7 +12,8 @@
 //            into one bus; Amidala's node goes through it.
 // The air needs CAN on, a network ID, a key, and WCB Client not running (WCB
 // can't be stopped without a restart). Until then the wire runs as if
-// WirelessCAN were off, and hold says why.
+// WirelessCAN were off, and hold says why. So it does when the air's start
+// failed (airFailed), until a setting changes and it's tried again.
 #pragma once
 
 #include <stdint.h>
@@ -29,6 +30,9 @@ struct PlanInput {
   bool netSet = false;      // params.wcannet != 0
   bool keySet = false;      // a key is in flash
   bool wcbRunning = false;  // WCB Client joined its mesh (it can't leave)
+  // The air's start failed and stays failed until a setting changes
+  // (AirSupervisor::failed()), with no retry pending this loop.
+  bool airFailed = false;
 };
 
 // Why the air isn't running.
@@ -69,6 +73,12 @@ inline Plan plan(const PlanInput &in) {
   else p.hold = Hold::kNone;
   if (p.hold != Hold::kNone) return p;
   p.air = true;
+  if (in.airFailed) {
+    // Fall back to the wire, as if WirelessCAN were off, so Amidala isn't
+    // left on no bus at all; the page still says why the air didn't start.
+    p.nodeOnAir = false;
+    return p;
+  }
   p.wire = in.mode == Mode::kMonitor;
   p.nodeOnAir = in.mode != Mode::kMonitor;
   return p;

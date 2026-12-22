@@ -333,6 +333,12 @@ void AmidalaController::applyWirelessCan(uint32_t nowMs) {
   want.nodeId = fWcanPlan.nodeOnAir ? params.cannode : 0;  // a monitor has no node
   const wcan::AirSupervisor::Step step = fWcanSup.next(fWcanPlan.air, want);
   using Step = wcan::AirSupervisor::Step;
+  // A failed air falls back to the wire, but not in a loop that retries it:
+  // the wire must stay free for a gateway's begin().
+  if (step == Step::kNone && fWcanSup.failed()) {
+    in.airFailed = true;
+    fWcanPlan = wcan::plan(in);
+  }
 
   if (step == Step::kStop || step == Step::kRestart) {
     if (fCanNodeBus == &fWcan) {
