@@ -20,7 +20,12 @@
 //    "routes":["30,BD:","","","","","","",""]
 //
 //    "wireless":{"enabled":false,"mode":"gateway","net":"0x0000BEEF",
-//                "key_set":true,"wcb":false,"wcb_running":false}
+//                "key_set":true,"wcb":false,"wcb_running":false,
+//                "state":"running","hold":"","error":"","mac":"AA:BB:CC:DD:EE:FF",
+//                "stats":{"to_air":10,"from_air":12,"tx_failed":0,"rejected":0,
+//                         "dropped":0,"refused":0,"loop_suspect":0,"stack_free":2800},
+//                "peers":[{"mac":"..","role":"node","node":42,"rssi":-60,
+//                          "online":true,"heard_ms":120,"lost":0}]}
 //
 //    a DroidCANBridge's node also has (can_bridges.h):
 //    "bridge":{"info":"known","label":"dome-front-psi","profile":"PSI Pro",
@@ -34,7 +39,10 @@
 // "known", only `info` is given.
 // `wireless` is WirelessCAN's settings (wireless_can_settings.h): `net` is ""
 // when unset, and the key itself is never sent. `wcb_running`: a joined WCB
-// keeps running until a restart even once turned off.
+// keeps running until a restart even once turned off. `state` is the air
+// (WirelessCan); `hold` says why it isn't running when WirelessCAN is on
+// (wireless_can_plan.h); `error` why its start failed. `mac`, `stats` and
+// `peers` are there only while it runs.
 // `routes` are canroute1-canroute8 (can_routes.h), "" when unused.
 // `safety` is the motion permit Amidala broadcasts (can_safety.h).
 // `handed_off`: the board restarted into its bootloader before reading
@@ -144,6 +152,27 @@ struct NetworkInfo {
     bool keySet = false;
     bool wcb = false;          // params.wcbenable: on turns WirelessCAN off
     bool wcbRunning = false;   // joined WCB can't stop until a restart
+    // What's running (wireless_can_plan.h and WirelessCan), filled by the
+    // firmware; plain values, so this file needs no radio library.
+    const char *state = "off";  // off, running, recovering, failed
+    const char *hold = "";      // why it isn't running: wcan::holdText()
+    const char *error = "";     // why begin() failed, when state is failed
+    uint8_t mac[6] = {0};       // the MAC ESP-NOW sends from; all 0: unknown
+    bool haveStats = false;     // the counters and peers below are filled
+    uint32_t toAir = 0, fromAir = 0, txFailed = 0, rejected = 0, dropped = 0, refused = 0, loopSuspect = 0;
+    uint32_t stackFree = 0;     // the task's least free stack (bytes)
+    struct Peer {
+      uint8_t mac[6];
+      const char *role;         // gateway, node, monitor, or "" before it says
+      uint8_t node;             // its DroneCAN node ID, 0 if none yet
+      int8_t rssi;
+      bool online;
+      uint16_t heardMs;         // since it was last heard (65535: long ago)
+      uint32_t lost;            // packets missed (sequence gaps)
+    };
+    static constexpr uint8_t kMaxPeers = 6;
+    uint8_t peerCount = 0;
+    Peer peers[kMaxPeers] = {};
   } wireless;
 };
 
@@ -216,7 +245,7 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
   for (uint8_t i = 0; i < node.nodeCapacity(); i++)
     if (node.nodeAt(i).id) heard++;
   json.reserve(256 + heard * 300);
-  char buf[160];
+  char buf[256];
   snprintf(buf, sizeof(buf), "{\"available\":true,\"enabled\":%s,\"node\":%u,\"self\":{\"state\":\"%s\",\"id\":%u},",
            info.enabled ? "true" : "false", (unsigned)info.nodeId, nodeStateName(node.state()),
            (unsigned)node.nodeId());
@@ -278,10 +307,47 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
     char net[11];
     wcan::formatNetworkId(w.net, net);
     snprintf(buf, sizeof(buf),
-             ",\"wireless\":{\"enabled\":%s,\"mode\":\"%s\",\"net\":\"%s\",\"key_set\":%s,\"wcb\":%s,\"wcb_running\":%s}",
+             ",\"wireless\":{\"enabled\":%s,\"mode\":\"%s\",\"net\":\"%s\",\"key_set\":%s,\"wcb\":%s,\"wcb_running\":%s",
              w.enabled ? "true" : "false", wcan::modeName((wcan::Mode)w.mode), net, w.keySet ? "true" : "false",
              w.wcb ? "true" : "false", w.wcbRunning ? "true" : "false");
     json += buf;
+    json += ",\"state\":\"";
+    json += w.state;
+    json += "\",\"hold\":\"";
+    json += w.hold;
+    json += "\",\"error\":\"";
+    json += w.error;
+    json += '"';
+    bool anyMac = false;
+    for (uint8_t b : w.mac) anyMac = anyMac || b;
+    if (anyMac) {
+      snprintf(buf, sizeof(buf), ",\"mac\":\"%02X:%02X:%02X:%02X:%02X:%02X\"", w.mac[0], w.mac[1], w.mac[2],
+               w.mac[3], w.mac[4], w.mac[5]);
+      json += buf;
+    }
+    if (w.haveStats) {
+      snprintf(buf, sizeof(buf),
+               ",\"stats\":{\"to_air\":%lu,\"from_air\":%lu,\"tx_failed\":%lu,\"rejected\":%lu,\"dropped\":%lu,"
+               "\"refused\":%lu,\"loop_suspect\":%lu,\"stack_free\":%lu}",
+               (unsigned long)w.toAir, (unsigned long)w.fromAir, (unsigned long)w.txFailed,
+               (unsigned long)w.rejected, (unsigned long)w.dropped, (unsigned long)w.refused,
+               (unsigned long)w.loopSuspect, (unsigned long)w.stackFree);
+      json += buf;
+      json += ",\"peers\":[";
+      uint8_t n = w.peerCount < NetworkInfo::Wireless::kMaxPeers ? w.peerCount : NetworkInfo::Wireless::kMaxPeers;
+      for (uint8_t i = 0; i < n; i++) {
+        const NetworkInfo::Wireless::Peer &p = w.peers[i];
+        snprintf(buf, sizeof(buf),
+                 "%s{\"mac\":\"%02X:%02X:%02X:%02X:%02X:%02X\",\"role\":\"%s\",\"node\":%u,\"rssi\":%d,"
+                 "\"online\":%s,\"heard_ms\":%u,\"lost\":%lu}",
+                 i ? "," : "", p.mac[0], p.mac[1], p.mac[2], p.mac[3], p.mac[4], p.mac[5], p.role ? p.role : "",
+                 (unsigned)p.node, (int)p.rssi, p.online ? "true" : "false", (unsigned)p.heardMs,
+                 (unsigned long)p.lost);
+        json += buf;
+      }
+      json += ']';
+    }
+    json += '}';
   }
   json += '}';
   return json;

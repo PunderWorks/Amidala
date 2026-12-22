@@ -32,6 +32,17 @@ static void* psramRealloc(void* ptr, size_t size) {
 }
 #endif
 
+#if AMIDALA_HAS_CAN
+// WirelessCan holds 64-bit counters, so it's allocated with its own
+// alignment rather than whatever the heap's default is.
+static wireless_can::WirelessCan& allocWirelessCan() {
+  constexpr size_t align = alignof(wireless_can::WirelessCan) < 4 ? 4 : alignof(wireless_can::WirelessCan);
+  void* mem = heap_caps_aligned_alloc(align, sizeof(wireless_can::WirelessCan), MALLOC_CAP_SPIRAM);
+  if (!mem) mem = heap_caps_aligned_alloc(align, sizeof(wireless_can::WirelessCan), MALLOC_CAP_8BIT);
+  return *new (mem) wireless_can::WirelessCan();
+}
+#endif
+
 AmidalaController::AmidalaController()
     : fConsole(),
       fHCR(&SERIAL, HCR_BAUD_RATE),
@@ -52,6 +63,7 @@ AmidalaController::AmidalaController()
       fCanBridges(allocInPSRAM<CanBridges>(false)),
       fCanBridgeSender(allocInPSRAM<CanBridgeSender>(false)),
       fBridgeReplies(allocInPSRAM<BridgeReplyMonitor>(false)),
+      fWcan(allocWirelessCan()),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
       fSounds(allocInPSRAM<SoundLibrary>(false)),

@@ -113,6 +113,8 @@ private:
 #include "core/board.h"
 #if AMIDALA_HAS_CAN
 #include "punder_can/esp32/esp32_twai_bus.h"
+#include "wireless_can/esp32/wireless_can.h"
+#include "can/wireless_can_plan.h"
 #include "power/dps_can_link.h"
 #include "can/can_update.h"
 #include "can/can_safety.h"
@@ -382,8 +384,17 @@ public:
   // The power boards on CAN (V2 and later), and the bus they're on.
   const dps::DpsCanLink &dpsCan() const { return fDpsCan; }
   const punder_can::Node &canNode() const { return fCanNode; }
-  punder_can::Esp32TwaiBus::State canState() const { return fCanBus.state(); }
-  const punder_can::BusStats &canBusStats() const { return fCanBus.stats(); }
+  // The bus Amidala's node is on: the wire (Esp32TwaiBus), or WirelessCan
+  // in node and gateway modes (see wireless_can_plan.h). Its state as
+  // Esp32TwaiBus::stateName() spells it, and its wire counters (zeros in
+  // node mode, which has no wire).
+  const char *canStateName() const;
+  punder_can::BusStats canBusStats() const;
+  // WirelessCAN (the Network page): what the plan is, why the air last
+  // failed to start, and the air itself.
+  const wcan::Plan &wcanPlan() const { return fWcanPlan; }
+  const char *wcanErrorText() const;  // why the air last failed to start, or ""
+  const wireless_can::WirelessCan &wcan() const { return fWcan; }
   // Other boards' firmware updates over CAN (the Network page).
   CanUpdate &canUpdate() { return fCanUpdate; }
   // The motion permit Amidala broadcasts on CAN (can_safety.h).
@@ -1031,6 +1042,18 @@ private:
   punder_can::TextCommandServer fCanText;
   CanAudioServer fCanAudio;  // punderworks.audio: Play, Control, Status
   punder_can::Esp32TwaiBus fCanBus;
+  // WirelessCAN: the CAN bus over ESP-NOW (wireless_can_plan.h). The object
+  // and its rings are in PSRAM; its task's stack isn't.
+  wireless_can::WirelessCan &fWcan;
+  void *fWcanMonitorStore = nullptr;
+  void *fWcanNodeRxStore = nullptr;
+  wcan::AirSupervisor fWcanSup;
+  wcan::Plan fWcanPlan;
+  wireless_can::Error fWcanError = wireless_can::Error::None;
+  // The bus fCanNode was started on (nullptr: stopped), so a switch between
+  // the wire and the air restarts it on the other.
+  punder_can::CanBus *fCanNodeBus = nullptr;
+  void applyWirelessCan(uint32_t nowMs);
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
   // ~90 KB, so in PSRAM.

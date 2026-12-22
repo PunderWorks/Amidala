@@ -6,6 +6,59 @@
 
 // ---- DroidPowerSense boards (Power page) -------------------------------------
 
+#if AMIDALA_HAS_CAN
+static const char *wcanRoleName(const wireless_can::PeerInfo &p) {
+    if (!p.hasRole) return "";
+    switch (p.role) {
+        case wireless_can::Role::Gateway: return "gateway";
+        case wireless_can::Role::AirNode: return "node";
+        case wireless_can::Role::Monitor: return "monitor";
+    }
+    return "";
+}
+
+// The air as it is now (wireless_can_plan.h, WirelessCan), for the page.
+static void fillWirelessLive(NetworkInfo::Wireless &w) {
+    const wcan::Plan &plan = sCtrl->wcanPlan();
+    const wireless_can::WirelessCan &air = sCtrl->wcan();
+    w.hold = plan.air || !sCtrl->params.wcanenable ? "" : wcan::holdText(plan.hold);
+    switch (air.state()) {
+        case wireless_can::WirelessCan::State::kRunning: w.state = "running"; break;
+        case wireless_can::WirelessCan::State::kRecovering: w.state = "recovering"; break;
+        case wireless_can::WirelessCan::State::kFailed: w.state = "failed"; break;
+        default: w.state = "off"; break;
+    }
+    w.error = sCtrl->wcanErrorText();
+    if (air.state() != wireless_can::WirelessCan::State::kRunning &&
+        air.state() != wireless_can::WirelessCan::State::kRecovering) return;
+    air.macInUse(w.mac);
+    wireless_can::Stats st;
+    if (!air.stats(st)) return;
+    w.haveStats = true;
+    w.toAir = st.link.air.framesToAir;
+    w.fromAir = st.link.air.framesFromAir;
+    w.txFailed = st.link.air.airTxFailed;
+    w.rejected = st.link.air.packetsRejected;
+    w.dropped = st.link.air.airQueueDropped + st.link.air.framesNoPeer + st.link.wireTxDropped +
+                st.packetQueueDropped + st.nodeRxDropped;
+    w.refused = st.nodeTxRefused;
+    w.loopSuspect = st.link.loopSuspect;
+    w.stackFree = st.taskStackFreeMin;
+    w.peerCount = 0;
+    for (uint8_t i = 0; i < st.link.peerCount && i < NetworkInfo::Wireless::kMaxPeers; i++) {
+        const wireless_can::PeerInfo &p = st.link.peers[i];
+        NetworkInfo::Wireless::Peer &o = w.peers[w.peerCount++];
+        memcpy(o.mac, p.mac.b, 6);
+        o.role = wcanRoleName(p);
+        o.node = p.nodeId;
+        o.rssi = p.rssiDbm;
+        o.online = p.online;
+        o.heardMs = p.lastHeardMs;
+        o.lost = p.stats.packetsLost;
+    }
+}
+#endif
+
 // GET /api/network: CAN settings, the bus and the nodes on it
 // (network_json.h). The settings are saved through /api/config.
 static void handleApiNetwork() {
@@ -14,8 +67,9 @@ static void handleApiNetwork() {
     NetworkInfo info;
     info.enabled = sCtrl->params.can;
     info.nodeId = sCtrl->params.cannode;
-    info.busState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
-    info.bus = &sCtrl->canBusStats();
+    info.busState = sCtrl->canStateName();
+    const punder_can::BusStats bus = sCtrl->canBusStats();
+    info.bus = &bus;
     info.update = &sCtrl->canUpdate();
     info.safety = &sCtrl->canSafety();
     info.routes = sCtrl->params.canRoutes;
@@ -27,6 +81,7 @@ static void handleApiNetwork() {
     info.wireless.keySet = sCtrl->params.wcankeyset;
     info.wireless.wcb = sCtrl->params.wcbenable;
     info.wireless.wcbRunning = sCtrl->fWCB.isRunning();
+    fillWirelessLive(info.wireless);
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");
@@ -596,7 +651,7 @@ static void handleApiPowerGet() {
     links.canEnabled = sCtrl->params.dpscan;
     links.canBusOn = sCtrl->params.can;
     links.canNode = sCtrl->params.cannode;
-    links.canState = punder_can::Esp32TwaiBus::stateName(sCtrl->canState());
+    links.canState = sCtrl->canStateName();
     links.canBoards = sCtrl->dpsCan().boardCount();
 #endif
     static char wcbLabel[kDpsSerialSlots][32];  // "WCB W20S5 over the mesh", or "WCB (port not set)"

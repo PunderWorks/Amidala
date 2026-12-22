@@ -287,37 +287,173 @@ void AmidalaController::rescanSounds() {
 #endif
 
 #if AMIDALA_HAS_CAN
-void AmidalaController::pollCan(uint32_t nowMs) {
-  if (!params.can) {
-    if (fCanBus.state() != punder_can::Esp32TwaiBus::State::kOff) {
+static wireless_can::Mode toLibMode(wcan::Mode m) {
+  switch (m) {
+    case wcan::Mode::kMonitor: return wireless_can::Mode::Monitor;
+    case wcan::Mode::kNode: return wireless_can::Mode::Node;
+    case wcan::Mode::kGateway: return wireless_can::Mode::Gateway;
+  }
+  return wireless_can::Mode::Off;
+}
+
+const char *AmidalaController::wcanErrorText() const {
+  switch (fWcanError) {
+    case wireless_can::Error::None: return "";
+    case wireless_can::Error::BadConfig: return "its settings were refused";
+    case wireless_can::Error::NoWiFi: return "Wi-Fi isn't started";
+    case wireless_can::Error::EspNow: return "ESP-NOW wouldn't start";
+    case wireless_can::Error::Twai: return "the CAN driver wouldn't start";
+    case wireless_can::Error::Task: return "out of memory for its task";
+  }
+  return "";
+}
+
+// Frames for Amidala's node waiting in WirelessCan, read once a loop (the node
+// reads at most 32 a loop, so ~4 loops of slack).
+static constexpr size_t kWcanNodeRxFrames = 128;
+
+// The wire (Esp32TwaiBus) and the air (WirelessCan), from the settings
+// (wireless_can_plan.h). The order matters: the air stops before the wire
+// starts, and the wire stops before the air starts, because both use the one
+// TWAI driver in gateway mode.
+void AmidalaController::applyWirelessCan(uint32_t nowMs) {
+  (void)nowMs;
+  wcan::PlanInput in;
+  in.can = params.can;
+  in.enabled = params.wcanenable;
+  in.mode = (wcan::Mode)params.wcanmode;
+  in.netSet = params.wcannet != 0;
+  in.keySet = params.wcankeyset;
+  in.wcbRunning = fWCB.isRunning();
+  fWcanPlan = wcan::plan(in);
+  wcan::AirSettings want;
+  want.mode = fWcanPlan.mode;
+  want.net = params.wcannet;
+  memcpy(want.key, params.wcankey, sizeof want.key);
+  want.nodeId = fWcanPlan.nodeOnAir ? params.cannode : 0;  // a monitor has no node
+  const wcan::AirSupervisor::Step step = fWcanSup.next(fWcanPlan.air, want);
+  using Step = wcan::AirSupervisor::Step;
+
+  if (step == Step::kStop || step == Step::kRestart) {
+    if (fCanNodeBus == &fWcan) {
       fCanNode.stop();
-      fCanBus.end();
-      fConsole.println(F("CAN: off"));
+      fCanNodeBus = nullptr;
     }
+    fWcan.end();
+    fWcanSup.stopped();
+    fWcanError = wireless_can::Error::None;
+    if (step == Step::kStop) fConsole.println(F("WirelessCAN: off"));
+  }
+
+  if (!fWcanPlan.wire && fCanBus.state() != punder_can::Esp32TwaiBus::State::kOff) {
+    if (fCanNodeBus == &fCanBus) {
+      fCanNode.stop();
+      fCanNodeBus = nullptr;
+    }
+    fCanBus.end();
+    fConsole.println(params.can ? F("CAN: the wire is WirelessCAN's now") : F("CAN: off"));
+  }
+  // A driver that failed to start stays failed until CAN is turned off and
+  // on again, rather than being retried every loop.
+  if (fWcanPlan.wire && fCanBus.state() == punder_can::Esp32TwaiBus::State::kOff) {
+    punder_can::Esp32TwaiConfig cfg;  // 1 Mbit/s, 80 % sample point (punderworksTiming)
+    cfg.txPin = CAN_TX_PIN;
+    cfg.rxPin = CAN_RX_PIN;
+    if (fCanBus.begin(cfg)) fConsole.println(F("CAN: on"));
+    else fConsole.println(F("CAN: the driver failed to start"));
+  }
+
+  if (step == Step::kStart || step == Step::kRestart) {
+    wireless_can::Config cfg;
+    cfg.mode = toLibMode(want.mode);
+    cfg.networkId = want.net;
+    memcpy(cfg.key, want.key, sizeof cfg.key);
+    cfg.nodeId = want.nodeId;
+    cfg.swMajor = FIRMWARE_MAJOR;
+    cfg.swMinor = FIRMWARE_MINOR;
+    if (fWcanPlan.nodeOnAir) {
+      const size_t bytes = wireless_can::NodeRing::bytesFor(kWcanNodeRxFrames);
+      if (!fWcanNodeRxStore) fWcanNodeRxStore = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
+      cfg.nodeRxStorage = fWcanNodeRxStore;
+      cfg.nodeRxBytes = fWcanNodeRxStore ? bytes : 0;
+    }
+    if (want.mode == wcan::Mode::kGateway) {
+      cfg.twaiTxPin = CAN_TX_PIN;
+      cfg.twaiRxPin = CAN_RX_PIN;
+    }
+    fWcanError = fWcan.begin(cfg);
+    memset(cfg.key, 0, sizeof cfg.key);
+    fWcanSup.started(want, fWcanError == wireless_can::Error::None);
+    if (fWcanError == wireless_can::Error::None) {
+      fConsole.print(F("WirelessCAN: on, "));
+      fConsole.println(wcan::modeName(want.mode));
+    } else {
+      fConsole.print(F("WirelessCAN: didn't start: "));
+      fConsole.println(wcanErrorText());
+    }
+  }
+}
+
+const char *AmidalaController::canStateName() const {
+  if (fCanBus.state() != punder_can::Esp32TwaiBus::State::kOff || !fWcanPlan.nodeOnAir)
+    return punder_can::Esp32TwaiBus::stateName(fCanBus.state());
+  switch (fWcan.state()) {
+    case wireless_can::WirelessCan::State::kRunning:
+      return punder_can::Esp32TwaiBus::stateName(punder_can::Esp32TwaiBus::State::kRunning);
+    case wireless_can::WirelessCan::State::kRecovering:
+      return punder_can::Esp32TwaiBus::stateName(punder_can::Esp32TwaiBus::State::kRecovering);
+    case wireless_can::WirelessCan::State::kFailed:
+      return punder_can::Esp32TwaiBus::stateName(punder_can::Esp32TwaiBus::State::kFailed);
+    default:
+      return punder_can::Esp32TwaiBus::stateName(punder_can::Esp32TwaiBus::State::kOff);
+  }
+}
+
+punder_can::BusStats AmidalaController::canBusStats() const {
+  if (fCanBus.state() != punder_can::Esp32TwaiBus::State::kOff) return fCanBus.stats();
+  wireless_can::Stats st;
+  if (fWcanPlan.mode == wcan::Mode::kGateway && fWcanSup.active() && fWcan.stats(st)) return st.wire;
+  return punder_can::BusStats();
+}
+
+void AmidalaController::pollCan(uint32_t nowMs) {
+  applyWirelessCan(nowMs);
+  // The bus Amidala's node uses: the air in node and gateway modes, else the
+  // wire; none while the one it needs isn't running.
+  punder_can::CanBus *bus = nullptr;
+  if (fWcanPlan.nodeOnAir) {
+    wireless_can::WirelessCan::State st = fWcan.state();
+    if (st == wireless_can::WirelessCan::State::kRunning || st == wireless_can::WirelessCan::State::kRecovering)
+      bus = &fWcan;
+  } else if (fWcanPlan.wire) {
+    punder_can::Esp32TwaiBus::State st = fCanBus.state();
+    if (st == punder_can::Esp32TwaiBus::State::kRunning || st == punder_can::Esp32TwaiBus::State::kRecovering)
+      bus = &fCanBus;
+  }
+  if (bus != fCanNodeBus && fCanNodeBus) {
+    fCanNode.stop();
+    fCanNodeBus = nullptr;
+  }
+  if (!params.can) {
     fDpsCan.tick(nowMs);  // forgets its boards
     fCanUpdate.tick(nowMs);  // an update running times out
     fCanBridges.tick(nowMs);  // forgets its bridges
     return;
   }
-  // A driver that failed to start stays failed until CAN is turned off and
-  // on again, rather than being retried every loop.
-  if (fCanBus.state() == punder_can::Esp32TwaiBus::State::kFailed) return;
-  if (fCanBus.state() == punder_can::Esp32TwaiBus::State::kOff) {
-    punder_can::Esp32TwaiConfig cfg;  // 1 Mbit/s, 80 % sample point (punderworksTiming)
-    cfg.txPin = CAN_TX_PIN;
-    cfg.rxPin = CAN_RX_PIN;
-    if (!fCanBus.begin(cfg)) {
-      fConsole.println(F("CAN: the driver failed to start"));
-      return;
-    }
-    fConsole.println(F("CAN: on"));
+  if (!bus) return;
+  if (fCanNodeBus != bus || fCanNode.state() == punder_can::Node::State::kOff ||
+      fCanNode.nodeId() != params.cannode) {
+    fCanNode.start(params.cannode, bus, nowMs);
+    fCanNodeBus = bus;
   }
-  if (fCanNode.state() == punder_can::Node::State::kOff || fCanNode.nodeId() != params.cannode)
-    fCanNode.start(params.cannode, &fCanBus, nowMs);
-  fCanBus.service(nowMs);
   CanardCANFrame frame;
-  // Bounded per loop, so a busy bus can't starve everything else.
-  for (int i = 0; i < 32 && fCanBus.receive(&frame); i++) fCanNode.onFrame(frame, nowMs);
+  if (bus == &fCanBus) {
+    fCanBus.service(nowMs);
+    // Bounded per loop, so a busy bus can't starve everything else.
+    for (int i = 0; i < 32 && fCanBus.receive(&frame); i++) fCanNode.onFrame(frame, nowMs);
+  } else {
+    for (int i = 0; i < 32 && fWcan.receive(&frame); i++) fCanNode.onFrame(frame, nowMs);
+  }
   fCanNode.tick(nowMs);
   fDpsCan.setEnabled(params.dpscan);
   fDpsCan.tick(nowMs);

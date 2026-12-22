@@ -2215,6 +2215,28 @@ def _can_update_json():
 _wcan_key = None  # WirelessCAN key, "in flash": never in _config or a response but generate's
 
 
+def _wireless_live(w, can_on):
+    """What the air is doing (wireless_can_plan.h): running once CAN is on
+    and the network ID and key are set, else why it waits."""
+    w.update({"state": "off", "hold": "", "error": ""})
+    if not w["enabled"]:
+        return
+    hold = ("CAN is off" if not can_on else "no network ID" if not w["net"]
+            else "no network key" if not w["key_set"] else "")
+    if hold:
+        w["hold"] = hold
+        return
+    w.update({"state": "running", "mac": "7C:DF:A1:0B:22:5E",
+              "stats": {"to_air": 812, "from_air": 1290, "tx_failed": 3, "rejected": 0, "dropped": 0,
+                        "refused": 0, "loop_suspect": 0, "stack_free": 2680},
+              "peers": [{"mac": "34:85:18:6A:01:C4", "role": "node", "node": 42, "rssi": -58,
+                         "online": True, "heard_ms": 40, "lost": 0},
+                        {"mac": "34:85:18:6A:0F:10", "role": "node", "node": 43, "rssi": -71,
+                         "online": True, "heard_ms": 210, "lost": 12},
+                        {"mac": "F4:12:FA:30:9B:02", "role": "monitor", "node": 0, "rssi": -83,
+                         "online": False, "heard_ms": 65535, "lost": 0}]})
+
+
 def _network_json():
     if not _BOARD["board_rev"].startswith("2"):
         return {"available": False}
@@ -2228,6 +2250,7 @@ def _network_json():
                       "wcb": _config.get("wcbenable") == "y",
                       # the mock's WCB never "joins", so nothing waits for a restart
                       "wcb_running": False}}
+    _wireless_live(d["wireless"], on)
     if on:
         d["bus"].update({"tx": 1834, "rx": 5210, "tx_failed": 0, "bus_off": 0, "tec": 0, "rec": 0})
         d["nodes"] = [
