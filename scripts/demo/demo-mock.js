@@ -78,6 +78,7 @@
     '/api/network/image',
     '/api/network/clear',
     '/api/network/update',
+    '/api/network/bridge/send',
     '/api/power',
     '/api/power/history',
     '/api/powerlog',
@@ -2343,6 +2344,11 @@
           if (canUpdateJson().busy) return textRes('an update is running', 409);
           state.canUpdate.image = null;
           return textRes('OK');
+        }
+        if (path === '/api/network/bridge/send') {
+          // The demo's bus has no DroidCANBridge boards (can_bridge_sender.h's refusals).
+          if (state.config.can !== 'y') return textRes('not sent: CAN is off', 409);
+          return textRes('not sent: no bridge on the bus has that label', 409);
         }
         if (path === '/api/network/update') {
           if (canUpdateJson().busy) return textRes('another update is running', 409);

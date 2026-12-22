@@ -23,6 +23,9 @@
 //    "bridge":{"info":"known","label":"dome-front-psi","profile":"PSI Pro",
 //              "profile_id":2,"baud":2400,"format":"8N1","host":10,"shares":0}
 //
+//    and, from the sender (can_bridge_sender.h), what Amidala has sent it:
+//    "amidala":{"claimed":true,"sent":12,"bytes":340,"refused":1}
+//
 // `shares` is another online bridge with the same label (ignoring case), or
 // 0; `host` is the node that claimed the port, 0 for none. Until `info` is
 // "known", only `info` is given.
@@ -47,6 +50,7 @@
 #include "can/can_update.h"
 #include "can/can_safety.h"
 #include "can/can_routes.h"
+#include "can/can_bridge_sender.h"
 #include "can/can_bridges.h"
 #include "punder_can/safety.h"
 
@@ -124,6 +128,7 @@ struct NetworkInfo {
   const punder_can::SafetyPublisher *safety = nullptr;  // the motion permit
   const can_routes::Route *routes = nullptr;  // kMaxRoutes of them: commands over CAN
   const CanBridges *bridges = nullptr;        // DroidCANBridge boards
+  const CanBridgeSender *bridgeSender = nullptr;  // what Amidala sent them
 };
 
 namespace network_json {
@@ -158,7 +163,8 @@ inline void appendUpdate(String &json, const CanUpdate &u) {
   json += buf;
 }
 
-inline void appendBridge(String &json, const CanBridges &bridges, const CanBridges::Bridge &b) {
+inline void appendBridge(String &json, const CanBridges &bridges, const CanBridges::Bridge &b,
+                         const CanBridgeSender *sender = nullptr) {
   json += ",\"bridge\":{\"info\":\"";
   json += CanBridges::infoName(b.info);
   json += '"';
@@ -171,6 +177,13 @@ inline void appendBridge(String &json, const CanBridges &bridges, const CanBridg
              CanBridges::profileName(b.profile, profile, sizeof(profile)), (unsigned)b.profile, (unsigned long)b.baud, CanBridges::formatName(b.format),
              (unsigned)b.host, (unsigned)bridges.sharesLabel(b));
     json += buf;
+    if (sender) {
+      CanBridgeSender::Stats st = sender->stats(b.id);
+      snprintf(buf, sizeof(buf), ",\"amidala\":{\"claimed\":%s,\"sent\":%lu,\"bytes\":%lu,\"refused\":%lu}",
+               sender->claimed(b.id) ? "true" : "false", (unsigned long)st.sent, (unsigned long)st.bytes,
+               (unsigned long)st.refused);
+      json += buf;
+    }
   }
   json += '}';
 }
@@ -225,7 +238,7 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
     }
     if (info.update) json += info.update->fits(*n) ? ",\"fits\":true" : ",\"fits\":false";
     if (info.bridges)
-      if (const CanBridges::Bridge *b = info.bridges->bridge(n->id)) appendBridge(json, *info.bridges, *b);
+      if (const CanBridges::Bridge *b = info.bridges->bridge(n->id)) appendBridge(json, *info.bridges, *b, info.bridgeSender);
     json += '}';
   }
   json += ']';

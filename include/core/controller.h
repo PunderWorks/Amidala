@@ -381,6 +381,8 @@ public:
   const punder_can::SafetyPublisher &canSafety() const { return fCanSafety; }
   // The DroidCANBridge boards on the bus, by node ID and label.
   const CanBridges &canBridges() const { return fCanBridges; }
+  // What Amidala has sent each bridge (the Network page).
+  const CanBridgeSender &canBridgeSender() const { return fCanBridgeSender; }
   // A sequence's bridge event: text to the bridge with this label, logged
   // either way (can_bridge_sender.h).
   void sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol);

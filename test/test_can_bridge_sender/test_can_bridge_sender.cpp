@@ -6,10 +6,12 @@
 #include <string>
 #include <vector>
 
+#include "arduino_mock.h"
 #include "can/can_bridge_sender.h"
 #include "can/can_bridges.h"
 #include "punder_can/serial_bridge.h"
 #include "punder_can/static_node.h"
+#include "web/network_json.h"
 #include <unity.h>
 
 using punder_can::serial::kProfileMaestro;
@@ -302,6 +304,47 @@ void test_nothing_is_sent_while_amidala_is_off_the_bus() {
   TEST_ASSERT_EQUAL((int)Result::kOff, (int)unattached.send("psi", "x", BridgeEol::kCr).result);
 }
 
+// What's been sent each bridge, for the Network page: sends and bytes once
+// queued, refusals once the label found the bridge, whether the port is held,
+// and the "amidala" object in /api/network.
+void test_stats_count_what_each_bridge_was_sent() {
+  Rig r;
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  Bridge other(73, kProfilePsiPro, "other", 2400);
+  r.add(psi);
+  r.add(other);
+  r.run(4000);
+  TEST_ASSERT_FALSE(r.sender->claimed(72));
+  TEST_ASSERT_EQUAL(0u, r.sender->stats(72).sent);
+  r.sender->send("psi", "0T1", BridgeEol::kAuto);  // 4 bytes with the CR
+  r.sender->send("PSI", "4T6", BridgeEol::kNone);  // 3
+  const uint8_t move[] = {0xAA, 0x0C, 0x04, 0x00, 0x70, 0x2E};
+  r.sender->sendMaestro("psi", move, sizeof(move));  // refused: a PSI Pro
+  r.sender->send("nobody", "x", BridgeEol::kCr);     // no bridge: counts against none
+  r.run(1000);
+  CanBridgeSender::Stats st = r.sender->stats(72);
+  TEST_ASSERT_EQUAL(2u, st.sent);
+  TEST_ASSERT_EQUAL(7u, st.bytes);
+  TEST_ASSERT_EQUAL(1u, st.refused);
+  TEST_ASSERT_TRUE(r.sender->claimed(72));
+  TEST_ASSERT_EQUAL(0u, r.sender->stats(73).sent);
+  TEST_ASSERT_FALSE(r.sender->claimed(73));
+  TEST_ASSERT_EQUAL(0u, r.sender->stats(5).sent);  // not a bridge ID
+
+  NetworkInfo info;
+  info.enabled = true;
+  info.bridges = &r.bridges;
+  info.bridgeSender = r.sender;
+  std::string j = buildNetworkJson(r.amidala, info).c_str();
+  TEST_ASSERT_TRUE(j.find("\"label\":\"psi\"") != std::string::npos);
+  TEST_ASSERT_TRUE(j.find("\"amidala\":{\"claimed\":true,\"sent\":2,\"bytes\":7,\"refused\":1}") != std::string::npos);
+  TEST_ASSERT_TRUE(j.find("\"amidala\":{\"claimed\":false,\"sent\":0,\"bytes\":0,\"refused\":0}") != std::string::npos);
+  // Without a sender, no "amidala" object.
+  info.bridgeSender = nullptr;
+  j = buildNetworkJson(r.amidala, info).c_str();
+  TEST_ASSERT_TRUE(j.find("\"amidala\"") == std::string::npos);
+}
+
 void test_result_text() {
   TEST_ASSERT_EQUAL_STRING("sent", CanBridgeSender::resultText(Result::kQueued));
   TEST_ASSERT_EQUAL_STRING("not sent: the e-stop is on", CanBridgeSender::resultText(Result::kEstop));
@@ -323,6 +366,7 @@ int main() {
   RUN_TEST(test_a_restarted_bridge_is_claimed_again);
   RUN_TEST(test_text_waits_while_the_buffer_is_full);
   RUN_TEST(test_nothing_is_sent_while_amidala_is_off_the_bus);
+  RUN_TEST(test_stats_count_what_each_bridge_was_sent);
   RUN_TEST(test_result_text);
   return UNITY_END();
 }

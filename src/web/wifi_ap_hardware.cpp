@@ -18,6 +18,7 @@ static void handleApiNetwork() {
     info.safety = &sCtrl->canSafety();
     info.routes = sCtrl->params.canRoutes;
     info.bridges = &sCtrl->canBridges();
+    info.bridgeSender = &sCtrl->canBridgeSender();
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");
@@ -482,6 +483,41 @@ static void handleApiNetworkClear() {
     if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
     if (!sCtrl->canUpdate().clearImage()) {
         sServer.send(409, "text/plain", "an update is running");
+        return;
+    }
+    sServer.send(200, "text/plain", "OK");
+}
+
+// POST /api/network/bridge/send (label, text): text to the device behind
+// the bridge with that label, with its own line ending, to try a bridge out.
+// Refused as a sequence step would be (the e-stop, a missing or shared
+// label, a full buffer), with the reason.
+static void handleApiNetworkBridgeSend() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "not ready"); return; }
+    String label = sServer.arg("label");
+    String text = sServer.arg("text");
+    label.trim();
+    if (!label.length() || label.length() > punder_can::serial::kMaxLabel) {
+        sServer.send(400, "text/plain", "a bridge's label is 1 to 32 characters");
+        return;
+    }
+    if (!text.length() || text.length() > 79) {
+        sServer.send(400, "text/plain", "text is 1 to 79 characters");
+        return;
+    }
+    for (size_t i = 0; i < text.length(); i++) {
+        if ((unsigned char)text[i] < 0x20) {
+            sServer.send(400, "text/plain", "the text can't hold control characters");
+            return;
+        }
+    }
+    CanBridgeSender::Outcome o = sCtrl->bridgeSend(label.c_str(), text.c_str(), sequence_store::BridgeEol::kAuto);
+    char line[160];
+    snprintf(line, sizeof(line), "Network page: \"%s\" to bridge \"%s\" %s", text.c_str(), label.c_str(),
+             CanBridgeSender::resultText(o.result));
+    monAppend(line, 'i');
+    if (o.result != CanBridgeSender::Result::kQueued) {
+        sServer.send(409, "text/plain", CanBridgeSender::resultText(o.result));
         return;
     }
     sServer.send(200, "text/plain", "OK");
@@ -1100,6 +1136,7 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/network/image", HTTP_POST, handleApiNetworkImagePost, handleApiNetworkImageUpload);
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);
     sServer.on("/api/network/update", HTTP_POST, handleApiNetworkUpdate);
+    sServer.on("/api/network/bridge/send", HTTP_POST, handleApiNetworkBridgeSend);
 #endif
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
     sServer.on("/api/power",  HTTP_POST, handleApiPowerPost);
