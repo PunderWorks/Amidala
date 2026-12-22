@@ -21,6 +21,10 @@
 // port to ask about, so it isn't asked; it's listed as kBootloader until it
 // identifies again running its app.
 //
+// Vocalizer CAN (an HCR with a CAN wrapper, node 50, named kVocalizerName)
+// shows the bus the same one HCR-profile port, so it's tracked here too, in
+// a slot of its own (bridge_slots.h). Anything else at an ID is ignored.
+//
 // Labels are matched ignoring case: "Dome-Front-PSI" and "dome-front-psi"
 // are the same label, and two bridges that have it are a duplicate, which
 // find() reports rather than picking one.
@@ -34,16 +38,17 @@
 #include <string.h>
 #include <strings.h>
 
+#include "can/bridge_slots.h"
 #include "punder_can/node.h"
 #include "punder_can/node_ids.h"
 #include "punder_can/serial_link.h"
 
 class CanBridges {
 public:
-  static constexpr const char *kNodeName = "com.punderworks.droidcanbridge";
+  static constexpr const char *kNodeName = bridge_slots::kBridgeName;
+  static constexpr const char *kVocalizerName = bridge_slots::kVocalizerName;
   static constexpr uint8_t kPort = 0;  // a bridge has one port
-  static constexpr uint8_t kMaxBridges =
-      punder_can::node_ids::kBridgeMax - punder_can::node_ids::kBridgeMin + 1;
+  static constexpr uint8_t kMaxBridges = bridge_slots::kCount;
   static constexpr uint32_t kRetryMs = 2000;
   static constexpr uint8_t kRounds = 3;
 
@@ -117,8 +122,8 @@ public:
 
   // The bridge at this node ID, or null.
   const Bridge *bridge(uint8_t id) const {
-    if (!punder_can::node_ids::isBridge(id)) return nullptr;
-    const Bridge &b = fBridges[id - punder_can::node_ids::kBridgeMin];
+    if (!bridge_slots::has(id)) return nullptr;
+    const Bridge &b = fBridges[bridge_slots::slot(id)];
     return b.id ? &b : nullptr;
   }
 
@@ -222,8 +227,9 @@ private:
   // bootloader, or an app handing over to it.
   static bool inBootloader(const punder_can::NodeInfo &n) { return n.mode == 2 || n.mode == 3; }
 
+  // Whether n gives the name its ID is for (bridge_slots::expectedName()).
   static bool isBridgeName(const punder_can::NodeInfo &n) {
-    return n.info == punder_can::NodeInfo::Info::kKnown && strcmp(n.name, kNodeName) == 0;
+    return n.info == punder_can::NodeInfo::Info::kKnown && strcmp(n.name, bridge_slots::expectedName(n.id)) == 0;
   }
 
   void ask(Bridge &b) {
@@ -285,8 +291,8 @@ private:
 
   void nodeEvent(const punder_can::NodeInfo &info, punder_can::NodeEvent ev) {
     using punder_can::NodeEvent;
-    if (!punder_can::node_ids::isBridge(info.id)) return;
-    Bridge &b = fBridges[info.id - punder_can::node_ids::kBridgeMin];
+    if (!bridge_slots::has(info.id)) return;
+    Bridge &b = fBridges[bridge_slots::slot(info.id)];
     switch (ev) {
     case NodeEvent::kIdentified:
       if (!isBridgeName(info)) {

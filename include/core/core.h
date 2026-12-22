@@ -9,6 +9,7 @@
 #include <string.h>
 #include <ctype.h>
 
+#include "can/bridge_slots.h"     // constants only: no CAN code on V1
 #include "punder_can/node_ids.h"  // constants only: no CAN code on V1
 
 #ifndef MAX_GESTURE_LENGTH
@@ -332,10 +333,11 @@ inline uint8_t parseUintArgs(const char *cmd, uint16_t *args, uint8_t maxargs) {
 // cannode=N: Amidala's DroneCAN node ID, 1-125. Also read under its old
 // name, dpscannode, from before CAN was more than the power boards.
 // Amidala's own CAN node ID: 1-125, but never in DroidCANBridge's block
-// (70-99, punder_can::node_ids), which every bridge takes its ID from. An ID
-// in the block is refused and leaves value as it was.
+// (70-99, punder_can::node_ids), which every bridge takes its ID from, and
+// never Vocalizer CAN's 50 (bridge_slots.h). Such an ID is refused and
+// leaves value as it was.
 inline bool canNodeIsBridges(uint32_t id) {
-  return id >= punder_can::node_ids::kBridgeMin && id <= punder_can::node_ids::kBridgeMax;
+  return id <= 0xFF && bridge_slots::has((uint8_t)id);
 }
 inline bool parseCanNode(const char *cmd, uint8_t &value) {
   uint8_t id = value;

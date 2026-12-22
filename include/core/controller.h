@@ -1029,9 +1029,9 @@ private:
   CanUpdate &fCanUpdate;
   punder_can::SafetyPublisher fCanSafety;
   CanCommands &fCanCommands;
-  // DroidCANBridge boards (can_bridges.h), read through the serial host that
+  // DroidCANBridge boards and Vocalizer CAN (can_bridges.h), read through the serial host that
   // will also carry their bytes.
-  punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99)
+  punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99) and Vocalizer CAN (50)
   CanBridges &fCanBridges;
   CanBridgeSender &fCanBridgeSender;  // text and Maestro moves to bridges (~31 KB, PSRAM)
   BridgeReplyMonitor &fBridgeReplies;  // their devices' replies, to the Serial Monitor (~4 KB, PSRAM)

@@ -1,8 +1,9 @@
 // bridge_reply_monitor.h
 // Shows what devices behind DroidCANBridges send back (an HCR Vocalizer's
-// answer to a query, a PSI Pro's reply) in the Serial Monitor, one line per
-// reply, the same way a serial port's RX is shown (monitor_drain.h): split
-// at CR or LF, or after 100 ms of silence, printable ASCII only.
+// answer to a query, a PSI Pro's reply), and what Vocalizer CAN sends back,
+// in the Serial Monitor, one line per reply, the same way a serial port's RX
+// is shown (monitor_drain.h): split at CR or LF, or after 100 ms of silence,
+// printable ASCII only.
 //
 // Each line starts with the bridge's label, or "CAN <id>" when it has none
 // ("dome-psi: OK"). CanBridgeSender hands over the bytes (its reply sink);
@@ -18,11 +19,11 @@
 #include <string.h>
 
 #include "console/monitor_drain.h"
-#include "punder_can/node_ids.h"
+#include "can/bridge_slots.h"
 
 class BridgeReplyMonitor {
 public:
-  static constexpr uint8_t kBridges = punder_can::node_ids::kBridgeMax - punder_can::node_ids::kBridgeMin + 1;
+  static constexpr uint8_t kBridges = bridge_slots::kCount;
   // A line's label prefix: a long label is cut so the reply keeps most of
   // the monitor line.
   static constexpr uint8_t kMaxPrefix = 20;
@@ -36,8 +37,8 @@ public:
 
   // Bytes bridge `bridge` (labelled `label`, "" for none) passed on.
   void feed(uint8_t bridge, const char *label, const uint8_t *data, uint8_t len, uint32_t nowMs) {
-    if (!punder_can::node_ids::isBridge(bridge) || !data) return;
-    uint8_t i = (uint8_t)(bridge - punder_can::node_ids::kBridgeMin);
+    if (!bridge_slots::has(bridge) || !data) return;
+    uint8_t i = bridge_slots::slot(bridge);
     MonDrainState &s = fState[i];
     for (uint8_t k = 0; k < len; k++) {
       if (s.pos == 0) setPrefix(i, bridge, label);

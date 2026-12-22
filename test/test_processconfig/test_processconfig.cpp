@@ -1094,6 +1094,11 @@ void test_dps_can_params_parse_and_clamp() {
     TEST_ASSERT_FALSE(parseCanNode("cannode=99", p.cannode));
     TEST_ASSERT_FALSE(parseCanNode("dpscannode=85", p.cannode));
     TEST_ASSERT_EQUAL(34, p.cannode);
+    // So is Vocalizer CAN's node 50.
+    TEST_ASSERT_FALSE(parseCanNode("cannode=50", p.cannode));
+    TEST_ASSERT_EQUAL(34, p.cannode);
+    TEST_ASSERT_TRUE(parseCanNode("cannode=51", p.cannode));
+    TEST_ASSERT_EQUAL(51, p.cannode);
     TEST_ASSERT_TRUE(parseCanNode("cannode=69", p.cannode));
     TEST_ASSERT_EQUAL(69, p.cannode);
     TEST_ASSERT_TRUE(parseCanNode("cannode=100", p.cannode));

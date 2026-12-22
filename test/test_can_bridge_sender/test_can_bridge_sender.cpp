@@ -55,10 +55,10 @@ struct Bridge {
   uint8_t profile;
   std::string label;
 
-  Bridge(uint8_t nodeId, uint8_t prof, const char *lbl, uint32_t baud)
+  Bridge(uint8_t nodeId, uint8_t prof, const char *lbl, uint32_t baud, const char *name = CanBridges::kNodeName)
       : uart(baud), id(nodeId), profile(prof), label(lbl) {
     punder_can::Identity ident;
-    ident.name = CanBridges::kNodeName;
+    ident.name = name;
     node.setIdentity(ident);
     TEST_ASSERT_TRUE(serial.add(port));
     TEST_ASSERT_TRUE(serial.attach(node));
@@ -381,6 +381,41 @@ void test_replies_from_a_claimed_bridge_reach_the_sink() {
   TEST_ASSERT_EQUAL_UINT32(0, r.sender->stats(75).received);
 }
 
+// Vocalizer CAN (node 50) is driven like an HCR behind a bridge:
+// hcrbridge=vocalizer sends to it, and its replies come back tagged 50.
+void test_vocalizer_can_at_node_50_takes_text_and_replies() {
+  Rig r;
+  Replies got;
+  r.sender->setReplySink(collect, &got);
+  Bridge voc(punder_can::node_ids::kVocalizer, CanBridges::kProfileHcr, "vocalizer", 9600,
+             CanBridges::kVocalizerName);
+  Bridge psi(99, kProfilePsiPro, "psi", 2400);
+  r.add(voc);
+  r.add(psi);
+  r.run(4000);
+  CanBridgeSender::Outcome o = r.sender->send("vocalizer", "<SH1>", BridgeEol::kAuto);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)o.result);
+  TEST_ASSERT_EQUAL(50, o.node);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->send("psi", "0T1", BridgeEol::kAuto).result);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("<SH1>", voc.device.c_str());  // auto: none for an HCR
+  TEST_ASSERT_EQUAL_STRING("0T1\r", psi.device.c_str());
+  TEST_ASSERT_EQUAL(10, voc.port.host());
+  TEST_ASSERT_TRUE(r.sender->used(50));
+  TEST_ASSERT_TRUE(r.sender->claimed(50));
+  TEST_ASSERT_EQUAL_UINT32(1, r.sender->stats(50).sent);
+  TEST_ASSERT_EQUAL_UINT32(1, r.sender->stats(99).sent);  // its own slot, not 50's
+  const uint8_t answer[] = {'O', 'K', '\r'};
+  voc.port.onUartRx(answer, sizeof(answer), sNow);
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("OK\r", got.bytes.c_str());
+  for (uint8_t id : got.from) TEST_ASSERT_EQUAL(50, id);
+  TEST_ASSERT_EQUAL_UINT32(3, r.sender->stats(50).received);
+  // IDs Amidala doesn't track have no stats.
+  TEST_ASSERT_FALSE(r.sender->used(51));
+  TEST_ASSERT_EQUAL_UINT32(0, r.sender->stats(51).sent);
+}
+
 void test_result_text() {
   TEST_ASSERT_EQUAL_STRING("sent", CanBridgeSender::resultText(Result::kQueued));
   TEST_ASSERT_EQUAL_STRING("not sent: the e-stop is on", CanBridgeSender::resultText(Result::kEstop));
@@ -404,6 +439,7 @@ int main() {
   RUN_TEST(test_nothing_is_sent_while_amidala_is_off_the_bus);
   RUN_TEST(test_stats_count_what_each_bridge_was_sent);
   RUN_TEST(test_replies_from_a_claimed_bridge_reach_the_sink);
+  RUN_TEST(test_vocalizer_can_at_node_50_takes_text_and_replies);
   RUN_TEST(test_result_text);
   return UNITY_END();
 }

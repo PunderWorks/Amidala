@@ -6,8 +6,9 @@
 // The label is looked up in CanBridges (ignoring case). A label no online
 // bridge has, or one two bridges share, sends nothing and says why. Found,
 // the text and its line ending go to that bridge's port 0 through a
-// PunderCAN SerialLink, one per bridge ID in the 70-99 block, added to the
-// serial host the first time it's used. The bytes pass through the bridge
+// PunderCAN SerialLink, one per bridge ID in the 70-99 block and one for
+// Vocalizer CAN at node 50 (bridge_slots.h), added to the serial host the
+// first time it's used. The bytes pass through the bridge
 // untouched, so they're whatever the device behind it expects.
 //
 // A link claims its port with Configure: baud 0 (the bridge keeps its
@@ -33,6 +34,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "can/bridge_slots.h"
 #include "can/can_bridges.h"
 #include "punder_can/node_ids.h"
 #include "punder_can/serial_link.h"
@@ -147,13 +149,13 @@ public:
   // For the Network page: what's been sent each bridge, and whether Amidala
   // holds its port now.
   Stats stats(uint8_t bridge) const {
-    return punder_can::node_ids::isBridge(bridge) ? fStats[index(bridge)] : Stats();
+    return bridge_slots::has(bridge) ? fStats[index(bridge)] : Stats();
   }
   bool claimed(uint8_t bridge) const { return used(bridge) && linkAt(index(bridge)).configured(); }
 
   // For the tests and the console.
   const punder_can::SerialLink &linkFor(uint8_t bridge) const { return linkAt(index(bridge)); }
-  bool used(uint8_t bridge) const { return punder_can::node_ids::isBridge(bridge) && fUsed[index(bridge)]; }
+  bool used(uint8_t bridge) const { return bridge_slots::has(bridge) && fUsed[index(bridge)]; }
 
   static const char *resultText(Result r) {
     switch (r) {
@@ -223,8 +225,8 @@ private:
     return o;
   }
 
-  static uint8_t index(uint8_t bridge) { return (uint8_t)(bridge - punder_can::node_ids::kBridgeMin); }
-  static uint8_t id(uint8_t i) { return (uint8_t)(punder_can::node_ids::kBridgeMin + i); }
+  static uint8_t index(uint8_t bridge) { return bridge_slots::slot(bridge); }
+  static uint8_t id(uint8_t i) { return bridge_slots::id(i); }
 
   punder_can::SerialLink &link(uint8_t i) { return *reinterpret_cast<punder_can::SerialLink *>(fLinkMem[i]); }
   const punder_can::SerialLink &linkAt(uint8_t i) const {
