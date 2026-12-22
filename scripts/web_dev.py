@@ -2181,7 +2181,7 @@ def _servos_json():
 # The CAN motion permit (can_safety.h): everything stops on an e-stop.
 _can_safety = {"estop": False}
 # What Amidala has sent each bridge (can_bridge_sender.h's Stats), by node.
-_bridge_sent = {72: {"sent": 12, "bytes": 84, "refused": 1}}
+_bridge_sent = {72: {"sent": 12, "bytes": 84, "refused": 1, "received": 9}}
 
 _can_update = {"image": None, "target": 0, "started": 0.0, "result": "none"}
 
@@ -2243,7 +2243,7 @@ def _network_json():
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 73}),
         ]:
             if b["info"] == "known":
-                st = _bridge_sent.get(nid, {"sent": 0, "bytes": 0, "refused": 0})
+                st = _bridge_sent.get(nid, {"sent": 0, "bytes": 0, "refused": 0, "received": 0})
                 b = dict(b, amidala=dict(st, claimed=bool(st["sent"]) or b.get("host") == node))
             n = dict(bridge, id=nid, bridge=b)
             if b["info"] == "bootloader":
@@ -3303,7 +3303,7 @@ class _Handler(SimpleHTTPRequestHandler):
             if len(hits) > 1:
                 self._text("not sent: two bridges have that label", 409)
                 return
-            st = _bridge_sent.setdefault(hits[0]["id"], {"sent": 0, "bytes": 0, "refused": 0})
+            st = _bridge_sent.setdefault(hits[0]["id"], {"sent": 0, "bytes": 0, "refused": 0, "received": 0})
             eol = 0 if hits[0]["bridge"].get("profile_id") in (3, 4) else 1
             st["sent"] += 1
             st["bytes"] += len(text) + eol

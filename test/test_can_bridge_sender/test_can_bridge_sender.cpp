@@ -337,12 +337,48 @@ void test_stats_count_what_each_bridge_was_sent() {
   info.bridgeSender = r.sender;
   std::string j = buildNetworkJson(r.amidala, info).c_str();
   TEST_ASSERT_TRUE(j.find("\"label\":\"psi\"") != std::string::npos);
-  TEST_ASSERT_TRUE(j.find("\"amidala\":{\"claimed\":true,\"sent\":2,\"bytes\":7,\"refused\":1}") != std::string::npos);
-  TEST_ASSERT_TRUE(j.find("\"amidala\":{\"claimed\":false,\"sent\":0,\"bytes\":0,\"refused\":0}") != std::string::npos);
+  TEST_ASSERT_TRUE(j.find("\"amidala\":{\"claimed\":true,\"sent\":2,\"bytes\":7,\"refused\":1,\"received\":0}") != std::string::npos);
+  TEST_ASSERT_TRUE(j.find("\"amidala\":{\"claimed\":false,\"sent\":0,\"bytes\":0,\"refused\":0,\"received\":0}") != std::string::npos);
   // Without a sender, no "amidala" object.
   info.bridgeSender = nullptr;
   j = buildNetworkJson(r.amidala, info).c_str();
   TEST_ASSERT_TRUE(j.find("\"amidala\"") == std::string::npos);
+}
+
+// What the device behind a bridge sends back reaches the reply sink, tagged
+// with the bridge, and counts in its stats; a bridge Amidala hasn't sent to
+// (and so hasn't claimed) passes nothing on.
+struct Replies {
+  std::string bytes;
+  std::vector<uint8_t> from;
+};
+static void collect(void *ctx, uint8_t bridge, const uint8_t *data, uint8_t len) {
+  Replies &r = *static_cast<Replies *>(ctx);
+  r.bytes.append((const char *)data, len);
+  r.from.push_back(bridge);
+}
+
+void test_replies_from_a_claimed_bridge_reach_the_sink() {
+  Rig r;
+  Replies got;
+  r.sender->setReplySink(collect, &got);
+  Bridge hcr(74, CanBridges::kProfileHcr, "hcr", 9600);
+  Bridge quiet(75, kProfilePsiPro, "psi", 2400);
+  r.add(hcr);
+  r.add(quiet);
+  r.run(4000);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->send("hcr", "<QH>", BridgeEol::kAuto).result);
+  r.run(1000);
+  const uint8_t answer[] = {'H', 'C', 'R', '1', '\r'};
+  hcr.port.onUartRx(answer, sizeof(answer), sNow);
+  const uint8_t stray[] = {'x', '\r'};
+  quiet.port.onUartRx(stray, sizeof(stray), sNow);  // never claimed
+  r.run(1000);
+  TEST_ASSERT_EQUAL_STRING("HCR1\r", got.bytes.c_str());
+  TEST_ASSERT_TRUE(got.from.size() >= 1);
+  for (uint8_t id : got.from) TEST_ASSERT_EQUAL(74, id);
+  TEST_ASSERT_EQUAL_UINT32(5, r.sender->stats(74).received);
+  TEST_ASSERT_EQUAL_UINT32(0, r.sender->stats(75).received);
 }
 
 void test_result_text() {
@@ -367,6 +403,7 @@ int main() {
   RUN_TEST(test_text_waits_while_the_buffer_is_full);
   RUN_TEST(test_nothing_is_sent_while_amidala_is_off_the_bus);
   RUN_TEST(test_stats_count_what_each_bridge_was_sent);
+  RUN_TEST(test_replies_from_a_claimed_bridge_reach_the_sink);
   RUN_TEST(test_result_text);
   return UNITY_END();
 }

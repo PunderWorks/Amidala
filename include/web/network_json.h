@@ -24,7 +24,7 @@
 //              "profile_id":2,"baud":2400,"format":"8N1","host":10,"shares":0}
 //
 //    and, from the sender (can_bridge_sender.h), what Amidala has sent it:
-//    "amidala":{"claimed":true,"sent":12,"bytes":340,"refused":1}
+//    "amidala":{"claimed":true,"sent":12,"bytes":340,"refused":1,"received":5}
 //
 // `shares` is another online bridge with the same label (ignoring case), or
 // 0; `host` is the node that claimed the port, 0 for none. Until `info` is
@@ -179,9 +179,9 @@ inline void appendBridge(String &json, const CanBridges &bridges, const CanBridg
     json += buf;
     if (sender) {
       CanBridgeSender::Stats st = sender->stats(b.id);
-      snprintf(buf, sizeof(buf), ",\"amidala\":{\"claimed\":%s,\"sent\":%lu,\"bytes\":%lu,\"refused\":%lu}",
+      snprintf(buf, sizeof(buf), ",\"amidala\":{\"claimed\":%s,\"sent\":%lu,\"bytes\":%lu,\"refused\":%lu,\"received\":%lu}",
                sender->claimed(b.id) ? "true" : "false", (unsigned long)st.sent, (unsigned long)st.bytes,
-               (unsigned long)st.refused);
+               (unsigned long)st.refused, (unsigned long)st.received);
       json += buf;
     }
   }

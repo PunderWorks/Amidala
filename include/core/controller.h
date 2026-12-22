@@ -113,6 +113,7 @@ private:
 #include "can/can_audio_server.h"
 #include "can/can_bridges.h"
 #include "can/can_bridge_sender.h"
+#include "can/bridge_reply_monitor.h"
 #include "punder_can/safety.h"
 #include "punder_can/static_node.h"
 #endif
@@ -1013,6 +1014,7 @@ private:
   punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99)
   CanBridges &fCanBridges;
   CanBridgeSender &fCanBridgeSender;  // text and Maestro moves to bridges (~31 KB, PSRAM)
+  BridgeReplyMonitor &fBridgeReplies;  // their devices' replies, to the Serial Monitor (~4 KB, PSRAM)
   // The last bridge Maestro move that didn't go, so a sequence streaming
   // steps to a missing bridge says so every few seconds, not every step.
   CanBridgeSender::Result fBridgeMaestroLastFail = CanBridgeSender::Result::kQueued;

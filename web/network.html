@@ -105,7 +105,7 @@
   <div id="nodes"></div>
   <div id="bridge-try" hidden>
     <div class="pw-sec">Try a DroidCANBridge</div>
-    <div class="react">Sends text to the device behind a bridge, with the bridge&#8217;s line ending, as a sequence step or <code>AM,BRIDGE</code> would. Nothing goes while the e-stop is on.</div>
+    <div class="react">Sends text to the device behind a bridge, with the bridge&#8217;s line ending, as a sequence step or <code>AM,BRIDGE</code> would. Nothing goes while the e-stop is on. What the device sends back shows in the <a href="/monitor">Serial Monitor</a> (RX), under the bridge&#8217;s label.</div>
     <div class="bt-row">
       <select id="bt-label" aria-label="Bridge"></select>
       <input id="bt-text" maxlength="79" placeholder="Text, e.g. 0T1" aria-label="Text to send" onkeydown="if(event.key==='Enter')bridgeTry()">
@@ -163,6 +163,7 @@ function bridgeName(n) {
   if (am && (am.sent || am.refused || am.claimed)) {
     full += '<span class="full">from Amidala: '+am.sent+' sent ('+am.bytes+' bytes)'
       + (am.refused ? ' · <span class="st-bad">'+am.refused+' refused</span>' : '')
+      + (am.received ? ' · '+am.received+' bytes back' : '')
       + (am.claimed ? ' · port held' : '')+'</span>';
   }
   if (!b.label) full += '<span class="full st-bad">no label: sequences can’t send to it</span>';

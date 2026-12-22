@@ -50,6 +50,7 @@ AmidalaController::AmidalaController()
       fCanCommands(allocInPSRAM<CanCommands>(false)),
       fCanBridges(allocInPSRAM<CanBridges>(false)),
       fCanBridgeSender(allocInPSRAM<CanBridgeSender>(false)),
+      fBridgeReplies(allocInPSRAM<BridgeReplyMonitor>(false)),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
       fSounds(allocInPSRAM<SoundLibrary>(false)),
@@ -276,6 +277,13 @@ void AmidalaController::setup() {
   if (!fSerialHost.attach(fCanNode) || !fCanBridges.attach(fCanNode, fSerialHost))
     fConsole.println(F("CAN: serial bridges didn't attach"));
   fCanBridgeSender.attach(fCanNode, fSerialHost, fCanBridges);
+  // What a bridge's device answers goes to the Serial Monitor, under the
+  // bridge's label (bridge_reply_monitor.h).
+  fCanBridgeSender.setReplySink([](void *ctx, uint8_t bridge, const uint8_t *data, uint8_t len) {
+    AmidalaController &c = *static_cast<AmidalaController *>(ctx);
+    const CanBridges::Bridge *b = c.fCanBridges.bridge(bridge);
+    c.fBridgeReplies.feed(bridge, b ? b->label : "", data, len, millis());
+  }, this);
   fCanBridges.setLogger([](void *ctx, const CanBridges::Bridge &b, CanBridges::Event ev) {
     static_cast<AmidalaController *>(ctx)->logCanBridge(b, ev);
   }, this);

@@ -326,6 +326,7 @@ void AmidalaController::pollCan(uint32_t nowMs) {
   fCanBridges.tick(nowMs);
   fCanBridgeSender.setEstop(isEstopActive());
   fCanBridgeSender.tick();
+  fBridgeReplies.tick(nowMs);
   // The motion permit: every loop, so any change to fMotorLock goes out
   // within one loop, and at 10 Hz besides.
   updateCanSafety();
