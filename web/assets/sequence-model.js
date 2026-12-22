@@ -1500,17 +1500,50 @@ var SequenceModel = (function () {
     return out;
   }
 
-  // The labels of the bridges on the bus, for the inspector's picker.
+  // The labels of the online bridges on the bus, for the inspector's picker.
   function bridgeLabels(network) {
     var out = [];
     var seen = {};
     ((network && network.nodes) || []).forEach(function (n) {
       var b = n && n.bridge;
-      if (!b || b.info !== 'known' || !b.label || seen[b.label.toLowerCase()]) return;
+      if (!b || n.online === false || b.info !== 'known' || !b.label || seen[b.label.toLowerCase()]) return;
       seen[b.label.toLowerCase()] = true;  // labels match ignoring case
       out.push(b.label);
     });
     return out.sort(function (a, c) { return a.toLowerCase() < c.toLowerCase() ? -1 : 1; });
+  }
+
+  // Why a step sending to the bridge labelled `label` wouldn't go out right
+  // now, from /api/network, or '' when it would (what can_bridge_sender.h
+  // checks, short of the e-stop).
+  function bridgeProblem(label, network) {
+    if (!network || !network.available) return 'This board has no CAN, so bridge steps won’t send';
+    if (!network.enabled) return 'CAN is off, so bridge steps won’t send';
+    var want = String(label || '').toLowerCase();
+    var hits = 0;
+    ((network.nodes) || []).forEach(function (n) {
+      var b = n && n.bridge;
+      if (b && n.online !== false && b.info === 'known' && String(b.label || '').toLowerCase() === want) hits++;
+    });
+    if (hits === 0) return 'No bridge on the bus is labelled ' + label;
+    if (hits > 1) return 'Two bridges on the bus are labelled ' + label;
+    return '';
+  }
+
+  // The problems a sequence's bridge steps have right now: one line each,
+  // once per label (or once for "no CAN" / "CAN off"). [] when there are
+  // none, or no bridge steps.
+  function sequenceBridgeProblems(seq, network) {
+    var out = [];
+    var seen = {};
+    ((seq && seq.events) || []).forEach(function (ev) {
+      if (!ev || ev.type !== 'bridge') return;
+      var why = bridgeProblem(ev.bridge, network);
+      if (!why || seen[why.toLowerCase()]) return;
+      seen[why.toLowerCase()] = true;
+      out.push(why);
+    });
+    return out;
   }
 
   function placeholderForParam(dev, cmd, p) {
@@ -1911,6 +1944,8 @@ var SequenceModel = (function () {
     buildSerialAssets: buildSerialAssets,
     buildBridgeAssets: buildBridgeAssets,
     bridgeLabels: bridgeLabels,
+    bridgeProblem: bridgeProblem,
+    sequenceBridgeProblems: sequenceBridgeProblems,
     MAX_BRIDGE_LABEL: MAX_BRIDGE_LABEL,
     BRIDGE_EOLS: BRIDGE_EOLS,
     BRIDGE_EOL_LABELS: BRIDGE_EOL_LABELS,
