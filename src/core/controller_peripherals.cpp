@@ -311,6 +311,9 @@ const char *AmidalaController::wcanErrorText() const {
 // Frames for Amidala's node waiting in WirelessCan, read once a loop (the node
 // reads at most 32 a loop, so ~4 loops of slack).
 static constexpr size_t kWcanNodeRxFrames = 128;
+// Frames heard in monitor mode, waiting for the Serial Monitor; at most 32 a
+// loop are read and 20 a second shown, so the rest overwrite (and count).
+static constexpr size_t kWcanMonitorFrames = 64;
 
 // The wire (Esp32TwaiBus) and the air (WirelessCan), from the settings
 // (wireless_can_plan.h). The order matters: the air stops before the wire
@@ -347,6 +350,7 @@ void AmidalaController::applyWirelessCan(uint32_t nowMs) {
     }
     fWcan.end();
     fWcanSup.stopped();
+    fWcanMonThrottle.reset();
     fWcanError = wireless_can::Error::None;
     if (step == Step::kStop) fConsole.println(F("WirelessCAN: off"));
   }
@@ -382,6 +386,12 @@ void AmidalaController::applyWirelessCan(uint32_t nowMs) {
       if (!fWcanNodeRxStore) fWcanNodeRxStore = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
       cfg.nodeRxStorage = fWcanNodeRxStore;
       cfg.nodeRxBytes = fWcanNodeRxStore ? bytes : 0;
+    }
+    if (want.mode == wcan::Mode::kMonitor) {
+      const size_t bytes = wireless_can::MonitorRing::bytesFor(kWcanMonitorFrames);
+      if (!fWcanMonitorStore) fWcanMonitorStore = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
+      cfg.monitorStorage = fWcanMonitorStore;
+      cfg.monitorBytes = fWcanMonitorStore ? bytes : 0;
     }
     if (want.mode == wcan::Mode::kGateway) {
       cfg.twaiTxPin = CAN_TX_PIN;
@@ -422,8 +432,41 @@ punder_can::BusStats AmidalaController::canBusStats() const {
   return punder_can::BusStats();
 }
 
+void AmidalaController::logWirelessCanHeard(uint32_t nowMs) {
+  if (fWcanPlan.mode != wcan::Mode::kMonitor || !fWcanSup.active() || fWcanSup.failed()) return;
+  wireless_can::ReceivedFrame heard[8];
+  for (int round = 0; round < 4; round++) {  // up to 32 a loop
+    size_t n = fWcan.readMonitor(heard, 8);
+    for (size_t i = 0; i < n; i++) {
+      if (!fWcanMonThrottle.allow(nowMs)) continue;
+      const wireless_can::ReceivedFrame &rf = heard[i];
+      wcan::HeardFrame f;
+      f.id = rf.frame.id;
+      f.extended = rf.frame.extended;
+      f.remote = rf.frame.remote;
+      f.dlc = rf.frame.dlc;
+      memcpy(f.data, rf.frame.data, sizeof f.data);
+      f.peerNode = rf.peerNodeId;
+      f.peerMacTail[0] = rf.peer.b[4];
+      f.peerMacTail[1] = rf.peer.b[5];
+      f.rssi = rf.rssiDbm;
+      char line[MON_LINE_LEN];
+      wcan::formatHeard(f, line, sizeof line);
+      monAppend(line, 'r');
+    }
+    if (n < 8) break;
+  }
+  fWcanMonThrottle.roll(nowMs);
+  if (uint32_t notShown = fWcanMonThrottle.takeNotShown()) {
+    char line[MON_LINE_LEN];
+    snprintf(line, sizeof line, "AIR: %lu more frames not shown", (unsigned long)notShown);
+    monAppend(line, 'i');
+  }
+}
+
 void AmidalaController::pollCan(uint32_t nowMs) {
   applyWirelessCan(nowMs);
+  logWirelessCanHeard(nowMs);
   // The bus Amidala's node uses: the air in node and gateway modes, else the
   // wire; none while the one it needs isn't running.
   punder_can::CanBus *bus = nullptr;
