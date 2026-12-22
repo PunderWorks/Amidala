@@ -558,6 +558,9 @@ def parse_dev_config(path):
         "outboundserial":0,
         "hcrlink":       0,
         "hcrbridge":     "",
+        "wcanenable":    "n",
+        "wcanmode":      "gateway",
+        "wcannet":       "",
         "dps1powers":    15,
         "dps2powers":    15,
         "powerlog":      "n",
@@ -2209,6 +2212,9 @@ def _can_update_json():
             "image": u["image"]}
 
 
+_wcan_key = None  # WirelessCAN key, "in flash": never in _config or a response but generate's
+
+
 def _network_json():
     if not _BOARD["board_rev"].startswith("2"):
         return {"available": False}
@@ -2216,7 +2222,12 @@ def _network_json():
     node = int(_config.get("cannode", 10))
     d = {"available": True, "enabled": on, "node": node,
          "self": {"state": "online" if on else "off", "id": node if on else 0},
-         "bus": {"state": "running" if on else "off"}, "nodes": []}
+         "bus": {"state": "running" if on else "off"}, "nodes": [],
+         "wireless": {"enabled": _config.get("wcanenable") == "y", "mode": _config.get("wcanmode", "gateway"),
+                      "net": _config.get("wcannet", ""), "key_set": _wcan_key is not None,
+                      "wcb": _config.get("wcbenable") == "y",
+                      # the mock's WCB never "joins", so nothing waits for a restart
+                      "wcb_running": False}}
     if on:
         d["bus"].update({"tx": 1834, "rx": 5210, "tx_failed": 0, "bus_off": 0, "tec": 0, "rec": 0})
         d["nodes"] = [
@@ -2715,6 +2726,7 @@ class _Handler(SimpleHTTPRequestHandler):
         self._text("not found", 404)
 
     def do_POST(self):
+        global _wcan_key
         path   = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
         if path == "/api/network/image":   # a binary upload
@@ -3276,6 +3288,22 @@ class _Handler(SimpleHTTPRequestHandler):
                 _capi_servo_op[bid] = {"seq": seq, "ok": True, "reason": "", "error": ""}
             self._json({"ok": True, "seq": seq})
             return
+        if path == "/api/network/wireless/generate":
+            import secrets
+            what = (parse_qs(body, keep_blank_values=True) if body else {}).get("what", [""])[0]
+            if what == "net":
+                n = 0
+                while n == 0:
+                    n = secrets.randbits(32)
+                _config["wcannet"] = "0x%08X" % n
+                self._json({"net": _config["wcannet"]})
+                return
+            if what == "key":
+                _wcan_key = secrets.token_hex(16).upper()
+                self._json({"key": _wcan_key})
+                return
+            self._text("what=net or what=key", 400)
+            return
         if path == "/api/network/bridge/send":
             form = parse_qs(body, keep_blank_values=True) if body else {}
             label = form.get("label", [""])[0].strip()
@@ -3664,6 +3692,33 @@ class _Handler(SimpleHTTPRequestHandler):
         if key == "audiohw" and value == "native" and _BOARD["board"] != "V2":
             self._text("This board has no audio output of its own: use an HCR.", 400)
             return
+
+        # WirelessCAN (wireless_can_settings.h). The key goes to "flash"
+        # (_wcan_key), never into _config, and is never sent back.
+        if key == "wcankey":
+            if value == "":
+                _wcan_key = None
+            elif not re.fullmatch(r"[0-9A-Fa-f]{32}", value) or int(value, 16) == 0:
+                self._text("the key is exactly 32 hex digits, not all zeros", 400)
+                return
+            else:
+                _wcan_key = value.upper()
+            self._text("OK")
+            return
+        if key == "wcannet":
+            v = value[2:] if value[:2].lower() == "0x" else value
+            if not re.fullmatch(r"[0-9A-Fa-f]{1,8}", v) or int(v, 16) == 0:
+                self._text("the network ID is 1-8 hex digits, not 0 (e.g. 0x1A2B3C4D)", 400)
+                return
+            _config["wcannet"] = "0x%08X" % int(v, 16)
+            self._text("OK")
+            return
+        if key == "wcanmode" and value not in ("monitor", "node", "gateway"):
+            self._text("unknown setting: wcanmode", 400)
+            return
+        # Turning one of WCB / WirelessCAN on turns the other off.
+        if key in ("wcanenable", "wcbenable") and value == "y":
+            _config["wcbenable" if key == "wcanenable" else "wcanenable"] = "n"
 
         # core.h's canNodeIsBridges(): 70-99 are DroidCANBridge's block.
         if key == "cannode" and value.strip().isdigit() and 70 <= int(value) <= 99:

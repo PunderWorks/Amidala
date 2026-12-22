@@ -79,6 +79,7 @@
     '/api/network/clear',
     '/api/network/update',
     '/api/network/bridge/send',
+    '/api/network/wireless/generate',
     '/api/power',
     '/api/power/history',
     '/api/powerlog',
@@ -987,7 +988,10 @@
       var d = {
         available: true, enabled: on, node: node,
         self: { state: on ? 'online' : 'off', id: on ? node : 0 },
-        bus: { state: on ? 'running' : 'off' }, nodes: []
+        bus: { state: on ? 'running' : 'off' }, nodes: [],
+        wireless: { enabled: state.config.wcanenable === 'y', mode: state.config.wcanmode || 'gateway',
+                    net: state.config.wcannet || '', key_set: !!state.wcanKeySet,
+                    wcb: state.config.wcbenable === 'y', wcb_running: false }
       };
       if (on) {
         d.bus.tx = 1834; d.bus.rx = 5210; d.bus.tx_failed = 0; d.bus.bus_off = 0; d.bus.tec = 0; d.bus.rec = 0;
@@ -1430,6 +1434,24 @@
       var key = params.key || '';
       var value = params.value !== undefined ? String(params.value) : '';
       var cfg = state.config;
+
+      // WirelessCAN (wireless_can_settings.h): the key is kept apart from the
+      // config (on the droid it's in flash) and never sent back.
+      if (key === 'wcankey') {
+        if (value === '') { state.wcanKeySet = false; return textRes('OK'); }
+        if (!/^[0-9A-Fa-f]{32}$/.test(value) || /^0+$/.test(value)) return textRes('the key is exactly 32 hex digits, not all zeros', 400);
+        state.wcanKeySet = true;
+        return textRes('OK');
+      }
+      if (key === 'wcannet') {
+        var hex = /^0x/i.test(value) ? value.slice(2) : value;
+        if (!/^[0-9A-Fa-f]{1,8}$/.test(hex) || parseInt(hex, 16) === 0) return textRes('the network ID is 1-8 hex digits, not 0 (e.g. 0x1A2B3C4D)', 400);
+        cfg.wcannet = '0x' + ('00000000' + parseInt(hex, 16).toString(16).toUpperCase()).slice(-8);
+        return textRes('OK');
+      }
+      if ((key === 'wcanenable' || key === 'wcbenable') && value === 'y') {
+        cfg[key === 'wcanenable' ? 'wcbenable' : 'wcanenable'] = 'n';
+      }
 
       if (key === 'audiohw' && value === 'hcr' && cfg.maestroport === 'main') {
         return textRes('the main serial port is the Maestro’s: move the Maestro first', 400);
@@ -2344,6 +2366,17 @@
           if (canUpdateJson().busy) return textRes('an update is running', 409);
           state.canUpdate.image = null;
           return textRes('OK');
+        }
+        if (path === '/api/network/wireless/generate') {
+          var rnd = function (n) { var s = ''; while (s.length < n) s += Math.floor(Math.random() * 16).toString(16); return s.toUpperCase(); };
+          if (params.what === 'net') {
+            var id = rnd(8);
+            if (/^0+$/.test(id)) id = '00000001';
+            state.config.wcannet = '0x' + id;
+            return jsonRes({ net: state.config.wcannet });
+          }
+          if (params.what === 'key') { state.wcanKeySet = true; return jsonRes({ key: rnd(32) }); }
+          return textRes('what=net or what=key', 400);
         }
         if (path === '/api/network/bridge/send') {
           // The demo's bus has no DroidCANBridge boards (can_bridge_sender.h's refusals).

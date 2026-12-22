@@ -1,4 +1,6 @@
 #include "wifi_ap_internal.h"
+#include "can/wcan_key_store.h"
+#include "can/wireless_can_settings.h"
 
 #ifndef UNIT_TEST
 
@@ -665,6 +667,40 @@ static void handleApiConfigPost() {
         }
     }
 
+    // The WirelessCAN key goes to flash, never to config.txt (so it's in no
+    // backup), and is never read back: "" forgets it.
+    if (key == "wcankey") {
+#if AMIDALA_HAS_CAN
+        if (value.isEmpty()) {
+            bool ok = clearWcanKey(sCtrl->params);
+            sServer.send(ok ? 200 : 500, "text/plain", ok ? "OK" : "flash write failed");
+            return;
+        }
+        uint8_t k[wcan::kKeyBytes];
+        if (!wcan::parseKey(value.c_str(), k)) {
+            sServer.send(400, "text/plain", "the key is exactly 32 hex digits, not all zeros");
+            return;
+        }
+        bool ok = saveWcanKey(sCtrl->params, k);
+        memset(k, 0, sizeof(k));
+        sServer.send(ok ? 200 : 500, "text/plain", ok ? "OK" : "flash write failed");
+#else
+        sServer.send(400, "text/plain", "WirelessCAN needs CAN (Amidala V2)");
+#endif
+        return;
+    }
+    if (key == "wcannet") {
+        uint32_t id;
+        if (!wcan::parseNetworkId(value.c_str(), &id)) {
+            sServer.send(400, "text/plain", "the network ID is 1-8 hex digits, not 0 (e.g. 0x1A2B3C4D)");
+            return;
+        }
+    }
+    if (key == "wcanenable" && value == "y" && !AMIDALA_HAS_CAN) {
+        sServer.send(400, "text/plain", "WirelessCAN needs CAN (Amidala V2)");
+        return;
+    }
+
     // Keys that are lists in config.txt (one line per entry) have their own
     // keys above (sstr_N, sstr_favs, estopstr_N, ...); the generic path
     // rewrites a single line, so it would drop the rest of the list.
@@ -683,6 +719,13 @@ static void handleApiConfigPost() {
     if (!updateConfigFile(key.c_str(), value.c_str())) {
         sServer.send(500, "text/plain", "SD write failed — change applied in memory only");
         return;
+    }
+    // WCB and WirelessCAN never run at once: turning one on turns the other
+    // off, saved too (wireless_can_settings.h).
+    if (const char *off = wcan::turnsOff(key.c_str(), value == "y")) {
+        String offCmd = String(off) + "=n";
+        sCtrl->fConfig.processConfig(offCmd.c_str());
+        updateConfigFile(off, "n");
     }
     // Apply I2C enable/disable immediately — no reboot required.
     if (key == "i2cenable") {

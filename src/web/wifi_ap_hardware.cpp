@@ -1,4 +1,6 @@
 #include "wifi_ap_internal.h"
+#include "can/wcan_key_store.h"
+#include "esp_random.h"
 
 #ifndef UNIT_TEST
 
@@ -19,6 +21,12 @@ static void handleApiNetwork() {
     info.routes = sCtrl->params.canRoutes;
     info.bridges = &sCtrl->canBridges();
     info.bridgeSender = &sCtrl->canBridgeSender();
+    info.wireless.enabled = sCtrl->params.wcanenable;
+    info.wireless.mode = sCtrl->params.wcanmode;
+    info.wireless.net = sCtrl->params.wcannet;
+    info.wireless.keySet = sCtrl->params.wcankeyset;
+    info.wireless.wcb = sCtrl->params.wcbenable;
+    info.wireless.wcbRunning = sCtrl->fWCB.isRunning();
     sServer.send(200, "application/json", buildNetworkJson(sCtrl->canNode(), info));
 #else
     sServer.send(200, "application/json", "{\"available\":false}");
@@ -486,6 +494,45 @@ static void handleApiNetworkClear() {
         return;
     }
     sServer.send(200, "text/plain", "OK");
+}
+
+// POST /api/network/wireless/generate (what=net|key): a random WirelessCAN
+// network ID or key from the chip's RNG, saved at once (the ID to config.txt,
+// the key to flash), and answered once as {"net":"0x..."} or {"key":"<32 hex>"}
+// so it can be copied to the boards. The key is never shown again.
+static void handleApiNetworkWirelessGenerate() {
+    if (!sCtrl) { sServer.send(500, "text/plain", "no controller"); return; }
+    String what = sServer.arg("what");
+    if (what == "net") {
+        uint32_t id = 0;
+        while (id == 0) id = esp_random();
+        char net[11];
+        wcan::formatNetworkId(id, net);
+        sCtrl->params.wcannet = id;
+        if (!updateConfigFile("wcannet", net)) {
+            sServer.send(500, "text/plain", "SD write failed — change applied in memory only");
+            return;
+        }
+        sServer.send(200, "application/json", String("{\"net\":\"") + net + "\"}");
+        return;
+    }
+    if (what == "key") {
+        uint8_t k[wcan::kKeyBytes];
+        do { esp_fill_random(k, sizeof(k)); } while (wcan::keyIsZero(k));
+        if (!saveWcanKey(sCtrl->params, k)) {
+            memset(k, 0, sizeof(k));
+            sServer.send(500, "text/plain", "flash write failed");
+            return;
+        }
+        char hex[wcan::kKeyHexLen + 1];
+        wcan::formatKey(k, hex);
+        memset(k, 0, sizeof(k));
+        sServer.sendHeader("Cache-Control", "no-store");
+        sServer.send(200, "application/json", String("{\"key\":\"") + hex + "\"}");
+        memset(hex, 0, sizeof(hex));
+        return;
+    }
+    sServer.send(400, "text/plain", "what=net or what=key");
 }
 
 // POST /api/network/bridge/send (label, text): text to the device behind
@@ -1137,6 +1184,7 @@ void registerWebHardwareRoutes() {
     sServer.on("/api/network/clear", HTTP_POST, handleApiNetworkClear);
     sServer.on("/api/network/update", HTTP_POST, handleApiNetworkUpdate);
     sServer.on("/api/network/bridge/send", HTTP_POST, handleApiNetworkBridgeSend);
+    sServer.on("/api/network/wireless/generate", HTTP_POST, handleApiNetworkWirelessGenerate);
 #endif
     sServer.on("/api/power",  HTTP_GET,  handleApiPowerGet);
     sServer.on("/api/power",  HTTP_POST, handleApiPowerPost);

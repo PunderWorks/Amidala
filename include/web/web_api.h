@@ -387,6 +387,15 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"can\":\""          + String(p.can ? "y" : "n")        + "\",";
     json += "\"cannode\":"        + String(p.cannode)                 + ",";
     json += "\"dpscan\":\""       + String(p.dpscan ? "y" : "n")     + "\",";
+    // WirelessCAN. The key itself is never sent: only whether it's set.
+    {
+      char net[11];
+      wcan::formatNetworkId(p.wcannet, net);
+      json += "\"wcanenable\":\"" + String(p.wcanenable ? "y" : "n") + "\",";
+      json += "\"wcanmode\":\""   + String(wcan::modeName((wcan::Mode)p.wcanmode)) + "\",";
+      json += "\"wcannet\":\""    + String(net) + "\",";
+      json += "\"wcankeyset\":"    + String(p.wcankeyset ? "true" : "false") + ",";
+    }
     // Parsed routes only: a prefix has no quotes or backslashes to escape.
     for (uint8_t i = 0; i < can_routes::kMaxRoutes; i++) {
         char route[24];
