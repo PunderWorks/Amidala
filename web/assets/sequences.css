@@ -257,6 +257,14 @@
   font: 600 12px/1.35 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
+/* A sequence's bridge steps that won't send right now (a missing or shared
+   label, or CAN off): a warning, not a stop. */
+.safety-banner.warn {
+  background: var(--warn-soft, rgba(183, 121, 31, .14));
+  border-color: var(--warn, #b7791f);
+  color: var(--warn, #b7791f);
+}
+
 /* ---- Collapsible Top Deck (Asset Bin / future 3D Preview slot) ---- */
 .top-deck {
   overflow: hidden;
@@ -1351,3 +1359,9 @@ dialog h1, dialog h2 {
   .seq-shell[data-phone-view="cues"] .cue-sheet { display: flex; }
   .seq-shell[data-phone-view="timeline"] .cue-sheet { display: none; }
 }
+
+/* A bridge step that won't send right now (see .safety-banner.warn): after
+   the clip and cue colours, so it wins over them. */
+.tl-clip.clip-warn { border-style: dashed; border-color: var(--warn, #b7791f); }
+.cue-card.cue-warn { border-color: var(--warn, #b7791f); }
+.cue-warn-text { color: var(--warn, #b7791f); font-size: 11px; margin-top: 2px; }

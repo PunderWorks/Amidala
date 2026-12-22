@@ -772,6 +772,7 @@
 
   function renderAll() {
     renderSafetyBanner();
+    renderBridgeBanner();
     renderSequenceBar();
     renderBin();
     renderTimelineAndViews();
@@ -787,6 +788,16 @@
     }
     b.hidden = false;
     b.textContent = 'Hardware Safety Active: ' + (_state.stopReason || 'Motors locked') + ' (Live hardware preview paused)';
+  }
+
+  // What stands in the way of this sequence's bridge steps right now: a
+  // missing or shared label, or CAN off (#bridge plan item 6).
+  function renderBridgeBanner() {
+    var b = $('bridge-banner');
+    if (!b) return;
+    var problems = SM.sequenceBridgeProblems(currentSeq(), _network);
+    b.hidden = !problems.length;
+    b.textContent = problems.length ? 'Bridge steps: ' + problems.join('. ') + '.' : '';
   }
 
   function renderSequenceBar() {
@@ -1143,7 +1154,9 @@
         if (ev.type === 'servo_group' && ev.rand_mode && ev.rand_mode !== 'none') {
           badge = '<span class="clip-rand-badge">' + (ev.rand_mode === 'flutter' ? 'Flutter' : 'Rand') + '</span>';
         }
-        lh += '<div class="tl-clip ' + clipClass(ev.type) + sel + '" data-ev-id="' + escHtml(ev._id) + '" style="left:' + left + 'px;width:' + width + 'px">' +
+        var warn = ev.type === 'bridge' ? SM.bridgeProblem(ev.bridge, _network) : '';
+        lh += '<div class="tl-clip ' + clipClass(ev.type) + sel + (warn ? ' clip-warn' : '') + '" data-ev-id="' + escHtml(ev._id) + '"' +
+          (warn ? ' title="' + escHtml(warn) + '"' : '') + ' style="left:' + left + 'px;width:' + width + 'px">' +
           '<div class="clip-title">' + badge + escHtml(ev.label) + '</div>' +
           '<div class="clip-sub">' + escHtml(SM.clipSummary(ev)) + '</div>' +
           ((ev.type === 'servo' || ev.type === 'servo_group') ? '<div class="clip-resize" data-resize-id="' + escHtml(ev._id) + '" title="Drag to adjust duration"></div>' : '') +
@@ -1754,10 +1767,10 @@
       h += '<div class="field"><label for="f-capi-cmd">Command</label><input id="f-capi-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '"></div>';
     } else if (ev.type === 'bridge') {
       var known = SM.bridgeLabels(_network);
-      var onBus = known.some(function (l) { return l.toLowerCase() === String(ev.bridge).toLowerCase(); });
+      var brWhy = SM.bridgeProblem(ev.bridge, _network);
       h += '<div class="field"><label for="f-br-label">Bridge</label><input id="f-br-label" class="sb-input" list="f-br-labels" maxlength="' + SM.MAX_BRIDGE_LABEL + '" value="' + escHtml(ev.bridge) + '">' +
         '<datalist id="f-br-labels">' + known.map(function (l) { return '<option value="' + escHtml(l) + '">'; }).join('') + '</datalist>' +
-        (onBus ? '' : '<div class="field-err">No bridge on the bus has this label right now.</div>') + '</div>';
+        (brWhy ? '<div class="field-err">' + escHtml(brWhy) + '.</div>' : '') + '</div>';
       h += '<div class="field"><label for="f-br-eol">Line ending</label><select id="f-br-eol" class="sb-select">' +
         SM.BRIDGE_EOLS.map(function (e) { return '<option value="' + e + '"' + (e === ev.eol ? ' selected' : '') + '>' + escHtml(SM.BRIDGE_EOL_LABELS[e]) + '</option>'; }).join('') +
       '</select></div>';
@@ -2227,11 +2240,13 @@
     var h = '';
     seq.events.forEach(function (ev) {
       var tr = seq.tracks[ev.track];
-      h += '<button type="button" class="cue-card" data-ev-id="' + escHtml(ev._id) + '">' +
+      var cueWarn = ev.type === 'bridge' ? SM.bridgeProblem(ev.bridge, _network) : '';
+      h += '<button type="button" class="cue-card' + (cueWarn ? ' cue-warn' : '') + '" data-ev-id="' + escHtml(ev._id) + '">' +
         '<div class="cue-time">' + SM.formatTime(ev.start_ms) + '</div>' +
         '<div class="cue-main">' +
           '<div class="cue-title">' + escHtml(ev.label) + '</div>' +
           '<div class="cue-meta">' + escHtml((tr ? tr.name : '') + ' · ' + SM.clipSummary(ev)) + '</div>' +
+          (cueWarn ? '<div class="cue-warn-text">' + escHtml(cueWarn) + '</div>' : '') +
         '</div>' +
         '<span class="kind-pill ' + clipClass(ev.type) + '">' + escHtml(SM.isAudioType(ev.type) ? 'Audio' : ev.type.replace(/_/g, ' ')) + '</span>' +
       '</button>';

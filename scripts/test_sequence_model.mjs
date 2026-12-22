@@ -503,6 +503,38 @@ test('bridge events round-trip with pipes, summarize, and build bin assets', () 
   assert.ok(SM.BIN_CATEGORIES.includes('bridge'));
 });
 
+test('bridge steps that would not send say why: no CAN, CAN off, a missing or shared label', () => {
+  const net = {available: true, enabled: true, nodes: [
+    {id: 72, online: true, bridge: {info: 'known', label: 'dome-front-psi'}},
+    {id: 73, online: true, bridge: {info: 'known', label: 'Body-Maestro'}},
+    {id: 76, online: true, bridge: {info: 'known', label: 'body-maestro'}},
+    {id: 77, online: false, bridge: {info: 'known', label: 'arm-psi'}},
+  ]};
+  assert.equal(SM.bridgeProblem('DOME-FRONT-PSI', net), '');
+  assert.equal(SM.bridgeProblem('body-maestro', net), 'Two bridges on the bus are labelled body-maestro');
+  assert.equal(SM.bridgeProblem('arm-psi', net), 'No bridge on the bus is labelled arm-psi');  // offline
+  assert.equal(SM.bridgeProblem('x', null), 'This board has no CAN, so bridge steps won’t send');
+  assert.equal(SM.bridgeProblem('x', {available: false}), 'This board has no CAN, so bridge steps won’t send');
+  assert.equal(SM.bridgeProblem('x', {available: true, enabled: false}), 'CAN is off, so bridge steps won’t send');
+  // An offline bridge's label isn't offered either.
+  assert.deepEqual(Array.from(SM.bridgeLabels(net)), ['Body-Maestro', 'dome-front-psi']);
+
+  const seq = {events: [
+    {type: 'bridge', bridge: 'dome-front-psi'},
+    {type: 'bridge', bridge: 'arm-psi'},
+    {type: 'bridge', bridge: 'ARM-PSI'},
+    {type: 'serial', cmd: 'x'},
+    {type: 'bridge', bridge: 'Body-Maestro'},
+  ]};
+  assert.deepEqual(Array.from(SM.sequenceBridgeProblems(seq, net)),
+    ['No bridge on the bus is labelled arm-psi', 'Two bridges on the bus are labelled Body-Maestro']);
+  // "CAN off" is said once, however many bridge steps.
+  assert.deepEqual(Array.from(SM.sequenceBridgeProblems(seq, {available: true, enabled: false})),
+    ['CAN is off, so bridge steps won’t send']);
+  assert.deepEqual(Array.from(SM.sequenceBridgeProblems({events: [{type: 'serial'}]}, null)), []);
+  assert.deepEqual(Array.from(SM.sequenceBridgeProblems(null, net)), []);
+});
+
 test('the bridge label limit matches the firmware', () => {
   const store = fs.readFileSync(path.join(root, 'include/sequences/sequence_store.h'), 'utf8');
   assert.match(store, new RegExp('kMaxBridgeLabelLen = ' + SM.MAX_BRIDGE_LABEL + ';'));
