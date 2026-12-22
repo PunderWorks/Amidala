@@ -696,3 +696,44 @@ test('clampDeckHeight enforces min, max, viewport 65% cap, and default fallback'
   // Transient tiny viewports (e.g. mobile keyboard) should not crush height
   assert.equal(SM.clampDeckHeight(340, 200), 340);
 });
+
+test('a bridge step offers presets for what its bridge profile has behind it', () => {
+  const net = {available: true, enabled: true, nodes: [
+    {id: 72, online: true, bridge: {info: 'known', label: 'dome-front-psi', profile_id: 2}},
+    {id: 73, online: true, bridge: {info: 'known', label: 'logics', profile_id: 1}},
+    {id: 74, online: true, bridge: {info: 'known', label: 'body-maestro', profile_id: 3}},
+    {id: 75, online: true, bridge: {info: 'known', label: 'twin', profile_id: 2}},
+    {id: 76, online: true, bridge: {info: 'known', label: 'TWIN', profile_id: 1}},
+    {id: 77, online: false, bridge: {info: 'known', label: 'gone', profile_id: 2}},
+    {id: 78, online: true, bridge: {info: 'known', label: 'old', profile: 'PSI Pro'}},
+  ]};
+  assert.equal(SM.bridgeProfileId('DOME-FRONT-PSI', net), 2);
+  assert.equal(SM.bridgeProfileId('body-maestro', net), 3);
+  assert.equal(SM.bridgeProfileId('twin', net), null);     // shared label
+  assert.equal(SM.bridgeProfileId('gone', net), null);     // offline
+  assert.equal(SM.bridgeProfileId('nobody', net), null);
+  assert.equal(SM.bridgeProfileId('old', net), null);      // no profile_id
+  assert.equal(SM.bridgeProfileId('x', null), null);
+
+  assert.deepEqual(Array.from(SM.bridgeProfileDevices(2)), ['psipro']);
+  assert.deepEqual(Array.from(SM.bridgeProfileDevices(1)), ['astropixels']);
+  assert.deepEqual(Array.from(SM.bridgeProfileDevices(3)), []);  // Maestro: binary, Servos page
+  assert.deepEqual(Array.from(SM.bridgeProfileDevices(4)), []);  // HCR: no library text commands
+  assert.equal(SM.bridgeProfileDevices(0), null);                // Custom: anything
+  assert.equal(SM.bridgeProfileDevices(null), null);
+  assert.equal(SM.bridgeProfileDevices(9), null);                // a newer profile
+  // The caller can't change the table through what it's handed.
+  SM.bridgeProfileDevices(2).push('wcb');
+  assert.deepEqual(Array.from(SM.bridgeProfileDevices(2)), ['psipro']);
+
+  // Every preset device is a real library device, and none is hidden.
+  const libSrc = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'assets', 'command-library.js'), 'utf8');
+  const ids = Array.from(libSrc.matchAll(/^\{"id":"([a-z0-9_]+)"/gm), (m) => m[1]);
+  for (const p of [1, 2]) {
+    for (const d of SM.bridgeProfileDevices(p)) {
+      assert.ok(ids.includes(d), d + ' is a library device');
+      assert.ok(!SM.BRIDGE_HIDDEN_DEVICES.includes(d));
+    }
+  }
+  for (const d of SM.BRIDGE_HIDDEN_DEVICES) assert.ok(ids.includes(d), d + ' is a library device');
+});
