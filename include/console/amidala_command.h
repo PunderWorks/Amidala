@@ -34,6 +34,13 @@
 //   AM,I2C,<1-127>,<text>    send printable ASCII text to an I2C address (#148)
 //   AM,I2C,BYTE,<1-127>,<0-255>  send a single byte to an I2C address (#148)
 //
+//   AM,BRIDGE,<label>,<text> send text to the DroidCANBridge with that label
+//                            (V2, CAN on): the label is matched ignoring
+//                            case; the text runs to the end of the line,
+//                            commas and all, and gets the bridge's own line
+//                            ending (CR, or none for an HCR or a Maestro).
+//                            Refused while the e-stop is on.
+//
 // The volume isn't a setting: it's live, as the volume wheel's is.
 //
 // Words are case-insensitive. Plain C++, natively tested
@@ -77,13 +84,16 @@ enum class Op : uint8_t {
   kSeqStop,
   kI2cSend,
   kI2cByte,
+  kBridgeSend,
 };
 
 inline bool isAudio(Op op) { return op >= Op::kAudioPlay && op <= Op::kAudioMuseToggle; }
 inline bool isSequence(Op op) { return op == Op::kSeqRun || op == Op::kSeqStop; }
 inline bool isI2c(Op op) { return op == Op::kI2cSend || op == Op::kI2cByte; }
+inline bool isBridge(Op op) { return op == Op::kBridgeSend; }
 
 constexpr size_t kMaxRef = 80;  // "folder/name": SoundLibrary's 31 + 1 + 47, and a NUL
+constexpr size_t kMaxBridgeLabel = 32;  // PunderCAN's serial::kMaxLabel
 
 struct Command {
   Op op = Op::kDomeStop;
@@ -91,7 +101,8 @@ struct Command {
   // (kAudioVolume) or a step (kAudioVolumeStep, signed), or 7-bit I2C addr
   int32_t arg = 0;
   int32_t arg2 = 0;        // single byte value for kI2cByte
-  char ref[kMaxRef] = "";  // the sound (kAudioPlay), sequence, or I2C payload
+  char ref[kMaxRef] = "";  // the sound (kAudioPlay), sequence, or I2C/bridge payload
+  char label[kMaxBridgeLabel + 1] = "";  // the bridge (kBridgeSend)
 };
 
 // result, and why when it isn't kOk (a static string; "" when it is).
@@ -299,12 +310,41 @@ inline Outcome parseI2c(const char *line, const Fields &f, Command *out) {
   return {Result::kOk, ""};
 }
 
+// AM,BRIDGE,<label>,<text>. The text runs to the end of the line (commas
+// and spaces kept, CR/LF cut), as I2C's does.
+inline Outcome parseBridge(const char *line, const Fields &f, Command *out) {
+  if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "BRIDGE needs a bridge's label and text"};
+  if (f.len[1] > kMaxBridgeLabel) return {Result::kInvalid, "a bridge's label is 32 characters at most"};
+  for (size_t i = 0; i < f.len[1]; i++) {
+    unsigned char ch = (unsigned char)f.at[1][i];
+    if (ch < 0x20 || ch > 0x7E) return {Result::kInvalid, "a bridge's label is printable ASCII"};
+  }
+  if (f.count < 3) return {Result::kInvalid, "BRIDGE needs text to send"};
+  const char *p = f.at[2];
+  const char *end = line + strlen(line);
+  while (end > p && (end[-1] == '\r' || end[-1] == '\n')) end--;
+  size_t n = (size_t)(end - p);
+  if (n == 0) return {Result::kInvalid, "BRIDGE needs text to send"};
+  if (n >= kMaxRef) return {Result::kInvalid, "that text is too long"};
+  for (size_t i = 0; i < n; i++)
+    if ((unsigned char)p[i] < 0x20) return {Result::kInvalid, "the text can't hold control characters"};
+  Command c;
+  memcpy(c.label, f.at[1], f.len[1]);
+  c.label[f.len[1]] = '\0';
+  memcpy(c.ref, p, n);
+  c.ref[n] = '\0';
+  c.op = Op::kBridgeSend;
+  *out = c;
+  return {Result::kOk, ""};
+}
+
 // Reads a line that isMine(). On kOk, *out is the command.
 inline Outcome parse(const char *line, Command *out) {
   Fields f = split(line);
   if (f.count && wordIs(f.at[0], f.len[0], "AUDIO")) return parseAudio(line, f, out);
   if (f.count && wordIs(f.at[0], f.len[0], "SEQ")) return parseSeq(line, f, out);
   if (f.count && wordIs(f.at[0], f.len[0], "I2C")) return parseI2c(line, f, out);
+  if (f.count && wordIs(f.at[0], f.len[0], "BRIDGE")) return parseBridge(line, f, out);
   if (f.count == 0 || !wordIs(f.at[0], f.len[0], "DOME")) return {Result::kUnknown, "unknown command"};
   if (f.tooMany) return {Result::kInvalid, "too many values"};
   if (f.count < 2 || f.len[1] == 0) return {Result::kInvalid, "DOME needs an angle or an action"};
@@ -427,6 +467,22 @@ struct I2cState {
 // Whether an I2C command may run now.
 inline Outcome checkI2c(const Command &, const I2cState &s) {
   if (!s.enabled) return {Result::kRefused, "I2C is disabled (enable it in Serial & I2C)"};
+  return {Result::kOk, ""};
+}
+
+// What the bridges can do.
+struct BridgeState {
+  bool hasCan = false;  // the board has CAN (V2 and later)
+  bool canOn = false;   // and it's turned on
+  bool estop = false;   // the e-stop holds: nothing goes to any bridge
+};
+
+// Whether a bridge command may run now. Whether a bridge has the label is
+// for the sender to say (can_bridge_sender.h).
+inline Outcome checkBridge(const Command &, const BridgeState &s) {
+  if (!s.hasCan) return {Result::kRefused, "bridges need CAN (Amidala V2)"};
+  if (!s.canOn) return {Result::kRefused, "CAN is off"};
+  if (s.estop) return {Result::kRefused, "the e-stop is on"};
   return {Result::kOk, ""};
 }
 

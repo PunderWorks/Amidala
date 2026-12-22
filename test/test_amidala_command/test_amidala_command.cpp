@@ -430,6 +430,52 @@ void test_parse_and_check_i2c_commands() {
   TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkI2c(c, on).result);
 }
 
+void test_parse_and_check_bridge_commands() {
+  Command c;
+  Outcome o = parsed("AM,BRIDGE,dome-psi,4T6|20", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL((int)Op::kBridgeSend, (int)c.op);
+  TEST_ASSERT_TRUE(amcmd::isBridge(c.op));
+  TEST_ASSERT_FALSE(amcmd::isI2c(c.op));
+  TEST_ASSERT_EQUAL_STRING("dome-psi", c.label);
+  TEST_ASSERT_EQUAL_STRING("4T6|20", c.ref);
+
+  // The text keeps its commas and spaces; CR/LF are cut. Any case.
+  o = parsed("am,bridge,Body Maestro,a,b, c \r\n", &c);
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)o.result);
+  TEST_ASSERT_EQUAL_STRING("Body Maestro", c.label);
+  TEST_ASSERT_EQUAL_STRING("a,b, c ", c.ref);
+
+  std::string label32(32, 'L');
+  std::string ok = "AM,BRIDGE," + label32 + ",x";
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)parsed(ok.c_str(), &c).result);
+
+  expectBad("AM,BRIDGE", Result::kInvalid, "BRIDGE needs a bridge's label and text");
+  expectBad("AM,BRIDGE,,x", Result::kInvalid, "BRIDGE needs a bridge's label and text");
+  expectBad("AM,BRIDGE,psi", Result::kInvalid, "BRIDGE needs text to send");
+  expectBad("AM,BRIDGE,psi,", Result::kInvalid, "BRIDGE needs text to send");
+  expectBad("AM,BRIDGE,psi,a\tb", Result::kInvalid, "the text can't hold control characters");
+  std::string label33 = "AM,BRIDGE," + std::string(33, 'L') + ",x";
+  expectBad(label33.c_str(), Result::kInvalid, "a bridge's label is 32 characters at most");
+  std::string badLabel = "AM,BRIDGE,ps\x01i,x";
+  expectBad(badLabel.c_str(), Result::kInvalid, "a bridge's label is printable ASCII");
+  std::string tooLong = "AM,BRIDGE,p," + std::string(amcmd::kMaxRef, 'x');
+  expectBad(tooLong.c_str(), Result::kInvalid, "that text is too long");
+
+  // checkBridge: no CAN, CAN off, the e-stop, then fine.
+  parsed("AM,BRIDGE,psi,x", &c);
+  amcmd::BridgeState s;
+  TEST_ASSERT_EQUAL_STRING("bridges need CAN (Amidala V2)", amcmd::checkBridge(c, s).why);
+  s.hasCan = true;
+  TEST_ASSERT_EQUAL_STRING("CAN is off", amcmd::checkBridge(c, s).why);
+  s.canOn = true;
+  s.estop = true;
+  TEST_ASSERT_EQUAL((int)Result::kRefused, (int)amcmd::checkBridge(c, s).result);
+  TEST_ASSERT_EQUAL_STRING("the e-stop is on", amcmd::checkBridge(c, s).why);
+  s.estop = false;
+  TEST_ASSERT_EQUAL((int)Result::kOk, (int)amcmd::checkBridge(c, s).result);
+}
+
 void test_is_dome_console_cmd() {
   TEST_ASSERT_TRUE(amcmd::isDomeConsoleCmd("dome=home"));
   TEST_ASSERT_TRUE(amcmd::isDomeConsoleCmd("dome=status"));
@@ -467,6 +513,7 @@ int main(int, char **) {
   RUN_TEST(test_line_reader_drops_an_overlong_line_whole);
   RUN_TEST(test_parse_and_check_seq_commands);
   RUN_TEST(test_parse_and_check_i2c_commands);
+  RUN_TEST(test_parse_and_check_bridge_commands);
   RUN_TEST(test_is_dome_console_cmd);
   return UNITY_END();
 }
