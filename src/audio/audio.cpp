@@ -36,11 +36,17 @@ public:
     // disables that (HCRVocalizer::update() gates it on refreshSpeed > 0)
     // without needing to stop calling update() every cycle -- see update()
     // below for why that still matters.
-    hcr.begin(0);
+    //
+    // begin() also opens the main serial port at the HCR's baud, so the
+    // transport calls it only for a link that can use that port: never for
+    // an HCR on a DroidCANBridge (hcr_link_transport.h).
+    amidala.fHcrLink.setOpener([](void *ctx) { static_cast<HCRVocalizer *>(ctx)->begin(0); }, &hcr);
     // Every outbound HCR command is offered to this first: it applies
-    // params.hcrlink (bare vs ";H,RAW," wrapped) and params.outboundserial
-    // (mesh vs UART0), re-read per command so both change live.
+    // params.hcrlink (bare, ";H,RAW," wrapped, or to a bridge) and
+    // params.outboundserial (mesh vs UART0), re-read per command so both
+    // change live.
     hcr.setExternalTransport(&amidala.fHcrLink);
+    amidala.fHcrLink.openIfWired();
   }
   // No HCRVocalizer::update(): it reads one byte per call from the main
   // serial port, taking bytes from the Serial Monitor tap and AM,...

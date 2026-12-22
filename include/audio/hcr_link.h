@@ -10,6 +10,11 @@
 //                        is never written to it. The WCB's raw-passthrough verb
 //                        ";H,RAW,<frame>" is, and puts the identical bytes on
 //                        the HCR's wire.
+//   HCR_LINK_CAN_BRIDGE  (V2, with CAN) the HCR is wired to a DroidCANBridge,
+//                        picked by its label (params.hcrbridge). Bare frames
+//                        go to that bridge, which puts them on the HCR's
+//                        wire; nothing is ever written to UART0, and
+//                        outboundserial doesn't apply.
 //
 // Pure logic, no Arduino/WCB_Client/hcr.h dependencies, so it is unit tested
 // natively; hcr_link_transport.h adapts it to HCRVocalizer's transport hook.
@@ -23,6 +28,7 @@
 
 #define HCR_LINK_SERIAL      0
 #define HCR_LINK_WCB_NATIVE  1
+#define HCR_LINK_CAN_BRIDGE  2
 
 // Longest single mesh line: WCB_Client::broadcast() does not fragment, and
 // its single-packet ceiling is 199 chars, 187 once the checksum suffix is on.
@@ -34,6 +40,44 @@
 // WCB runtime command: command character ';' + HCR device 'H' + RAW verb.
 // (';' is the WCB's default command character; ?CMDCHAR can change it.)
 #define HCR_LINK_NATIVE_PREFIX ";H,RAW,"
+
+// The label of the DroidCANBridge an HCR is wired to (params.hcrbridge):
+// up to 32 printable ASCII characters, "" for none yet. No '"' or '\\', so
+// it goes into the config JSON as it is.
+#define HCR_LINK_MAX_BRIDGE_LABEL 32
+inline bool hcrValidBridgeLabel(const char *label) {
+  if (!label) return false;
+  size_t n = 0;
+  for (const char *c = label; *c; c++, n++) {
+    if (*c < 0x20 || *c > 0x7E || *c == '"' || *c == '\\') return false;
+  }
+  return n <= HCR_LINK_MAX_BRIDGE_LABEL;
+}
+
+// When to open the HCR's serial port: HCRVocalizer::begin() opens the main
+// serial port at the HCR's baud (and writes a line to it), so it's called
+// once a link that can use that port is chosen -- at start for Serial or WCB
+// Native, or on the first command after switching away from a DroidCANBridge
+// -- and never for an HCR on a bridge.
+class HcrPortOpener {
+public:
+  void set(void (*open)(void *ctx), void *ctx) {
+    fOpen = open;
+    fCtx = ctx;
+  }
+  // Opens it, once, unless `link` is a DroidCANBridge.
+  void openFor(uint8_t link) {
+    if (fOpened || link == HCR_LINK_CAN_BRIDGE || !fOpen) return;
+    fOpened = true;
+    fOpen(fCtx);
+  }
+  bool opened() const { return fOpened; }
+
+private:
+  void (*fOpen)(void *ctx) = nullptr;
+  void *fCtx = nullptr;
+  bool fOpened = false;
+};
 
 // Wrap one HCR frame for a WCB with native HCR. False if the result would not
 // fit `out` or a single mesh packet (nothing usable is written then).
@@ -69,6 +113,13 @@ public:
   // sees HCR traffic leave: HCRVocalizer writes UART0 directly, and the
   // monitor's S0 tap only drains what Serial0 RECEIVES.
   virtual void logTx(const char *text, bool viaMesh) = 0;
+  // One bare frame to the DroidCANBridge the HCR is wired to. The sender
+  // logs it (in the CAN log) and says there why one didn't go: an unknown or
+  // shared label, CAN off, the e-stop. No CAN on this board: never sent.
+  virtual bool sendBridge(const char *frame) {
+    (void)frame;
+    return false;
+  }
 };
 
 // Route one HCR frame (as built by HCRVocalizer, "<...>" included).
@@ -79,10 +130,18 @@ public:
 //
 // Invariant: in WCB-native mode an unwrapped frame is never sent anywhere --
 // a WCB would treat it as a broadcast string and drop it at the HCR port.
-// Invariant: every frame that is sent is logged once via sink.logTx(), on the
+// Invariant: over a DroidCANBridge, nothing goes to UART0 or the mesh, and
+// logTx() isn't called: the bridge sender logs to the CAN log instead.
+// Invariant: every other frame that is sent is logged once via sink.logTx(), on the
 // link it actually took (mesh, or UART0 -- including the case where this
 // returns false and HCRVocalizer does the UART0 write itself).
 inline bool hcrLinkRoute(uint8_t link, bool wantMesh, const char *frame, HcrLinkSink &sink) {
+  if (link == HCR_LINK_CAN_BRIDGE) {
+    // Handled whether or not it went: an HCR on a bridge must never get
+    // frames on UART0, where something else may be wired.
+    if (frame && *frame) sink.sendBridge(frame);
+    return true;
+  }
   if (link != HCR_LINK_WCB_NATIVE) {
     if (wantMesh && sink.sendMesh(frame)) {
       sink.logTx(frame, true);

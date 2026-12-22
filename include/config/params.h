@@ -37,6 +37,8 @@
 #include "config/serial_assignment.h"
 #include "servos/maestro_protocol.h"
 #include "power/dps_wcb_route.h"
+#include "audio/hcr_link.h"
+#include "core/board.h"
 #include "can/can_routes.h"
 #include "drive/drive_modes.h"
 #include "controllers/rc_aux.h"
@@ -384,7 +386,12 @@ struct AmidalaParameters {
   // sitting on a plain WCB serial port. 1 = wcb native: frames wrapped as
   // ";H,RAW,<frame>" for a WCB (firmware 6.1.0+) that owns the HCR via
   // ?HCR,PORT. Applies live; still goes out per outboundserial (mesh or UART0).
+  // 2 = DroidCANBridge (V2, with CAN): bare frames to the bridge labelled
+  // hcrbridge, never to UART0.
   uint8_t hcrlink;
+  // hcrbridge: the label of the DroidCANBridge the HCR is wired to, when
+  // hcrlink is 2 ("" = none yet). hcrValidBridgeLabel(). Applies live.
+  char hcrbridge[HCR_LINK_MAX_BRIDGE_LABEL + 1];
   // dps1powers/dps2powers: what each DroidPowerSense power circuit feeds, as
   // a dps::PowersBit mask (power_safety_policy.h): 1 Amidala itself, 2 foot
   // motors, 4 dome motor, 8 other electronics. Decides which motors a low
@@ -749,6 +756,7 @@ struct AmidalaParameters {
       autocorrect = false;
       audiohw = AUDIO_HW_HCR;
       hcrlink = 0;
+      hcrbridge[0] = '\0';
       dps1powers = 15;
       powerlog = false;
       powerloginterval = 10;

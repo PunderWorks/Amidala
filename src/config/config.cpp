@@ -287,7 +287,12 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->print(F("WCB Outbound: "));
     fOutput->println(params.outboundserial == 1 ? F("WCB Mesh") : F("UART0"));
     fOutput->print(F("HCR Link: "));
-    fOutput->println(params.hcrlink == 1 ? F("WCB Native") : F("Serial"));
+    if (params.hcrlink == HCR_LINK_CAN_BRIDGE) {
+      fOutput->print(F("DroidCANBridge "));
+      fOutput->println(params.hcrbridge);
+    } else {
+      fOutput->println(params.hcrlink == 1 ? F("WCB Native") : F("Serial"));
+    }
     fOutput->print(F("Power circuit 1 powers: "));
     fOutput->println(params.dps1powers);
     fOutput->print(F("Power circuit 2 powers: "));
@@ -547,6 +552,7 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_wcbid,
     &AmidalaConfig::cfg_outboundserial,
     &AmidalaConfig::cfg_hcrlink,
+    &AmidalaConfig::cfg_hcrbridge,
     &AmidalaConfig::cfg_dps1powers,
     &AmidalaConfig::cfg_dps2powers,
     &AmidalaConfig::cfg_powerlog,

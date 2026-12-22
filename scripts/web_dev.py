@@ -404,6 +404,7 @@ def _config_json():
     """_config plus what buildFullConfigJson() computes: binding conflicts and
     a command both BT triggers would send."""
     out = dict(_config)
+    out["can_available"] = _BOARD["board_rev"].startswith("2")
     binds = _config["snips_bindings"]
     out["snips_bindings"] = [dict(b, x=_binding_conflict(binds, i, b) or "", sh=1 if _shares_input(binds, i) else 0)
                              for i, b in enumerate(binds)]
@@ -556,6 +557,7 @@ def parse_dev_config(path):
         "wcbid":         0,
         "outboundserial":0,
         "hcrlink":       0,
+        "hcrbridge":     "",
         "dps1powers":    15,
         "dps2powers":    15,
         "powerlog":      "n",
@@ -612,7 +614,7 @@ def parse_dev_config(path):
                   "audiohw", "domeflip", "domeimu", "domech6",
                   "btcontrolleron", "btaddr", "btl2pct", "btr2pct", "btl2altpct", "btr2altpct", "wcbenable", "wcbpassword",
                   "wcboct2", "wcboct3", "debugmode", "powerlog", "drivecenter", "can", "dpscan",
-                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport", "musefolder", "liboff"}
+                  "dpswcb1", "dpswcb2", "drivemode1", "drivemode2", "drivemode3", "maestroport", "musefolder", "liboff", "hcrbridge"}
 
     try:
         with open(path, encoding="utf-8", errors="replace") as f:

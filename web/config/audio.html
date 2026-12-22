@@ -27,15 +27,23 @@ var _awl = [{v:'0',l:'Same as wheel'},{v:'1',l:'Voice only'},{v:'2',l:'Ch A only
 var HCR = function(d) { return d.audiohw === 'hcr'; };
 var NATIVE = function(d) { return d.audiohw === 'native'; };
 var HCR_OR_NATIVE = function(d) { return HCR(d) || NATIVE(d); };
+var HCR_BRIDGE = function(d) { return HCR(d) && String(d.hcrlink) === '2'; };
+// A DroidCANBridge link only on a board with CAN, or kept listed if it's saved.
+function hcrLinks(d) {
+  var o = [{v:'0', l:'Serial'}, {v:'1', l:'WCB Native'}];
+  if (d.can_available || String(d.hcrlink) === '2') o.push({v:'2', l:'DroidCANBridge'});
+  return o;
+}
 var _volPresets = [{v:0, l:'Mute'}, {v:50, l:'50%'}, {v:100, l:'100%'}];
 
 var SCHEMA = [
   {section:'Hardware', help:'Select which sound board plays audio: <b>HCR</b> for an external Human Cyborg Relations vocalizer, or <b>Amidala (own player)</b> for the onboard SD player on full V2 boards.'},
   {key:'audiohw',        label:'Audio Board',        type:'select',
     options:[{v:'hcr', l:'HCR (Human Cyborg Relations)'}, {v:'none', l:'None'}]},  // + Amidala's own player, below
-  {key:'hcrlink',        label:'Serial Configuration', type:'select', when:HCR,
-    options:[{v:'0', l:'Serial'}, {v:'1', l:'WCB Native'}],
-    note:'WCB Native: a WCB has the HCR set up with ?HCR,PORT'},
+  {key:'hcrlink',        label:'HCR Link', type:'select', when:HCR, options:hcrLinks,
+    note:'WCB Native: a WCB has the HCR set up with ?HCR,PORT. DroidCANBridge: the HCR is wired to a bridge on the CAN bus.'},
+  {key:'hcrbridge',      label:'Bridge Label', type:'text', maxlength:32, when:HCR_BRIDGE,
+    note:'The label of the DroidCANBridge the HCR is wired to, as the Network page shows it. Nothing goes to Amidala’s main serial port. While the e-stop is on, the HCR gets no commands.'},
   {section:'Volume', when:HCR_OR_NATIVE},
   {key:'volume',         label:'R2 Sounds Volume',   type:'range', min:0, max:100, unit:'%', presets:_volPresets, restart:true},
   {key:'volumeChA',      label:'Channel A Volume',   type:'range', min:0, max:100, unit:'%', presets:_volPresets, when:HCR, restart:true},

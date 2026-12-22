@@ -915,9 +915,12 @@ void test_power_page_shows_the_serial_port_and_links_to_its_setting() {
 void test_audio_page_has_hcr_serial_configuration_toggle() {
     // Only relevant to an HCR audio board -- the row must be gated on it.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "'hcrlink'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "Serial Configuration"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "label:'HCR Link'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "WCB Native"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "key:'hcrlink'"));
+    // A DroidCANBridge only where there's CAN, with the bridge's label beside it.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "if (d.can_available || String(d.hcrlink) === '2') o.push({v:'2', l:'DroidCANBridge'});"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_AUDIO, "key:'hcrbridge',      label:'Bridge Label', type:'text', maxlength:32, when:HCR_BRIDGE"));
 }
 
 void test_audio_page_lets_the_audio_board_be_chosen() {

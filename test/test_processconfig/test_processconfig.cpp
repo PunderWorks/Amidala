@@ -1106,6 +1106,7 @@ void test_hcrlink_defaults_to_serial() {
     memset(&p, 0, sizeof(p));
     p.init(true);
     TEST_ASSERT_EQUAL(0, p.hcrlink);
+    TEST_ASSERT_EQUAL_STRING("", p.hcrbridge);  // no bridge chosen yet
 }
 
 // wifichannel's default (1) is covered in test_params.cpp's
