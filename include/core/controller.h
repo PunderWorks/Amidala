@@ -384,6 +384,8 @@ public:
   // A sequence's bridge event: text to the bridge with this label, logged
   // either way (can_bridge_sender.h).
   void sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol);
+  // Text to a bridge (a sequence step, or AM,BRIDGE), in the CAN TX log.
+  CanBridgeSender::Outcome bridgeSend(const char *bridge, const char *text, sequence_store::BridgeEol eol);
   // A Maestro behind the bridge with this label: Set Speed and Set Target
   // together (device 12, the Maestro's default, unless the servo names one).
   bool moveBridgeMaestroServo(const servo_store::ManualServo &m, uint16_t targetQuarterUs,

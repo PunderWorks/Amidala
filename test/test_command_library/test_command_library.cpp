@@ -311,7 +311,8 @@ static bool commandOk(const std::string &where, const std::string &cmd, const st
     // SerialString::str is char[100].
     if (cmd.size() > 99) return problem(where, "longer than 99 characters: " + cmd);
     if (!printableAscii(cmd)) return problem(where, "not printable ASCII (no CR/LF): " + cmd);
-    if (device == "dome" || device == "sounds" || device == "sequences" || device == "i2c") {
+    if (device == "dome" || device == "sounds" || device == "sequences" || device == "i2c" ||
+        device == "bridges") {
         amcmd::Command c;
         if (!amcmd::isMine(cmd.c_str()) || amcmd::parse(cmd.c_str(), &c).result != amcmd::Result::kOk)
             return problem(where, "Amidala's own command parser refuses " + cmd);
@@ -439,8 +440,8 @@ void test_every_command_fills_in_to_a_valid_command() {
     sProblem.clear();
     bool ok = checkLibrary(count);
     TEST_ASSERT_TRUE_MESSAGE(ok, sProblem.c_str());
-    // The devices P3.1, P3.7, #351 and sequence porting asked for, so a bad edit can't quietly drop one.
-    TEST_ASSERT_EQUAL(12, count.devices);
+    // The devices P3.1, P3.7, #351 and sequence porting asked for, and DroidCANBridge, so a bad edit can't quietly drop one.
+    TEST_ASSERT_EQUAL(13, count.devices);
     TEST_ASSERT_TRUE(count.commands >= 50);
     TEST_ASSERT_TRUE(count.filled > count.commands * 3);
 }

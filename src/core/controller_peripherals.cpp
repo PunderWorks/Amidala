@@ -343,14 +343,20 @@ void AmidalaController::pollCan(uint32_t nowMs) {
 #endif
 }
 
-// audio.Play: the own player only, tagged with the caller and its token so
-// audio.Status can say when it ends.
-void AmidalaController::sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol) {
+// Text to the bridge with this label, in the CAN TX log either way.
+CanBridgeSender::Outcome AmidalaController::bridgeSend(const char *bridge, const char *text,
+                                                       sequence_store::BridgeEol eol) {
   CanBridgeSender::Outcome o = params.can ? fCanBridgeSender.send(bridge, text, eol) : CanBridgeSender::Outcome();
   char what[96];
   snprintf(what, sizeof(what), "%s: %s", bridge, text);
   if (fCanTxLog) fCanTxLog(o.node, what, o.result == CanBridgeSender::Result::kQueued ? nullptr
                                                                                        : CanBridgeSender::resultText(o.result));
+  return o;
+}
+
+// A sequence's bridge step: says on the console when it didn't go.
+void AmidalaController::sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol) {
+  CanBridgeSender::Outcome o = bridgeSend(bridge, text, eol);
   if (o.result == CanBridgeSender::Result::kQueued) return;
   char line[160];
   if (o.result == CanBridgeSender::Result::kDuplicate) {
@@ -604,6 +610,22 @@ amcmd::Outcome AmidalaController::runAmidalaCommand(const char *line, const char
           : sendI2CStr((uint8_t)c.arg, c.ref);
       if (err != 0) o = {amcmd::Result::kRefused, "no device answered at that I2C address"};
     }
+  } else if (o.result == amcmd::Result::kOk && amcmd::isBridge(c.op)) {
+    amcmd::BridgeState bs;
+    bs.hasCan = AMIDALA_HAS_CAN != 0;
+    bs.canOn = params.can;
+    bs.estop = isEstopActive();
+    o = amcmd::checkBridge(c, bs);
+#if AMIDALA_HAS_CAN
+    if (o.result == amcmd::Result::kOk) {
+      CanBridgeSender::Outcome so = bridgeSend(c.label, c.ref, sequence_store::BridgeEol::kAuto);
+      if (so.result != CanBridgeSender::Result::kQueued) {
+        const char *why = CanBridgeSender::resultText(so.result);
+        if (strncmp(why, "not sent: ", 10) == 0) why += 10;  // the log line says "not run: "
+        o = {amcmd::Result::kRefused, why};
+      }
+    }
+#endif
   } else if (o.result == amcmd::Result::kOk) {
     amcmd::DomeState s;
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW
