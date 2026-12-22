@@ -17,6 +17,11 @@
 // before the claim is answered wait in the link and go once the bridge gives
 // credit.
 //
+// What a device behind a bridge sends back (an HCR query's answer, say)
+// reaches Amidala only on a link whose port it has claimed, so only from
+// bridges it has sent to. Those bytes go to the reply sink, if one is set
+// (the controller shows them in the Serial Monitor: bridge_reply_monitor.h).
+//
 // While the e-stop holds, nothing is sent to any bridge, whatever's attached:
 // send() refuses, and bytes still waiting in Amidala are dropped when it
 // starts. (Bytes already in a bridge's own buffer still reach its device.)
@@ -66,7 +71,15 @@ public:
     uint32_t sent = 0;     // sends queued
     uint32_t bytes = 0;    // their bytes, line endings included
     uint32_t refused = 0;  // sends it turned away
+    uint32_t received = 0; // bytes the device sent back
   };
+
+  // Where replies go: the bridge's node ID and the bytes, as they arrive.
+  typedef void (*ReplySink)(void *ctx, uint8_t bridge, const uint8_t *data, uint8_t len);
+  void setReplySink(ReplySink sink, void *ctx) {
+    fReplySink = sink;
+    fReplyCtx = ctx;
+  }
 
   CanBridgeSender() {
     for (uint8_t i = 0; i < kLinks; i++) construct(i);
@@ -218,14 +231,24 @@ private:
     return *reinterpret_cast<const punder_can::SerialLink *>(fLinkMem[i]);
   }
 
-  void construct(uint8_t i) { new (fLinkMem[i]) punder_can::SerialLink(id(i), CanBridges::kPort, fTx[i], kTxBytes); }
+  void construct(uint8_t i) {
+    new (fLinkMem[i]) punder_can::SerialLink(id(i), CanBridges::kPort, fTx[i], kTxBytes);
+    fSlot[i].owner = this;
+    fSlot[i].index = i;
+    link(i).setReceiver(onReply, &fSlot[i]);
+  }
+
+  static void onReply(void *ctx, const uint8_t *data, uint8_t len) {
+    Slot &s = *static_cast<Slot *>(ctx);
+    CanBridgeSender &me = *s.owner;
+    me.fStats[s.index].received += len;
+    if (me.fReplySink) me.fReplySink(me.fReplyCtx, id(s.index), data, len);
+  }
 
   // Configure, unless the port is claimed or a claim is on its way.
   void claim(uint8_t i, const CanBridges::Bridge &b) {
     punder_can::SerialLink &l = link(i);
     if (l.configured() || fClaiming[i]) return;
-    fSlot[i].owner = this;
-    fSlot[i].index = i;
     if (l.configure(0, b.format, onConfigured, &fSlot[i])) fClaiming[i] = true;
   }
 
@@ -254,6 +277,8 @@ private:
   punder_can::SerialHostBase *fHost = nullptr;
   const CanBridges *fBridges = nullptr;
   bool fEstop = false;
+  ReplySink fReplySink = nullptr;
+  void *fReplyCtx = nullptr;
   alignas(punder_can::SerialLink) uint8_t fLinkMem[kLinks][sizeof(punder_can::SerialLink)];
   uint8_t fTx[kLinks][kTxBytes];
   bool fUsed[kLinks] = {};
