@@ -321,7 +321,7 @@ static void test_network_json_shows_nothing_staged() {
   String json = buildNetworkJson(r.amidala, info);
   TEST_ASSERT_TRUE(has(json, "\"fits\":false"));
   TEST_ASSERT_TRUE(has(json, "\"update\":{\"busy\":false,\"state\":\"idle\",\"result\":\"none\""));
-  TEST_ASSERT_TRUE(has(json, "\"image\":null}}"));
+  TEST_ASSERT_TRUE(has(json, "\"image\":null}"));
 }
 
 static void test_network_json_shows_the_staged_image_and_the_boards_it_fits() {
@@ -334,7 +334,7 @@ static void test_network_json_shows_the_staged_image_and_the_boards_it_fits() {
   TEST_ASSERT_TRUE(has(json, "\"id\":61,"));
   TEST_ASSERT_TRUE(has(json, "\"fits\":true"));
   TEST_ASSERT_TRUE(has(json, "\"image\":{\"board\":\"com.punderworks.droidpowersense\",\"hw\":\"1.0-1.99\","
-                             "\"sw\":\"1.3.0\",\"vcs\":\"00002222\",\"size\":3000}}}"));
+                             "\"sw\":\"1.3.0\",\"vcs\":\"00002222\",\"size\":3000}}"));
 }
 
 static void test_network_json_shows_progress_while_sending() {

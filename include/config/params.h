@@ -39,6 +39,7 @@
 #include "power/dps_wcb_route.h"
 #include "audio/hcr_link.h"
 #include "core/board.h"
+#include "can/wireless_can_settings.h"
 #include "can/can_routes.h"
 #include "drive/drive_modes.h"
 #include "controllers/rc_aux.h"
@@ -416,6 +417,16 @@ struct AmidalaParameters {
   bool can;
   uint8_t cannode;
   bool dpscan;
+  // WirelessCAN (wireless_can_settings.h), V2 only. wcanenable: join the
+  // droid's WirelessCAN network, default off; never on with wcbenable.
+  // wcanmode: a wcan::Mode, default gateway (Amidala bridges the body's
+  // wired bus to the air). wcannet: the network ID, 0 = unset.
+  bool wcanenable;
+  uint8_t wcanmode;
+  uint32_t wcannet;
+  // The network key, from flash (NVS) at boot, never from or to config.txt.
+  uint8_t wcankey[wcan::kKeyBytes];
+  bool wcankeyset;
   // canroute1-canroute8: which commands go to a board over CAN, as
   // "node,prefix" ("30,BD:": node 30 gets every command starting "BD:";
   // can_routes.h). Empty by default. A command with no route, or whose
@@ -838,6 +849,11 @@ struct AmidalaParameters {
       btaltpct[0][0] = '\0';
       btaltpct[1][0] = '\0';
       wcbenable = false;
+      wcanenable = false;
+      wcanmode = (uint8_t)wcan::Mode::kGateway;
+      wcannet = 0;
+      memset(wcankey, 0, sizeof(wcankey));
+      wcankeyset = false;
       wcboct2 = 0;
       wcboct3 = 0;
       wcbpassword[0] = '\0';

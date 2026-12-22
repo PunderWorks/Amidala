@@ -19,6 +19,9 @@
 //
 //    "routes":["30,BD:","","","","","","",""]
 //
+//    "wireless":{"enabled":false,"mode":"gateway","net":"0x0000BEEF",
+//                "key_set":true,"wcb":false,"wcb_running":false}
+//
 //    a DroidCANBridge's node also has (can_bridges.h):
 //    "bridge":{"info":"known","label":"dome-front-psi","profile":"PSI Pro",
 //              "profile_id":2,"baud":2400,"format":"8N1","host":10,"shares":0}
@@ -29,6 +32,9 @@
 // `shares` is another online bridge with the same label (ignoring case), or
 // 0; `host` is the node that claimed the port, 0 for none. Until `info` is
 // "known", only `info` is given.
+// `wireless` is WirelessCAN's settings (wireless_can_settings.h): `net` is ""
+// when unset, and the key itself is never sent. `wcb_running`: a joined WCB
+// keeps running until a restart even once turned off.
 // `routes` are canroute1-canroute8 (can_routes.h), "" when unused.
 // `safety` is the motion permit Amidala broadcasts (can_safety.h).
 // `handed_off`: the board restarted into its bootloader before reading
@@ -51,6 +57,7 @@
 #include "can/can_safety.h"
 #include "can/can_routes.h"
 #include "can/can_bridge_sender.h"
+#include "can/wireless_can_settings.h"
 #include "can/can_bridges.h"
 #include "punder_can/safety.h"
 
@@ -129,6 +136,15 @@ struct NetworkInfo {
   const can_routes::Route *routes = nullptr;  // kMaxRoutes of them: commands over CAN
   const CanBridges *bridges = nullptr;        // DroidCANBridge boards
   const CanBridgeSender *bridgeSender = nullptr;  // what Amidala sent them
+  // WirelessCAN's settings (wireless_can_settings.h); never the key itself.
+  struct Wireless {
+    bool enabled = false;      // params.wcanenable
+    uint8_t mode = 2;          // a wcan::Mode
+    uint32_t net = 0;          // 0: unset
+    bool keySet = false;
+    bool wcb = false;          // params.wcbenable: on turns WirelessCAN off
+    bool wcbRunning = false;   // joined WCB can't stop until a restart
+  } wireless;
 };
 
 namespace network_json {
@@ -256,6 +272,16 @@ inline String buildNetworkJson(const punder_can::Node &node, const NetworkInfo &
       json += '"';
     }
     json += ']';
+  }
+  {
+    const NetworkInfo::Wireless &w = info.wireless;
+    char net[11];
+    wcan::formatNetworkId(w.net, net);
+    snprintf(buf, sizeof(buf),
+             ",\"wireless\":{\"enabled\":%s,\"mode\":\"%s\",\"net\":\"%s\",\"key_set\":%s,\"wcb\":%s,\"wcb_running\":%s}",
+             w.enabled ? "true" : "false", wcan::modeName((wcan::Mode)w.mode), net, w.keySet ? "true" : "false",
+             w.wcb ? "true" : "false", w.wcbRunning ? "true" : "false");
+    json += buf;
   }
   json += '}';
   return json;

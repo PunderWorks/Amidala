@@ -127,8 +127,25 @@ void test_off_node_and_no_bus_stats() {
     String j = buildNetworkJson(node, info);
     TEST_ASSERT_EQUAL_STRING(
         "{\"available\":true,\"enabled\":false,\"node\":10,\"self\":{\"state\":\"off\",\"id\":0},"
-        "\"bus\":{\"state\":\"off\"},\"nodes\":[]}",
+        "\"bus\":{\"state\":\"off\"},\"nodes\":[],"
+        "\"wireless\":{\"enabled\":false,\"mode\":\"gateway\",\"net\":\"\",\"key_set\":false,\"wcb\":false,\"wcb_running\":false}}",
         j.c_str());
+}
+
+// WirelessCAN's settings, and never its key: the JSON has no field for it.
+void test_wireless_settings_without_the_key() {
+    punder_can::AmidalaNode node;
+    NetworkInfo info;
+    info.wireless.enabled = true;
+    info.wireless.mode = (uint8_t)wcan::Mode::kNode;
+    info.wireless.net = 0xBEEF;
+    info.wireless.keySet = true;
+    info.wireless.wcb = false;
+    info.wireless.wcbRunning = true;  // still joined until a restart
+    String j = buildNetworkJson(node, info);
+    TEST_ASSERT_TRUE(j.indexOf("\"wireless\":{\"enabled\":true,\"mode\":\"node\",\"net\":\"0x0000BEEF\","
+                               "\"key_set\":true,\"wcb\":false,\"wcb_running\":true}") >= 0);
+    TEST_ASSERT_TRUE(j.indexOf("\"key\"") < 0);
 }
 
 void test_settings_self_and_bus() {
@@ -230,5 +247,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_nodes_are_in_id_order_and_go_offline);
     RUN_TEST(test_names_are_escaped);
     RUN_TEST(test_state_and_code_names);
+    RUN_TEST(test_wireless_settings_without_the_key);
     return UNITY_END();
 }

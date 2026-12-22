@@ -89,6 +89,8 @@ public:
   // caught. Resets dome's port back to its default on conflict and logs a
   // warning.
   void validateSerialPortAssignments();
+  // After config.txt loads: WCB and WirelessCAN both on keeps WCB.
+  void validateWirelessCan();
 
   // Which serial ports the dome/drive links (as compiled) and the power
   // boards hold right now (serial_assignment.h).
@@ -236,6 +238,9 @@ private:
   bool cfg_can(const char *cmd);
   bool cfg_cannode(const char *cmd);
   bool cfg_dpscan(const char *cmd);
+  bool cfg_wcanenable(const char *cmd);
+  bool cfg_wcanmode(const char *cmd);
+  bool cfg_wcannet(const char *cmd);
   bool cfg_canroute(const char *cmd);
   bool cfg_powerloginterval(const char *cmd);
   bool cfg_powerlogmaxkb(const char *cmd);

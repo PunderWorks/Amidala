@@ -1,4 +1,5 @@
 #include "controller_internal.h"
+#include "can/wcan_key_store.h"
 
 // reset_reason.h mirrors esp_reset_reason_t so it can be tested natively.
 static_assert(reset_reason::kPowerOn == ESP_RST_POWERON, "reset_reason.h out of step with ESP-IDF");
@@ -152,6 +153,8 @@ void AmidalaController::setup() {
   // the same physical port before either is read below -- same "config.txt
   // parses in file order" reasoning as validatePinAssignments() above.
   fConfig.validateSerialPortAssignments();
+  fConfig.validateWirelessCan();
+  loadWcanKey(params);  // from flash: never in config.txt
   fConfig.showCurrentConfiguration();
 
   // Runtime debug-mode SD log capture (issue #199) -- register the sink

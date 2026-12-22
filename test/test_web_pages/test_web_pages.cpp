@@ -1251,6 +1251,21 @@ void test_full_config_json_dps_can_settings() {
     TEST_ASSERT_TRUE(contains(s.c_str(), "\"can\":\"y\",\"cannode\":20,\"dpscan\":\"y\","));
 }
 
+// WirelessCAN's settings, and never its key (it lives in flash).
+void test_full_config_json_wireless_can_settings_without_the_key() {
+    AmidalaParameters p = makeParams();
+    p.wcanenable = true;
+    p.wcanmode = (uint8_t)wcan::Mode::kMonitor;
+    p.wcannet = 0x1A2B;
+    p.wcankeyset = true;
+    for (uint8_t i = 0; i < wcan::kKeyBytes; i++) p.wcankey[i] = 0xAB;
+    String s = buildFullConfigJson(p);
+    TEST_ASSERT_TRUE(contains(s.c_str(), "\"wcanenable\":\"y\",\"wcanmode\":\"monitor\",\"wcannet\":\"0x00001A2B\",\"wcankeyset\":true,"));
+    TEST_ASSERT_FALSE(contains(s.c_str(), "ABABAB"));
+    TEST_ASSERT_FALSE(contains(s.c_str(), "abab"));
+    TEST_ASSERT_FALSE(contains(s.c_str(), "\"wcankey\":"));
+}
+
 void test_home_page_links_to_power() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_HOME, "href=\"/power\""));
 }
@@ -2673,6 +2688,7 @@ int main(int /*argc*/, char** /*argv*/) {
     RUN_TEST(test_power_circuit_page_has_graph_peaks_and_battery);
     RUN_TEST(test_full_config_json_power_log_settings);
     RUN_TEST(test_full_config_json_dps_can_settings);
+    RUN_TEST(test_full_config_json_wireless_can_settings_without_the_key);
     RUN_TEST(test_serial_ports_page_has_power_board_rows);
     RUN_TEST(test_serial_ports_page_has_a_maestro_section);
     RUN_TEST(test_serial_ports_page_offers_a_wcb_for_power_boards);

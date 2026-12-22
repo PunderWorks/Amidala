@@ -31,6 +31,12 @@
 .bt-row button{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.66rem;padding:.3rem .8rem}
 .bt-row button:hover{border-color:var(--accent);color:var(--accent)}
 .alert.ok{border:1px solid var(--accent)}
+.wc-key{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:.8rem;word-break:break-all;user-select:all}
+.wc-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:.66rem;padding:.25rem .6rem;margin-left:.4rem}
+.wc-field{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;min-width:0}
+.wc-field input{flex:1 1 9rem;min-width:0;max-width:16rem}
+.wc-field .wc-btn{margin-left:0}
+.wc-btn:hover{border-color:var(--accent);color:var(--accent)}
 .fw-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:.4rem 0}
 .fw-bar div{height:100%;background:var(--accent);width:0}
 .capi-t .c-act{white-space:nowrap;text-align:right}
@@ -101,6 +107,7 @@
   <div id="can-sec">
   <div id="status">LOADING&#8230;</div>
   <div id="settings"></div>
+  <div id="wcan-shown" class="alert ok" hidden></div>
   <div class="pw-sec">Boards on the bus</div>
   <div id="nodes"></div>
   <div id="bridge-try" hidden>
@@ -217,7 +224,79 @@ function settingsHtml(d) {
     if (self === 'ID conflict') h += '<div class="alert warn">Another board uses node '+d.node+'. Give Amidala a different node ID.</div>';
     if (d.bus.tx_failed > 0 && !(d.bus.rx > 0)) h += '<div class="react warn">Nothing has answered Amidala yet. With no other board on the bus, frames can’t be acknowledged.</div>';
   }
+  if (d.wireless) h += wirelessHtml(d.wireless);
   return h;
+}
+
+var WCAN_MODES = [
+  {v:'gateway', l:'Gateway', note:'Amidala joins the wired bus and the air into one: the body’s boards and the WirelessCAN boards hear each other.'},
+  {v:'node', l:'Node', note:'Amidala’s own CAN node talks over the air instead of the wire.'},
+  {v:'monitor', l:'Monitor', note:'Amidala only listens to the air. Its own node stays on the wire.'}
+];
+
+// WirelessCAN: the droid's CAN bus over ESP-NOW (wireless_can_settings.h).
+// The key is never shown: only whether it's set, and once when generated.
+function wirelessHtml(w) {
+  var mode = WCAN_MODES.filter(function(m){ return m.v === w.mode; })[0] || WCAN_MODES[0];
+  var h = '<div class="pw-sec">WirelessCAN</div>'
+    + '<div class="react">Carries the droid’s CAN bus over the air to WirelessCAN boards. Every board on the network needs the same network ID and key. WCB and WirelessCAN can’t both be on: turning one on turns the other off.</div>'
+    + '<div class="lg-row"><label for="wc-on">WirelessCAN</label><select id="wc-on" onchange="saveSetting(\'wcanenable\', this.value)">'
+    + '<option value="n"'+(w.enabled ? '' : ' selected')+'>Off</option><option value="y"'+(w.enabled ? ' selected' : '')+'>On</option></select>'
+    + (!w.enabled && w.wcb ? '<span>Turning it on turns WCB Client off.</span>' : '')+'</div>'
+    + '<div class="lg-row"><label for="wc-mode">Mode</label><select id="wc-mode" onchange="saveSetting(\'wcanmode\', this.value)">'
+    + WCAN_MODES.map(function(m){ return '<option value="'+m.v+'"'+(m.v === mode.v ? ' selected' : '')+'>'+m.l+'</option>'; }).join('')
+    + '</select><span>'+esc(mode.note)+'</span></div>'
+    + '<div class="lg-row"><label for="wc-net">Network ID</label><span class="wc-field"><input id="wc-net" type="text" maxlength="10" placeholder="e.g. 0x1A2B3C4D" value="'+esc(w.net)+'"'
+    + ' onchange="saveSetting(\'wcannet\', this.value.trim())"><button class="wc-btn" onclick="wcanGenerate(\'net\')">Generate</button></span></div>'
+    + '<div class="lg-row"><label for="wc-key">Network key</label><span class="wc-field"><input id="wc-key" type="password" autocomplete="off" maxlength="32"'
+    + ' placeholder="'+(w.key_set ? 'saved (hidden)' : 'not set: 32 hex digits')+'" onchange="wcanSetKey(this)">'
+    + '<button class="wc-btn" onclick="wcanGenerate(\'key\')">Generate</button>'
+    + (w.key_set ? '<button class="wc-btn" onclick="wcanForgetKey()">Forget</button>' : '')+'</span></div>';
+  if (w.enabled && (!w.net || !w.key_set))
+    h += '<div class="react warn">WirelessCAN needs a network ID and a key before it can join.</div>';
+  if (w.enabled && w.wcb_running)
+    h += '<div class="alert warn">WCB Client is off, but stays joined until Amidala restarts. WirelessCAN starts after the restart. <button class="wc-btn" onclick="_flagRestartRequired()">Restart…</button></div>';
+  return h;
+}
+
+function wcanSetKey(el) {
+  var v = el.value.trim();
+  if (!v) return;
+  el.value = '';
+  saveSetting('wcankey', v);
+}
+
+function wcanForgetKey() {
+  if (!confirm('Forget the WirelessCAN key? Amidala can’t join the network until it has one again.')) return;
+  saveSetting('wcankey', '');
+}
+
+// A new network ID or key from Amidala's random number generator, saved at
+// once. A key is shown here once, to copy to every WirelessCAN board.
+function wcanGenerate(what) {
+  if (what === 'key' && !confirm('Make a new key? Every WirelessCAN board then needs it before it can talk to Amidala again.')) return;
+  fetch('/api/network/wireless/generate', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'what='+what})
+    .then(function(r) { return r.ok ? r.json() : r.text().then(function(t){ throw new Error(t); }); })
+    .then(function(j) {
+      var box = document.getElementById('wcan-shown');
+      if (j.key) {
+        box.innerHTML = '<b>New network key.</b> It won’t be shown again: copy it to every WirelessCAN board now, with <code>set key '+esc(j.key)+'</code>.'
+          + '<div class="wc-key">'+esc(j.key)+'</div><button class="wc-btn" onclick="wcanHideKey()">I’ve copied it</button>';
+      } else {
+        box.innerHTML = '<b>New network ID '+esc(j.net)+'.</b> Set it on every WirelessCAN board with <code>set network_id '+esc(j.net)+'</code>.'
+          + ' <button class="wc-btn" onclick="wcanHideKey()">OK</button>';
+      }
+      box.hidden = false;
+      showToast('Saved');
+      load();
+    })
+    .catch(function(e){ showToast(e.message || 'Couldn’t reach Amidala', true); });
+}
+
+function wcanHideKey() {
+  var box = document.getElementById('wcan-shown');
+  box.innerHTML = '';
+  box.hidden = true;
 }
 
 function statusHtml(n) {

@@ -645,6 +645,28 @@ bool AmidalaConfig::cfg_canroute(const char *cmd) {
 bool AmidalaConfig::cfg_dpscan(const char *cmd) {
   return boolparam(cmd, "dpscan=", P().dpscan);
 }
+// WirelessCAN (wireless_can_settings.h). On only on a board with CAN; never
+// alongside WCB (the web save turns the other off, and a config.txt with
+// both keeps WCB: validateWirelessCan()). The key isn't here: it lives in
+// flash, never in config.txt.
+bool AmidalaConfig::cfg_wcanenable(const char *cmd) {
+  bool on = false;
+  if (!boolparam(cmd, "wcanenable=", on)) return false;
+  if (on && !AMIDALA_HAS_CAN) return false;
+  P().wcanenable = on;
+  return true;
+}
+bool AmidalaConfig::cfg_wcanmode(const char *cmd) {
+  if (!startswith(cmd, "wcanmode=")) return false;
+  wcan::Mode m;
+  if (!wcan::parseMode(cmd, &m)) return false;
+  P().wcanmode = (uint8_t)m;
+  return true;
+}
+bool AmidalaConfig::cfg_wcannet(const char *cmd) {
+  if (!startswith(cmd, "wcannet=")) return false;
+  return wcan::parseNetworkId(cmd, &P().wcannet);
+}
 bool AmidalaConfig::cfg_wifion(const char *cmd) {
   return boolparam(cmd, "wifion=", P().wifion);
 }

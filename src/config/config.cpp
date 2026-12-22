@@ -76,6 +76,12 @@ void AmidalaConfig::validateSerialPortAssignments() {
   }
 }
 
+void AmidalaConfig::validateWirelessCan() {
+  AmidalaParameters &params = fController->params;
+  if (wcan::sanitizeExclusive(params.wcbenable, params.wcanenable) && fOutput)
+    fOutput->println(F("WARNING: WCB and WirelessCAN can't both be on -- WirelessCAN turned off"));
+}
+
 void AmidalaConfig::applyDomePositionParams() {
   if (!applying()) return;
 #ifdef DOME_DRIVE
@@ -284,6 +290,17 @@ void AmidalaConfig::showCurrentConfiguration() {
     fOutput->println(params.btcontrolleron ? F("On") : F("Off"));
     fOutput->print(F("WCB Client: "));
     fOutput->println(params.wcbenable ? F("On") : F("Off"));
+    fOutput->print(F("WirelessCAN: "));
+    if (params.wcanenable) {
+      char net[11];
+      wcan::formatNetworkId(params.wcannet, net);
+      fOutput->print(wcan::modeName((wcan::Mode)params.wcanmode));
+      fOutput->print(F(", network "));
+      fOutput->print(net[0] ? net : "unset");
+      fOutput->println(params.wcankeyset ? F(", key set") : F(", no key"));
+    } else {
+      fOutput->println(F("Off"));
+    }
     fOutput->print(F("WCB Outbound: "));
     fOutput->println(params.outboundserial == 1 ? F("WCB Mesh") : F("UART0"));
     fOutput->print(F("HCR Link: "));
@@ -561,6 +578,9 @@ const AmidalaConfig::ConfigHandler AmidalaConfig::kConfigHandlers[] = {
     &AmidalaConfig::cfg_can,
     &AmidalaConfig::cfg_cannode,
     &AmidalaConfig::cfg_dpscan,
+    &AmidalaConfig::cfg_wcanenable,
+    &AmidalaConfig::cfg_wcanmode,
+    &AmidalaConfig::cfg_wcannet,
     &AmidalaConfig::cfg_canroute,
     &AmidalaConfig::cfg_wifion,
     &AmidalaConfig::cfg_wifissid,
