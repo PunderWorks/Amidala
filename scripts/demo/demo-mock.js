@@ -982,6 +982,23 @@
       };
     }
 
+    // What the air is doing (wireless_can_plan.h): running once CAN is on and
+    // the network ID and key are set, else why it waits.
+    function wirelessLive(w, canOn) {
+      w.state = 'off'; w.hold = ''; w.error = '';
+      if (!w.enabled) return;
+      w.hold = !canOn ? 'CAN is off' : !w.net ? 'no network ID' : !w.key_set ? 'no network key' : '';
+      if (w.hold) return;
+      w.state = 'running';
+      w.mac = '7C:DF:A1:0B:22:5E';
+      w.stats = { to_air: 812, from_air: 1290, tx_failed: 3, rejected: 0, dropped: 0, refused: 0, loop_suspect: 0, stack_free: 2680 };
+      w.peers = [
+        { mac: '34:85:18:6A:01:C4', role: 'node', node: 42, rssi: -58, online: true, heard_ms: 40, lost: 0 },
+        { mac: '34:85:18:6A:0F:10', role: 'node', node: 43, rssi: -71, online: true, heard_ms: 210, lost: 12 },
+        { mac: 'F4:12:FA:30:9B:02', role: 'monitor', node: 0, rssi: -83, online: false, heard_ms: 65535, lost: 0 }
+      ];
+    }
+
     function networkJson() {
       var on = state.config.can === 'y';
       var node = parseInt(state.config.cannode, 10) || 10;
@@ -993,6 +1010,7 @@
                     net: state.config.wcannet || '', key_set: !!state.wcanKeySet,
                     wcb: state.config.wcbenable === 'y', wcb_running: false }
       };
+      wirelessLive(d.wireless, on);
       if (on) {
         d.bus.tx = 1834; d.bus.rx = 5210; d.bus.tx_failed = 0; d.bus.bus_off = 0; d.bus.tec = 0; d.bus.rec = 0;
         d.nodes = [

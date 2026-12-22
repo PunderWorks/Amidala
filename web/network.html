@@ -252,11 +252,44 @@ function wirelessHtml(w) {
     + ' placeholder="'+(w.key_set ? 'saved (hidden)' : 'not set: 32 hex digits')+'" onchange="wcanSetKey(this)">'
     + '<button class="wc-btn" onclick="wcanGenerate(\'key\')">Generate</button>'
     + (w.key_set ? '<button class="wc-btn" onclick="wcanForgetKey()">Forget</button>' : '')+'</span></div>';
-  if (w.enabled && (!w.net || !w.key_set))
-    h += '<div class="react warn">WirelessCAN needs a network ID and a key before it can join.</div>';
+  if (w.enabled) h += wirelessStatusHtml(w);
   if (w.enabled && w.wcb_running)
     h += '<div class="alert warn">WCB Client is off, but stays joined until Amidala restarts. WirelessCAN starts after the restart. <button class="wc-btn" onclick="_flagRestartRequired()">Restart…</button></div>';
   return h;
+}
+
+var WCAN_ROLES = {gateway:'Gateway', node:'Node', monitor:'Monitor'};
+
+// What the air is doing: running (with the MAC it sends from, its counters
+// and the boards it hears), didn't start, or waiting for something.
+function wirelessStatusHtml(w) {
+  var st;
+  if (w.state === 'running' || w.state === 'recovering') {
+    var s = w.stats || {};
+    st = '<span class="st-ok">'+(w.state === 'running' ? 'running' : 'running; the wire is recovering')+'</span>';
+    if (w.stats) st += ' · '+s.to_air+' frames sent, '+s.from_air+' received'
+      + (s.tx_failed ? ' · <span class="st-warn">'+s.tx_failed+' not acknowledged</span>' : '')
+      + (s.dropped ? ' · <span class="st-warn">'+s.dropped+' dropped</span>' : '')
+      + (s.rejected ? ' · '+s.rejected+' refused (another network or a wrong key)' : '')
+      + (s.loop_suspect ? ' · <span class="st-bad">another gateway is on this wire</span>' : '');
+  } else if (w.state === 'failed') {
+    st = '<span class="st-bad">didn’t start'+(w.error ? ': '+esc(w.error) : '')+'</span>';
+  } else if (w.hold) {
+    st = '<span class="st-warn">waiting: '+esc(w.hold)+'</span>';
+  } else {
+    st = 'starting…';
+  }
+  var h = '<div class="lg-row"><label>Air</label><span>'+st+'</span></div>';
+  if (w.mac) h += '<div class="lg-row"><label>Amidala’s MAC</label><span><code>'+esc(w.mac)+'</code></span></div>';
+  if (!w.peers) return h;
+  if (!w.peers.length) return h + '<div class="empty">No WirelessCAN boards heard yet.</div>';
+  var rows = w.peers.map(function(p) {
+    var heard = p.heard_ms >= 65535 ? 'long ago' : (p.heard_ms < 1000 ? 'now' : duration(Math.floor(p.heard_ms/1000))+' ago');
+    return '<tr'+(p.online ? '' : ' class="off"')+'><td><code>'+esc(p.mac)+'</code></td>'
+      + '<td>'+(WCAN_ROLES[p.role] || '—')+'</td><td>'+(p.node || '—')+'</td>'
+      + '<td style="white-space:nowrap">'+p.rssi+' dBm</td><td>'+heard+(p.lost ? '<span class="full">'+p.lost+' packets missed</span>' : '')+'</td></tr>';
+  }).join('');
+  return h + '<table class="nodes"><tr><th>Board</th><th>Role</th><th>Node</th><th>Signal</th><th>Heard</th></tr>'+rows+'</table>';
 }
 
 function wcanSetKey(el) {

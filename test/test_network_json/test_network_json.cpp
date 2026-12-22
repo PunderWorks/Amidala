@@ -128,7 +128,8 @@ void test_off_node_and_no_bus_stats() {
     TEST_ASSERT_EQUAL_STRING(
         "{\"available\":true,\"enabled\":false,\"node\":10,\"self\":{\"state\":\"off\",\"id\":0},"
         "\"bus\":{\"state\":\"off\"},\"nodes\":[],"
-        "\"wireless\":{\"enabled\":false,\"mode\":\"gateway\",\"net\":\"\",\"key_set\":false,\"wcb\":false,\"wcb_running\":false}}",
+        "\"wireless\":{\"enabled\":false,\"mode\":\"gateway\",\"net\":\"\",\"key_set\":false,\"wcb\":false,\"wcb_running\":false,"
+        "\"state\":\"off\",\"hold\":\"\",\"error\":\"\"}}",
         j.c_str());
 }
 
@@ -144,8 +145,56 @@ void test_wireless_settings_without_the_key() {
     info.wireless.wcbRunning = true;  // still joined until a restart
     String j = buildNetworkJson(node, info);
     TEST_ASSERT_TRUE(j.indexOf("\"wireless\":{\"enabled\":true,\"mode\":\"node\",\"net\":\"0x0000BEEF\","
-                               "\"key_set\":true,\"wcb\":false,\"wcb_running\":true}") >= 0);
+                               "\"key_set\":true,\"wcb\":false,\"wcb_running\":true,"
+                               "\"state\":\"off\",\"hold\":\"\",\"error\":\"\"}") >= 0);
     TEST_ASSERT_TRUE(j.indexOf("\"key\"") < 0);
+    TEST_ASSERT_TRUE(j.indexOf("\"mac\"") < 0);    // nothing running: no MAC,
+    TEST_ASSERT_TRUE(j.indexOf("\"peers\"") < 0);  // no counters or peers
+}
+
+// While the air runs: the MAC it sends from, its counters and its peers.
+void test_wireless_running_shows_mac_stats_and_peers() {
+    punder_can::AmidalaNode node;
+    NetworkInfo info;
+    NetworkInfo::Wireless &w = info.wireless;
+    w.enabled = true;
+    w.keySet = true;
+    w.net = 0x1A2B3C4D;
+    w.state = "running";
+    const uint8_t mac[6] = {0xAA, 0xBB, 0xCC, 0x01, 0x02, 0x0F};
+    memcpy(w.mac, mac, 6);
+    w.haveStats = true;
+    w.toAir = 10;
+    w.fromAir = 12;
+    w.txFailed = 1;
+    w.rejected = 2;
+    w.dropped = 3;
+    w.refused = 4;
+    w.loopSuspect = 5;
+    w.stackFree = 2800;
+    w.peerCount = 2;
+    w.peers[0] = {{1, 2, 3, 4, 5, 6}, "node", 42, -60, true, 120, 7};
+    w.peers[1] = {{0xFE, 0, 0, 0, 0, 0x10}, "", 0, -90, false, 65535, 0};
+    String j = buildNetworkJson(node, info);
+    TEST_ASSERT_TRUE(j.indexOf("\"state\":\"running\",\"hold\":\"\",\"error\":\"\",\"mac\":\"AA:BB:CC:01:02:0F\"") >= 0);
+    TEST_ASSERT_TRUE(j.indexOf("\"stats\":{\"to_air\":10,\"from_air\":12,\"tx_failed\":1,\"rejected\":2,\"dropped\":3,"
+                               "\"refused\":4,\"loop_suspect\":5,\"stack_free\":2800}") >= 0);
+    TEST_ASSERT_TRUE(j.indexOf("\"peers\":[{\"mac\":\"01:02:03:04:05:06\",\"role\":\"node\",\"node\":42,\"rssi\":-60,"
+                               "\"online\":true,\"heard_ms\":120,\"lost\":7},"
+                               "{\"mac\":\"FE:00:00:00:00:10\",\"role\":\"\",\"node\":0,\"rssi\":-90,"
+                               "\"online\":false,\"heard_ms\":65535,\"lost\":0}]}") >= 0);
+    TEST_ASSERT_TRUE(j.endsWith("]}}"));
+}
+
+// Held: WirelessCAN is on but something it needs is missing.
+void test_wireless_held_says_why() {
+    punder_can::AmidalaNode node;
+    NetworkInfo info;
+    info.wireless.enabled = true;
+    info.wireless.hold = "no network key";
+    info.wireless.peerCount = 9;  // not filled (haveStats false): never read
+    String j = buildNetworkJson(node, info);
+    TEST_ASSERT_TRUE(j.indexOf("\"state\":\"off\",\"hold\":\"no network key\",\"error\":\"\"}") >= 0);
 }
 
 void test_settings_self_and_bus() {
@@ -248,5 +297,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_names_are_escaped);
     RUN_TEST(test_state_and_code_names);
     RUN_TEST(test_wireless_settings_without_the_key);
+    RUN_TEST(test_wireless_running_shows_mac_stats_and_peers);
+    RUN_TEST(test_wireless_held_says_why);
     return UNITY_END();
 }
