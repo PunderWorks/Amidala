@@ -21,6 +21,12 @@
 //   servo_group|<groupName>|<startPct:-1..100>|<endPct:0..100>|<easing>|<staggerMs:0..5000>|<label>
 //   axis|<board>|<index or *>|<move|rel|vel|home|stop>|<value:int32>|<speed:-1..100>|<label>
 //   light|<board>|<index or *>|<power|bright|color|mode>|<value>|<label>
+//   bridge|<bridge label>|<auto|none|cr|lf|crlf>|<text>|<label>
+//
+// A bridge event sends <text> (which may contain '|') to the DroidCANBridge
+// whose builder-set label is <bridge label> (can_bridges.h, matched ignoring
+// case), followed by the line ending: auto picks one from what's attached
+// (can_bridge_sender.h).
 //
 // Tracks and events are stored in lightweight PSRAM-backed dynamic arrays
 // (detail::PsramVec) so 100 sequences x 30 tracks x up to 192 events fit
@@ -44,6 +50,7 @@
 
 #include "config/config_restore.h"
 #include "core/json_text.h"
+#include "sequences/bridge_eol.h"
 
 namespace sequence_store {
 
@@ -59,6 +66,7 @@ constexpr size_t kMaxTrackNameLen = 28;
 constexpr size_t kMaxLabelLen = 36;
 constexpr size_t kMaxArgLen = 80;
 constexpr size_t kMaxBoardLen = 16;
+constexpr size_t kMaxBridgeLabelLen = 32;  // a DroidCANBridge's label (PunderCAN serial::kMaxLabel)
 constexpr size_t kMaxLineLen = 256;
 constexpr size_t kMaxFileBytes = 512 * 1024;
 constexpr uint32_t kDefaultUnknownDurationMs = 3000;
@@ -78,6 +86,7 @@ enum class EventType : uint8_t {
   kServoGroup = 8,
   kAxis = 9,
   kLight = 10,
+  kBridge = 11,
 };
 
 enum class LightOp : uint8_t {
@@ -154,6 +163,8 @@ inline bool axisOpFromName(const char *s, AxisOp &out) {
 }
 
 enum class ServoKind : uint8_t { kAmidala = 0, kCapi = 1, kManual = 2 };
+
+// BridgeEol, a bridge event's line ending: sequences/bridge_eol.h.
 
 enum class ServoOp : uint8_t { kHome = 0, kRelax = 1 };
 
@@ -288,6 +299,7 @@ inline const char *eventTypeName(EventType t) {
     case EventType::kServoGroup: return "servo_group";
     case EventType::kAxis: return "axis";
     case EventType::kLight: return "light";
+    case EventType::kBridge: return "bridge";
   }
   return "serial";
 }
@@ -323,7 +335,7 @@ struct Event {
   int32_t axisValue = 0;        // axis: MOVE target, REL delta, or VEL speed (-100..100)
   int8_t axisSpeed = -1;        // axis: optional speed override 0..100 (-1 = omitted)
   int32_t lightValue = 0;       // light: power 0|1, bright 0..100, color 0..0xFFFFFF, mode 0..254 or -1 (R)
-  char board[kMaxBoardLen + 1] = {};
+  char board[kMaxBridgeLabelLen + 1] = {};  // a board ID (kMaxBoardLen), or a bridge's label
   char text[kMaxArgLen + 1] = {};
   char label[kMaxLabelLen + 1] = {};
 };
@@ -922,6 +934,42 @@ inline bool parseEventLine(const char *line, Event &out) {
     }
     return true;
   }
+  if (strcmp(kind, "bridge") == 0) {
+    // bridge|<bridge label>|<eol>|<text, may contain '|'>|<label>
+    if (nf < 8 || track == 0) return false;
+    if (!f[4][0] || !detail::isSafeText(f[4], kMaxBridgeLabelLen)) return false;
+    BridgeEol eol;
+    if (!bridgeEolFromName(f[5], eol)) return false;
+    char textBuf[kMaxArgLen + 1];
+    size_t pos = 0;
+    for (size_t i = 6; i + 1 < nf; i++) {
+      if (i > 6) {
+        if (pos + 1 > kMaxArgLen) return false;
+        textBuf[pos++] = '|';
+      }
+      size_t partLen = strlen(f[i]);
+      if (partLen > kMaxArgLen - pos) return false;
+      memcpy(textBuf + pos, f[i], partLen);
+      pos += partLen;
+    }
+    textBuf[pos] = '\0';
+    const char *lbl = f[nf - 1];
+    if (!textBuf[0] || !detail::isSafeText(textBuf, kMaxArgLen, true)) return false;
+    if (!detail::isSafeText(lbl, kMaxLabelLen)) return false;
+    out.type = EventType::kBridge;
+    out.subKind = (uint8_t)eol;
+    detail::copyStr(out.board, sizeof(out.board), f[4]);
+    detail::copyStr(out.text, sizeof(out.text), textBuf);
+    if (lbl[0]) {
+      detail::copyStr(out.label, sizeof(out.label), lbl);
+    } else {
+      size_t li = 0;  // the text, without the '|' a label can't hold
+      for (size_t i = 0; textBuf[i] && li < kMaxLabelLen; i++)
+        if (textBuf[i] != '|') out.label[li++] = textBuf[i];
+      out.label[li] = '\0';
+    }
+    return true;
+  }
   if (strcmp(kind, "servo_op") == 0) {
     if (nf != 7 || track == 0) return false;
     ServoOp op;
@@ -1353,6 +1401,15 @@ public:
           out += '|';
           out += e.label;
           break;
+        case EventType::kBridge:
+          out += e.board;
+          out += '|';
+          out += bridgeEolName((BridgeEol)e.subKind);
+          out += '|';
+          out += e.text;
+          out += '|';
+          out += e.label;
+          break;
         case EventType::kServoOp:
           out += servoOpName((ServoOp)e.subKind);
           out += '|';
@@ -1556,6 +1613,14 @@ public:
           break;
         case EventType::kSerial:
           json += ",\"cmd\":";
+          json_text::appendString(json, e.text);
+          break;
+        case EventType::kBridge:
+          json += ",\"bridge\":";
+          json_text::appendString(json, e.board);
+          json += ",\"eol\":\"";
+          json += bridgeEolName((BridgeEol)e.subKind);
+          json += "\",\"cmd\":";
           json_text::appendString(json, e.text);
           break;
         case EventType::kServoOp:

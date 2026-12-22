@@ -1,0 +1,217 @@
+// can_bridge_sender.h
+// Sends text to a DroidCANBridge by its label (V2 and later; see
+// AMIDALA_HAS_CAN in board.h): what a sequence's bridge event does.
+//
+// The label is looked up in CanBridges (ignoring case). A label no online
+// bridge has, or one two bridges share, sends nothing and says why. Found,
+// the text and its line ending go to that bridge's port 0 through a
+// PunderCAN SerialLink, one per bridge ID in the 70-99 block, added to the
+// serial host the first time it's used. The bytes pass through the bridge
+// untouched, so they're whatever the device behind it expects.
+//
+// A link claims its port with Configure: baud 0 (the bridge keeps its
+// profile's rate) and the format the bridge reported. The claim lives in the
+// bridge's RAM, so it's lost when the bridge restarts or goes quiet;
+// tick() claims it again for every link that has been used. Bytes written
+// before the claim is answered wait in the link and go once the bridge gives
+// credit.
+//
+// While the e-stop holds, nothing is sent to any bridge, whatever's attached:
+// send() refuses, and bytes still waiting in Amidala are dropped when it
+// starts. (Bytes already in a bridge's own buffer still reach its device.)
+//
+// Free of any Arduino dependency, so it's unit-testable natively.
+#pragma once
+
+#include <new>
+#include <stdint.h>
+#include <string.h>
+
+#include "can/can_bridges.h"
+#include "punder_can/node_ids.h"
+#include "punder_can/serial_link.h"
+#include "sequences/bridge_eol.h"
+
+class CanBridgeSender {
+public:
+  // Bytes each link holds while it waits for the bridge's credit: several
+  // sequence steps' worth. At 2400 baud (a PSI Pro) the bridge drains about
+  // 240 bytes a second.
+  static constexpr uint16_t kTxBytes = 512;
+  static constexpr uint8_t kLinks = CanBridges::kMaxBridges;
+
+  enum class Result : uint8_t {
+    kQueued,     // all of it waits in the link (or has gone)
+    kFull,       // the link's buffer hasn't room for all of it: nothing sent
+    kEstop,      // the e-stop holds: nothing sent
+    kOff,        // CAN is off, or Amidala isn't on the bus yet
+    kNotFound,   // no online bridge has the label
+    kDuplicate,  // two or more online bridges have it
+    kBadText,    // empty text or label
+  };
+
+  struct Outcome {
+    Result result = Result::kOff;
+    uint8_t node = 0;      // the bridge (kQueued, kFull), or the lowest of a duplicate
+    uint16_t written = 0;  // bytes queued
+  };
+
+  CanBridgeSender() {
+    for (uint8_t i = 0; i < kLinks; i++) construct(i);
+  }
+  ~CanBridgeSender() {
+    for (uint8_t i = 0; i < kLinks; i++) link(i).~SerialLink();
+  }
+  CanBridgeSender(const CanBridgeSender &) = delete;
+  CanBridgeSender &operator=(const CanBridgeSender &) = delete;
+
+  void attach(punder_can::Node &node, punder_can::SerialHostBase &host, const CanBridges &bridges) {
+    fNode = &node;
+    fHost = &host;
+    fBridges = &bridges;
+  }
+
+  // The e-stop. Starting it drops every byte still waiting in Amidala.
+  void setEstop(bool on) {
+    if (on && !fEstop) {
+      for (uint8_t i = 0; i < kLinks; i++)
+        if (link(i).queued()) discard(i);
+    }
+    fEstop = on;
+  }
+  bool estop() const { return fEstop; }
+
+  // The line ending `auto` means, from what's attached: none for the HCR
+  // Vocalizer (its <...> commands carry their own ends) and a Maestro
+  // (binary); a carriage return for everything else.
+  static sequence_store::BridgeEol autoEol(uint8_t profile) {
+    if (profile == CanBridges::kProfileHcr || profile == punder_can::serial::kProfileMaestro)
+      return sequence_store::BridgeEol::kNone;
+    return sequence_store::BridgeEol::kCr;
+  }
+
+  Outcome send(const char *label, const char *text, sequence_store::BridgeEol eol) {
+    Outcome o;
+    if (!label || !*label || !text || !*text) {
+      o.result = Result::kBadText;
+      return o;
+    }
+    if (fEstop) {
+      o.result = Result::kEstop;
+      return o;
+    }
+    if (!fNode || !fHost || !fBridges || fNode->state() != punder_can::Node::State::kOnline) return o;
+    switch (fBridges->find(label, &o.node)) {
+    case CanBridges::Find::kNotFound: o.result = Result::kNotFound; return o;
+    case CanBridges::Find::kDuplicate: o.result = Result::kDuplicate; return o;
+    case CanBridges::Find::kFound: break;
+    }
+    const CanBridges::Bridge *b = fBridges->bridge(o.node);
+    uint8_t i = index(o.node);
+    if (!fUsed[i]) {
+      if (!fHost->add(link(i))) return o;  // no room: can't happen with a link per bridge
+      fUsed[i] = true;
+    }
+    claim(i, *b);
+    if (eol == sequence_store::BridgeEol::kAuto) eol = autoEol(b->profile);
+    char end[3] = {};
+    switch (eol) {
+    case sequence_store::BridgeEol::kCr: end[0] = '\r'; break;
+    case sequence_store::BridgeEol::kLf: end[0] = '\n'; break;
+    case sequence_store::BridgeEol::kCrLf: end[0] = '\r'; end[1] = '\n'; break;
+    default: break;
+    }
+    // All of it or none: half a command is worse than a dropped one.
+    uint16_t textLen = (uint16_t)strlen(text), endLen = (uint16_t)strlen(end);
+    uint16_t room = (uint16_t)(kTxBytes - link(i).queued());
+    if (textLen + endLen > room) {
+      o.result = Result::kFull;
+      return o;
+    }
+    o.written = link(i).write((const uint8_t *)text, textLen);
+    o.written += link(i).write((const uint8_t *)end, endLen);
+    o.result = Result::kQueued;
+    return o;
+  }
+
+  // Claims again the port of every link used, once its bridge is back.
+  void tick() {
+    if (!fNode || !fBridges || fNode->state() != punder_can::Node::State::kOnline) return;
+    for (uint8_t i = 0; i < kLinks; i++) {
+      if (!fUsed[i]) continue;
+      const CanBridges::Bridge *b = fBridges->bridge(id(i));
+      if (!b || b->info != CanBridges::Info::kKnown) continue;
+      const punder_can::NodeInfo *n = fNode->find(id(i));
+      if (!n || !n->online) continue;
+      claim(i, *b);
+    }
+  }
+
+  // For the tests and the console.
+  const punder_can::SerialLink &linkFor(uint8_t bridge) const { return linkAt(index(bridge)); }
+  bool used(uint8_t bridge) const { return punder_can::node_ids::isBridge(bridge) && fUsed[index(bridge)]; }
+
+  static const char *resultText(Result r) {
+    switch (r) {
+    case Result::kQueued: return "sent";
+    case Result::kFull: return "not sent: the bridge is still busy with earlier text";
+    case Result::kEstop: return "not sent: the e-stop is on";
+    case Result::kOff: return "not sent: CAN is off";
+    case Result::kNotFound: return "not sent: no bridge on the bus has that label";
+    case Result::kDuplicate: return "not sent: two bridges have that label";
+    case Result::kBadText: return "not sent: nothing to send";
+    }
+    return "";
+  }
+
+private:
+  static uint8_t index(uint8_t bridge) { return (uint8_t)(bridge - punder_can::node_ids::kBridgeMin); }
+  static uint8_t id(uint8_t i) { return (uint8_t)(punder_can::node_ids::kBridgeMin + i); }
+
+  punder_can::SerialLink &link(uint8_t i) { return *reinterpret_cast<punder_can::SerialLink *>(fLinkMem[i]); }
+  const punder_can::SerialLink &linkAt(uint8_t i) const {
+    return *reinterpret_cast<const punder_can::SerialLink *>(fLinkMem[i]);
+  }
+
+  void construct(uint8_t i) { new (fLinkMem[i]) punder_can::SerialLink(id(i), CanBridges::kPort, fTx[i], kTxBytes); }
+
+  // Configure, unless the port is claimed or a claim is on its way.
+  void claim(uint8_t i, const CanBridges::Bridge &b) {
+    punder_can::SerialLink &l = link(i);
+    if (l.configured() || fClaiming[i]) return;
+    fSlot[i].owner = this;
+    fSlot[i].index = i;
+    if (l.configure(0, b.format, onConfigured, &fSlot[i])) fClaiming[i] = true;
+  }
+
+  static void onConfigured(void *ctx, punder_can::CallStatus, uint8_t, uint32_t) {
+    Slot &s = *static_cast<Slot *>(ctx);
+    s.owner->fClaiming[s.index] = false;  // tick() tries again if it didn't take
+  }
+
+  // PunderCAN's SerialLink keeps queued bytes for its next session and has
+  // no way to drop them, so a fresh link takes the old one's place.
+  void discard(uint8_t i) {
+    bool wasUsed = fUsed[i];
+    if (wasUsed) fHost->remove(link(i));  // cancels a claim in flight
+    fClaiming[i] = false;
+    link(i).~SerialLink();
+    construct(i);
+    if (wasUsed && !fHost->add(link(i))) fUsed[i] = false;
+  }
+
+  struct Slot {
+    CanBridgeSender *owner = nullptr;
+    uint8_t index = 0;
+  };
+
+  punder_can::Node *fNode = nullptr;
+  punder_can::SerialHostBase *fHost = nullptr;
+  const CanBridges *fBridges = nullptr;
+  bool fEstop = false;
+  alignas(punder_can::SerialLink) uint8_t fLinkMem[kLinks][sizeof(punder_can::SerialLink)];
+  uint8_t fTx[kLinks][kTxBytes];
+  bool fUsed[kLinks] = {};
+  bool fClaiming[kLinks] = {};
+  Slot fSlot[kLinks];
+};

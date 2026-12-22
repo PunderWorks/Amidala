@@ -283,6 +283,17 @@ public:
     ctrl.sendSerialString(cmd);
   }
 
+  void sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol) override {
+#if AMIDALA_HAS_CAN
+    ctrl.sendBridgeText(bridge, text, eol);
+#else
+    (void)eol;
+    char line[140];
+    snprintf(line, sizeof(line), "SEQ: \"%s\" to bridge \"%s\" not sent: bridges need CAN (V2)", text, bridge);
+    log(line);
+#endif
+  }
+
   void runCapiAxis(const char *board, uint8_t index, sequence_store::AxisOp op,
                    int32_t value, bool hasSpeed, uint8_t speed) override {
     uint32_t now = millis();

@@ -49,6 +49,7 @@ AmidalaController::AmidalaController()
       fCanUpdate(allocInPSRAM<CanUpdate>(false, psramRealloc, heap_caps_free)),
       fCanCommands(allocInPSRAM<CanCommands>(false)),
       fCanBridges(allocInPSRAM<CanBridges>(false)),
+      fCanBridgeSender(allocInPSRAM<CanBridgeSender>(false)),
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
       fSounds(allocInPSRAM<SoundLibrary>(false)),
@@ -274,6 +275,7 @@ void AmidalaController::setup() {
   fCanSafety.attach(fCanNode);
   if (!fSerialHost.attach(fCanNode) || !fCanBridges.attach(fCanNode, fSerialHost))
     fConsole.println(F("CAN: serial bridges didn't attach"));
+  fCanBridgeSender.attach(fCanNode, fSerialHost, fCanBridges);
   fCanBridges.setLogger([](void *ctx, const CanBridges::Bridge &b, CanBridges::Event ev) {
     static_cast<AmidalaController *>(ctx)->logCanBridge(b, ev);
   }, this);

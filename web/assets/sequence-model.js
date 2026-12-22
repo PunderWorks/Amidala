@@ -17,6 +17,11 @@ var SequenceModel = (function () {
   var MAX_LABEL = 36;
   var MAX_ARG = 80;
   var MAX_BOARD = 16;
+  var MAX_BRIDGE_LABEL = 32;  // a DroidCANBridge's label (sequence_store.h kMaxBridgeLabelLen)
+  // A bridge event's line ending after its text; auto picks one from what's
+  // attached (can_bridge_sender.h).
+  var BRIDGE_EOLS = ['auto', 'cr', 'lf', 'crlf', 'none'];
+  var BRIDGE_EOL_LABELS = {auto: 'Auto', cr: 'CR', lf: 'LF', crlf: 'CR+LF', none: 'None'};
   var DEFAULT_UNKNOWN_DUR_MS = 3000;
   var DEFAULT_EMOTE_DUR_MS = 1000;
   var DEFAULT_MIN_CLIP_MS = 100;
@@ -25,7 +30,7 @@ var SequenceModel = (function () {
   var DECK_MIN_HEIGHT = 120;
   var DECK_MAX_HEIGHT = 560;
 
-  var BIN_CATEGORIES = ['audio', 'servo', 'axis', 'light', 'dome', 'capi', 'library', 'serial', 'timing'];
+  var BIN_CATEGORIES = ['audio', 'servo', 'axis', 'light', 'dome', 'capi', 'library', 'serial', 'bridge', 'timing'];
   var BIN_CATEGORY_LABELS = {
     audio: 'Audio',
     servo: 'Servos',
@@ -35,6 +40,7 @@ var SequenceModel = (function () {
     capi: 'Boards',
     library: 'Library',
     serial: 'Serial',
+    bridge: 'Bridges',
     timing: 'Timing'
   };
 
@@ -230,6 +236,9 @@ var SequenceModel = (function () {
     if (ev.type === 'capi') {
       return sanitizeText((ev.board ? ev.board + ': ' : '') + (ev.cmd || ''), MAX_LABEL) || 'Board Cmd';
     }
+    if (ev.type === 'bridge') {
+      return sanitizeText((ev.bridge ? ev.bridge + ': ' : '') + (ev.cmd || ''), MAX_LABEL) || 'Bridge Text';
+    }
     return sanitizeText(ev.cmd || 'Serial Cmd', MAX_LABEL) || 'Serial Cmd';
   }
 
@@ -333,6 +342,13 @@ var SequenceModel = (function () {
     } else if (ev.type === 'capi') {
       ev.board = sanitizeText(ev.board, MAX_BOARD);
       ev.cmd = sanitizeText(ev.cmd, MAX_ARG);
+    } else if (ev.type === 'bridge') {
+      // The text goes to the device untouched, so '|' is kept (like serial),
+      // and Amidala's own command rules don't apply to it.
+      // Both are required by the firmware (sequence_store.h), so never empty.
+      ev.bridge = sanitizeText(ev.bridge, MAX_BRIDGE_LABEL) || 'bridge-label';
+      ev.eol = BRIDGE_EOLS.indexOf(ev.eol) >= 0 ? ev.eol : 'auto';
+      ev.cmd = sanitizeCommandText(ev.cmd, MAX_ARG) || 'text';
     } else {
       ev.type = 'serial';
       ev.cmd = sanitizeCommandText(ev.cmd, MAX_ARG);
@@ -893,6 +909,8 @@ var SequenceModel = (function () {
         lines.push(base + sanitizeText(e.board || '', MAX_BOARD) + '|' + ltIdx + '|' + e.op + '|' + ltVal + '|' + lbl);
       } else if (e.type === 'capi') {
         lines.push(base + sanitizeText(e.board, MAX_BOARD) + '|' + sanitizeText(e.cmd, MAX_ARG) + '|' + lbl);
+      } else if (e.type === 'bridge') {
+        lines.push(base + e.bridge + '|' + e.eol + '|' + e.cmd + '|' + lbl);
       } else {
         lines.push(base + sanitizeCommandText(e.cmd, MAX_ARG) + '|' + lbl);
       }
@@ -1003,6 +1021,9 @@ var SequenceModel = (function () {
             ev.board = p[4]; ev.cmd = p[5];
           } else if (kind === 'serial' && p.length >= 6) {
             ev.cmd = p.slice(4, p.length - 1).join('|');
+          } else if (kind === 'bridge' && p.length >= 8) {
+            ev.bridge = p[4]; ev.eol = p[5];
+            ev.cmd = p.slice(6, p.length - 1).join('|');
           } else {
             continue;
           }
@@ -1074,6 +1095,7 @@ var SequenceModel = (function () {
       return lLabel + ' ' + (String(ev.value).toUpperCase() === 'R' ? 'Random' : ('Mode ' + ev.value));
     }
     if (ev.type === 'capi') return (ev.board ? ev.board + ' · ' : '') + (ev.cmd || '');
+    if (ev.type === 'bridge') return (ev.bridge || '?') + ' · ' + (ev.cmd || '');
     return ev.cmd || '';
   }
 
@@ -1436,6 +1458,59 @@ var SequenceModel = (function () {
       }
     });
     return out;
+  }
+
+  // One asset per labelled DroidCANBridge on the bus, from /api/network
+  // (network_json.h), plus a blank one for a bridge not plugged in now.
+  function buildBridgeAssets(network) {
+    var out = [];
+    var seen = {};
+    ((network && network.nodes) || []).forEach(function (n) {
+      var b = n && n.bridge;
+      if (!b || b.info !== 'known' || !b.label) return;
+      var key = b.label.toLowerCase();
+      if (seen[key]) return;  // two with one label: Amidala won't send to it anyway
+      seen[key] = true;
+      out.push({
+        id: 'bridge_' + n.id,
+        category: 'bridge',
+        kindLabel: b.profile || 'Bridge',
+        label: b.label,
+        badge: 'node ' + n.id,
+        event: {
+          track: 1,
+          duration_ms: 500,
+          type: 'bridge',
+          bridge: sanitizeText(b.label, MAX_BRIDGE_LABEL),
+          eol: 'auto',
+          cmd: 'text',
+          label: sanitizeText(b.label + ': text', MAX_LABEL)
+        }
+      });
+    });
+    out.push({
+      id: 'bridge_custom',
+      category: 'bridge',
+      kindLabel: 'Custom',
+      label: 'Text to a Bridge…',
+      badge: 'Edit label',
+      event: { track: 1, duration_ms: 500, type: 'bridge', bridge: 'bridge-label', eol: 'auto', cmd: 'text',
+               label: 'Bridge Text' }
+    });
+    return out;
+  }
+
+  // The labels of the bridges on the bus, for the inspector's picker.
+  function bridgeLabels(network) {
+    var out = [];
+    var seen = {};
+    ((network && network.nodes) || []).forEach(function (n) {
+      var b = n && n.bridge;
+      if (!b || b.info !== 'known' || !b.label || seen[b.label.toLowerCase()]) return;
+      seen[b.label.toLowerCase()] = true;  // labels match ignoring case
+      out.push(b.label);
+    });
+    return out.sort(function (a, c) { return a.toLowerCase() < c.toLowerCase() ? -1 : 1; });
   }
 
   function placeholderForParam(dev, cmd, p) {
@@ -1834,6 +1909,11 @@ var SequenceModel = (function () {
     buildDomeAssets: buildDomeAssets,
     buildCapiAssets: buildCapiAssets,
     buildSerialAssets: buildSerialAssets,
+    buildBridgeAssets: buildBridgeAssets,
+    bridgeLabels: bridgeLabels,
+    MAX_BRIDGE_LABEL: MAX_BRIDGE_LABEL,
+    BRIDGE_EOLS: BRIDGE_EOLS,
+    BRIDGE_EOL_LABELS: BRIDGE_EOL_LABELS,
     buildLibraryAssets: buildLibraryAssets,
     buildTimingAssets: buildTimingAssets,
     assetMatchesQuery: assetMatchesQuery,

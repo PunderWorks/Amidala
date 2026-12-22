@@ -324,6 +324,8 @@ void AmidalaController::pollCan(uint32_t nowMs) {
   fCanUpdate.tick(nowMs);
   fSerialHost.tick(nowMs);
   fCanBridges.tick(nowMs);
+  fCanBridgeSender.setEstop(isEstopActive());
+  fCanBridgeSender.tick();
   // The motion permit: every loop, so any change to fMotorLock goes out
   // within one loop, and at 10 Hz besides.
   updateCanSafety();
@@ -343,6 +345,23 @@ void AmidalaController::pollCan(uint32_t nowMs) {
 
 // audio.Play: the own player only, tagged with the caller and its token so
 // audio.Status can say when it ends.
+void AmidalaController::sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol) {
+  CanBridgeSender::Outcome o = params.can ? fCanBridgeSender.send(bridge, text, eol) : CanBridgeSender::Outcome();
+  char what[96];
+  snprintf(what, sizeof(what), "%s: %s", bridge, text);
+  if (fCanTxLog) fCanTxLog(o.node, what, o.result == CanBridgeSender::Result::kQueued ? nullptr
+                                                                                       : CanBridgeSender::resultText(o.result));
+  if (o.result == CanBridgeSender::Result::kQueued) return;
+  char line[160];
+  if (o.result == CanBridgeSender::Result::kDuplicate) {
+    snprintf(line, sizeof(line), "SEQ: \"%s\" to bridge \"%s\" not sent: more than one bridge has that label (node %u and another)",
+             text, bridge, (unsigned)o.node);
+  } else {
+    snprintf(line, sizeof(line), "SEQ: \"%s\" to bridge \"%s\" %s", text, bridge, CanBridgeSender::resultText(o.result));
+  }
+  fConsole.println(line);
+}
+
 void AmidalaController::logCanBridge(const CanBridges::Bridge &b, CanBridges::Event ev) {
   char who[64];
   if (b.label[0]) snprintf(who, sizeof(who), "bridge %s (node %u)", b.label, (unsigned)b.id);

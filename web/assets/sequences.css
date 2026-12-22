@@ -1159,6 +1159,17 @@ body.deck-resizing {
   font-size: 11px;
   margin-top: 2px;
 }
+.field-hint {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.field .sb-btn.as-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
 
 .bin-lib-select {
   max-width: 190px;

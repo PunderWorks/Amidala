@@ -565,6 +565,11 @@
           } else if (kind === 'serial' && p.length >= 6) {
             ev.cmd = p.slice(4, p.length - 1).join('|');
             ev.label = p[p.length - 1];
+          } else if (kind === 'bridge' && p.length >= 8) {
+            // sequence_store.h: bridge|<bridge label>|<eol>|<text>|<label>
+            ev.bridge = p[4]; ev.eol = p[5];
+            ev.cmd = p.slice(6, p.length - 1).join('|');
+            ev.label = p[p.length - 1];
           }
           cur.events.push(ev);
         }
@@ -602,6 +607,7 @@
         else if (e.type === 'servo_op') lines.push(b + e.op + '|' + (e.board || '*') + '|' + lbl);
         else if (e.type === 'axis') lines.push(b + (e.board || '') + '|' + (e.index === '*' ? '*' : (e.index || 0)) + '|' + (e.op || 'move') + '|' + (e.value || 0) + '|' + (e.speed == null ? -1 : e.speed) + '|' + lbl);
         else if (e.type === 'capi') lines.push(b + e.board + '|' + e.cmd + '|' + lbl);
+        else if (e.type === 'bridge') lines.push(b + e.bridge + '|' + e.eol + '|' + e.cmd + '|' + lbl);
         else lines.push(b + e.cmd + '|' + lbl);
       });
     });
@@ -628,8 +634,10 @@
       }
       else if (seenSeq && s.indexOf('ev=') === 0 && s.slice(3).split('|').length >= 6) {
         var p = s.slice(3).split('|');
-        if (s.toUpperCase().indexOf('AM,DRIVE') < 0 && s.toUpperCase().indexOf('AM,SEQ') < 0) {
-          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'servo_group', 'dome', 'servo_op', 'axis', 'capi', 'serial'].indexOf(p[3]) >= 0;
+        if (p[3] === 'bridge') {  // its text is the device's: Amidala's command rules don't apply
+          good = p.length >= 8 && !!p[4] && ['auto', 'none', 'cr', 'lf', 'crlf'].indexOf(p[5]) >= 0 && !!p.slice(6, p.length - 1).join('|');
+        } else if (s.toUpperCase().indexOf('AM,DRIVE') < 0 && s.toUpperCase().indexOf('AM,SEQ') < 0) {
+          good = ['audio_native', 'audio_hcr', 'audio_emote', 'servo', 'servo_group', 'dome', 'servo_op', 'axis', 'capi', 'serial', 'light'].indexOf(p[3]) >= 0;
         }
       }
       if (good) accepted++;

@@ -1224,6 +1224,7 @@ ev=1|1200|700|servo|capi|ASTRO|0|100|0|ease-out|Top Panel 1 Close
 ev=1|2000|600|servo|capi|ASTRO|0|0|100|ease-in|Top Panel 1 Open
 ev=2|100|2500|capi|ASTRO|DM:LEIA|ASTRO Leia
 ev=3|500|1400|dome|goto|90|Dome to 90°
+ev=2|3000|800|bridge|dome-front-psi|auto|4T6|20|Front PSI Leia
 seq=New Blank Show
 track=0|audio|Audio
 track=1|anim|Animation 1
@@ -1356,6 +1357,11 @@ def _parse_sequences_text(text):
                 elif kind == "serial" and len(p) >= 6:
                     ev["cmd"] = "|".join(p[4:-1])
                     ev["label"] = p[-1]
+                elif kind == "bridge" and len(p) >= 8:
+                    # sequence_store.h: bridge|<bridge label>|<eol>|<text>|<label>
+                    ev["bridge"] = p[4]; ev["eol"] = p[5]
+                    ev["cmd"] = "|".join(p[6:-1])
+                    ev["label"] = p[-1]
                 cur["events"].append(ev)
     for seq in seqs:
         seq["duration_ms"] = _calc_seq_wall_duration(seq)
@@ -1392,6 +1398,7 @@ def _serialize_sequences_store():
                 spd = -1 if e.get("speed") is None else int(e["speed"])
                 lines.append(f"{base}{e.get('board','')}|{e.get('index',0)}|{e.get('op','move')}|{int(e.get('value',0))}|{spd}|{lbl}")
             elif k == "capi": lines.append(f"{base}{e['board']}|{e['cmd']}|{lbl}")
+            elif k == "bridge": lines.append(f"{base}{e['bridge']}|{e['eol']}|{e['cmd']}|{lbl}")
             else: lines.append(f"{base}{e['cmd']}|{lbl}")
     return "\n".join(lines) + "\n"
 
@@ -1424,8 +1431,10 @@ def _check_sequences_txt(text):
                 good = False
         elif seen_seq and s.startswith("ev=") and len(s[3:].split("|")) >= 6:
             p = s[3:].split("|")
-            if "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
-                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "servo_group", "dome", "servo_op", "axis", "capi", "serial")
+            if p[3] == "bridge":  # its text is the device's: Amidala's rules don't apply
+                good = len(p) >= 8 and bool(p[4]) and p[5] in ("auto", "none", "cr", "lf", "crlf") and bool("|".join(p[6:-1]))
+            elif "AM,DRIVE" not in s.upper() and "AM,SEQ" not in s.upper():
+                good = p[3] in ("audio_native", "audio_hcr", "audio_emote", "servo", "servo_group", "dome", "servo_op", "axis", "capi", "serial", "light")
         if good:
             accepted += 1
         else:
