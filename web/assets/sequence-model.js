@@ -1530,6 +1530,34 @@ var SequenceModel = (function () {
     return '';
   }
 
+  // The profile (serial::kProfile*) of the one online bridge labelled
+  // `label`, or null when there's none or two share the label.
+  function bridgeProfileId(label, network) {
+    var want = String(label || '').toLowerCase();
+    var found = [];
+    ((network && network.nodes) || []).forEach(function (n) {
+      var b = n && n.bridge;
+      if (b && n.online !== false && b.info === 'known' && String(b.label || '').toLowerCase() === want) found.push(b);
+    });
+    if (found.length !== 1 || typeof found[0].profile_id !== 'number') return null;
+    return found[0].profile_id;
+  }
+
+  // Command-library devices that sit behind a bridge of each profile, offered
+  // first in the bridge step's command form. A Maestro takes binary packets
+  // (the Servos page's "Maestro behind a DroidCANBridge" sends those), and
+  // the library has no HCR text commands, so both offer none; a Custom
+  // bridge, or one whose profile isn't known, could have anything behind it.
+  var BRIDGE_PROFILE_DEVICES = {1: ['astropixels'], 2: ['psipro'], 3: [], 4: []};
+  function bridgeProfileDevices(profileId) {
+    var d = BRIDGE_PROFILE_DEVICES[profileId];
+    return d ? d.slice() : null;
+  }
+
+  // Library devices a bridge step never offers: Amidala's own commands and
+  // ones addressed through Amidala (a WCB, its Maestro port, its I2C header).
+  var BRIDGE_HIDDEN_DEVICES = ['amidala', 'dome', 'sounds', 'sequences', 'i2c', 'bridges', 'wcb'];
+
   // The problems a sequence's bridge steps have right now: one line each,
   // once per label (or once for "no CAN" / "CAN off"). [] when there are
   // none, or no bridge steps.
@@ -1946,6 +1974,9 @@ var SequenceModel = (function () {
     bridgeLabels: bridgeLabels,
     bridgeProblem: bridgeProblem,
     sequenceBridgeProblems: sequenceBridgeProblems,
+    bridgeProfileId: bridgeProfileId,
+    bridgeProfileDevices: bridgeProfileDevices,
+    BRIDGE_HIDDEN_DEVICES: BRIDGE_HIDDEN_DEVICES,
     MAX_BRIDGE_LABEL: MAX_BRIDGE_LABEL,
     BRIDGE_EOLS: BRIDGE_EOLS,
     BRIDGE_EOL_LABELS: BRIDGE_EOL_LABELS,

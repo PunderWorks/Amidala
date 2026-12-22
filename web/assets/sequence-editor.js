@@ -1578,6 +1578,29 @@
     };
   }
 
+  // The command form built a command for step `ev`: put it in the step and
+  // its text field `inputId`, and refresh the clip and cue sheet.
+  function applyPickedCommand(ev, cmdStr, inputId) {
+    if (SM.isForbiddenCommand(cmdStr)) return;
+    var cur = selectedEvent();
+    if (!cur || cur._id !== ev._id) return;
+    var clean = SM.sanitizeCommandText(cmdStr, SM.MAX_ARG);
+    if (cur.cmd === clean) return;
+    pushUndo();
+    cur.cmd = clean;
+    var inp = $(inputId);
+    if (inp) inp.value = clean;
+    var err = $('f-cmd-err');
+    if (err) err.hidden = true;
+    var clipEl = document.querySelector('.tl-clip[data-ev-id="' + cur._id + '"]');
+    if (clipEl) {
+      var sub = clipEl.querySelector('.clip-sub');
+      if (sub) sub.textContent = SM.clipSummary(cur);
+    }
+    setDirty(true);
+    renderCueSheet();
+  }
+
   function renderInspector() {
     var box = $('inspector');
     var seq = currentSeq();
@@ -1777,6 +1800,10 @@
       h += '<div class="field" style="grid-column:1 / -1"><label for="f-br-cmd">Text</label><input id="f-br-cmd" class="sb-input" maxlength="' + SM.MAX_ARG + '" value="' + escHtml(ev.cmd) + '">' +
         '<div class="field-hint">Sent to the device behind the bridge exactly as written, then the line ending. Auto adds CR, or nothing for an HCR Vocalizer or a Maestro.</div>' +
         '<button type="button" id="f-br-to-serial" class="sb-btn as-link">Send through Amidala’s serial routes instead</button></div>';
+      if (SM.bridgeProfileId(ev.bridge, _network) === 3) {
+        h += '<div class="field-hint" style="grid-column:1 / -1">This bridge drives a Maestro, which takes binary packets rather than text. To move its servos, add it on the Servos page as a Maestro behind a DroidCANBridge.</div>';
+      }
+      h += '<div id="seq-cmd-picker" class="seq-cmd-picker"></div>';
     } else if (ev.type === 'serial') {
       var bridgesHere = SM.bridgeLabels(_network);
       if (bridgesHere.length) {
@@ -2128,11 +2155,24 @@
         setDirty(true);
         renderTimelineAndViews();
       };
+      if (window.CommandPicker && $('seq-cmd-picker')) {
+        // Presets for what's behind this bridge first (by its profile), and
+        // never Amidala's own commands, which would be sent to the device
+        // as text.
+        var brMine = SM.bridgeProfileDevices(SM.bridgeProfileId(ev.bridge, _network)) || [];
+        var brHidden = SM.BRIDGE_HIDDEN_DEVICES.concat(window.CommandPicker.capiDeviceIds());
+        window.CommandPicker.attach('seq-cmd-picker', {
+          mine: brMine,
+          hidden: brHidden,
+          onString: function (cmdStr) { applyPickedCommand(ev, cmdStr, 'f-br-cmd'); }
+        }, ev.cmd);
+      }
       $('f-br-cmd').onchange = function () {
         var v = SM.sanitizeCommandText(this.value, SM.MAX_ARG);
         if (!v) { renderInspector(); return; }
         pushUndo();
         ev.cmd = v;
+        if (window.CommandPicker) window.CommandPicker.rawEdited(ev.cmd);
         setDirty(true);
         renderTimelineAndViews();
       };
@@ -2169,26 +2209,7 @@
           mine: mine,
           hidden: hidden,
           delim: _cfg && _cfg.serialdelim,
-          onString: function (cmdStr) {
-            if (SM.isForbiddenCommand(cmdStr)) return;
-            var cur = selectedEvent();
-            if (!cur || cur._id !== ev._id) return;
-            var clean = SM.sanitizeCommandText(cmdStr, SM.MAX_ARG);
-            if (cur.cmd === clean) return;
-            pushUndo();
-            cur.cmd = clean;
-            var inp = $('f-ser-cmd');
-            if (inp) inp.value = clean;
-            var err = $('f-cmd-err');
-            if (err) err.hidden = true;
-            var clipEl = document.querySelector('.tl-clip[data-ev-id="' + cur._id + '"]');
-            if (clipEl) {
-              var sub = clipEl.querySelector('.clip-sub');
-              if (sub) sub.textContent = SM.clipSummary(cur);
-            }
-            setDirty(true);
-            renderCueSheet();
-          }
+          onString: function (cmdStr) { applyPickedCommand(ev, cmdStr, 'f-ser-cmd'); }
         }, ev.cmd);
       }
       $('f-ser-cmd').onchange = function () {
