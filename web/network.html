@@ -231,7 +231,7 @@ function settingsHtml(d) {
 var WCAN_MODES = [
   {v:'gateway', l:'Gateway', note:'Amidala joins the wired bus and the air into one: the body’s boards and the WirelessCAN boards hear each other.'},
   {v:'node', l:'Node', note:'Amidala’s own CAN node talks over the air instead of the wire.'},
-  {v:'monitor', l:'Monitor', note:'Amidala only listens to the air. Its own node stays on the wire.'}
+  {v:'monitor', l:'Monitor', note:'Amidala only listens to the air, and shows what it hears in the Serial Monitor (up to 20 frames a second). Its own node stays on the wire.'}
 ];
 
 // WirelessCAN: the droid's CAN bus over ESP-NOW (wireless_can_settings.h).

@@ -115,6 +115,7 @@ private:
 #include "punder_can/esp32/esp32_twai_bus.h"
 #include "wireless_can/esp32/wireless_can.h"
 #include "can/wireless_can_plan.h"
+#include "can/wcan_monitor_log.h"
 #include "power/dps_can_link.h"
 #include "can/can_update.h"
 #include "can/can_safety.h"
@@ -1054,6 +1055,9 @@ private:
   // the wire and the air restarts it on the other.
   punder_can::CanBus *fCanNodeBus = nullptr;
   void applyWirelessCan(uint32_t nowMs);
+  // Monitor mode: what the air hears, to the Serial Monitor (wcan_monitor_log.h).
+  wcan::MonitorThrottle fWcanMonThrottle;
+  void logWirelessCanHeard(uint32_t nowMs);
 #endif
 #if AMIDALA_HAS_NATIVE_AUDIO
   // ~90 KB, so in PSRAM.
