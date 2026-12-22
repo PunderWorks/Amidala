@@ -146,6 +146,9 @@ public:
     return found ? Find::kFound : Find::kNotFound;
   }
 
+  // Whether b is online and has said what's attached: what find() looks at.
+  bool online(const Bridge &b) const { return usable(b); }
+
   // Another online bridge with b's label (ignoring case), or 0.
   uint8_t sharesLabel(const Bridge &b) const {
     if (!b.label[0]) return 0;

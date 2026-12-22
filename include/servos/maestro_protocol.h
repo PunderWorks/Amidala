@@ -104,4 +104,18 @@ inline Packet restartScript(uint8_t device, uint8_t subroutine, uint16_t paramet
   return p;
 }
 
+// A move: Set Speed then Set Target for one channel, back to back, as one
+// buffer (a link that sends all of it or none, like a DroidCANBridge's).
+// Returns the length, 2 * kMaxPacket at most.
+constexpr size_t kMaxMove = 2 * kMaxPacket;
+inline uint8_t moveBytes(uint8_t device, uint8_t channel, uint16_t target, uint16_t speed,
+                         uint8_t out[kMaxMove]) {
+  Packet a = setSpeed(device, channel, speed > kMax14Bit ? kMax14Bit : speed);
+  Packet b = setTarget(device, channel, target > kMax14Bit ? kMax14Bit : target);
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < a.len; i++) out[n++] = a.bytes[i];
+  for (uint8_t i = 0; i < b.len; i++) out[n++] = b.bytes[i];
+  return n;
+}
+
 }  // namespace maestro

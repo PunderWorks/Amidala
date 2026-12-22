@@ -122,6 +122,7 @@ main{max-width:920px;margin:0 auto}
   </div>
   <div id="add-host"></div>
   <datalist id="sv-groups-list"></datalist>
+  <datalist id="sv-bridges-list"></datalist>
   <div id="groups-host"><div id="status">LOADING&#8230;</div></div>
   <details id="pulse-sec">
     <summary>Global Pulse Limits (Amidala)</summary>
@@ -159,6 +160,25 @@ function renderGroupSuggestions() {
   }).join('');
 }
 
+// The bridge labels on the bus, for a Maestro behind a bridge: the ones
+// set up for a Maestro first.
+function renderBridgeSuggestions() {
+  var dl = document.getElementById('sv-bridges-list');
+  if (!dl || !_data) return;
+  var list = (_data.bridges || []).slice().sort(function (a, b) {
+    return (b.maestro ? 1 : 0) - (a.maestro ? 1 : 0) || String(a.label).localeCompare(String(b.label));
+  });
+  dl.innerHTML = list.map(function (b) {
+    return '<option value="' + ServosUI.esc(b.label) + '">' + (b.maestro ? 'Maestro' : 'not set up for a Maestro') + '</option>';
+  }).join('');
+}
+
+function firstMaestroBridge() {
+  var list = (_data && _data.bridges) || [];
+  for (var i = 0; i < list.length; i++) if (list[i].maestro) return list[i].label;
+  return '';
+}
+
 function renderAddHost() {
   var host = document.getElementById('add-host');
   if (!host) return;
@@ -178,7 +198,9 @@ function renderAddHost() {
     open: _addDraft.open,
     speed: _addDraft.speed,
     maestroReady: !!(_data && _data.maestro_ready),
-    wcbReady: !!(_data && _data.wcb_ready)
+    wcbReady: !!(_data && _data.wcb_ready),
+    canReady: !!(_data && _data.can_ready),
+    showBridge: !!(_data && _data.has_can)
   });
 }
 
@@ -195,6 +217,7 @@ function renderAll(forceGroups) {
 
   _items = ServosUI.normalize(_data);
   renderGroupSuggestions();
+  renderBridgeSuggestions();
   if (forceGroups || (!_editingGroupKey && !_draggingGroup)) {
     renderNamedGroups();
   }
@@ -262,8 +285,11 @@ function onAddKindChange(sel) {
   var f = sel.form;
   var kind = sel.value;
   var oldBoard = f.board.value.trim();
-  var board = (oldBoard === 'Maestro' || oldBoard === 'WCB Maestro' || oldBoard === '')
-    ? (kind === 'maestro' ? 'Maestro' : kind === 'wcb_maestro' ? 'WCB Maestro' : '')
+  var defaultBoard = kind === 'maestro' ? 'Maestro' : kind === 'wcb_maestro' ? 'WCB Maestro'
+    : kind === 'bridge_maestro' ? firstMaestroBridge() : '';
+  var board = (oldBoard === 'Maestro' || oldBoard === 'WCB Maestro' || oldBoard === '' ||
+               kind === 'bridge_maestro' || _addDraft.kind === 'bridge_maestro')
+    ? defaultBoard
     : oldBoard;
   _addDraft = {
     kind: kind,
@@ -292,10 +318,10 @@ function onEditManualKindChange(sel) {
     devInp.disabled = false; devInp.required = true; devInp.type = 'number';
     devInp.min = '1'; devInp.max = '9'; devInp.placeholder = '';
     if (!devInp.value) devInp.value = '1';
-  } else if (kind === 'maestro') {
+  } else if (kind === 'maestro' || kind === 'bridge_maestro') {
     devSpan.textContent = 'Device (optional)';
     devInp.disabled = false; devInp.required = false; devInp.type = 'number';
-    devInp.min = '0'; devInp.max = '127'; devInp.placeholder = 'default';
+    devInp.min = '0'; devInp.max = '127'; devInp.placeholder = kind === 'bridge_maestro' ? '12' : 'default';
   } else {
     devSpan.textContent = 'Device';
     devInp.disabled = true; devInp.required = false; devInp.type = 'text';
@@ -309,6 +335,18 @@ function onEditManualKindChange(sel) {
     chSpan.textContent = 'Channel (0\u201323)';
     chInp.type = 'number'; chInp.min = '0'; chInp.max = '23'; chInp.placeholder = '';
     if (isNaN(parseInt(chInp.value, 10))) chInp.value = '0';
+  }
+  // A bridge Maestro's board is the bridge's label.
+  var boardInp = f.board;
+  var boardSpan = boardInp.parentNode.querySelector('span');
+  if (kind === 'bridge_maestro') {
+    boardSpan.textContent = 'Bridge label';
+    boardInp.maxLength = 32; boardInp.setAttribute('list', 'sv-bridges-list');
+    boardInp.placeholder = 'e.g. body-maestro';
+  } else {
+    boardSpan.textContent = 'Board name';
+    boardInp.maxLength = 16; boardInp.removeAttribute('list');
+    if (boardInp.value.length > 16) boardInp.value = boardInp.value.slice(0, 16);
   }
   var note = f.querySelector('.sv-edit-note');
   if (kind === 'other' && note) note.remove();

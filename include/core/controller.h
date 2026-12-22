@@ -359,6 +359,11 @@ public:
                         uint16_t targetQuarterUs, uint16_t maestroSpeed);
   bool moveWcbMaestroServo(uint8_t maestroNum, uint8_t channel,
                            uint16_t targetQuarterUs, uint16_t maestroSpeed);
+  // Moves a manual servo whichever way it's connected: a Maestro on
+  // Amidala's port, on the WCB mesh, or behind a DroidCANBridge. False when
+  // it didn't go; then *why (when given) says why, for the web API.
+  bool moveManualServo(const servo_store::ManualServo &m, uint16_t targetQuarterUs,
+                       uint16_t maestroSpeed, const char **why = nullptr);
 
   // DroidPowerSense boards: what's known about each power circuit. The
   // links feed it; the web API reads it and starts operations through it.
@@ -379,6 +384,10 @@ public:
   // A sequence's bridge event: text to the bridge with this label, logged
   // either way (can_bridge_sender.h).
   void sendBridgeText(const char *bridge, const char *text, sequence_store::BridgeEol eol);
+  // A Maestro behind the bridge with this label: Set Speed and Set Target
+  // together (device 12, the Maestro's default, unless the servo names one).
+  bool moveBridgeMaestroServo(const servo_store::ManualServo &m, uint16_t targetQuarterUs,
+                              uint16_t maestroSpeed, const char **why);
   // Runs the CAN bus once now: for a web handler that blocks the loop for
   // seconds (an image upload), so the node doesn't drop off the bus.
   void serviceCan() { pollCan(millis()); }
@@ -999,7 +1008,11 @@ private:
   // will also carry their bytes.
   punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99)
   CanBridges &fCanBridges;
-  CanBridgeSender &fCanBridgeSender;  // sequences' text to bridges (~31 KB, PSRAM)
+  CanBridgeSender &fCanBridgeSender;  // text and Maestro moves to bridges (~31 KB, PSRAM)
+  // The last bridge Maestro move that didn't go, so a sequence streaming
+  // steps to a missing bridge says so every few seconds, not every step.
+  CanBridgeSender::Result fBridgeMaestroLastFail = CanBridgeSender::Result::kQueued;
+  uint32_t fBridgeMaestroLastFailMs = 0;
   // Text commands other boards send Amidala (AM,...); see runAmidalaCommand().
   punder_can::TextCommandServer fCanText;
   CanAudioServer fCanAudio;  // punderworks.audio: Play, Control, Status

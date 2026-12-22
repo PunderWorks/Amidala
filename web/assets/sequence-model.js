@@ -1311,7 +1311,7 @@ var SequenceModel = (function () {
     (data.manual || []).forEach(function (m) {
       if (!m || !m.id) return;
       var lbl = m.label || m.channel || ('Manual ' + m.id);
-      var supported = (m.kind === 'maestro' || m.kind === 'wcb_maestro');
+      var supported = (m.kind === 'maestro' || m.kind === 'wcb_maestro' || m.kind === 'bridge_maestro');
       out.push({
         id: 'srv_man_' + m.id,
         category: 'servo',

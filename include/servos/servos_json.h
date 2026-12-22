@@ -30,7 +30,8 @@ inline const char *stopReason(const MotorLock &lock) {
 
 inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
                     const servo_channels::Channels &owned, const MotorLock &lock,
-                    const servo_store::ServoStore &store) {
+                    const servo_store::ServoStore &store, bool hasCan = false,
+                    bool canReady = false, const char *bridgesJson = "[]") {
   const char *why = stopReason(lock);
   String json;
   json.reserve(4096);
@@ -48,6 +49,14 @@ inline String build(const AmidalaParameters &p, const capi_hub::Hub &hub,
   json += String((unsigned)p.maestroDev);
   json += ",\"wcb_ready\":";
   json += p.wcbenable ? "true" : "false";
+  // Whether this board has CAN (V2+), whether it's on, and the DroidCANBridge labels on the bus, for a Maestro
+  // behind a bridge: [{"label":..,"maestro":bool,"shared":bool}], one per label.
+  json += ",\"has_can\":";
+  json += hasCan ? "true" : "false";
+  json += ",\"can_ready\":";
+  json += canReady ? "true" : "false";
+  json += ",\"bridges\":";
+  json += (bridgesJson && *bridgesJson) ? bridgesJson : "[]";
   json += ",\"amidala\":[";
   for (uint8_t i = 0; i < p.getServoCount(); i++) {
     if (i > 0) json += ',';
