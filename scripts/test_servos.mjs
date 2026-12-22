@@ -222,3 +222,56 @@ test('named servo groups serialize tokens, suggest tags, and render editor', () 
   assert.match(html, /Quick-create from tag/);
   assert.match(html, /Delete Group/);
 });
+
+test('a Maestro behind a DroidCANBridge: link notes, form and badge', () => {
+  const m = {id: 7, kind: 'bridge_maestro', board: 'Body-Maestro', device: null, channel_num: 4, channel: 'CH4',
+    group: 'Body/Arms', label: 'Left Arm', closed: 1000, open: 2000, speed: 500};
+  const base = {stopped: false, amidala: [], boards: [], manual: [m], has_can: true, can_ready: true,
+    bridges: [{label: 'body-maestro', maestro: true}, {label: 'dome-psi', maestro: false}]};
+
+  // Found ignoring case, and set up for a Maestro: it moves.
+  assert.equal(S.findBridge(base, 'BODY-MAESTRO').label, 'body-maestro');
+  assert.equal(S.findBridge(base, 'nope'), null);
+  assert.equal(S.canMoveManual(m, base), true);
+  assert.equal(S.manualLinkNote(m, base), '');
+  assert.equal(S.isMaestroKind('bridge_maestro'), true);
+  assert.equal(S.isMaestroKind('other'), false);
+
+  // Each reason it can't.
+  assert.match(S.manualLinkNote(m, Object.assign({}, base, {can_ready: false})), /Turn on CAN/);
+  assert.match(S.manualLinkNote(m, Object.assign({}, base, {has_can: false, can_ready: false})), /Needs CAN/);
+  assert.match(S.manualLinkNote(Object.assign({}, m, {board: 'arm-maestro'}), base), /No bridge on the bus is labelled arm-maestro/);
+  assert.match(S.manualLinkNote(Object.assign({}, m, {board: 'dome-psi'}), base), /isn&#8217;t set up for a Maestro/);
+  assert.equal(S.canMoveManual(Object.assign({}, m, {board: 'dome-psi'}), base), false);
+  const shared = Object.assign({}, base, {bridges: [{label: 'body-maestro', maestro: true, shared: true}]});
+  assert.match(S.manualLinkNote(m, shared), /Two bridges on the bus are labelled Body-Maestro/);
+  assert.equal(S.canMoveManual(m, shared), false);
+  // A label is escaped in the note.
+  assert.match(S.manualLinkNote(Object.assign({}, m, {board: '<b>'}), base), /&lt;b&gt;/);
+
+  const items = S.normalize(base);
+  const it = items.find(x => x.id === 'manual:7');
+  assert.equal(it.boardReporting, true);
+  assert.equal(it.showBridge, true);
+  const groups = S.groupItems(items);
+  const row = S.groupsHtml(groups, {editingId: 'manual:7', pctById: {}});
+  assert.match(row, /Bridge Maestro/);
+  assert.match(row, /Bridge label/);
+  assert.match(row, /maxlength="32"[^>]*list="sv-bridges-list"/);
+  assert.match(row, /value="bridge_maestro" selected/);
+  assert.match(row, /Amidala uses 12/);
+
+  const offline = S.groupsHtml(S.groupItems(S.normalize(Object.assign({}, base, {bridges: []}))), {pctById: {}});
+  assert.match(offline, /No bridge on the bus is labelled Body-Maestro/);
+
+  // The add form offers the kind only on a board with CAN, and says when CAN is off.
+  assert.doesNotMatch(S.addFormHtml({kind: 'maestro'}), /bridge_maestro/);
+  assert.match(S.addFormHtml({kind: 'maestro', showBridge: true}), /Maestro behind a DroidCANBridge/);
+  const addB = S.addFormHtml({kind: 'bridge_maestro', showBridge: true, canReady: false, board: 'body-maestro'});
+  assert.match(addB, /CAN is off/);
+  assert.match(addB, /value="body-maestro"/);
+  assert.match(addB, /placeholder="12"/);
+
+  // Groups can hold it, like any Maestro.
+  assert.deepEqual(Object.assign({}, S.itemToMember(it)), {kind: 'manual', board: '', id: 7, invert: false});
+});

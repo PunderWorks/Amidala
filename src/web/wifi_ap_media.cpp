@@ -23,9 +23,38 @@ static void sendServoSeqJson(uint32_t seq, const char *errMsg) {
 
 static void handleApiServos() {
     if (!sCtrl) { sServer.send(500, "application/json", "{}"); return; }
+#if AMIDALA_HAS_CAN
+    // The online bridges' labels, once each (ignoring case), whether each
+    // takes a Maestro, and whether two bridges share it (nothing's sent then).
+    const CanBridges &bridges = sCtrl->canBridges();
+    String list = "[";
+    bool any = false;
+    for (uint8_t i = 0; i < CanBridges::kMaxBridges; i++) {
+        const CanBridges::Bridge &b = bridges.at(i);
+        if (!b.label[0] || !bridges.online(b)) continue;
+        bool seen = false;
+        for (uint8_t j = 0; j < i && !seen; j++) {
+            const CanBridges::Bridge &o = bridges.at(j);
+            seen = o.label[0] && bridges.online(o) && strcasecmp(o.label, b.label) == 0;
+        }
+        if (seen) continue;
+        if (any) list += ',';
+        any = true;
+        list += "{\"label\":";
+        json_text::appendString(list, b.label);
+        list += CanBridgeSender::takesMaestro(b.profile) ? ",\"maestro\":true" : ",\"maestro\":false";
+        list += bridges.sharesLabel(b) ? ",\"shared\":true}" : ",\"shared\":false}";
+    }
+    list += ']';
+    bool canReady = sCtrl->params.can && sCtrl->canNode().state() == punder_can::Node::State::kOnline;
+#else
+    String list = "[]";
+    bool canReady = false;
+#endif
     sServer.send(200, "application/json",
                  servos_json::build(sCtrl->params, sCtrl->capi(), servo_channels::build(),
-                                    sCtrl->motorLock(), sCtrl->servoStore()));
+                                    sCtrl->motorLock(), sCtrl->servoStore(), AMIDALA_HAS_CAN != 0, canReady,
+                                    list.c_str()));
 }
 
 static void handleApiServosMove() {
@@ -69,21 +98,11 @@ static void handleApiServosMove() {
         }
         uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, (uint8_t)pct);
         uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs, m->speedMs);
-        if (m->kind == servo_store::ManualKind::kMaestro) {
-            if (!sCtrl->moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd)) {
-                sServer.send(409, "text/plain", "Maestro serial port is not configured or ready"); return;
-            }
-            sServer.send(200, "application/json", "{\"ok\":true}");
-            return;
+        const char *moveWhy = nullptr;
+        if (!sCtrl->moveManualServo(*m, targetQ, spd, &moveWhy)) {
+            sServer.send(409, "text/plain", moveWhy ? moveWhy : "not moved"); return;
         }
-        if (m->kind == servo_store::ManualKind::kWcbMaestro) {
-            if (!sCtrl->moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd)) {
-                sServer.send(409, "text/plain", "WCB mesh is not enabled or ready"); return;
-            }
-            sServer.send(200, "application/json", "{\"ok\":true}");
-            return;
-        }
-        sServer.send(409, "text/plain", "no live link for this manual servo");
+        sServer.send(200, "application/json", "{\"ok\":true}");
         return;
     }
 
@@ -258,12 +277,17 @@ static void handleApiServosManual() {
     String kindStr = sServer.arg("kind");
     kindStr.trim();
     if (!servo_store::kindFromName(kindStr.c_str(), m.kind)) {
-        sServer.send(400, "text/plain", "kind must be maestro, wcb_maestro, or other"); return;
+        sServer.send(400, "text/plain", "kind must be maestro, wcb_maestro, bridge_maestro, or other"); return;
     }
     String board = sServer.arg("board");
     board.trim();
-    if (board.length() > servo_store::kMaxBoardLen) {
-        sServer.send(400, "text/plain", "board name too long"); return;
+    if (board.length() > servo_store::maxBoardLen(m.kind)) {
+        sServer.send(400, "text/plain", m.kind == servo_store::ManualKind::kBridgeMaestro
+                                            ? "bridge label too long (32 characters at most)"
+                                            : "board name too long"); return;
+    }
+    if (m.kind == servo_store::ManualKind::kBridgeMaestro && board.length() == 0) {
+        sServer.send(400, "text/plain", "a Maestro behind a bridge needs the bridge's label"); return;
     }
     strncpy(m.board, board.c_str(), sizeof(m.board) - 1);
 
@@ -271,7 +295,7 @@ static void handleApiServosManual() {
     devStr.trim();
     String chStr = sServer.arg("channel");
     chStr.trim();
-    if (m.kind == servo_store::ManualKind::kMaestro || m.kind == servo_store::ManualKind::kWcbMaestro) {
+    if (servo_store::isMaestroKind(m.kind)) {
         if (devStr.length() > 0) {
             uint16_t dev = 0;
             uint16_t maxDev = (m.kind == servo_store::ManualKind::kWcbMaestro) ? 9 : maestro::kMaxDevice;

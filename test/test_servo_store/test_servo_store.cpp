@@ -267,6 +267,58 @@ void test_serialize_and_load_round_trip() {
   TEST_ASSERT_EQUAL_UINT16(3, id3);
 }
 
+// A Maestro behind a DroidCANBridge (bridge_maestro): its board is the
+// bridge's label, up to 32 characters (other kinds keep 16), with no default;
+// the device is optional, like a Maestro on Amidala's port.
+void test_bridge_maestro_servos() {
+  ManualKind k;
+  TEST_ASSERT_TRUE(kindFromName("bridge_maestro", k) && k == ManualKind::kBridgeMaestro);
+  TEST_ASSERT_EQUAL_STRING("bridge_maestro", kindName(ManualKind::kBridgeMaestro));
+  TEST_ASSERT_TRUE(isMaestroKind(ManualKind::kBridgeMaestro));
+  TEST_ASSERT_TRUE(isMaestroKind(ManualKind::kWcbMaestro));
+  TEST_ASSERT_FALSE(isMaestroKind(ManualKind::kOther));
+  TEST_ASSERT_EQUAL(32, (int)maxBoardLen(ManualKind::kBridgeMaestro));
+  TEST_ASSERT_EQUAL(16, (int)maxBoardLen(ManualKind::kMaestro));
+
+  const char *label32 = "a-very-long-bridge-label-32-char";  // 32 characters
+  TEST_ASSERT_EQUAL(32, (int)strlen(label32));
+  ServoStore a;
+  ManualServo m = makeMaestro("Left Arm", 7);
+  m.kind = ManualKind::kBridgeMaestro;
+  snprintf(m.board, sizeof(m.board), "%s", label32);
+  uint16_t id = a.addManual(m);
+  TEST_ASSERT_NOT_EQUAL(0, id);
+  TEST_ASSERT_EQUAL_STRING("CH7", a.findManual(id)->channel);
+  m.hasDevice = true;
+  m.device = 3;
+  snprintf(m.board, sizeof(m.board), "body-maestro");
+  TEST_ASSERT_NOT_EQUAL(0, a.addManual(m));
+
+  // Round trip through the file.
+  String txt = a.serialize();
+  TEST_ASSERT_TRUE(strstr(txt.c_str(), "servo=1|bridge_maestro|a-very-long-bridge-label-32-char||7|") != nullptr);
+  TEST_ASSERT_TRUE(strstr(txt.c_str(), "servo=2|bridge_maestro|body-maestro|3|7|") != nullptr);
+  ServoStore b;
+  b.loadText(txt.c_str(), txt.length());
+  TEST_ASSERT_EQUAL(2, b.manualCount());
+  TEST_ASSERT_EQUAL_STRING(label32, b.findManual(1)->board);
+  TEST_ASSERT_FALSE(b.findManual(1)->hasDevice);
+  TEST_ASSERT_EQUAL_UINT8(3, b.findManual(2)->device);
+  TEST_ASSERT_EQUAL((int)ManualKind::kBridgeMaestro, (int)b.findManual(2)->kind);
+
+  // Refused: no label, a label over 32, a bad channel or device, and a
+  // 17-character board on any other kind.
+  ManualServo bad = makeMaestro("X", 1);
+  bad.kind = ManualKind::kBridgeMaestro;
+  TEST_ASSERT_FALSE(ServoStore::validateManual(bad));  // no label: there's no default bridge
+  ManualServo out;
+  TEST_ASSERT_FALSE(ServoStore::parseManualLine("servo=3|bridge_maestro|a-very-long-bridge-label-32-chars||1||X|1000|2000|500", out));
+  TEST_ASSERT_FALSE(ServoStore::parseManualLine("servo=3|bridge_maestro|psi||24||X|1000|2000|500", out));
+  TEST_ASSERT_FALSE(ServoStore::parseManualLine("servo=3|bridge_maestro|psi|128|1||X|1000|2000|500", out));
+  TEST_ASSERT_FALSE(ServoStore::parseManualLine("servo=3|maestro|seventeen-chars-x||1||X|1000|2000|500", out));
+  TEST_ASSERT_TRUE(ServoStore::parseManualLine("servo=3|bridge_maestro|seventeen-chars-x||1||X|1000|2000|500", out));
+}
+
 void test_load_text_crlf_dedup_and_check_text_errors() {
   std::string raw =
       "# comment\r\n"
@@ -386,6 +438,15 @@ void test_servos_json_includes_overrides_manual_and_readiness() {
   TEST_ASSERT_TRUE(contains(j, "\"channel\":\"CH0\""));
   TEST_ASSERT_FALSE(contains(j, "gpio"));
   TEST_ASSERT_FALSE(contains(j, "GPIO"));
+  // No CAN (the defaults): no bridges.
+  TEST_ASSERT_TRUE(contains(j, "\"has_can\":false,\"can_ready\":false,\"bridges\":[]"));
+
+  String withCan = servos_json::build(p, hub, owned, lock, store, true, true,
+                                      "[{\"label\":\"body-maestro\",\"maestro\":true}]");
+  TEST_ASSERT_TRUE(contains(std::string(withCan.c_str()),
+                            "\"has_can\":true,\"can_ready\":true,\"bridges\":[{\"label\":\"body-maestro\",\"maestro\":true}]"));
+  String nullList = servos_json::build(p, hub, owned, lock, store, true, false, nullptr);
+  TEST_ASSERT_TRUE(contains(std::string(nullList.c_str()), "\"bridges\":[]"));
 }
 
 void test_named_groups_round_trip_validation_and_dispatch() {
@@ -497,6 +558,7 @@ int main(int, char **) {
   RUN_TEST(test_manual_servo_crud_and_validation);
   RUN_TEST(test_manual_servo_capacity_cap);
   RUN_TEST(test_serialize_and_load_round_trip);
+  RUN_TEST(test_bridge_maestro_servos);
   RUN_TEST(test_load_text_crlf_dedup_and_check_text_errors);
   RUN_TEST(test_servos_json_includes_overrides_manual_and_readiness);
   RUN_TEST(test_named_groups_round_trip_validation_and_dispatch);

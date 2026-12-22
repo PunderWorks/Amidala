@@ -1903,6 +1903,11 @@ _servos_store = {
         {"id": 2, "kind": "other", "board": "Periscope", "device": None,
          "channel_num": 0, "channel": "S1", "group": "Dome/Periscope",
          "label": "Dish Rotate", "closed": 1100, "open": 1900, "speed": 400},
+        # A Maestro behind a DroidCANBridge (on --v2, with CAN on; the
+        # sample bus has two bridges labelled body-maestro).
+        {"id": 3, "kind": "bridge_maestro", "board": "body-maestro", "device": None,
+         "channel_num": 2, "channel": "CH2", "group": "Body/Arms",
+         "label": "Gripper Arm", "closed": 1000, "open": 2000, "speed": 600},
     ],
     "groups": [
         {"name": "Pie Panels", "members": [
@@ -1928,7 +1933,7 @@ _servos_store = {
             {"kind": "capi", "board": "BODY", "id": 3, "invert": False},
         ]},
     ],
-    "next_id": 3,
+    "next_id": 4,
 }
 
 
@@ -1983,13 +1988,36 @@ def _parse_member_list(csv_str):
     return out if out else None
 
 
+_MAESTRO_KINDS = ("maestro", "wcb_maestro", "bridge_maestro")
+
+
+def _servo_bridges():
+    """The online bridges' labels, once each ignoring case (servos_json.h's
+    "bridges"), and the online labels two bridges share."""
+    out, seen, dup = [], {}, set()
+    net = _network_json()
+    for n in net.get("nodes", []):
+        b = n.get("bridge") or {}
+        if not n.get("online") or b.get("info") != "known" or not b.get("label"):
+            continue
+        key = b["label"].lower()
+        if key in seen:
+            dup.add(key)
+            continue
+        seen[key] = True
+        out.append({"label": b["label"], "maestro": b.get("profile_id") in (0, 3), "shared": False})
+    for b in out:
+        b["shared"] = b["label"].lower() in dup
+    return out, dup
+
+
 def _serialize_servos_txt():
     lines = ["# Amidala servos (/servos.txt)"]
     for (board, idx), ov in sorted(_servos_store["overrides"].items()):
         lines.append(f"override={board}|{idx}|{ov['group']}|{ov['label']}")
     for m in _servos_store["manual"]:
         dev = "" if m["device"] is None else str(m["device"])
-        ch = str(m["channel_num"]) if m["kind"] in ("maestro", "wcb_maestro") else m["channel"]
+        ch = str(m["channel_num"]) if m["kind"] in _MAESTRO_KINDS else m["channel"]
         lines.append(f"servo={m['id']}|{m['kind']}|{m['board']}|{dev}|{ch}|{m['group']}|{m['label']}|{m['closed']}|{m['open']}|{m['speed']}")
     for g in _servos_store.get("groups", []):
         ms = ",".join(_fmt_member(m) for m in g["members"])
@@ -2018,7 +2046,7 @@ def _check_servos_txt(text):
                 good = True
         elif raw.startswith("servo="):
             parts = raw[6:].split("|")
-            if len(parts) == 10 and parts[0].isdigit() and int(parts[0]) >= 1 and parts[1] in ("maestro", "wcb_maestro", "other") and parts[2] and parts[6]:
+            if len(parts) == 10 and parts[0].isdigit() and int(parts[0]) >= 1 and parts[1] in ("maestro", "wcb_maestro", "bridge_maestro", "other") and parts[2] and parts[6]:
                 if parts[7].isdigit() and parts[8].isdigit() and parts[9].isdigit():
                     good = True
         elif raw.startswith("group="):
@@ -2059,11 +2087,11 @@ def _load_servos_txt(text):
                 _servos_store["overrides"][(parts[0], int(parts[1]))] = {"group": parts[2], "label": parts[3]}
         elif raw.startswith("servo="):
             parts = raw[6:].split("|")
-            if len(parts) == 10 and parts[0].isdigit() and parts[1] in ("maestro", "wcb_maestro", "other") and parts[2] and parts[6]:
+            if len(parts) == 10 and parts[0].isdigit() and parts[1] in ("maestro", "wcb_maestro", "bridge_maestro", "other") and parts[2] and parts[6]:
                 sid = int(parts[0])
                 max_id = max(max_id, sid)
                 dev = int(parts[3]) if parts[3].isdigit() else None
-                is_m = parts[1] in ("maestro", "wcb_maestro")
+                is_m = parts[1] in _MAESTRO_KINDS
                 ch_num = int(parts[4]) if (is_m and parts[4].isdigit()) else 0
                 ch_txt = f"CH{ch_num}" if is_m else parts[4]
                 _servos_store["manual"].append({
@@ -2138,6 +2166,9 @@ def _servos_json():
         "maestro_ready": _config.get("maestroport", "none") != "none",
         "maestro_dev": int(_config.get("maestrodev", 12)),
         "wcb_ready": _config.get("wcbenable", "n") == "y",
+        "has_can": _BOARD["board_rev"].startswith("2"),
+        "can_ready": _BOARD["board_rev"].startswith("2") and _config.get("can") == "y",
+        "bridges": _servo_bridges()[0],
         "amidala": amidala, "boards": boards, "manual": list(_servos_store["manual"]),
         "groups": list(_servos_store.get("groups", [])),
     }
@@ -3055,6 +3086,25 @@ class _Handler(SimpleHTTPRequestHandler):
                 if m["kind"] == "wcb_maestro" and _config.get("wcbenable", "n") != "y":
                     self._text("WCB mesh is not enabled or ready", 409)
                     return
+                if m["kind"] == "bridge_maestro":
+                    # can_bridge_sender.h's refusals
+                    if not _BOARD["board_rev"].startswith("2"):
+                        self._text("a Maestro behind a bridge needs CAN (V2)", 409)
+                        return
+                    if _config.get("can") != "y":
+                        self._text("not sent: CAN is off", 409)
+                        return
+                    found, dup = _servo_bridges()
+                    hit = next((b for b in found if b["label"].lower() == m["board"].lower()), None)
+                    if not hit:
+                        self._text("not sent: no bridge on the bus has that label", 409)
+                        return
+                    if m["board"].lower() in dup:
+                        self._text("not sent: two bridges have that label", 409)
+                        return
+                    if not hit["maestro"]:
+                        self._text("not sent: that bridge isn't set up for a Maestro", 409)
+                        return
                 self._json({"ok": True})
                 return
             if op == "override":
@@ -3081,10 +3131,17 @@ class _Handler(SimpleHTTPRequestHandler):
                 sid = int(arg("id", "0") or "0")
                 kind = arg("kind").strip()
                 board = arg("board").strip() or ("Maestro" if kind == "maestro" else "WCB Maestro" if kind == "wcb_maestro" else "")
+                if kind not in _MAESTRO_KINDS + ("other",):
+                    self._text("kind must be maestro, wcb_maestro, bridge_maestro, or other", 400)
+                    return
+                if len(board) > (32 if kind == "bridge_maestro" else 16):
+                    self._text("bridge label too long (32 characters at most)" if kind == "bridge_maestro"
+                               else "board name too long", 400)
+                    return
                 dev_raw = arg("device").strip()
                 dev = int(dev_raw) if dev_raw else None
                 ch_raw = arg("channel").strip()
-                is_m = kind in ("maestro", "wcb_maestro")
+                is_m = kind in _MAESTRO_KINDS
                 ch_num = int(ch_raw) if (is_m and ch_raw.isdigit()) else 0
                 ch_txt = f"CH{ch_num}" if is_m else ch_raw
                 entry = {

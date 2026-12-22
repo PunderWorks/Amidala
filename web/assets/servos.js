@@ -60,11 +60,43 @@ var ServosUI = (function () {
     return '—';
   }
 
+  // The DroidCANBridge on the bus with this label (ignoring case), or null.
+  function findBridge(data, label) {
+    var l = String(label || '').toLowerCase();
+    var list = (data && data.bridges) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].label || '').toLowerCase() === l) return list[i];
+    }
+    return null;
+  }
+
+  // Why a manual servo can't move right now, or '' when it can.
+  function manualLinkNote(m, data) {
+    if (!m || !data) return 'No live link';
+    if (m.kind === 'maestro') return data.maestro_ready ? '' : 'Configure Maestro on Serial &amp; I&#178;C';
+    if (m.kind === 'wcb_maestro') return data.wcb_ready ? '' : 'Enable WCB mesh on Connectivity';
+    if (m.kind === 'bridge_maestro') {
+      if (!data.has_can) return 'Needs CAN (Amidala V2)';
+      if (!data.can_ready) return 'Turn on CAN on the Network page';
+      var b = findBridge(data, m.board);
+      if (!b) return 'No bridge on the bus is labelled ' + esc(m.board);
+      if (b.shared) return 'Two bridges on the bus are labelled ' + esc(m.board);
+      if (!b.maestro) return 'Bridge ' + esc(m.board) + ' isn&#8217;t set up for a Maestro';
+      return '';
+    }
+    return 'No live link — stored on Amidala';
+  }
+
   function canMoveManual(m, data) {
-    if (!m || !data) return false;
-    if (m.kind === 'maestro') return !!data.maestro_ready;
-    if (m.kind === 'wcb_maestro') return !!data.wcb_ready;
-    return false;
+    return !!m && !!data && m.kind !== 'other' && manualLinkNote(m, data) === '';
+  }
+
+  function isMaestroKind(k) {
+    return k === 'maestro' || k === 'wcb_maestro' || k === 'bridge_maestro';
+  }
+
+  function kindBadge(k) {
+    return k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : k === 'bridge_maestro' ? 'Bridge Maestro' : 'Manual';
   }
 
   function normalize(data) {
@@ -136,6 +168,8 @@ var ServosUI = (function () {
         board: m.board || 'Manual',
         boardName: m.board || 'Manual',
         boardReporting: canMoveManual(m, data),
+        linkNote: manualLinkNote(m, data),
+        showBridge: !!data.has_can,
         device: m.device,
         channelNum: m.channel_num != null ? m.channel_num : 0,
         channel: m.channel || String(m.channel_num != null ? 'CH' + m.channel_num : ''),
@@ -262,15 +296,20 @@ var ServosUI = (function () {
     return (s.readonly || []).indexOf(fieldName) >= 0;
   }
 
+  // v.showBridge offers "Maestro behind a DroidCANBridge" (CAN boards only).
   function manualFieldsHtml(v, kindFn) {
     var k = v.kind || 'maestro';
-    var isM = k === 'maestro' || k === 'wcb_maestro';
-    var devLabel = k === 'wcb_maestro' ? 'Maestro # (1–9)' : k === 'maestro' ? 'Device (optional)' : 'Device';
+    var isM = isMaestroKind(k);
+    var isB = k === 'bridge_maestro';
+    var devLabel = k === 'wcb_maestro' ? 'Maestro # (1–9)' : isM ? 'Device (optional)' : 'Device';
     var devAttrs = k === 'wcb_maestro'
       ? 'type="number" min="1" max="9" required value="' + (v.device != null ? esc(v.device) : '1') + '"'
-      : k === 'maestro'
-        ? 'type="number" min="0" max="127" placeholder="default" value="' + (v.device != null ? esc(v.device) : '') + '"'
+      : isM
+        ? 'type="number" min="0" max="127" placeholder="' + (isB ? '12' : 'default') + '" value="' + (v.device != null ? esc(v.device) : '') + '"'
         : 'type="text" disabled placeholder="—" value=""';
+    var boardHtml = isB
+      ? '<label><span>Bridge label</span><input name="board" maxlength="32" required list="sv-bridges-list" placeholder="e.g. body-maestro" value="' + esc(v.board || '') + '"></label>'
+      : '<label><span>Board name</span><input name="board" maxlength="16" required placeholder="' + (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : 'Periscope') + '" value="' + esc(v.board || '') + '"></label>';
     var chLabel = isM ? 'Channel (0–23)' : 'Channel';
     var chVal = isM ? (v.channelNum != null ? v.channelNum : 0) : (v.channel || '');
     var chAttrs = isM
@@ -281,9 +320,10 @@ var ServosUI = (function () {
       + '<select name="kind" onchange="' + kindFn + '(this)">'
       + '<option value="maestro"' + (k === 'maestro' ? ' selected' : '') + '>Maestro on Amidala port</option>'
       + '<option value="wcb_maestro"' + (k === 'wcb_maestro' ? ' selected' : '') + '>Maestro on WCB mesh</option>'
+      + ((v.showBridge || isB) ? '<option value="bridge_maestro"' + (isB ? ' selected' : '') + '>Maestro behind a DroidCANBridge</option>' : '')
       + '<option value="other"' + (k === 'other' ? ' selected' : '') + '>Other non-CAPI board</option>'
       + '</select></label>'
-      + '<label><span>Board name</span><input name="board" maxlength="16" required placeholder="' + (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : 'Periscope') + '" value="' + esc(v.board || '') + '"></label>'
+      + boardHtml
       + '<label><span>' + devLabel + '</span><input name="device" ' + devAttrs + '></label>'
       + '<label class="sv-wide"><span>Label</span><input name="label" maxlength="24" required placeholder="e.g. Left utility arm" value="' + esc(v.label || '') + '"></label>'
       + '<label class="sv-wide"><span>Group</span><input name="group" maxlength="28" list="sv-groups-list" placeholder="e.g. Body/Arms" value="' + esc(v.group || '') + '"></label>'
@@ -292,7 +332,9 @@ var ServosUI = (function () {
       + '<label><span>Open (µs)</span><input name="open" type="number" min="0" max="4095" required value="' + esc(v.open != null ? v.open : 2000) + '"></label>'
       + '<label><span>Speed (ms)</span><input name="speed" type="number" min="0" max="65535" required value="' + esc(v.speed != null ? v.speed : 500) + '"></label>'
       + '</div>'
-      + (isM ? '<div class="sv-edit-note">Hardware limits are set in Maestro Control Center.</div>' : '');
+      + (isM ? '<div class="sv-edit-note">Hardware limits are set in Maestro Control Center.'
+        + (isB ? ' Set the bridge&#8217;s profile to Maestro in its installer; with no device number, Amidala uses 12, the Maestro&#8217;s default.' : '')
+        + '</div>' : '');
   }
 
   function addFormHtml(opts) {
@@ -302,11 +344,14 @@ var ServosUI = (function () {
       hint = '<div class="sv-edit-note warn">Maestro serial port is not configured yet (set it on <a href="/config/serial-ports">Serial &amp; I&#178;C</a> to test live moves).</div>';
     } else if (k === 'wcb_maestro' && opts && !opts.wcbReady) {
       hint = '<div class="sv-edit-note warn">WCB mesh is not enabled yet (enable it on <a href="/config/connectivity">Connectivity</a> to test live moves).</div>';
+    } else if (k === 'bridge_maestro' && opts && !opts.canReady) {
+      hint = '<div class="sv-edit-note warn">CAN is off (turn it on on the <a href="/network">Network</a> page to test live moves).</div>';
     }
     var defaults = {
       kind: k,
       board: (opts && opts.board) != null ? opts.board : (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : ''),
       device: (opts && opts.device) != null ? opts.device : (k === 'wcb_maestro' ? 1 : null),
+      showBridge: !!(opts && opts.showBridge),
       channelNum: (opts && opts.channelNum) != null ? opts.channelNum : 0,
       channel: (opts && opts.channel) || '',
       label: (opts && opts.label) || '',
@@ -411,8 +456,7 @@ var ServosUI = (function () {
     if (s.source === 'capi' && !s.boardReporting) badges.push('<span class="badge danger">Offline</span>');
     if (s.source === 'capi' && (s.labelOverride || s.groupOverride)) badges.push('<span class="badge">Saved on Amidala</span>');
     if (s.source === 'manual') {
-      var kBadge = s.kind === 'maestro' ? 'Maestro' : s.kind === 'wcb_maestro' ? 'WCB Maestro' : 'Manual';
-      badges.push('<span class="badge">' + kBadge + '</span>');
+      badges.push('<span class="badge">' + kindBadge(s.kind) + '</span>');
     }
 
     var rangeText = s.source === 'amidala'
@@ -430,12 +474,7 @@ var ServosUI = (function () {
     if (locked) {
       moveHtml = '<span class="sv-locked">' + (s.owner ? 'Reserved by ' + esc(s.owner.toLowerCase()) : 'Managed by board') + '</span>';
     } else if (s.source === 'manual' && !s.boardReporting) {
-      var msg = s.kind === 'other'
-        ? 'No live link — stored on Amidala'
-        : s.kind === 'maestro'
-          ? 'Configure Maestro on Serial &amp; I&#178;C'
-          : 'Enable WCB mesh on Connectivity';
-      moveHtml = '<span class="sv-locked">' + msg + '</span>';
+      moveHtml = '<span class="sv-locked">' + (s.linkNote || 'No live link') + '</span>';
     } else {
       moveHtml = '<button type="button" class="btn sv-mv" onclick="moveServo(\'' + safeId + '\',0,false)"' + (disMove ? ' disabled' : '') + '>Close</button>'
         + '<div class="sv-slider"><input id="rng-' + safeId + '" type="range" min="0" max="100" value="' + esc(pct) + '"'
@@ -488,7 +527,7 @@ var ServosUI = (function () {
     if (!s) return null;
     if (s.source === 'capi') return {kind: 'capi', board: s.board, id: s.index, invert: false};
     if (s.source === 'amidala') return {kind: 'amidala', board: '', id: s.index, invert: false};
-    if (s.source === 'manual' && (s.kind === 'maestro' || s.kind === 'wcb_maestro')) {
+    if (s.source === 'manual' && isMaestroKind(s.kind)) {
       return {kind: 'manual', board: '', id: s.manualId, invert: false};
     }
     return null;
@@ -697,6 +736,9 @@ var ServosUI = (function () {
     splitGroup: splitGroup,
     linkLabel: linkLabel,
     canMoveManual: canMoveManual,
+    manualLinkNote: manualLinkNote,
+    findBridge: findBridge,
+    isMaestroKind: isMaestroKind,
     groupSuggestions: groupSuggestions,
     normalize: normalize,
     areas: areas,

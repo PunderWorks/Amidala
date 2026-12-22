@@ -749,7 +749,7 @@
     });
     store.manual.forEach(function (m) {
       var dev = (m.device === null || m.device === undefined) ? '' : String(m.device);
-      var ch = (m.kind === 'maestro' || m.kind === 'wcb_maestro') ? String(m.channel_num) : m.channel;
+      var ch = (m.kind === 'maestro' || m.kind === 'wcb_maestro' || m.kind === 'bridge_maestro') ? String(m.channel_num) : m.channel;
       lines.push(['servo=' + m.id, m.kind, m.board, dev, ch, m.group, m.label, m.closed, m.open, m.speed].join('|'));
     });
     (store.groups || []).forEach(function (g) {
@@ -1320,6 +1320,10 @@
         maestro_ready: state.config.maestroport !== 'none',
         maestro_dev: parseInt(state.config.maestrodev, 10) || 12,
         wcb_ready: state.config.wcbenable === 'y',
+        // The demo's CAN bus has no DroidCANBridge boards on it.
+        has_can: true,
+        can_ready: state.config.can === 'y',
+        bridges: [],
         amidala: amidala, boards: boards, manual: clone(state.servosStore.manual),
         groups: clone(state.servosStore.groups || [])
       };
@@ -1770,7 +1774,13 @@
         var mBoard = arg('board').trim() || (kind === 'maestro' ? 'Maestro' : kind === 'wcb_maestro' ? 'WCB Maestro' : '');
         var devRaw = arg('device').trim();
         var chRaw = arg('channel').trim();
-        var isM = kind === 'maestro' || kind === 'wcb_maestro';
+        if (['maestro', 'wcb_maestro', 'bridge_maestro', 'other'].indexOf(kind) < 0) {
+          return textRes('kind must be maestro, wcb_maestro, bridge_maestro, or other', 400);
+        }
+        if (mBoard.length > (kind === 'bridge_maestro' ? 32 : 16)) {
+          return textRes(kind === 'bridge_maestro' ? 'bridge label too long (32 characters at most)' : 'board name too long', 400);
+        }
+        var isM = kind === 'maestro' || kind === 'wcb_maestro' || kind === 'bridge_maestro';
         var chNum = (isM && /^\d+$/.test(chRaw)) ? parseInt(chRaw, 10) : 0;
         var chTxt = isM ? ('CH' + chNum) : chRaw;
         var mObj = {
@@ -1798,6 +1808,9 @@
         if (mHit.kind === 'other') return textRes('no live link for this manual servo', 409);
         if (mHit.kind === 'maestro' && state.config.maestroport === 'none') return textRes('Maestro serial port is not configured or ready', 409);
         if (mHit.kind === 'wcb_maestro' && state.config.wcbenable !== 'y') return textRes('WCB mesh is not enabled or ready', 409);
+        if (mHit.kind === 'bridge_maestro') {
+          return textRes(state.config.can === 'y' ? 'not sent: no bridge on the bus has that label' : 'not sent: CAN is off', 409);
+        }
         return jsonRes({ ok: true });
       }
       if (op === 'move' && arg('source') === 'amidala') {

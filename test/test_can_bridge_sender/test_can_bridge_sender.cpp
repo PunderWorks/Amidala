@@ -178,6 +178,48 @@ void test_line_endings() {
   TEST_ASSERT_TRUE(BridgeEol::kCr == CanBridgeSender::autoEol(42));
 }
 
+// A Maestro behind a bridge: binary packets (zero bytes included) arrive
+// exactly, with no line ending; a bridge set up for a PSI Pro, AstroPixels
+// or an HCR refuses them, a Maestro or custom profile takes them.
+void test_maestro_packets_reach_a_maestro_bridge_untouched() {
+  Rig r;
+  Bridge maestro(73, kProfileMaestro, "body-maestro", 9600);
+  Bridge custom(74, punder_can::serial::kProfileCustom, "custom", 9600);
+  Bridge psi(72, kProfilePsiPro, "psi", 2400);
+  Bridge hcr(75, CanBridges::kProfileHcr, "hcr", 9600);
+  r.add(maestro);
+  r.add(custom);
+  r.add(psi);
+  r.add(hcr);
+  r.run(4000);
+  const uint8_t move[] = {0xAA, 0x0C, 0x07, 0x00, 0x00, 0x00, 0xAA, 0x0C, 0x04, 0x00, 0x70, 0x2E};
+  CanBridgeSender::Outcome o = r.sender->sendMaestro("Body-Maestro", move, sizeof(move));
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)o.result);
+  TEST_ASSERT_EQUAL(73, o.node);
+  TEST_ASSERT_EQUAL((int)sizeof(move), o.written);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->sendMaestro("custom", move, sizeof(move)).result);
+  TEST_ASSERT_EQUAL((int)Result::kNotMaestro, (int)r.sender->sendMaestro("psi", move, sizeof(move)).result);
+  TEST_ASSERT_EQUAL((int)Result::kNotMaestro, (int)r.sender->sendMaestro("hcr", move, sizeof(move)).result);
+  TEST_ASSERT_EQUAL((int)Result::kBadText, (int)r.sender->sendMaestro("body-maestro", move, 0).result);
+  TEST_ASSERT_EQUAL((int)Result::kNotFound, (int)r.sender->sendMaestro("dome-maestro", move, sizeof(move)).result);
+  r.run(1000);
+  TEST_ASSERT_EQUAL(sizeof(move), maestro.device.size());
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(move, (const uint8_t *)maestro.device.data(), sizeof(move));
+  TEST_ASSERT_EQUAL(sizeof(move), custom.device.size());
+  TEST_ASSERT_EQUAL_STRING("", psi.device.c_str());
+  TEST_ASSERT_EQUAL_STRING("", hcr.device.c_str());
+  TEST_ASSERT_FALSE(r.sender->used(72));  // refused before claiming
+
+  // The e-stop stops Maestro moves too.
+  r.sender->setEstop(true);
+  TEST_ASSERT_EQUAL((int)Result::kEstop, (int)r.sender->sendMaestro("body-maestro", move, sizeof(move)).result);
+  r.sender->setEstop(false);
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->sendMaestro("body-maestro", move, sizeof(move)).result);
+  TEST_ASSERT_TRUE(CanBridgeSender::takesMaestro(kProfileMaestro));
+  TEST_ASSERT_TRUE(CanBridgeSender::takesMaestro(punder_can::serial::kProfileCustom));
+  TEST_ASSERT_FALSE(CanBridgeSender::takesMaestro(punder_can::serial::kProfileAstroPixels));
+}
+
 void test_a_missing_or_shared_label_sends_nothing() {
   Rig r;
   Bridge a(72, kProfilePsiPro, "dome-psi", 2400);
@@ -267,6 +309,7 @@ void test_result_text() {
   TEST_ASSERT_EQUAL_STRING("not sent: no bridge on the bus has that label", CanBridgeSender::resultText(Result::kNotFound));
   TEST_ASSERT_EQUAL_STRING("not sent: CAN is off", CanBridgeSender::resultText(Result::kOff));
   TEST_ASSERT_EQUAL_STRING("not sent: nothing to send", CanBridgeSender::resultText(Result::kBadText));
+  TEST_ASSERT_EQUAL_STRING("not sent: that bridge isn't set up for a Maestro", CanBridgeSender::resultText(Result::kNotMaestro));
   TEST_ASSERT_EQUAL_STRING("not sent: the bridge is still busy with earlier text", CanBridgeSender::resultText(Result::kFull));
 }
 
@@ -274,6 +317,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_text_reaches_the_device_behind_the_labelled_bridge);
   RUN_TEST(test_line_endings);
+  RUN_TEST(test_maestro_packets_reach_a_maestro_bridge_untouched);
   RUN_TEST(test_a_missing_or_shared_label_sends_nothing);
   RUN_TEST(test_the_estop_stops_everything_until_lifted);
   RUN_TEST(test_a_restarted_bridge_is_claimed_again);

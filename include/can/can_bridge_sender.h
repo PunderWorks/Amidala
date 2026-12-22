@@ -1,6 +1,7 @@
 // can_bridge_sender.h
 // Sends text to a DroidCANBridge by its label (V2 and later; see
-// AMIDALA_HAS_CAN in board.h): what a sequence's bridge event does.
+// AMIDALA_HAS_CAN in board.h): what a sequence's bridge event does. Also
+// sends Maestro packets to a Maestro behind a bridge (sendMaestro()).
 //
 // The label is looked up in CanBridges (ignoring case). A label no online
 // bridge has, or one two bridges share, sends nothing and says why. Found,
@@ -48,6 +49,7 @@ public:
     kNotFound,   // no online bridge has the label
     kDuplicate,  // two or more online bridges have it
     kBadText,    // empty text or label
+    kNotMaestro, // sendMaestro(): the bridge is set up for something else
   };
 
   struct Outcome {
@@ -91,47 +93,19 @@ public:
   }
 
   Outcome send(const char *label, const char *text, sequence_store::BridgeEol eol) {
-    Outcome o;
-    if (!label || !*label || !text || !*text) {
-      o.result = Result::kBadText;
-      return o;
-    }
-    if (fEstop) {
-      o.result = Result::kEstop;
-      return o;
-    }
-    if (!fNode || !fHost || !fBridges || fNode->state() != punder_can::Node::State::kOnline) return o;
-    switch (fBridges->find(label, &o.node)) {
-    case CanBridges::Find::kNotFound: o.result = Result::kNotFound; return o;
-    case CanBridges::Find::kDuplicate: o.result = Result::kDuplicate; return o;
-    case CanBridges::Find::kFound: break;
-    }
-    const CanBridges::Bridge *b = fBridges->bridge(o.node);
-    uint8_t i = index(o.node);
-    if (!fUsed[i]) {
-      if (!fHost->add(link(i))) return o;  // no room: can't happen with a link per bridge
-      fUsed[i] = true;
-    }
-    claim(i, *b);
-    if (eol == sequence_store::BridgeEol::kAuto) eol = autoEol(b->profile);
-    char end[3] = {};
-    switch (eol) {
-    case sequence_store::BridgeEol::kCr: end[0] = '\r'; break;
-    case sequence_store::BridgeEol::kLf: end[0] = '\n'; break;
-    case sequence_store::BridgeEol::kCrLf: end[0] = '\r'; end[1] = '\n'; break;
-    default: break;
-    }
-    // All of it or none: half a command is worse than a dropped one.
-    uint16_t textLen = (uint16_t)strlen(text), endLen = (uint16_t)strlen(end);
-    uint16_t room = (uint16_t)(kTxBytes - link(i).queued());
-    if (textLen + endLen > room) {
-      o.result = Result::kFull;
-      return o;
-    }
-    o.written = link(i).write((const uint8_t *)text, textLen);
-    o.written += link(i).write((const uint8_t *)end, endLen);
-    o.result = Result::kQueued;
-    return o;
+    return deliver(label, (const uint8_t *)text, text ? (uint16_t)strlen(text) : 0, eol, false);
+  }
+
+  // Binary Maestro packets (a move's speed and target, say), all or none,
+  // with no line ending. Refused for a bridge whose profile is a PSI Pro,
+  // AstroPixels or an HCR Vocalizer: those would read the bytes as
+  // commands. A Maestro or custom profile is fine.
+  Outcome sendMaestro(const char *label, const uint8_t *data, uint16_t len) {
+    return deliver(label, data, len, sequence_store::BridgeEol::kNone, true);
+  }
+
+  static bool takesMaestro(uint8_t profile) {
+    return profile == punder_can::serial::kProfileMaestro || profile == punder_can::serial::kProfileCustom;
   }
 
   // Claims again the port of every link used, once its bridge is back.
@@ -160,11 +134,61 @@ public:
     case Result::kNotFound: return "not sent: no bridge on the bus has that label";
     case Result::kDuplicate: return "not sent: two bridges have that label";
     case Result::kBadText: return "not sent: nothing to send";
+    case Result::kNotMaestro: return "not sent: that bridge isn't set up for a Maestro";
     }
     return "";
   }
 
 private:
+  Outcome deliver(const char *label, const uint8_t *data, uint16_t len, sequence_store::BridgeEol eol,
+                  bool maestro) {
+    Outcome o;
+    if (!label || !*label || !data || !len) {
+      o.result = Result::kBadText;
+      return o;
+    }
+    if (fEstop) {
+      o.result = Result::kEstop;
+      return o;
+    }
+    if (!fNode || !fHost || !fBridges || fNode->state() != punder_can::Node::State::kOnline) return o;
+    switch (fBridges->find(label, &o.node)) {
+    case CanBridges::Find::kNotFound: o.result = Result::kNotFound; return o;
+    case CanBridges::Find::kDuplicate: o.result = Result::kDuplicate; return o;
+    case CanBridges::Find::kFound: break;
+    }
+    const CanBridges::Bridge *b = fBridges->bridge(o.node);
+    if (maestro && !takesMaestro(b->profile)) {
+      o.result = Result::kNotMaestro;
+      return o;
+    }
+    uint8_t i = index(o.node);
+    if (!fUsed[i]) {
+      if (!fHost->add(link(i))) return o;  // no room: can't happen with a link per bridge
+      fUsed[i] = true;
+    }
+    claim(i, *b);
+    if (eol == sequence_store::BridgeEol::kAuto) eol = autoEol(b->profile);
+    char end[3] = {};
+    switch (eol) {
+    case sequence_store::BridgeEol::kCr: end[0] = '\r'; break;
+    case sequence_store::BridgeEol::kLf: end[0] = '\n'; break;
+    case sequence_store::BridgeEol::kCrLf: end[0] = '\r'; end[1] = '\n'; break;
+    default: break;
+    }
+    // All of it or none: half a command is worse than a dropped one.
+    uint16_t endLen = (uint16_t)strlen(end);
+    uint16_t room = (uint16_t)(kTxBytes - link(i).queued());
+    if ((uint32_t)len + endLen > room) {
+      o.result = Result::kFull;
+      return o;
+    }
+    o.written = link(i).write(data, len);
+    o.written += link(i).write((const uint8_t *)end, endLen);
+    o.result = Result::kQueued;
+    return o;
+  }
+
   static uint8_t index(uint8_t bridge) { return (uint8_t)(bridge - punder_can::node_ids::kBridgeMin); }
   static uint8_t id(uint8_t i) { return (uint8_t)(punder_can::node_ids::kBridgeMin + i); }
 

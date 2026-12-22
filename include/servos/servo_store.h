@@ -28,6 +28,9 @@ constexpr uint8_t kMaxNamedGroups = 32;
 constexpr uint8_t kMaxGroupMembers = 24;
 constexpr size_t kMaxGroupNameLen = 28;
 constexpr size_t kMaxBoardLen = 16;
+// A bridge Maestro's board is its DroidCANBridge's label: up to 32
+// characters, as PunderCAN's serial::kMaxLabel (and sequences' bridge steps).
+constexpr size_t kMaxBridgeLabelLen = 32;
 constexpr size_t kMaxChannelLen = 16;
 constexpr size_t kMaxLabelLen = 24;
 constexpr size_t kMaxGroupLen = 28;
@@ -39,13 +42,25 @@ enum class ManualKind : uint8_t {
   kMaestro = 0,
   kWcbMaestro = 1,
   kOther = 2,
+  kBridgeMaestro = 3,  // a Maestro behind a DroidCANBridge, found by its label (V2+)
 };
+
+// Kinds driven with Maestro packets: a channel number, an optional device.
+inline bool isMaestroKind(ManualKind k) {
+  return k == ManualKind::kMaestro || k == ManualKind::kWcbMaestro || k == ManualKind::kBridgeMaestro;
+}
+
+// The longest board a kind takes.
+inline size_t maxBoardLen(ManualKind k) {
+  return k == ManualKind::kBridgeMaestro ? kMaxBridgeLabelLen : kMaxBoardLen;
+}
 
 inline const char *kindName(ManualKind k) {
   switch (k) {
     case ManualKind::kMaestro: return "maestro";
     case ManualKind::kWcbMaestro: return "wcb_maestro";
     case ManualKind::kOther: return "other";
+    case ManualKind::kBridgeMaestro: return "bridge_maestro";
   }
   return "other";
 }
@@ -55,13 +70,14 @@ inline bool kindFromName(const char *s, ManualKind &out) {
   if (strcmp(s, "maestro") == 0) { out = ManualKind::kMaestro; return true; }
   if (strcmp(s, "wcb_maestro") == 0) { out = ManualKind::kWcbMaestro; return true; }
   if (strcmp(s, "other") == 0) { out = ManualKind::kOther; return true; }
+  if (strcmp(s, "bridge_maestro") == 0) { out = ManualKind::kBridgeMaestro; return true; }
   return false;
 }
 
 struct ManualServo {
   uint16_t id;
   ManualKind kind;
-  char board[kMaxBoardLen + 1];
+  char board[kMaxBridgeLabelLen + 1];  // kMaxBoardLen, or a bridge's label (maxBoardLen())
   bool hasDevice;
   uint8_t device;
   uint8_t channelNum;
@@ -257,17 +273,14 @@ public:
   }
 
   static bool validateManual(ManualServo &m) {
-    if (m.kind != ManualKind::kMaestro && m.kind != ManualKind::kWcbMaestro &&
-        m.kind != ManualKind::kOther) {
-      return false;
-    }
+    if (!isMaestroKind(m.kind) && m.kind != ManualKind::kOther) return false;
     if (m.board[0] == '\0') {
       if (m.kind == ManualKind::kMaestro) detail::copyStr(m.board, sizeof(m.board), "Maestro");
       else if (m.kind == ManualKind::kWcbMaestro) detail::copyStr(m.board, sizeof(m.board), "WCB Maestro");
-      else return false;
+      else return false;  // other, and a bridge Maestro: it's the bridge's label
     }
-    if (!isSafeText(m.board, kMaxBoardLen)) return false;
-    if (m.kind == ManualKind::kMaestro) {
+    if (!isSafeText(m.board, maxBoardLen(m.kind))) return false;
+    if (m.kind == ManualKind::kMaestro || m.kind == ManualKind::kBridgeMaestro) {
       if (m.hasDevice && m.device > maestro::kMaxDevice) return false;
       if (m.channelNum > maestro::kMaxChannel) return false;
       snprintf(m.channel, sizeof(m.channel), "CH%u", (unsigned)m.channelNum);
@@ -315,7 +328,7 @@ public:
     ManualKind kind;
     if (!detail::parseUintRange(f[0], 1, 65535, id)) return false;
     if (!kindFromName(f[1], kind)) return false;
-    if (strlen(f[2]) == 0 || strlen(f[2]) > kMaxBoardLen) return false;
+    if (strlen(f[2]) == 0 || strlen(f[2]) > maxBoardLen(kind)) return false;
     if (strlen(f[5]) > kMaxGroupLen || strlen(f[6]) > kMaxLabelLen) return false;
     if (!detail::parseUintRange(f[7], 0, kMaxPulseUs, closed)) return false;
     if (!detail::parseUintRange(f[8], 0, kMaxPulseUs, open)) return false;
@@ -325,7 +338,7 @@ public:
     out.id = (uint16_t)id;
     out.kind = kind;
     detail::copyStr(out.board, sizeof(out.board), f[2]);
-    if (kind == ManualKind::kMaestro || kind == ManualKind::kWcbMaestro) {
+    if (isMaestroKind(kind)) {
       uint32_t dev = 0, ch = 0;
       if (f[3][0] != '\0') {
         uint32_t minD = (kind == ManualKind::kWcbMaestro) ? 1 : 0;
@@ -559,7 +572,7 @@ public:
       out += '|';
       if (m.hasDevice) out += String((unsigned)m.device);
       out += '|';
-      if (m.kind == ManualKind::kMaestro || m.kind == ManualKind::kWcbMaestro) {
+      if (isMaestroKind(m.kind)) {
         out += String((unsigned)m.channelNum);
       } else {
         out += m.channel;

@@ -124,6 +124,74 @@ bool AmidalaController::moveWcbMaestroServo(uint8_t maestroNum, uint8_t channel,
   return true;
 }
 
+bool AmidalaController::moveManualServo(const servo_store::ManualServo &m, uint16_t targetQuarterUs,
+                                        uint16_t maestroSpeed, const char **why) {
+  const char *ignored = nullptr;
+  if (!why) why = &ignored;
+  *why = nullptr;
+  switch (m.kind) {
+  case servo_store::ManualKind::kMaestro:
+    if (moveMaestroServo(m.hasDevice, m.device, m.channelNum, targetQuarterUs, maestroSpeed)) return true;
+    *why = "Maestro serial port is not configured or ready";
+    return false;
+  case servo_store::ManualKind::kWcbMaestro:
+    if (moveWcbMaestroServo(m.device, m.channelNum, targetQuarterUs, maestroSpeed)) return true;
+    *why = "WCB mesh is not enabled or ready";
+    return false;
+  case servo_store::ManualKind::kBridgeMaestro:
+#if AMIDALA_HAS_CAN
+    return moveBridgeMaestroServo(m, targetQuarterUs, maestroSpeed, why);
+#else
+    *why = "a Maestro behind a bridge needs CAN (V2)";
+    return false;
+#endif
+  default:
+    *why = "no live link for this manual servo";
+    return false;
+  }
+}
+
+#if AMIDALA_HAS_CAN
+bool AmidalaController::moveBridgeMaestroServo(const servo_store::ManualServo &m, uint16_t targetQuarterUs,
+                                               uint16_t maestroSpeed, const char **why) {
+  if (isEstopActive() || isPowerStopActive()) {
+    *why = "motors are stopped";
+    return false;
+  }
+  if (m.channelNum > maestro::kMaxChannel || (m.hasDevice && m.device > maestro::kMaxDevice)) {
+    *why = "invalid Maestro device or channel";
+    return false;
+  }
+  uint8_t bytes[maestro::kMaxMove];
+  uint8_t len = maestro::moveBytes(m.hasDevice ? m.device : maestro::kDefaultDevice, m.channelNum,
+                                   targetQuarterUs, maestroSpeed, bytes);
+  CanBridgeSender::Outcome o = params.can ? fCanBridgeSender.sendMaestro(m.board, bytes, len)
+                                          : CanBridgeSender::Outcome();
+  char what[96];
+  snprintf(what, sizeof(what), "%s: Maestro CH%u to %u.%02u us", m.board, (unsigned)m.channelNum,
+           (unsigned)(targetQuarterUs / 4), (unsigned)(targetQuarterUs % 4) * 25);
+  bool sent = o.result == CanBridgeSender::Result::kQueued;
+  if (sent) {
+    if (fCanTxLog) fCanTxLog(o.node, what, nullptr);
+    fBridgeMaestroLastFail = CanBridgeSender::Result::kQueued;
+    return true;
+  }
+  *why = CanBridgeSender::resultText(o.result);
+  // A sequence steps a move ten times a second: say so when the reason
+  // changes, then every few seconds, rather than every step.
+  uint32_t now = millis();
+  if (o.result != fBridgeMaestroLastFail || (uint32_t)(now - fBridgeMaestroLastFailMs) >= 3000) {
+    fBridgeMaestroLastFail = o.result;
+    fBridgeMaestroLastFailMs = now;
+    if (fCanTxLog) fCanTxLog(o.node, what, *why);
+    char line[160];
+    snprintf(line, sizeof(line), "Servo \"%s\" (Maestro behind bridge \"%s\") %s", m.label, m.board, *why);
+    fConsole.println(line);
+  }
+  return false;
+}
+#endif
+
 void AmidalaController::tickCapi(uint32_t nowMs) {
   capi_hub::Hub &hub = capi();
   hub.tick(nowMs);
@@ -194,7 +262,9 @@ public:
 
   bool isManualServoSlowLink(uint16_t id) override {
     const servo_store::ManualServo *m = ctrl.servoStore().findManual(id);
-    return m && m->kind == servo_store::ManualKind::kWcbMaestro;
+    // Both are slow serial behind a hop: step them less often.
+    return m && (m->kind == servo_store::ManualKind::kWcbMaestro ||
+                 m->kind == servo_store::ManualKind::kBridgeMaestro);
   }
 
   void playNativeAudio(const char *ref) override {
@@ -239,11 +309,7 @@ public:
     uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, pct);
     uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs,
                                                  durationMs ? (uint16_t)durationMs : m->speedMs);
-    if (m->kind == servo_store::ManualKind::kMaestro) {
-      ctrl.moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd);
-    } else if (m->kind == servo_store::ManualKind::kWcbMaestro) {
-      ctrl.moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd);
-    }
+    ctrl.moveManualServo(*m, targetQ, spd);
   }
 
   void runDomeOp(sequence_store::DomeOp op, int16_t arg) override {
@@ -367,10 +433,7 @@ public:
     const servo_store::ServoStore &store = ctrl.servoStore();
     for (uint8_t i = 0; i < store.manualCount(); i++) {
       const servo_store::ManualServo &m = store.manualAt(i);
-      if (m.kind == servo_store::ManualKind::kMaestro ||
-          m.kind == servo_store::ManualKind::kWcbMaestro) {
-        moveManualServo(m.id, 0, 0);
-      }
+      if (servo_store::isMaestroKind(m.kind)) moveManualServo(m.id, 0, 0);
     }
   }
 
@@ -382,11 +445,7 @@ public:
     const servo_store::ServoStore &store = ctrl.servoStore();
     for (uint8_t i = 0; i < store.manualCount(); i++) {
       const servo_store::ManualServo &m = store.manualAt(i);
-      if (m.kind == servo_store::ManualKind::kMaestro) {
-        ctrl.moveMaestroServo(m.hasDevice, m.device, m.channelNum, 0, 0);
-      } else if (m.kind == servo_store::ManualKind::kWcbMaestro) {
-        ctrl.moveWcbMaestroServo(m.device, m.channelNum, 0, 0);
-      }
+      if (servo_store::isMaestroKind(m.kind)) ctrl.moveManualServo(m, 0, 0);
     }
   }
 
@@ -492,11 +551,7 @@ bool AmidalaController::moveServoGroup(const char *name, uint8_t pct, uint16_t d
       if (!m) return;
       uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, endPct);
       uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs, durMs ? durMs : m->speedMs);
-      if (m->kind == servo_store::ManualKind::kMaestro) {
-        ctrl.moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd);
-      } else if (m->kind == servo_store::ManualKind::kWcbMaestro) {
-        ctrl.moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd);
-      }
+      ctrl.moveManualServo(*m, targetQ, spd);
     }
   };
   LiveGroupSink sink(*this, millis());
@@ -540,13 +595,8 @@ bool AmidalaController::toggleServoTarget(uint8_t slot, const char *target) {
       if (!m) return false;
       uint16_t targetQ = servo_store::pctToMaestroTarget(m->closedUs, m->openUs, pct);
       uint16_t spd = servo_store::speedMsToMaestro(m->closedUs, m->openUs, m->speedMs);
-      if (m->kind == servo_store::ManualKind::kMaestro) {
-        moveMaestroServo(m->hasDevice, m->device, m->channelNum, targetQ, spd);
-      } else if (m->kind == servo_store::ManualKind::kWcbMaestro) {
-        moveWcbMaestroServo(m->device, m->channelNum, targetQ, spd);
-      } else {
-        return false;
-      }
+      if (!servo_store::isMaestroKind(m->kind)) return false;
+      moveManualServo(*m, targetQ, spd);
       break;
     }
     default:

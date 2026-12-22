@@ -45,6 +45,21 @@ void test_fourteen_bit_values_split_low_seven_bits_first() {
     assertBytes(setSpeed(12, 2, 128), want128, sizeof(want128));
 }
 
+// A move is Set Speed then Set Target, one buffer, clamped to 14 bits.
+void test_move_bytes_are_speed_then_target() {
+    uint8_t out[kMaxMove];
+    uint8_t n = moveBytes(12, 0, 6000, 10, out);
+    const uint8_t want[] = {0xAA, 0x0C, 0x07, 0x00, 0x0A, 0x00, 0xAA, 0x0C, 0x04, 0x00, 0x70, 0x2E};
+    TEST_ASSERT_EQUAL(sizeof(want), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, out, n);
+    n = moveBytes(1, 23, 20000, 20000, out);
+    TEST_ASSERT_EQUAL(12, n);
+    TEST_ASSERT_EQUAL_HEX8(0x7F, out[4]);
+    TEST_ASSERT_EQUAL_HEX8(0x7F, out[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x7F, out[10]);
+    TEST_ASSERT_EQUAL_HEX8(0x7F, out[11]);
+}
+
 void test_set_speed_and_acceleration() {
     const uint8_t speed[] = {0xAA, 0x0C, 0x07, 0x03, 0x0A, 0x00};
     assertBytes(setSpeed(12, 3, 10), speed, sizeof(speed));
@@ -249,6 +264,7 @@ int main(int, char **) {
     RUN_TEST(test_set_target_matches_the_guides_example);
     RUN_TEST(test_set_target_zero_turns_the_channel_off);
     RUN_TEST(test_fourteen_bit_values_split_low_seven_bits_first);
+    RUN_TEST(test_move_bytes_are_speed_then_target);
     RUN_TEST(test_set_speed_and_acceleration);
     RUN_TEST(test_go_home_and_stop_script_have_no_data);
     RUN_TEST(test_restart_script_with_and_without_a_parameter);
