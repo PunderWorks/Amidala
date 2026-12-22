@@ -1,4 +1,6 @@
 // Tests for which bus runs and what the air does (wireless_can_plan.h).
+#include <initializer_list>
+
 #include "can/wireless_can_plan.h"
 #include <unity.h>
 
@@ -86,6 +88,22 @@ void test_gateway_hands_the_driver_to_the_air() {
   TEST_ASSERT_TRUE(p.nodeOnAir);
 }
 
+// A gateway (or node) whose start failed mustn't leave Amidala on no bus:
+// the wire runs as if WirelessCAN were off, and the node stays on it.
+void test_a_failed_air_falls_back_to_the_wire() {
+  for (Mode m : {Mode::kGateway, Mode::kNode, Mode::kMonitor}) {
+    PlanInput in = ready(m);
+    in.airFailed = true;
+    Plan p = wcan::plan(in);
+    TEST_ASSERT_TRUE(p.wire);
+    TEST_ASSERT_FALSE(p.nodeOnAir);
+    TEST_ASSERT_TRUE(p.air);  // still wanted: the supervisor keeps the failure latched
+    TEST_ASSERT_EQUAL(Hold::kNone, p.hold);
+  }
+  // Without the failure, a gateway still takes the driver.
+  TEST_ASSERT_FALSE(wcan::plan(ready(Mode::kGateway)).wire);
+}
+
 static AirSettings settings(Mode m, uint32_t net, uint8_t keyByte, uint8_t node = 10) {
   AirSettings s;
   s.mode = m;
@@ -145,6 +163,7 @@ int main() {
   RUN_TEST(test_monitor_listens_beside_the_wire);
   RUN_TEST(test_node_mode_drops_the_wire_and_puts_the_node_on_the_air);
   RUN_TEST(test_gateway_hands_the_driver_to_the_air);
+  RUN_TEST(test_a_failed_air_falls_back_to_the_wire);
   RUN_TEST(test_supervisor_starts_once_and_stops_once);
   RUN_TEST(test_supervisor_restarts_on_any_settings_change);
   RUN_TEST(test_a_failed_start_waits_for_a_change_instead_of_retrying_every_loop);
