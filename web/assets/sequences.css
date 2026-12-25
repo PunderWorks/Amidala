@@ -341,11 +341,9 @@ body.deck-resizing {
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.deck-mode-tab.active {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--accent);
-}
+.deck-mode-tab.active { background: var(--accent); color: #fff; }
+/* With only one view there's nothing to switch: it reads as the deck's title. */
+.deck-mode-tab:only-child { background: none; color: var(--text); padding-left: 0; cursor: default; }
 .deck-toggle {
   display: inline-flex;
   align-items: center;
@@ -383,37 +381,7 @@ body.deck-resizing {
   flex-wrap: wrap;
   gap: 4px;
 }
-.bin-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: none;
-  border: 1px solid transparent;
-  color: var(--muted);
-  border-radius: 5px;
-  padding: 4px 9px;
-  font: 600 11px/1.1 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  transition: color .12s, border-color .12s, background .12s, opacity .12s;
-}
-.bin-tab:hover { color: var(--text); }
-.bin-tab.active {
-  background: var(--glow);
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .bin-tab.no-matches { opacity: .45; }
-.bin-tab-cnt {
-  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  padding: 1px 4px;
-  border-radius: 99px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-.bin-tab.active .bin-tab-cnt {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .bin-tools-right {
   display: flex;
   flex-wrap: wrap;
@@ -736,24 +704,6 @@ body.deck-resizing {
   justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
-}
-.seg-switch {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--surface2);
-}
-.seg-btn {
-  border: none;
-  background: none;
-  color: var(--muted);
-  padding: 6px 12px;
-  font: 600 12px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
-}
-.seg-btn.active {
-  background: var(--accent);
-  color: #fff;
 }
 
 /* ---- Timeline Grid ---- */

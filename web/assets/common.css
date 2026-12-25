@@ -237,6 +237,38 @@ body.scroll-locked { position: fixed; left: 0; overflow: hidden; }
   .tab { min-width: 0; padding: .6rem .2rem; letter-spacing: .04em; font-size: .66rem; }
 }
 
+/* ---- small tabs ----
+   Every tab-like control marks the selected one the same way: filled with the
+   accent colour. Use .tabs above for a page's main sections, and these two for
+   the smaller ones. Pages add only layout and exceptions. */
+
+/* A switch between a few views, side by side in a track. */
+.seg-switch, .side-seg, .trig-mode-seg {
+  display: inline-flex; gap: 4px; padding: 3px;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 7px;
+}
+.seg-btn, .side-btn, .trig-mode-btn {
+  background: none; border: none; border-radius: 5px; color: var(--muted);
+  font-family: inherit; font-size: .75rem; font-weight: 600; line-height: 1.2;
+  padding: 5px 10px; white-space: nowrap; transition: color .15s, background .15s;
+}
+.seg-btn:hover, .side-btn:hover, .trig-mode-btn:hover { color: var(--text); }
+.seg-btn.active, .side-btn.active, .trig-mode-btn.active { background: var(--accent); color: #fff; }
+
+/* Category pills: any number of them, wrapping or scrolling, often with a count. */
+.pk-tab, .sv-chip, .m-pill, .cat-chip, .bin-tab {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 999px;
+  color: var(--muted); font-family: inherit; font-size: .75rem; font-weight: 600; line-height: 1.2;
+  padding: 5px 11px; white-space: nowrap;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.pk-tab:hover, .sv-chip:hover, .m-pill:hover, .cat-chip:hover, .bin-tab:hover { color: var(--text); border-color: var(--muted); }
+.pk-tab.active, .sv-chip.on, .m-pill.active, .cat-chip.active, .bin-tab.active {
+  background: var(--accent); border-color: var(--accent); color: #fff;
+}
+.pk-tab .cnt, .sv-chip span, .m-pill .mp-cnt, .bin-tab-cnt { font-size: .68rem; font-weight: 500; opacity: .8; }
+
 /* ---- toast ---- */
 
 .toast {

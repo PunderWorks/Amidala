@@ -199,30 +199,8 @@
   .diag-card { position: static; padding: 10px; }
 }
 
-.side-seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 3px;
-}
-.side-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 7px 8px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  font: 600 11px/1.1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  transition: background .15s, color .15s;
-}
+.side-seg { display: grid; grid-template-columns: 1fr 1fr; }
+.side-btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 8px; }
 .side-btn .sb-letter {
   display: inline-flex;
   align-items: center;
@@ -234,10 +212,6 @@
   border: 1px solid var(--border);
   font-size: 11px;
   font-weight: 700;
-}
-.side-btn.active {
-  background: var(--accent);
-  color: #fff;
 }
 .side-btn.active .sb-letter {
   background: rgba(255,255,255,.22);
@@ -717,25 +691,7 @@
   font-weight: 600;
 }
 
-.trig-mode-seg {
-  display: inline-flex;
-  gap: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 3px;
-  border-radius: 6px;
-  align-self: flex-start;
-}
-.trig-mode-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  padding: 5px 10px;
-  border-radius: 4px;
-  font-size: .75rem;
-  font-weight: 600;
-}
-.trig-mode-btn.active { background: var(--accent); color: #fff; }
+.trig-mode-seg { align-self: flex-start; }
 .inline-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .inline-field { display: flex; align-items: center; gap: 6px; font-size: .75rem; color: var(--muted); }
 .inline-field select,
@@ -972,23 +928,6 @@
   scrollbar-width: none;
 }
 .pk-tabs::-webkit-scrollbar { display: none; }
-.pk-tab {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 5px 10px;
-  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.pk-tab:hover { color: var(--text); border-color: var(--muted); }
-.pk-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.pk-tab .cnt { opacity: .78; font-weight: 500; }
 
 .pk-hcr-bar {
   display: flex;
