@@ -153,34 +153,8 @@
 }
 .settings-foot a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
-/* ---- Tabs ---- */
-.tabs {
-  margin-top: 14px;
-  padding: 4px;
-  gap: 4px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.tabs .tab {
-  max-width: none;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: .6rem .9rem;
-  font-weight: 600;
-  color: var(--muted);
-  transition: color .15s, background .15s, border-color .15s, box-shadow .15s;
-}
-.tabs .tab:hover:not(.active) {
-  color: var(--text);
-  background: var(--surface);
-}
-.tabs .tab.active {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-  box-shadow: 0 2px 8px var(--ctl-glow);
-}
+/* ---- Tabs (the rest is in common.css) ---- */
+.tabs .tab.active { box-shadow: 0 2px 8px var(--ctl-glow); }
 
 /* ---- Workspace ---- */
 .workspace-wrap { padding-top: 18px; }
@@ -990,6 +964,7 @@
 
 .pk-tabs {
   display: flex;
+  flex-shrink: 0; /* a long list squashed the row, clipping the tabs (#452) */
   gap: 4px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--border);
@@ -1090,6 +1065,7 @@
 .pk-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 14px 16px;
   display: flex;
   flex-direction: column;
@@ -1144,6 +1120,12 @@
   flex-shrink: 0;
 }
 .pk-empty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: .82rem; }
+
+/* iOS zooms the page in on a focused field with text under 16px, and leaves it
+   zoomed, so swipes then pan the page instead of the list (#453). */
+@media (pointer: coarse) {
+  .pk-search, .pk-pair-row select { font-size: 16px; }
+}
 
 /* ---- RC (PPM) Aux Switch Controls ---- */
 .rc-note-bar {

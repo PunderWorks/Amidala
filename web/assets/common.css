@@ -4,6 +4,10 @@
 
 *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
 
+/* iOS Safari enlarges text it thinks is in a wide block, so some rows of a list
+   came out bigger than others (#454). Pinch zoom still works. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 :root {
   --accent:      #8f2d3b;
   --bg:          #e9edf1;
@@ -207,24 +211,30 @@ main {
   .row.row-range .rng-preset { padding: 8px 12px; font-size: 12px; }
 }
 
-/* ---- tabs (used on controllers + droid-control) ---- */
+/* A page behind an open modal: see lockPageScroll() in edit.js, which sets
+   top and right to keep it where it was. */
+body.scroll-locked { position: fixed; left: 0; overflow: hidden; }
+
+/* ---- tabs (controllers, drive systems, droid control) ---- */
 
 .tabs {
-  display: flex; border-bottom: 1px solid var(--border);
-  max-width: 820px; margin: 0 auto;
+  display: flex; gap: 4px; padding: 4px;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  max-width: 820px; margin: 14px auto 0;
 }
 .tab {
-  flex: 1; background: none; border: none; border-bottom: 2px solid transparent;
-  color: var(--muted); font-family: inherit; font-size: .72rem;
-  letter-spacing: .1em; text-transform: uppercase; padding: .85rem 1rem; cursor: pointer;
-  transition: color .15s, border-color .15s;
+  flex: 1; background: none; border: 1px solid transparent; border-radius: 6px;
+  color: var(--muted); font-family: inherit; font-size: .72rem; font-weight: 600;
+  letter-spacing: .1em; text-transform: uppercase; padding: .6rem .9rem; cursor: pointer;
+  transition: color .15s, background .15s, border-color .15s;
 }
-.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text); background: var(--surface); }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 /* Droid Control has five tabs: on a phone they ran off the edge (HCR out of
    sight, the page scrolling sideways) until they could shrink. */
 @media (max-width: 560px) {
-  .tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }
+  .tab { min-width: 0; padding: .6rem .2rem; letter-spacing: .04em; font-size: .66rem; }
 }
 
 /* ---- toast ---- */
