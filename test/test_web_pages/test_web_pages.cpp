@@ -1984,7 +1984,7 @@ void test_no_embedded_page_mentions_gpio() {
 void test_power_cards_fit_a_phone() {
     // minmax(420px, ...) forced a 420 px column on a 390 px screen.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER, "minmax(min(420px,100%),1fr)"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, ".ranges .btn{padding:.25rem .6rem;font-size:.62rem;white-space:nowrap}"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_POWER_CIRCUIT, "class=\"seg-switch\" id=\"ranges\""));
 }
 
 void test_droid_control_tabs_fit_a_phone() {

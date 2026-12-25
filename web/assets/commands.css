@@ -210,11 +210,11 @@
   transition: background .12s, border-color .12s, color .12s;
 }
 .rail-btn:hover { background: var(--surface2); }
-.rail-btn.active { background: var(--pill-bg); border-color: var(--pill-border); color: var(--accent); font-weight: 600; }
+.rail-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .rail-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
 .rail-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-cnt { font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); flex-shrink: 0; }
-.rail-btn.active .rail-cnt { color: var(--accent); }
+.rail-btn.active .rail-cnt { color: rgba(255,255,255,.85); }
 .rail-div { height: 1px; background: var(--border); margin: 4px 2px; }
 
 .mobile-pills { display: none; }
@@ -229,22 +229,6 @@
     max-width: 100%;
   }
   .mobile-pills::-webkit-scrollbar { display: none; }
-  .m-pill {
-    flex: 0 0 auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 999px;
-    padding: 6px 11px;
-    font-size: .76rem;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .m-pill .mp-cnt { font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); }
-  .m-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  .m-pill.active .mp-cnt { color: rgba(255,255,255,.85); }
 }
 
 /* ---- List Header, Collapsible Category Cards, and Rows ---- */
@@ -491,9 +475,6 @@
 .ed-test-btn:hover { background: var(--accent); color: #fff; }
 
 .cat-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 2px; }
-.cat-chip { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: .74rem; }
-.cat-chip:hover { border-color: var(--accent); color: var(--text); }
-.cat-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 
 /* ---- Rehoused CommandPicker (command-picker.js) ---- */
 .pk-open {

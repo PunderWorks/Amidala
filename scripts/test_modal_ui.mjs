@@ -1,6 +1,6 @@
 // Tests for the page behind a modal (lockPageScroll() in web/assets/edit.js),
-// and for the style rules that fix layout bugs only a phone or a long list
-// shows (#452, #453, #454). Run with: node --test scripts/test_*.mjs
+// for the style rules that fix layout bugs only a phone or a long list shows
+// (#452, #453, #454), and for the shared tab look (#451). Run with: node --test scripts/test_*.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,4 +72,23 @@ test("the picker's filter tabs keep their height above a long list", () => {
 test('modal fields are 16px on touch screens, so iOS does not zoom in on them', () => {
   assert.match(read('assets/controllers.css'), /pointer: coarse\) \{\s*\.pk-search[^}]*font-size: 16px/);
   assert.match(read('assets/commands.css'), /pointer: coarse\) \{\s*\.ed-input[^}]*font-size: 16px/);
+});
+
+test('the selected tab is filled in, and only common.css says how', () => {
+  const selected = ['.tab.active', '.seg-btn.active', '.side-btn.active', '.trig-mode-btn.active',
+    '.pk-tab.active', '.sv-chip.on', '.m-pill.active', '.cat-chip.active', '.bin-tab.active'];
+  const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map((m) => ({ sels: m[1].split(',').map((s) => s.trim()), body: m[2] }));
+  const common = rules(read('assets/common.css'));
+  for (const sel of selected) {
+    assert.ok(common.some((r) => r.sels.includes(sel) && /background: var\(--accent\)/.test(r.body)), sel);
+  }
+  for (const file of ['assets/controllers.css', 'assets/commands.css', 'assets/sequences.css', 'assets/power.css',
+    'config/servos.html', 'config/drive.html', 'droid-control.html', 'power-circuit.html']) {
+    for (const r of rules(read(file))) {
+      for (const sel of r.sels) {
+        if (selected.some((s) => sel.endsWith(s))) assert.doesNotMatch(r.body, /background|(^|[^-])color/, file + ' ' + sel);
+      }
+    }
+  }
 });

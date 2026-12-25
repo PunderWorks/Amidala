@@ -26,7 +26,7 @@
     <div id="op"></div>
 
     <div class="pw-sec sec-head"><span>Current over time</span>
-      <span class="ranges" id="ranges"></span></div>
+      <span class="seg-switch" id="ranges"></span></div>
     <div id="chart"></div>
     <div class="ch-legend"><span><i></i>Average current</span><span><i class="band"></i>Min to max</span>
       <span><i class="volt"></i>Battery voltage</span><span><i class="peak"></i>Session peak (hover for what was running)</span></div>
@@ -64,7 +64,7 @@ document.getElementById('cut').innerHTML = cutButtonsHtml(CIRCUIT);
 
 function rangeButtons() {
   document.getElementById('ranges').innerHTML = RANGES.map(function(m) {
-    return '<button class="btn'+(m === _range ? ' on' : '')+'" onclick="setRange('+m+')">'+m+' min</button>';
+    return '<button class="seg-btn'+(m === _range ? ' active' : '')+'" onclick="setRange('+m+')">'+m+' min</button>';
   }).join('');
 }
 
