@@ -71,6 +71,16 @@ The correct workflow for any UI change:
 
 Logic in the UI's own JavaScript that's worth testing (building and reading command strings, say) goes in its own `web/assets/*.js` file with no DOM in its logic half, and gets a test in `scripts/test_*.mjs` run with Node's built-in runner (`node --test scripts/test_*.mjs`, Node 18+, no npm packages). CI runs them in the native test job. `scripts/test_command_picker.mjs` shows how to load a page script into a `vm` context.
 
+### Tabs
+
+Every tab-like control fills the selected one with the accent colour. There are three kinds, all styled in `web/assets/common.css`; use one of them instead of styling a new one in a page:
+
+- **A page's main sections**: `.tabs` holding `.tab` buttons, with `.active` on the selected one (Droid Control, Controllers, Drive Systems). `initHashTabs()` in `edit.js` switches them.
+- **A switch between a few views**: `.seg-switch` holding `.seg-btn` buttons, with `.active` (Power Circuit's chart range).
+- **Category pills**, any number of them, often with a count: add the page's class to the shared pill rules, next to `.pk-tab` and `.bin-tab`.
+
+A page's own CSS adds only layout (width, alignment). `scripts/test_modal_ui.mjs` fails if a page restyles the selected state of a class it lists, so add any new class to its list. On/off buttons aren't tabs and don't follow this.
+
 ### Screenshots in UI PRs
 
 Any PR that changes what a page looks like, or adds a page, shows it in its description, so it can be reviewed without checking out the branch.
