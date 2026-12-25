@@ -2819,13 +2819,17 @@
 
     function injectBanners() {
       if (!document.body) return;
-      if (!document.getElementById('amidala-demo-banner')) {
+      var BANNER_KEY = 'amidala-demo-banner-hidden';
+      var bannerHidden = false;
+      try { bannerHidden = window.sessionStorage.getItem(BANNER_KEY) === '1'; } catch (e) { /* no storage: show it */ }
+      if (!bannerHidden && !document.getElementById('amidala-demo-banner')) {
         var bar = document.createElement('div');
         bar.id = 'amidala-demo-banner';
         bar.setAttribute('role', 'region');
         bar.setAttribute('aria-label', 'Live Demo Notice');
-        bar.style.cssText = 'position:sticky;top:0;z-index:10000;display:flex;flex-wrap:wrap;align-items:center;' +
-          'justify-content:space-between;gap:8px 14px;padding:8px 14px;margin:0 0 14px;' +
+        // Above the page, below its modals (z-index 200), which it used to cover.
+        bar.style.cssText = 'position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;align-items:center;' +
+          'justify-content:space-between;gap:8px 14px;padding:8px 48px 8px 14px;margin:0 0 14px;' +
           'background:var(--surface, #16181f);border:1px solid var(--accent, #cf6470);border-radius:8px;' +
           'color:var(--text, #e5e7eb);font:500 12px/1.35 system-ui,-apple-system,sans-serif;' +
           'box-shadow:0 4px 14px rgba(0,0,0,.22)';
@@ -2865,8 +2869,22 @@
 
         right.appendChild(resetBtn);
         right.appendChild(pwLink);
+
+        // Hidden until the tab is closed: a new visit says it's a demo again.
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.id = 'amidala-demo-close';
+        closeBtn.textContent = '\u2715';
+        closeBtn.setAttribute('aria-label', 'Hide demo notice');
+        closeBtn.style.cssText = 'background:transparent;color:var(--muted, #9aa0ad);border:1px solid var(--border, #2c313f);' +
+          'border-radius:6px;width:28px;height:28px;position:absolute;top:8px;right:8px;font-size:13px;line-height:1;cursor:pointer';
+        closeBtn.addEventListener('click', function () {
+          try { window.sessionStorage.setItem(BANNER_KEY, '1'); } catch (e) { /* hidden on this page only */ }
+          bar.remove();
+        });
         bar.appendChild(left);
         bar.appendChild(right);
+        bar.appendChild(closeBtn);
         document.body.insertBefore(bar, document.body.firstChild);
       }
 
