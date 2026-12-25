@@ -92,3 +92,19 @@ test('the selected tab is filled in, and only common.css says how', () => {
     }
   }
 });
+
+test("a long command name can't widen the picker's list on a phone", () => {
+  const css = read('assets/controllers.css');
+  assert.doesNotMatch(css, /\.pk-grid \{[^}]*grid-template-columns: 1fr/);
+  assert.match(css, /\.pk-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+});
+
+test("the live demo's notice sits below modals and can be hidden", () => {
+  const demo = readFileSync(new URL('./demo/demo-mock.js', import.meta.url), 'utf8');
+  const z = Number(demo.match(/bar\.style\.cssText = 'position:sticky;top:0;z-index:(\d+)/)[1]);
+  for (const [file, sel] of [['controllers', 'picker'], ['commands', 'ed']]) {
+    const modal = read(`assets/${file}.css`).match(new RegExp(`\\.${sel}-backdrop \\{[^}]*z-index: (\\d+)`))[1];
+    assert.ok(z < Number(modal), file);
+  }
+  assert.match(demo, /amidala-demo-close/);
+});

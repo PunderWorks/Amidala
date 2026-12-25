@@ -1024,9 +1024,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
-@media (max-width: 520px) {
-  .pk-grid { grid-template-columns: 1fr; }
-}
 .pk-item {
   display: flex;
   align-items: center;
@@ -1057,6 +1054,13 @@
   font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
   color: var(--muted);
   flex-shrink: 0;
+}
+/* One column on a phone. A plain 1fr grows to fit the longest name, so the list
+   scrolled sideways (#453); there's height to spare, so long text wraps. */
+@media (max-width: 520px) {
+  .pk-grid { grid-template-columns: minmax(0, 1fr); }
+  .pk-item-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .pk-item-meta { max-width: 40%; line-height: 1.3; text-align: right; overflow-wrap: anywhere; }
 }
 .pk-empty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: .82rem; }
 
