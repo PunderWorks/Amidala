@@ -35,6 +35,33 @@ function _afterConfigSave(row, key, val) {
   if (window._onConfigSaved) window._onConfigSaved(key);
 }
 
+// --------------------------------------------------------------- modals ---
+
+// Holds the page still while a modal is open, so a swipe that misses the
+// modal's list doesn't scroll the page behind it (#453). `overflow: hidden`
+// alone doesn't stop iOS Safari, so the body is fixed in place (.scroll-locked
+// in common.css) and put back where it was. Safe to call twice either way.
+var _lockedScrollY = null;
+
+function lockPageScroll() {
+  if (_lockedScrollY !== null) return;
+  _lockedScrollY = window.scrollY;
+  var b = document.body;
+  // A fixed body loses the scrollbar's width on desktop: keep it, or the page jumps.
+  b.style.right = (window.innerWidth - document.documentElement.clientWidth) + 'px';
+  b.style.top = -_lockedScrollY + 'px';
+  b.classList.add('scroll-locked');
+}
+
+function unlockPageScroll() {
+  if (_lockedScrollY === null) return;
+  var y = _lockedScrollY;
+  _lockedScrollY = null;
+  document.body.classList.remove('scroll-locked');
+  document.body.style.top = document.body.style.right = '';
+  window.scrollTo(0, y);
+}
+
 // ----------------------------------------------------------------- help ---
 
 // A "?" button that shows `html` (how something works) in a popover, so long

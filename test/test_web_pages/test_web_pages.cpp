@@ -1990,7 +1990,7 @@ void test_power_cards_fit_a_phone() {
 void test_droid_control_tabs_fit_a_phone() {
     // Five tabs; HCR was off screen.
     TEST_ASSERT_TRUE(contains(WEB_PAGE_DROID_CONTROL,
-        ".tab { min-width: 0; padding: .85rem .2rem; letter-spacing: .04em; font-size: .66rem; }"));
+        ".tab { min-width: 0; padding: .6rem .2rem; letter-spacing: .04em; font-size: .66rem; }"));
 }
 
 void test_controllers_selects_and_gesture_form_fit_a_phone() {

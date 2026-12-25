@@ -1151,13 +1151,16 @@ function openPickerModal(titleText) {
   var s = document.getElementById('pk-search');
   s.value = '';
   document.getElementById('picker-backdrop').classList.remove('hidden');
+  lockPageScroll();
   renderPickerBody();
-  setTimeout(function() { s.focus(); }, 20);
+  // Not on a touch screen, where the keyboard would cover the list.
+  if (!matchMedia('(pointer: coarse)').matches) setTimeout(function() { s.focus(); }, 20);
 }
 
 function closePicker() {
   _pickerTarget = null;
   document.getElementById('picker-backdrop').classList.add('hidden');
+  unlockPageScroll();
 }
 
 function currentPickerVal() {

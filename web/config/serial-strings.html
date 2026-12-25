@@ -425,6 +425,7 @@ function openModalEditor(idx, defaultCat) {
     : '';
 
   document.getElementById('ed-backdrop').classList.remove('hidden');
+  lockPageScroll();
   attachPicker(row.s || '');
   setTimeout(function(){
     var en = document.getElementById('ed-name');
@@ -462,6 +463,7 @@ function addStr(defaultCat) { _ed = -1; _isNew = true; openModalEditor(-1, defau
 function cancelEdit() {
   _ed = -1; _isNew = false;
   document.getElementById('ed-backdrop').classList.add('hidden');
+  unlockPageScroll();
 }
 
 function readForm() {
