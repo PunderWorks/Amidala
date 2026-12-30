@@ -72,12 +72,48 @@ The wiki covers everything from first flash through full configuration. Every se
 
 ## The Amidala PCB
 
+The Amidala PCB puts all the connectors a typical R2 build needs onto a single board. The current boards, V2 and V2 Lite, have the ESP32-S3 built in. V1 is the earlier board, which carries a separate ESP32-S3 dev board.
+
+### V2
+
 <p align="center">
-  <img src="assets/PCB-front.jpg" alt="Amidala PCB front" width="420">
-  <img src="assets/PCB-back.jpg" alt="Amidala PCB back" width="420">
+  <img src="assets/PCB-v2-front.JPG" alt="Amidala V2 board, front, fully soldered with an XBee fitted" width="420">
+  <img src="assets/PCB-v2-back.JPG" alt="Amidala V2 board, back" width="420">
 </p>
 
-The Amidala PCB is a purpose-built carrier for the ESP32-S3, designed to consolidate all the connectors a typical R2 build needs onto a single board:
+- Built-in ESP32-S3 (N16R8), with USB-C
+- 5 V power input on lever terminals
+- XBee socket
+- Micro SD card reader
+- 4 servo headers, each with a locking JST-XH connector and a standard 3-pin header
+- Dome Hall sensor input
+- 3 serial ports
+- CAN bus, with two connectors for daisy-chaining
+- Built-in audio player with a line out jack
+- 3 general-purpose pins, including PPM input for RC receivers
+- I2C and SPI headers
+
+> **[V2 details, Stackup circuit design, and BOM →](PCB/v2.x/)**
+
+### V2 Lite
+
+<p align="center">
+  <img src="assets/PCB-v2-lite-front.JPG" alt="Amidala V2 Lite board, front, fully soldered with an XBee fitted" width="420">
+  <img src="assets/PCB-v2-lite-back.JPG" alt="Amidala V2 Lite board, back" width="420">
+</p>
+
+A smaller, cheaper V2 (87 × 80 mm instead of 99.8 × 80 mm). It leaves out the built-in audio, the general-purpose pins, and the I2C and SPI headers. For sound, connect an HCR Vocalizer.
+
+> **[V2 Lite details, Stackup circuit design, and BOM →](PCB/v2.x-lite/)**
+
+### V1
+
+<p align="center">
+  <img src="assets/PCB-front.jpg" alt="Amidala V1 PCB front" width="420">
+  <img src="assets/PCB-back.jpg" alt="Amidala V1 PCB back" width="420">
+</p>
+
+V1 is a carrier for an ESP32-S3 dev board:
 
 - 4 servo headers (LEDC PWM)
 - 4 digital output pins
@@ -93,7 +129,7 @@ The Amidala PCB is a purpose-built carrier for the ESP32-S3, designed to consoli
 >
 > Likewise, UART1 and UART2 default to the dome drive and drive system's serial link respectively (matching the reference wiring), but either can be reassigned to the other from the web UI's Serial Ports page — e.g. if your build's wiring swaps which header the RoboClaw is actually connected to. UART0 always carries the primary serial-out / WCB mesh path and isn't reassignable.
 
-> **[PCB details, Stackup circuit design, and BOM →](PCB/v1.x/)**
+> **[V1 details, Stackup circuit design, and BOM →](PCB/v1.x/)**
 
 ---
 
