@@ -138,6 +138,11 @@ you can tape or screw down.
   P-FET. The feed is a 1.5 mm trace on the 0.5 oz In2 layer, followed by a B.Cu pour across the
   servo grid. Budget **1 A total** across the servo V pins. These headers are meant for PWM to
   motor controllers and for small accessories. Real servos need their own supply.
+- **RESET and BOOT buttons.** These are XKB TS-1187A-B-A-B, the same low-profile switch as
+  WirelessCAN's BOOT button. The first boards, ordered from tag `pcb-v2.0`, have taller 6×6 mm
+  buttons (HYP 1TS009A-1800-5000-CT) instead. The switch's 3D model isn't in git, because SnapEDA's terms
+  don't allow redistributing it: download the STEP for TS-1187A-B-A-B from SnapEDA and save it as
+  `libraries/3dmodels/TS-1187A-B-A-B.step`. Without it only the 3D view and STEP export are affected.
 - **Antenna.** The module's antenna sits off the top edge of the board; its 6 mm antenna area ends
   exactly at the edge (ESP32-S3-WROOM-1 datasheet, Figure 11-1). A row of GND stitching vias runs
   along that edge.

@@ -17,7 +17,6 @@ use "@stackup/discrete/diode/usblc6"
 use "@stackup/discrete/diode/zener"
 use "@stackup/radio/xbee3"
 use "@stackup/discrete/led/led"
-use "@stackup/switch/push-button"
 use "./parts.kdl"
 
 // Purchasing: one part number per value, the same as the Vocalizer CAN board where the value is
@@ -460,9 +459,9 @@ design amidala_v2_lite {
     // ── UI ───────────────────────────────────────────────────────────────────────────────
     // Reset: a button from EN to GND across the module's 10 kΩ / 1 µF delay. BOOT: a button from
     // GPIO0 to GND against its 10 kΩ pull-up; hold it through reset for download mode.
-    place push-button SW_RESET package=tact6x6 manufacturer="HYP (Hongyuan Precision)"
+    place ts-1187a SW_RESET
     circuit U_MCU.EN SW_RESET J_PWR.2
-    place push-button SW_BOOT package=tact6x6 manufacturer="HYP (Hongyuan Precision)"
+    place ts-1187a SW_BOOT
     circuit U_MCU.IO0 SW_BOOT J_PWR.2
 
     // Status LED on GPIO46, lit by driving the pin high: 1 kΩ then a green LED to GND, about
