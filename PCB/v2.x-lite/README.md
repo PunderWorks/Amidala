@@ -120,6 +120,11 @@ you can tape or screw down.
 - **Servo power.** This works the same as on V2. The servo and Hall V pins are fed from the WAGO
   +5 V through a reverse-polarity P-FET. The feed is a 1.5 mm trace on In2 followed by a B.Cu pour.
   Budget **1 A total** across the servo V pins; real servos need their own supply.
+- **RESET and BOOT buttons.** These are XKB TS-1187A-B-A-B, the same low-profile switch as
+  WirelessCAN's BOOT button. The first boards, ordered from tag `pcb-v2.0-lite`, have taller 6×6 mm
+  buttons (HYP 1TS009A-1800-5000-CT) instead. The switch's 3D model isn't in git, because SnapEDA's terms
+  don't allow redistributing it: download the STEP for TS-1187A-B-A-B from SnapEDA and save it as
+  `libraries/3dmodels/TS-1187A-B-A-B.step`. Without it only the 3D view and STEP export are affected.
 - **Antenna.** The module's antenna sits off the top edge, as on V2. The power and USB cables leave
   through the left and bottom edges, away from the antenna.
 - **Ground stitching.** This is the same as V2. The F.Cu and B.Cu ground pours are stitched to the

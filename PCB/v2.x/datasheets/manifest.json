@@ -126,6 +126,13 @@
     "sha256": "84091b2a9521014cf80b72dca4cf6edf4dba2773d4aaec0d5716dbd1ff412bb8",
     "url": "https://www.ti.com/lit/ds/symlink/tlv1117lv.pdf"
   },
+  "TS-1187A": {
+    "fetched": "2026-11-05",
+    "file": "TS-1187A.pdf",
+    "note": "downloaded by hand in a browser (site blocks automated fetches); copied from WirelessCAN",
+    "sha256": "64b75233cadaceb75ab3f3e33b532af8d04de98821c910ea13eb76c5fd1eed34",
+    "url": "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_XKB-Connection-TS-1187A-B-A-B_C318884.pdf"
+  },
   "USB4105": {
     "fetched": "2026-12-03",
     "file": "USB4105.pdf",

@@ -593,3 +593,25 @@ part bat54ws {
         pad A 2
     }
 }
+
+// XKB TS-1187A-B-A-B: 5.1 x 5.1 mm SMD tactile switch. Each terminal has two pads (1, 1 and
+// 2, 2) joined inside the switch (XKB drawing TS-1187A-X-X-X, ../../v2.x/datasheets/TS-1187A.pdf).
+part ts-1187a {
+    symbol "Switch:SW_Push"
+    reference SW
+    value "TS-1187A-B-A-B"
+    description "Tactile switch, SPST-NO, 5.1x5.1 mm SMD, 1.5 mm actuator"
+    datasheet "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_XKB-Connection-TS-1187A-B-A-B_C318884.pdf"
+    manufacturer "XKB Connection"
+    order mpn="TS-1187A-B-A-B" lcsc=C318884
+
+    pin 1 passive
+    pin 2 passive
+    port a pin=1
+    port b pin=2
+
+    package smd footprint="AmidalaV2:XKB_TS-1187A-B-A-B" {
+        pad 1 1
+        pad 2 2
+    }
+}

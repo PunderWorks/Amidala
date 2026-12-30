@@ -81,3 +81,6 @@ ci/stackup/target/
 # Static live demo build output (scripts/build_demo.py & GitHub Pages workflow)
 _site/
 demo-dist/
+
+# Manufacturer 3D models that can't be redistributed (see PCB/v2.x/README.md)
+PCB/**/libraries/3dmodels/TS-1187A*.step
