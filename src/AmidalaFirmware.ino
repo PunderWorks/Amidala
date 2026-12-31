@@ -89,6 +89,18 @@ void setup() {
   // one-time boot cost either way.
   delay(200);
 
+  // Before any other port opens. The core starts out believing Serial0 is on
+  // UART0's default pins (GPIO43/44), which are V2's SERIAL 3: opening Serial0
+  // later would detach those pins from a motor link already running on them.
+  Serial0.setPins(SERIAL0_RX_PIN, SERIAL0_TX_PIN);
+
+#if ARDUINO_USB_MODE
+  // The built-in USB port (V2) waits up to 2 s per write when a terminal is
+  // open but not reading, which would stall the loop. Never wait: queue what
+  // fits (a config dump's worth) and drop the rest.
+  CONSOLE_SERIAL.setTxBufferSize(8192);
+  CONSOLE_SERIAL.setTxTimeoutMs(0);
+#endif
   CONSOLE_SERIAL.begin(DEFAULT_BAUD_RATE);
   // Wait up to 3 s for USB-CDC to connect so boot log messages (including SD
   // init warnings) are visible on the monitor before SD.begin() is called.
