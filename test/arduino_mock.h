@@ -413,7 +413,9 @@ struct MockSDClass {
   bool begin(int /*pin*/, MockSPIClass& /*spi*/, unsigned hz) { beginHz.push_back(hz); return beginResult; }
 
   // 1-arg open: legacy read-only path (test_config_reader etc.)
-  File open(const char* /*name*/) {
+  File open(const char* name) {
+    // No legacy content set: the in-memory card, like the real one.
+    if (!fileContent && _fs.count(name)) return open(String(name), "r");
     return fileContent ? File(fileContent) : File();
   }
 

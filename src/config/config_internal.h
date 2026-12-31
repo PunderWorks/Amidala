@@ -43,8 +43,10 @@ inline bool applyPinRoleParam(AmidalaParameters &params, const char *cmd,
       applyPinRoleChange(params.pinRole, pin, newRole, loadingConfigFile, &demotedPin);
   if (!r.ok) {
     if (out) {
+      char why[96];
+      describePinRoleRejection(why, sizeof(why), pin, newRole, r.reason);
       out->print(F("pin role rejected: "));
-      out->println(r.reason);
+      out->println(why);
     }
     return false;
   }

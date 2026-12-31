@@ -36,6 +36,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -278,6 +279,14 @@ inline PinRoleValidationResult validateRoleChange(uint8_t pin, PinRoleType newRo
             break;  // kDout, kAnalog: no count ceiling beyond electrical validity
     }
     return {true, nullptr};
+}
+
+// Why a role was refused, naming the header: "Servo 1 can't be analog: not
+// supported by this header's circuit".
+inline void describePinRoleRejection(char *buf, size_t size, uint8_t pin, PinRoleType role,
+                                     const char *reason) {
+    const char *label = pinLabelFor(pin);
+    snprintf(buf, size, "%s can't be %s: %s", label ? label : "that pin", pinRoleToString(role), reason);
 }
 
 // Applies a role change to `allRoles` (indexed like kAssignablePins), writing
