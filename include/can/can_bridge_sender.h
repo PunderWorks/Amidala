@@ -63,6 +63,7 @@ public:
     kDuplicate,  // two or more online bridges have it
     kBadText,    // empty text or label
     kNotMaestro, // sendMaestro(): the bridge is set up for something else
+    kNoChannel,  // sendMaestro(): that MaestroCAN's Maestro is too small
   };
 
   struct Outcome {
@@ -74,7 +75,7 @@ public:
   // What Amidala has sent one bridge since it started, for the Network page.
   // A send counts against a bridge once its label found that bridge: sent
   // (queued, all of it), or refused (its buffer was full, or it isn't set up
-  // for a Maestro).
+  // for a Maestro, or its Maestro hasn't the channel).
   struct Stats {
     uint32_t sent = 0;     // sends queued
     uint32_t bytes = 0;    // their bytes, line endings included
@@ -130,9 +131,10 @@ public:
   // Binary Maestro packets (a move's speed and target, say), all or none,
   // with no line ending. Refused for a bridge whose profile is a PSI Pro,
   // AstroPixels or an HCR Vocalizer: those would read the bytes as
-  // commands. A Maestro or custom profile is fine.
-  Outcome sendMaestro(const char *label, const uint8_t *data, uint16_t len) {
-    return deliver(label, data, len, sequence_store::BridgeEol::kNone, true);
+  // commands. A Maestro or custom profile is fine. `channel` is the one the
+  // packets move: refused if a MaestroCAN says its Maestro hasn't got it.
+  Outcome sendMaestro(const char *label, uint8_t channel, const uint8_t *data, uint16_t len) {
+    return deliver(label, data, len, sequence_store::BridgeEol::kNone, true, channel);
   }
 
   static bool takesMaestro(uint8_t profile) {
@@ -174,13 +176,14 @@ public:
     case Result::kDuplicate: return "not sent: two bridges have that label";
     case Result::kBadText: return "not sent: nothing to send";
     case Result::kNotMaestro: return "not sent: that bridge isn't set up for a Maestro";
+    case Result::kNoChannel: return "not sent: that Maestro doesn't have that channel";
     }
     return "";
   }
 
 private:
   Outcome deliver(const char *label, const uint8_t *data, uint16_t len, sequence_store::BridgeEol eol,
-                  bool maestro) {
+                  bool maestro, uint8_t channel = 0) {
     Outcome o;
     if (!label || !*label || !data || !len) {
       o.result = Result::kBadText;
@@ -200,6 +203,11 @@ private:
     uint8_t i = index(o.node);
     if (maestro && !takesMaestro(b->profile)) {
       o.result = Result::kNotMaestro;
+      fStats[i].refused++;
+      return o;
+    }
+    if (maestro && b->channels && channel >= b->channels) {
+      o.result = Result::kNoChannel;
       fStats[i].refused++;
       return o;
     }

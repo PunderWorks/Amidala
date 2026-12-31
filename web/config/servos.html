@@ -197,7 +197,8 @@ function renderAddHost() {
     maestroReady: !!(_data && _data.maestro_ready),
     wcbReady: !!(_data && _data.wcb_ready),
     canReady: !!(_data && _data.can_ready),
-    showBridge: !!(_data && _data.has_can)
+    showBridge: !!(_data && _data.has_can),
+    maxChannel: ServosUI.maestroMaxChannel(_addDraft.kind || 'maestro', _addDraft.board, _data)
   });
 }
 
@@ -278,6 +279,15 @@ function onAreaToggle(el) {
   else _collapsed[el.dataset.area] = true;
 }
 
+// The channels a Maestro on this form can have: a MaestroCAN's label gives
+// its Maestro's size.
+function updateChannelRange(f) {
+  if (f.kind.value === 'other') return;
+  var max = ServosUI.maestroMaxChannel(f.kind.value, f.board.value.trim(), _data);
+  f.channel.parentNode.querySelector('span').textContent = 'Channel (0\u2013' + max + ')';
+  f.channel.max = String(max);
+}
+
 function onAddKindChange(sel) {
   var f = sel.form;
   var kind = sel.value;
@@ -329,8 +339,7 @@ function onEditManualKindChange(sel) {
     chInp.type = 'text'; chInp.maxLength = 16; chInp.removeAttribute('min'); chInp.removeAttribute('max');
     chInp.placeholder = 'e.g. S1';
   } else {
-    chSpan.textContent = 'Channel (0\u201323)';
-    chInp.type = 'number'; chInp.min = '0'; chInp.max = '23'; chInp.placeholder = '';
+    chInp.type = 'number'; chInp.min = '0'; chInp.placeholder = '';
     if (isNaN(parseInt(chInp.value, 10))) chInp.value = '0';
   }
   // A bridge Maestro's board is the bridge's label.
@@ -345,6 +354,7 @@ function onEditManualKindChange(sel) {
     boardInp.maxLength = 16; boardInp.removeAttribute('list');
     if (boardInp.value.length > 16) boardInp.value = boardInp.value.slice(0, 16);
   }
+  updateChannelRange(f);
   var note = f.querySelector('.sv-edit-note');
   if (kind === 'other' && note) note.remove();
   else if (kind !== 'other' && !note) {

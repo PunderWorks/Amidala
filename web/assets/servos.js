@@ -70,6 +70,13 @@ var ServosUI = (function () {
     return null;
   }
 
+  // The highest channel a Maestro can have: 23, or less when it's on a
+  // MaestroCAN that's on the bus and has said its Maestro's size.
+  function maestroMaxChannel(kind, label, data) {
+    var b = kind === 'bridge_maestro' ? findBridge(data, label) : null;
+    return b && !b.shared && b.channels ? b.channels - 1 : 23;
+  }
+
   // Why a manual servo can't move right now, or '' when it can.
   function manualLinkNote(m, data) {
     if (!m || !data) return 'No live link';
@@ -82,6 +89,8 @@ var ServosUI = (function () {
       if (!b) return 'No bridge on the bus is labelled ' + esc(m.board);
       if (b.shared) return 'Two bridges on the bus are labelled ' + esc(m.board);
       if (!b.maestro) return 'Bridge ' + esc(m.board) + ' isn&#8217;t set up for a Maestro';
+      var max = maestroMaxChannel(m.kind, m.board, data);
+      if (m.channel_num > max) return 'The Maestro on ' + esc(m.board) + ' has channels 0–' + max + ', not ' + esc(m.channel_num);
       return '';
     }
     return 'No live link — stored on Amidala';
@@ -170,6 +179,7 @@ var ServosUI = (function () {
         boardReporting: canMoveManual(m, data),
         linkNote: manualLinkNote(m, data),
         showBridge: !!data.has_can,
+        maxChannel: maestroMaxChannel(m.kind, m.board, data),
         device: m.device,
         channelNum: m.channel_num != null ? m.channel_num : 0,
         channel: m.channel || String(m.channel_num != null ? 'CH' + m.channel_num : ''),
@@ -308,12 +318,13 @@ var ServosUI = (function () {
         ? 'type="number" min="0" max="127" placeholder="' + (isB ? '12' : 'default') + '" value="' + (v.device != null ? esc(v.device) : '') + '"'
         : 'type="text" disabled placeholder="—" value=""';
     var boardHtml = isB
-      ? '<label><span>Bridge label</span><input name="board" maxlength="32" required list="sv-bridges-list" placeholder="e.g. body-maestro" value="' + esc(v.board || '') + '"></label>'
-      : '<label><span>Board name</span><input name="board" maxlength="16" required placeholder="' + (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : 'Periscope') + '" value="' + esc(v.board || '') + '"></label>';
-    var chLabel = isM ? 'Channel (0–23)' : 'Channel';
+      ? '<label><span>Bridge label</span><input name="board" oninput="updateChannelRange(this.form)" maxlength="32" required list="sv-bridges-list" placeholder="e.g. body-maestro" value="' + esc(v.board || '') + '"></label>'
+      : '<label><span>Board name</span><input name="board" oninput="updateChannelRange(this.form)" maxlength="16" required placeholder="' + (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : 'Periscope') + '" value="' + esc(v.board || '') + '"></label>';
+    var maxCh = v.maxChannel != null ? v.maxChannel : 23;
+    var chLabel = isM ? 'Channel (0–' + maxCh + ')' : 'Channel';
     var chVal = isM ? (v.channelNum != null ? v.channelNum : 0) : (v.channel || '');
     var chAttrs = isM
-      ? 'type="number" min="0" max="23" required value="' + esc(chVal) + '"'
+      ? 'type="number" min="0" max="' + maxCh + '" required value="' + esc(chVal) + '"'
       : 'type="text" maxlength="16" required placeholder="e.g. S1" value="' + esc(chVal) + '"';
     return '<div class="sv-edit-grid">'
       + '<label class="sv-wide"><span>Connection</span>'
@@ -352,6 +363,7 @@ var ServosUI = (function () {
       board: (opts && opts.board) != null ? opts.board : (k === 'maestro' ? 'Maestro' : k === 'wcb_maestro' ? 'WCB Maestro' : ''),
       device: (opts && opts.device) != null ? opts.device : (k === 'wcb_maestro' ? 1 : null),
       showBridge: !!(opts && opts.showBridge),
+      maxChannel: opts && opts.maxChannel,
       channelNum: (opts && opts.channelNum) != null ? opts.channelNum : 0,
       channel: (opts && opts.channel) || '',
       label: (opts && opts.label) || '',
@@ -736,6 +748,7 @@ var ServosUI = (function () {
     splitGroup: splitGroup,
     linkLabel: linkLabel,
     canMoveManual: canMoveManual,
+    maestroMaxChannel: maestroMaxChannel,
     manualLinkNote: manualLinkNote,
     findBridge: findBridge,
     isMaestroKind: isMaestroKind,

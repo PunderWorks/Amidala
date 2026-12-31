@@ -72,14 +72,19 @@ constexpr uint8_t id(uint8_t i) {
                               : (uint8_t)(punder_can::node_ids::kBridgeMin + i - 1);
 }
 
+// The channels of the Maestro a MaestroCAN named `name` is for; 0 for any
+// other board, whose Maestro's size (if it has one) isn't known.
+inline uint8_t maestroChannels(const char *name) {
+  for (const MaestroModel &m : kMaestroModels)
+    if (strcmp(name, m.name) == 0) return m.channels;
+  return 0;
+}
+
 // Whether a node at `id` that gives `name` is the kind of board the ID is for.
 inline bool nameFits(uint8_t id, const char *name) {
   if (id == punder_can::node_ids::kVocalizer) return strcmp(name, kVocalizerName) == 0;
   if (punder_can::node_ids::isBridge(id)) return strcmp(name, kBridgeName) == 0;
-  if (!punder_can::node_ids::isMaestro(id)) return false;
-  for (const MaestroModel &m : kMaestroModels)
-    if (strcmp(name, m.name) == 0) return true;
-  return false;
+  return punder_can::node_ids::isMaestro(id) && maestroChannels(name) != 0;
 }
 
 }  // namespace bridge_slots

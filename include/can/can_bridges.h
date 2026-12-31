@@ -80,6 +80,7 @@ public:
     uint32_t baud = 0;     // in use now
     uint8_t format = 0;    // serial::kFormat*
     uint8_t host = 0;      // the port's host; 0: none
+    uint8_t channels = 0;  // a MaestroCAN's Maestro's; 0: size not known
     char label[punder_can::serial::kMaxLabel + 1] = {};  // "": none
   };
 
@@ -158,6 +159,13 @@ public:
       *id = b.id;
     }
     return found ? Find::kFound : Find::kNotFound;
+  }
+
+  // The channels of the Maestro behind `label`, or 0 when that isn't known:
+  // no such bridge online, two of them, or not a MaestroCAN.
+  uint8_t maestroChannels(const char *label) const {
+    uint8_t id;
+    return find(label, &id) == Find::kFound ? bridge(id)->channels : 0;
   }
 
   // Whether b is online and has said what's attached: what find() looks at.
@@ -316,6 +324,7 @@ private:
         b.refreshing = b.info == Info::kKnown;
         if (!b.refreshing) b.info = Info::kAsking;
       }
+      b.channels = bridge_slots::maestroChannels(info.name);
       {
         Slot &s = slot(b);
         s.waiting = false;
