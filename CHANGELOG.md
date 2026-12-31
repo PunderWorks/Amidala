@@ -10,6 +10,45 @@ names a version with no dated entry here. Every entry is a release: there's no
 "Unreleased" section, and the PR that bumps the version writes its entry. See
 "Releases" in `AGENTS.md`.
 
+## [2.1.0](https://github.com/PunderWorks/Amidala/releases/tag/v2.1.0) - 2026-12-31
+
+### Before you update
+- **Move your serial cables (V2 and V2 Lite).** The serial headers now follow V1's order, plus one. Move the cables with the power off, right after updating. Your settings carry over unchanged. (#462)
+  - Main port (WCB, HCR): SERIAL 3 → **SERIAL 1**
+  - RoboClaw dome (default): SERIAL 1 → **SERIAL 2**
+  - Extra port: SERIAL 2 → **SERIAL 3**
+- **Moving a V1 `config.txt` to a V2 or V2 Lite?** V1's pin settings are removed from the file the first time it's read, because they name different headers on V2. Download a copy from **Backup & Restore** first, and check the Pins page afterwards. (#465)
+- **Updating over USB needs the buttons one last time (V2 and V2 Lite).** Hold BOOT, tap RESET, release BOOT, upload, then tap RESET. After this release, USB uploads work without them. Wi-Fi updates aren't affected. (#463)
+- **Some CAN node IDs are now reserved** for other boards: 50, 70-99 and 100-119. If you gave Amidala one of those, it's ignored; pick another on the Network page. (#435, #450, #460)
+
+### Added
+The CAN features below are for V2 and V2 Lite. **WirelessCAN, DroidCANBridge, Vocalizer CAN and MaestroCAN support is new and hasn't been fully tested on real hardware yet.**
+
+- **DroidCANBridge**: use a serial device from the CAN bus. Amidala finds each bridge by its label, and the Network page shows its traffic and can send it a test line. (#435, #436, #442, #444)
+  - Send it text from sequences, with command presets for the device behind it and a warning when a step won't reach its bridge, or from anywhere with `AM,BRIDGE,<label>,<text>`. (#438, #440, #441, #443)
+  - Drive a **Maestro** or an **HCR** wired to a bridge. (#439, #446)
+- **Vocalizer CAN** boards are found and work like an HCR on a bridge. (#450)
+- **MaestroCAN**: Pololu Maestros on the CAN bus, found by label. The Servos page knows the Maestro's size and refuses channels it doesn't have. (#460)
+- **WirelessCAN**: your CAN bus over the air, as a gateway, a node or a monitor. Set it up on the Network page. The network key stays in the board's flash, never in `config.txt` or a backup. WirelessCAN and WCB Client can't run together, so turning one on turns the other off. (#447, #448, #449)
+- **Import sequences without losing yours.** Importing a file adds to the sequences on the droid instead of replacing them. The Sequence Builder can also import and export a single sequence. (#434)
+
+### Changed
+- **The extra serial port is always on** for text when nothing else uses it, so its "Enable Serial 2" setting is gone. Older backups still restore. (#461)
+- **Droid Status is clearer about CAN**: it says when CAN is switched off in the Network settings, and when no other board is on the bus. (#461)
+- **Droid Status shows whether the hall sensor works**: it counts how often the sensor has seen the magnet since startup, and a failed homing says what to check. `dome=status` shows it over serial. (#465)
+- Tabs look the same on every page, with the selected one filled in. (#455)
+
+### Fixed
+- **USB uploads no longer fail after the first one** with "No serial data received" on V2 and V2 Lite. (#463)
+- **A V1 config no longer turns GP 1-3 into servo outputs on V2**, or logs "pin role rejected" at every start. (#465)
+- **A RoboClaw on the extra serial port** no longer interferes with Servo 4 and the audio output (V2), or the XBee (V1). (#465)
+- **The action picker works properly on phones**: its tabs keep their height, long names wrap, the page behind it stays still, and iOS no longer zooms in. (#455, #456)
+- Backup & Restore accepts sequence files over 64 KB. (#434)
+- Droid Control's Lights tab lines up with the rest of the page. (#432)
+
+### Hardware
+- V2 and V2 Lite boards use a smaller, easier-to-source switch for RESET and BOOT, and the production files are updated. (#457, #458)
+
 ## [2.0.1](https://github.com/PunderWorks/Amidala/releases/tag/v2.0.1) - 2026-12-20
 
 ### Changed
