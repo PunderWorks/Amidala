@@ -65,7 +65,8 @@
 #define SERIAL1_RX_PIN  18
 
 // ---- AUX serial (UART2 / Serial 2 header) -----------------------------------
-// GPIO21 TX / GPIO38 RX.  Always compiled in; enabled at runtime via auxserial3=.
+// GPIO21 TX / GPIO38 RX.  Open at serialbaud unless a motor link, power
+// board or Maestro has it (AmidalaController::openAuxSerial()).
 
 #define AUX_SERIAL_TX_PIN  21
 #define AUX_SERIAL_RX_PIN  38

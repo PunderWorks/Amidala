@@ -204,7 +204,7 @@
       canLevel = 'low';
     } else if (network) {
       if (!network.enabled) {
-        canState = 'Off';
+        canState = 'Turned off in Network settings';
         canLevel = 'low';
       } else {
         var nodes = Array.isArray(network.nodes) ? network.nodes : [];
@@ -218,8 +218,8 @@
           canState = 'Running — ' + label + ', ' + online + '/' + nodes.length + ' nodes online';
           canLevel = online < nodes.length ? 'warn' : 'high';
         } else {
-          canState = 'Running — ' + label;
-          canLevel = 'high';
+          canState = 'On, no boards found';
+          canLevel = 'low';
         }
       }
     }

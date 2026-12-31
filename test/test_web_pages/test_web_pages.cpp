@@ -412,7 +412,7 @@ void test_retired_general_settings_moved_to_new_homes() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialbaud'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialdelim'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'serialeol'"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'auxserial3'"));
+    TEST_ASSERT_FALSE(contains(WEB_PAGE_SERIAL_PORTS, "auxserial3"));  // always on now
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'i2cenable'"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "'myi2c'"));
 }
@@ -2077,7 +2077,7 @@ void test_serial_ports_page_reloads_config_after_a_save() {
 // Regression: a setting's helper text (SCHEMA `note:`) used to be rendered
 // INSIDE the row's input container (.ri, flex-shrink:0), so a long note made
 // that container as wide as the text and squeezed the row label into a
-// sliver (e.g. "Enable Serial 2" wrapping to three lines) while pushing the
+// sliver (e.g. a three-word label wrapping to three lines) while pushing the
 // input off its usual position. The note is now its own full-width line
 // below the row, so it can't affect the input's placement.
 void test_edit_notes_render_below_the_row_not_beside_the_input() {

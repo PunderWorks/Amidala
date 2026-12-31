@@ -330,9 +330,6 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += "\"i2cenable\":\""   + String(p.i2cenable   ? "y" : "n")  + "\",";
     json += "\"myi2c\":"         + String(p.myi2c)                    + ",";
 
-    // Aux serial
-    json += "\"auxserial3\":\"" + String(p.auxserial3 ? "y" : "n") + "\",";
-
     // WiFi
     json += "\"wifion\":\""       + String(p.wifion ? "y" : "n")      + "\",";
     json += "\"wifissid\":\""     + String(p.wifiSSID)                 + "\",";

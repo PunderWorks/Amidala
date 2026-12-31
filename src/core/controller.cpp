@@ -266,8 +266,7 @@ void AmidalaController::setup() {
 #ifdef SERIAL
   SERIAL.begin(params.serialbaud, SERIAL_8N1, SERIAL0_RX_PIN, SERIAL0_TX_PIN);
 #endif
-  if (params.auxserial3)
-    AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+  openAuxSerial();
   // Before anything is sent: a Maestro on the main port takes it over (its
   // baud, and no text commands on it), and on Serial 2 it replaces the aux
   // port opened above.
@@ -275,7 +274,7 @@ void AmidalaController::setup() {
 #ifdef SERIAL
   fAudio.init(this);
 #endif
-  // After auxserial3: a power board on Serial2 takes it over.
+  // After openAuxSerial(): a power board on Serial2 takes it over.
   fPower.manager().addLink(&fDpsSerial);
 #if AMIDALA_HAS_CAN
   {

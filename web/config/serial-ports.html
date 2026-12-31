@@ -238,9 +238,7 @@ function serialSettingsRows(d) {
         {v: '10', l: 'LF (\\n)'},
         {v: '13', l: 'CR (\\r)'},
         {v: '0',  l: 'CRLF (\\r\\n)'}
-      ]}, d.serialeol)
-    + buildRow({key: 'auxserial3', label: 'Enable Serial 2', type: 'bool', restart: true,
-        note: 'Real hardware UART2, not software serial. Force it on even if neither the dome nor drive system claims it.'}, d.auxserial3);
+      ]}, d.serialeol);
 }
 
 function i2cRows(d) {

@@ -304,9 +304,8 @@ fetch('/api/wcb/status').then(function(r) { return r.ok ? r.json() : null; }).th
 // could corrupt or steal bytes from a motor command, so it stays hidden.
 // So do "power" (a DroidPowerSense board: its link reads every byte) and
 // "maestro" (a Pololu Maestro: arbitrary text there would be servo commands).
-// S1 has no "force on anyway" toggle, so "unused" is its only eligible
-// state; S2's "aux" role only appears when auxserial3 is on AND nothing
-// else has claimed it (see wifi_ap.cpp's handleApiInfo()).
+// S1's only eligible state is "unused"; S2 is "aux" whenever nothing else
+// has claimed it (see wifi_ap.cpp's handleApiInfo()).
 fetch('/api/info').then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
   if (!d) return;
   // Name the main serial port's button as the board's silkscreen does.

@@ -321,7 +321,7 @@ void AmidalaWiFiAP::handle() {
     if (!portCarriesBinaryProtocol(SerialPortId::kSerial1)) {
         monDrainSerial(sPortS1);
     }
-    if (sCtrl && sCtrl->params.auxserial3 && !portCarriesBinaryProtocol(SerialPortId::kSerial2)) {
+    if (sCtrl && sCtrl->auxSerialOpen() && !portCarriesBinaryProtocol(SerialPortId::kSerial2)) {
         monDrainSerial(sPortAux);
     }
     if (sCtrl) sCtrl->fConsole.tickMonitor();

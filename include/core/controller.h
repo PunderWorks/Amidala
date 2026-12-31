@@ -460,6 +460,10 @@ public:
 
   // Whether the Maestro has the main serial port (maestroport=main): nothing
   // else writes to it then.
+  // Whether Serial 2 was opened as a general text port (openAuxSerial()). Not
+  // worked out from the settings: a motor link moved off it keeps using it
+  // until the restart, and mustn't be read or written meanwhile.
+  bool auxSerialOpen() const { return fAuxSerialOpen; }
   bool maestroOnMainPort() const { return fMaestroOpenPort == OptionalSerialPort::kMain; }
 
   // Whether a power board behind a WCB has Serial 0's input: the controller
@@ -998,6 +1002,8 @@ private:
   uint32_t fDpsOpenBaud[kDpsSerialSlots] = {};
   char fDpsOpenWcb[kDpsSerialSlots][dps::kWcbRouteLen] = {};
   // The Maestro's port as opened (applyMaestroPort()); null when there's none.
+  void openAuxSerial();
+  bool fAuxSerialOpen = false;
   OptionalSerialPort fMaestroOpenPort = OptionalSerialPort::kNone;
   uint32_t fMaestroOpenBaud = 0;
   HardwareSerial *fMaestroSerial = nullptr;

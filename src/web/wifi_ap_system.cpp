@@ -51,11 +51,11 @@ static void handleApiInfo() {
     // Which role (issue #147) actually occupies each reassignable physical
     // port right now -- lets web/monitor.html adapt to reassignment instead
     // of assuming a fixed port-to-role mapping from the compiled drive/dome
-    // type alone. "aux" = up but unclaimed by a built-in protocol (auxserial3
-    // turned it on anyway); "unused" = not running at all. Serial1 has no
-    // "force on anyway" toggle, so it's simply "unused" when unclaimed.
+    // type alone. "aux" = open as a general text port, with no built-in
+    // protocol on it (Serial2 only); "unused" = not running at all. Serial1
+    // is only opened when something claims it.
     const char* serial1Role = "unused";
-    const char* serial2Role = sCtrl->params.auxserial3 ? "aux" : "unused";
+    const char* serial2Role = sCtrl->auxSerialOpen() ? "aux" : "unused";
 #if DOME_DRIVE == DOME_DRIVE_ROBOCLAW || DOME_DRIVE == DOME_DRIVE_SABER
     if (sCtrl->params.domeSerialPort == SerialPortId::kSerial1) serial1Role = dome;
     else serial2Role = dome;
@@ -439,7 +439,7 @@ static void handleApiMonitorPost() {
         sendSerialStringTo(Serial1, cmd.c_str(), params.serialdelim, params.serialeol);
         monAppend(("S1: " + cmd).c_str(), 't');
     }
-    if (params.auxserial3 && sServer.arg("s2") == "1" &&
+    if (sCtrl->auxSerialOpen() && sServer.arg("s2") == "1" &&
         !portCarriesBinaryProtocol(SerialPortId::kSerial2)) {
         sendSerialStringTo(AUX_SERIAL, cmd.c_str(), params.serialdelim, params.serialeol);
         monAppend(("S2: " + cmd).c_str(), 't');
