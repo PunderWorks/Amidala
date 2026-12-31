@@ -296,7 +296,7 @@ var ServosUI = (function () {
     return (s.readonly || []).indexOf(fieldName) >= 0;
   }
 
-  // v.showBridge offers "Maestro behind a DroidCANBridge" (CAN boards only).
+  // v.showBridge offers "Maestro on CAN (MaestroCAN or DroidCANBridge)" (CAN boards only).
   function manualFieldsHtml(v, kindFn) {
     var k = v.kind || 'maestro';
     var isM = isMaestroKind(k);
@@ -320,7 +320,7 @@ var ServosUI = (function () {
       + '<select name="kind" onchange="' + kindFn + '(this)">'
       + '<option value="maestro"' + (k === 'maestro' ? ' selected' : '') + '>Maestro on Amidala port</option>'
       + '<option value="wcb_maestro"' + (k === 'wcb_maestro' ? ' selected' : '') + '>Maestro on WCB mesh</option>'
-      + ((v.showBridge || isB) ? '<option value="bridge_maestro"' + (isB ? ' selected' : '') + '>Maestro behind a DroidCANBridge</option>' : '')
+      + ((v.showBridge || isB) ? '<option value="bridge_maestro"' + (isB ? ' selected' : '') + '>Maestro on CAN (MaestroCAN or DroidCANBridge)</option>' : '')
       + '<option value="other"' + (k === 'other' ? ' selected' : '') + '>Other non-CAPI board</option>'
       + '</select></label>'
       + boardHtml

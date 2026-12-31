@@ -1029,12 +1029,12 @@ private:
   CanUpdate &fCanUpdate;
   punder_can::SafetyPublisher fCanSafety;
   CanCommands &fCanCommands;
-  // DroidCANBridge boards and Vocalizer CAN (can_bridges.h), read through the serial host that
+  // DroidCANBridge and MaestroCAN boards and Vocalizer CAN (can_bridges.h), read through the serial host that
   // will also carry their bytes.
-  punder_can::AmidalaSerialHost fSerialHost;  // a link for every bridge (70-99) and Vocalizer CAN (50)
+  CanBridgeHost fSerialHost;  // a link for every bridge slot (bridge_slots.h)
   CanBridges &fCanBridges;
-  CanBridgeSender &fCanBridgeSender;  // text and Maestro moves to bridges (~31 KB, PSRAM)
-  BridgeReplyMonitor &fBridgeReplies;  // their devices' replies, to the Serial Monitor (~4 KB, PSRAM)
+  CanBridgeSender &fCanBridgeSender;  // text and Maestro moves to bridges (~48 KB, PSRAM)
+  BridgeReplyMonitor &fBridgeReplies;  // their devices' replies, to the Serial Monitor (~7 KB, PSRAM)
   // The last bridge Maestro move that didn't go, so a sequence streaming
   // steps to a missing bridge says so every few seconds, not every step.
   CanBridgeSender::Result fBridgeMaestroLastFail = CanBridgeSender::Result::kQueued;

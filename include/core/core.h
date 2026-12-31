@@ -333,8 +333,8 @@ inline uint8_t parseUintArgs(const char *cmd, uint16_t *args, uint8_t maxargs) {
 // cannode=N: Amidala's DroneCAN node ID, 1-125. Also read under its old
 // name, dpscannode, from before CAN was more than the power boards.
 // Amidala's own CAN node ID: 1-125, but never in DroidCANBridge's block
-// (70-99, punder_can::node_ids), which every bridge takes its ID from, and
-// never Vocalizer CAN's 50 (bridge_slots.h). Such an ID is refused and
+// (70-99, punder_can::node_ids), which every bridge takes its ID from,
+// nor MaestroCAN's (100-119), and never Vocalizer CAN's 50 (bridge_slots.h). Such an ID is refused and
 // leaves value as it was.
 inline bool canNodeIsBridges(uint32_t id) {
   return id <= 0xFF && bridge_slots::has((uint8_t)id);

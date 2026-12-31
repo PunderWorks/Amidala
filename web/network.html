@@ -153,11 +153,15 @@ var KNOWN = {
   'com.punderworks.body': 'Body controller',
   'com.punderworks.wirelesscan': 'WirelessCAN',
   'com.punderworks.droidcanbridge': 'DroidCANBridge',
-  'com.punderworks.vocalizercan': 'Vocalizer CAN'
+  'com.punderworks.vocalizercan': 'Vocalizer CAN',
+  'com.punderworks.maestrocan.micro6': 'MaestroCAN (Micro 6)',
+  'com.punderworks.maestrocan.mini12': 'MaestroCAN (Mini 12)',
+  'com.punderworks.maestrocan.mini18': 'MaestroCAN (Mini 18)',
+  'com.punderworks.maestrocan.mini24': 'MaestroCAN (Mini 24)'
 };
 
-// A DroidCANBridge's row (or Vocalizer CAN's, which shows the bus the same
-// one port): its label as the name, and what's attached below.
+// A DroidCANBridge's row (or Vocalizer CAN's or MaestroCAN's, which show the
+// bus the same one port): its label as the name, and what's attached below.
 function bridgeName(n) {
   var b = n.bridge;
   var kind = KNOWN[n.name] || 'DroidCANBridge';
@@ -214,7 +218,7 @@ function settingsHtml(d) {
     + '<div class="lg-row"><label for="can-on">CAN</label><select id="can-on" onchange="saveSetting(\'can\', this.value)">'
     + '<option value="n"'+(on ? '' : ' selected')+'>Off</option><option value="y"'+(on ? ' selected' : '')+'>On</option></select></div>'
     + '<div class="lg-row"><label for="can-node">Amidala’s node ID</label><input id="can-node" type="number" min="1" max="125" value="'+d.node+'"'
-    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board; 50 and 70–99 are for Vocalizer CAN and DroidCANBridge boards</span></div>';
+    + ' onchange="saveSetting(\'cannode\', this.value)"><span>1–125, not used by any other board; 50, 70–99 and 100–119 are for Vocalizer CAN, DroidCANBridge and MaestroCAN boards</span></div>';
   if (on) {
     var self = d.self.state;
     var bus = d.bus.state;

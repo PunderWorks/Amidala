@@ -2278,6 +2278,9 @@ def _network_json():
             (77, {"info": "bootloader"}),
             (76, {"info": "known", "label": "Body-Maestro", "profile": "Maestro", "profile_id": 3,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 73}),
+            # MaestroCAN: a one-port bridge in 100-119, named by its Maestro's size.
+            (104, {"info": "known", "label": "maestro24-7F3A", "profile": "Maestro", "profile_id": 3,
+                   "baud": 9600, "format": "8N1", "host": 0, "shares": 0}),
         ]:
             if b["info"] == "known":
                 st = _bridge_sent.get(nid, {"sent": 0, "bytes": 0, "refused": 0, "received": 0})
@@ -2285,6 +2288,8 @@ def _network_json():
             n = dict(bridge, id=nid, bridge=b)
             if nid == 50:
                 n.update(name="com.punderworks.vocalizercan", sw="1.0", vcs="0c4e7a21")
+            if nid == 104:
+                n.update(name="com.punderworks.maestrocan.mini24")
             if b["info"] == "bootloader":
                 n.update(sw="0.0", mode="maintenance", health="warning", uptime_s=40)
             d["nodes"].append(n)
@@ -3746,9 +3751,9 @@ class _Handler(SimpleHTTPRequestHandler):
         if key in ("wcanenable", "wcbenable") and value == "y":
             _config["wcbenable" if key == "wcanenable" else "wcanenable"] = "n"
 
-        # core.h's canNodeIsBridges(): 50 is Vocalizer CAN's, 70-99 DroidCANBridge's block.
-        if key == "cannode" and value.strip().isdigit() and (int(value) == 50 or 70 <= int(value) <= 99):
-            self._text("50 and 70-99 are for Vocalizer CAN and DroidCANBridge boards", 409)
+        # core.h's canNodeIsBridges(): 50 is Vocalizer CAN's, 70-99 DroidCANBridge's block, 100-119 MaestroCAN's.
+        if key == "cannode" and value.strip().isdigit() and (int(value) == 50 or 70 <= int(value) <= 119):
+            self._text("50, 70-99 and 100-119 are for Vocalizer CAN, DroidCANBridge and MaestroCAN boards", 409)
             return
 
         # liboff — disabled Command Library device IDs (comma-separated [a-z0-9-])

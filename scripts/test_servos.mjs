@@ -266,7 +266,7 @@ test('a Maestro behind a DroidCANBridge: link notes, form and badge', () => {
 
   // The add form offers the kind only on a board with CAN, and says when CAN is off.
   assert.doesNotMatch(S.addFormHtml({kind: 'maestro'}), /bridge_maestro/);
-  assert.match(S.addFormHtml({kind: 'maestro', showBridge: true}), /Maestro behind a DroidCANBridge/);
+  assert.match(S.addFormHtml({kind: 'maestro', showBridge: true}), /Maestro on CAN \(MaestroCAN or DroidCANBridge\)/);
   const addB = S.addFormHtml({kind: 'bridge_maestro', showBridge: true, canReady: false, board: 'body-maestro'});
   assert.match(addB, /CAN is off/);
   assert.match(addB, /value="body-maestro"/);

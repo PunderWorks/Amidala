@@ -23,7 +23,10 @@
 //
 // Vocalizer CAN (an HCR with a CAN wrapper, node 50, named kVocalizerName)
 // shows the bus the same one HCR-profile port, so it's tracked here too, in
-// a slot of its own (bridge_slots.h). Anything else at an ID is ignored.
+// a slot of its own (bridge_slots.h). So is MaestroCAN, a shield for a Pololu
+// Maestro (nodes 100-119, one of four names by the Maestro's size), whose one
+// port has the Maestro profile. It may change its node ID, so it's only ever
+// found by its label. Anything else at an ID is ignored.
 //
 // Labels are matched ignoring case: "Dome-Front-PSI" and "dome-front-psi"
 // are the same label, and two bridges that have it are a duplicate, which
@@ -42,6 +45,12 @@
 #include "punder_can/node.h"
 #include "punder_can/node_ids.h"
 #include "punder_can/serial_link.h"
+
+// The serial host on Amidala's node: a link for every bridge slot. (The
+// node's table has 48 rows and 32 pins, fewer than there are IDs to track. A
+// droid with that many boards is not a real one, and an online node's row is
+// never given away.)
+typedef punder_can::StaticSerialHost<bridge_slots::kCount, 8> CanBridgeHost;
 
 class CanBridges {
 public:
@@ -227,9 +236,9 @@ private:
   // bootloader, or an app handing over to it.
   static bool inBootloader(const punder_can::NodeInfo &n) { return n.mode == 2 || n.mode == 3; }
 
-  // Whether n gives the name its ID is for (bridge_slots::expectedName()).
+  // Whether n gives the name its ID is for (bridge_slots::nameFits()).
   static bool isBridgeName(const punder_can::NodeInfo &n) {
-    return n.info == punder_can::NodeInfo::Info::kKnown && strcmp(n.name, bridge_slots::expectedName(n.id)) == 0;
+    return n.info == punder_can::NodeInfo::Info::kKnown && bridge_slots::nameFits(n.id, n.name);
   }
 
   void ask(Bridge &b) {

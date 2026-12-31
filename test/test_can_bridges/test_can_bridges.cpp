@@ -1,5 +1,5 @@
 // Tests for the DroidCANBridge registry (can_bridges.h), on real PunderCAN
-// nodes: Amidala's (AmidalaNode, with AmidalaSerialHost) and bridges built from
+// nodes: Amidala's (AmidalaNode, with CanBridgeHost) and bridges built from
 // the library's own SerialBridge (BridgeNode), joined by an in-memory bus.
 // So GetNodeInfo, GetPortInfo, the node table and its events are the real
 // ones; only the bus and the UART are fakes.
@@ -68,7 +68,7 @@ static uint32_t sNow = 1000;
 
 struct Rig {
   punder_can::AmidalaNode amidala;
-  punder_can::AmidalaSerialHost host;
+  CanBridgeHost host;
   CanBridges bridges;
   Port pa;
   std::vector<Bridge *> boards;
@@ -318,7 +318,7 @@ void test_amidala_leaving_the_bus_forgets_bridges() {
 
 void test_requests_beyond_the_free_slots_wait_their_turn() {
   Rig r;
-  // More bridges than AmidalaSerialHost's GetPortInfo slots, all at once.
+  // More bridges than CanBridgeHost's GetPortInfo slots, all at once.
   Bridge b0(70, kProfilePsiPro, "a", 2400), b1(71, kProfilePsiPro, "b", 2400), b2(72, kProfilePsiPro, "c", 2400),
       b3(73, kProfilePsiPro, "d", 2400), b4(74, kProfilePsiPro, "e", 2400), b5(75, kProfilePsiPro, "f", 2400);
   Bridge *all[] = {&b0, &b1, &b2, &b3, &b4, &b5};
@@ -444,7 +444,7 @@ void test_names() {
   TEST_ASSERT_EQUAL_STRING("no port", CanBridges::infoName(CanBridges::Info::kNoPort));
   TEST_ASSERT_EQUAL_STRING("none", CanBridges::infoName(CanBridges::Info::kNone));
   TEST_ASSERT_EQUAL_STRING("bootloader", CanBridges::infoName(CanBridges::Info::kBootloader));
-  TEST_ASSERT_EQUAL(31, CanBridges::kMaxBridges);  // the 70-99 block, plus Vocalizer CAN
+  TEST_ASSERT_EQUAL(51, CanBridges::kMaxBridges);  // 70-99, 100-119 and Vocalizer CAN
 }
 
 void test_vocalizer_can_at_node_50_is_a_bridge() {
@@ -487,19 +487,69 @@ void test_each_id_takes_only_its_own_board() {
   TEST_ASSERT_NULL(r.bridges.bridge(72));
 }
 
+void test_a_full_block_of_maestrocans_is_found() {
+  Rig r;
+  std::vector<Bridge *> all;
+  char label[16];
+  for (uint8_t id = punder_can::node_ids::kMaestroMin; id <= punder_can::node_ids::kMaestroMax; id++) {
+    snprintf(label, sizeof(label), "maestro-%u", (unsigned)id);
+    // All four sizes' names, in turn.
+    all.push_back(new Bridge(id, kProfileMaestro, label, 9600, bridge_slots::kMaestroModels[id % 4].name));
+    r.add(*all.back());
+  }
+  r.run(15000);
+  TEST_ASSERT_EQUAL(bridge_slots::kMaestroBlock, r.bridges.count());
+  uint8_t id;
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("Maestro-119", &id));
+  TEST_ASSERT_EQUAL(119, id);
+  TEST_ASSERT_EQUAL(kProfileMaestro, r.bridges.bridge(100)->profile);
+  for (Bridge *b : all) delete b;
+}
+
+void test_a_droidcanbridge_in_maestrocans_block_is_ignored() {
+  Rig r;
+  Bridge stray(105, kProfileMaestro, "stray", 9600);
+  r.add(stray);
+  r.run(4000);
+  TEST_ASSERT_EQUAL(0, r.bridges.count());
+  TEST_ASSERT_NULL(r.bridges.bridge(105));
+}
+
+void test_a_maestrocan_that_changes_id_is_found_by_its_label() {
+  Rig r;
+  Bridge m(100, kProfileMaestro, "maestro24-7F3A", 9600, "com.punderworks.maestrocan.mini24");
+  r.add(m);
+  r.run(4000);
+  uint8_t id;
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("maestro24-7f3a", &id));
+  TEST_ASSERT_EQUAL(100, id);
+  // It moves, as after an ID conflict. Once 100 has gone quiet, only the new
+  // ID has the label.
+  m.node.stop();
+  m.node.start(107, &m.bus, sNow);
+  r.run(8000);
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("maestro24-7f3a", &id));
+  TEST_ASSERT_EQUAL(107, id);
+  TEST_ASSERT_EQUAL(0, r.bridges.sharesLabel(*r.bridges.bridge(107)));
+}
+
 void test_bridge_slots_map_ids_both_ways() {
-  TEST_ASSERT_EQUAL(31, bridge_slots::kCount);
+  TEST_ASSERT_EQUAL(51, bridge_slots::kCount);
   TEST_ASSERT_TRUE(bridge_slots::has(50));
   TEST_ASSERT_TRUE(bridge_slots::has(70));
   TEST_ASSERT_TRUE(bridge_slots::has(99));
   TEST_ASSERT_FALSE(bridge_slots::has(49));
   TEST_ASSERT_FALSE(bridge_slots::has(51));
   TEST_ASSERT_FALSE(bridge_slots::has(69));
-  TEST_ASSERT_FALSE(bridge_slots::has(100));
+  TEST_ASSERT_TRUE(bridge_slots::has(100));
+  TEST_ASSERT_TRUE(bridge_slots::has(119));
+  TEST_ASSERT_FALSE(bridge_slots::has(120));
   TEST_ASSERT_FALSE(bridge_slots::has(0));
   TEST_ASSERT_EQUAL(0, bridge_slots::slot(50));
   TEST_ASSERT_EQUAL(1, bridge_slots::slot(70));
   TEST_ASSERT_EQUAL(30, bridge_slots::slot(99));
+  TEST_ASSERT_EQUAL(31, bridge_slots::slot(100));
+  TEST_ASSERT_EQUAL(50, bridge_slots::slot(119));
   // Every slot holds one ID, and every tracked ID one slot.
   bool seen[bridge_slots::kCount] = {};
   for (uint8_t i = 0; i < bridge_slots::kCount; i++) {
@@ -510,10 +560,22 @@ void test_bridge_slots_map_ids_both_ways() {
     seen[i] = true;
     if (i) TEST_ASSERT_TRUE(id > bridge_slots::id(i - 1));  // in ID order
   }
-  TEST_ASSERT_EQUAL_STRING("com.punderworks.vocalizercan", bridge_slots::expectedName(50));
-  TEST_ASSERT_EQUAL_STRING("com.punderworks.droidcanbridge", bridge_slots::expectedName(85));
+  // Each ID takes only its own kind of board's name.
+  TEST_ASSERT_TRUE(bridge_slots::nameFits(50, "com.punderworks.vocalizercan"));
+  TEST_ASSERT_TRUE(bridge_slots::nameFits(85, "com.punderworks.droidcanbridge"));
+  TEST_ASSERT_FALSE(bridge_slots::nameFits(50, "com.punderworks.droidcanbridge"));
+  TEST_ASSERT_FALSE(bridge_slots::nameFits(100, "com.punderworks.droidcanbridge"));
+  TEST_ASSERT_FALSE(bridge_slots::nameFits(100, "com.punderworks.maestrocan"));
+  TEST_ASSERT_FALSE(bridge_slots::nameFits(120, "com.punderworks.maestrocan.mini12"));
+  TEST_ASSERT_EQUAL(4, sizeof(bridge_slots::kMaestroModels) / sizeof(bridge_slots::kMaestroModels[0]));
+  for (const bridge_slots::MaestroModel &m : bridge_slots::kMaestroModels) {
+    TEST_ASSERT_TRUE(bridge_slots::nameFits(100, m.name));
+    TEST_ASSERT_TRUE(bridge_slots::nameFits(119, m.name));
+    TEST_ASSERT_FALSE(bridge_slots::nameFits(50, m.name));
+    TEST_ASSERT_FALSE(bridge_slots::nameFits(85, m.name));
+  }
   // Amidala's serial host has a link for every slot.
-  TEST_ASSERT_TRUE(punder_can::AmidalaSerialHost::kMaxLinks >= bridge_slots::kCount);
+  TEST_ASSERT_TRUE(CanBridgeHost::kMaxLinks >= bridge_slots::kCount);
 }
 
 int main() {
@@ -538,6 +600,9 @@ int main() {
   RUN_TEST(test_names);
   RUN_TEST(test_vocalizer_can_at_node_50_is_a_bridge);
   RUN_TEST(test_each_id_takes_only_its_own_board);
+  RUN_TEST(test_a_full_block_of_maestrocans_is_found);
+  RUN_TEST(test_a_droidcanbridge_in_maestrocans_block_is_ignored);
+  RUN_TEST(test_a_maestrocan_that_changes_id_is_found_by_its_label);
   RUN_TEST(test_bridge_slots_map_ids_both_ways);
   return UNITY_END();
 }
