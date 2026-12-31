@@ -1512,10 +1512,12 @@ void test_info_json_estop_and_dome_status() {
                                 0, 0, false, false, false, true, 90,
                                 nullptr, nullptr, false, false, false, nullptr,
                                 "power on", false, false,
-                                true, "obstructed", true, true, "FAULT \"X\"");
+                                true, "obstructed", true, true, "FAULT \"X\"",
+                                -1, -1, false, false, 4);
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"estop\":true,"));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_state\":\"obstructed\","));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_hall_active\":true,"));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_hall_count\":4,"));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_homing_failed\":true,"));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"dome_error\":\"FAULT \\\"X\\\"\","));
 }

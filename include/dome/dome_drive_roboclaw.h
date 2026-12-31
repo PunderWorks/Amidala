@@ -281,6 +281,8 @@ public:
     }
     const char* stateStr() const { return stateName(fState); }
     bool  isHallActive()  const { return fHallPinWasLow; }
+    /** Times the hall sensor has seen the magnet since startup (debounced). */
+    uint32_t hallTriggerCount() const { return fHallTriggerCount; }
     bool  isHomingFailed() const { return fHomingFailed; }
     uint32_t lastRoboClawError() const {
         return fLastLoggedRoboClawError == 0xFFFFFFFFu ? 0u : fLastLoggedRoboClawError;
@@ -319,6 +321,9 @@ public:
         out.print(F(" cal="));
         out.print(isCalibrated() ? F("yes tpr=") : F("no"));
         if (isCalibrated()) out.print(fTicksPerDomeRev);
+        // The sensor's reading now, and how often it has fired since startup.
+        out.print(fHallPinWasLow ? F(" hall=MAGNET seen=") : F(" hall=none seen="));
+        out.print((int)hallTriggerCount());
         out.println();
     }
 
@@ -404,6 +409,7 @@ private:
 
     volatile bool     fHallTriggered      = false;
     volatile bool     fHallEverTriggered  = false;
+    volatile uint32_t fHallTriggerCount   = 0;
     volatile uint32_t fHallLastTriggerMs  = 0;
     // Commanded speed at the ISR's true trigger instant, snapshotted
     // alongside fHallLastTriggerMs -- processHallTrigger() uses this (not

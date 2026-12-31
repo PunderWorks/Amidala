@@ -50,6 +50,20 @@ test('describeHallSensor distinguishes non-RoboClaw, active magnet, obstructed, 
   assert.equal(D.describeHallSensor({dome_state: 'manual', dome_homed: false}).level, 'low');
 });
 
+test('describeHallSensor and the homing alert say whether the magnet was ever seen', () => {
+  const failed = {dome_state: 'manual', dome_homing_failed: true};
+  assert.match(D.describeHallSensor({...failed, dome_hall_count: 0}).note, /never seen since startup/);
+  assert.match(D.describeHallSensor({...failed, dome_hall_count: 1}).note, /seen once since startup/);
+  assert.match(D.describeHallSensor({...failed, dome_hall_count: 5}).note, /seen 5 times since startup/);
+  // Waiting to home (the dome isn't enabled yet) shows it too.
+  assert.match(D.describeHallSensor({dome_state: 'homing'}).note, /never seen/);
+  assert.match(D.describeHallSensor({dome_state: 'homing', dome_hall_active: true, dome_hall_count: 2}).note, /2 times/);
+
+  const detail = (n) => D.collectErrors({...failed, dome_hall_count: n})[0].detail;
+  assert.match(detail(0), /5 V supply/);
+  assert.match(detail(2), /sensor works/);
+});
+
 test('collectErrors returns empty for healthy droid and reports every fault condition', () => {
   assert.equal(
     D.collectErrors(
