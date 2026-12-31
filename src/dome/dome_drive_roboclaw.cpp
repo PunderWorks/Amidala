@@ -84,8 +84,10 @@ void DomeDriveRoboClaw::setup() {
     pinMode(fHallPin, INPUT_PULLUP);
     attachInterrupt(digitalPinToInterrupt(fHallPin), hallISR, CHANGE);
 
-    // Bring up the RoboClaw serial link and reset its encoder counters.
-    ROBOCLAW_SERIAL.begin(ROBOCLAW_BAUD_RATE);
+    // Bring up the RoboClaw serial link and reset its encoder counters. This
+    // reopens the port it was built with, on the pins it already has. Never
+    // open Serial1 by name here: when the link is on the other port, Serial1
+    // would come up on the core's default pins, over other headers.
     fRoboClaw.begin(ROBOCLAW_BAUD_RATE);
     fRoboClaw.ResetEncoders(fAddress);
 #endif
