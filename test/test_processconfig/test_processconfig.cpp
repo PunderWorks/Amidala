@@ -1101,8 +1101,12 @@ void test_dps_can_params_parse_and_clamp() {
     TEST_ASSERT_EQUAL(51, p.cannode);
     TEST_ASSERT_TRUE(parseCanNode("cannode=69", p.cannode));
     TEST_ASSERT_EQUAL(69, p.cannode);
-    TEST_ASSERT_TRUE(parseCanNode("cannode=100", p.cannode));
-    TEST_ASSERT_EQUAL(100, p.cannode);
+    // And MaestroCAN's block (100-119).
+    TEST_ASSERT_FALSE(parseCanNode("cannode=100", p.cannode));
+    TEST_ASSERT_FALSE(parseCanNode("cannode=119", p.cannode));
+    TEST_ASSERT_EQUAL(69, p.cannode);
+    TEST_ASSERT_TRUE(parseCanNode("cannode=120", p.cannode));
+    TEST_ASSERT_EQUAL(120, p.cannode);
     TEST_ASSERT_FALSE(canNodeIsBridges(punder_can::node_ids::kAmidala));
 }
 

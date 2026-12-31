@@ -1,5 +1,5 @@
 // Tests for sending text to a DroidCANBridge by label (can_bridge_sender.h),
-// on real PunderCAN nodes: Amidala's (AmidalaNode, AmidalaSerialHost,
+// on real PunderCAN nodes: Amidala's (AmidalaNode, CanBridgeHost,
 // CanBridges) and bridges built from the library's own SerialBridge, on an
 // in-memory bus. What reaches each bridge's UART is what its device gets.
 #include <string.h>
@@ -82,9 +82,9 @@ static uint32_t sNow = 1000;
 
 struct Rig {
   punder_can::AmidalaNode amidala;
-  punder_can::AmidalaSerialHost host;
+  CanBridgeHost host;
   CanBridges bridges;
-  CanBridgeSender *sender = new CanBridgeSender();  // ~31 KB: off the stack
+  CanBridgeSender *sender = new CanBridgeSender();  // large: off the stack
   Port pa;
   std::vector<Bridge *> boards;
 
@@ -416,6 +416,56 @@ void test_vocalizer_can_at_node_50_takes_text_and_replies() {
   TEST_ASSERT_EQUAL_UINT32(0, r.sender->stats(51).sent);
 }
 
+void test_maestro_packets_reach_a_maestrocan() {
+  Rig r;
+  Bridge m(104, kProfileMaestro, "maestro12-0001", 9600, "com.punderworks.maestrocan.mini12");
+  r.add(m);
+  r.run(4000);
+  const uint8_t move[] = {0x84, 0x02, 0x70, 0x2E};
+  CanBridgeSender::Outcome o = r.sender->sendMaestro("Maestro12-0001", move, sizeof(move));
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)o.result);
+  TEST_ASSERT_EQUAL(104, o.node);
+  r.run(1000);
+  TEST_ASSERT_EQUAL(sizeof(move), m.device.size());
+  TEST_ASSERT_EQUAL_MEMORY(move, m.device.data(), sizeof(move));
+}
+
+// A MaestroCAN's ID can pass to another board. Moves still waiting for the
+// first one must not reach the second.
+void test_moves_waiting_for_one_maestrocan_never_reach_another_at_its_id() {
+  Rig r;
+  Bridge a(100, kProfileMaestro, "maestro24-AAAA", 9600, "com.punderworks.maestrocan.mini24");
+  Bridge b(100, kProfileMaestro, "maestro24-BBBB", 9600, "com.punderworks.maestrocan.mini24");
+  r.add(a);
+  r.run(4000);
+  const uint8_t first[] = {0x84, 0x01, 0x70, 0x2E};
+  r.sender->sendMaestro("maestro24-AAAA", first, sizeof(first));
+  r.run(1000);
+  TEST_ASSERT_EQUAL(sizeof(first), a.device.size());
+  // A leaves the bus. Before Amidala notices, moves for it fill its buffer
+  // on the board's side and wait in Amidala.
+  a.node.stop();
+  a.bus.up = false;
+  r.boards.clear();
+  const uint8_t late[] = {0x84, 0x05, 0x00, 0x20};
+  for (int i = 0; i < 128; i++) r.sender->sendMaestro("maestro24-AAAA", late, sizeof(late));
+  TEST_ASSERT_TRUE(r.sender->linkFor(100).queued() > 0);
+  r.run(4000);
+  // B comes up at the same ID.
+  r.add(b);
+  r.run(6000);
+  uint8_t id;
+  TEST_ASSERT_EQUAL((int)CanBridges::Find::kFound, (int)r.bridges.find("maestro24-BBBB", &id));
+  TEST_ASSERT_EQUAL(0, b.device.size());
+  TEST_ASSERT_EQUAL(0, r.sender->linkFor(100).queued());
+  // B's own moves go through.
+  const uint8_t own[] = {0x84, 0x03, 0x10, 0x30};
+  TEST_ASSERT_EQUAL((int)Result::kQueued, (int)r.sender->sendMaestro("maestro24-BBBB", own, sizeof(own)).result);
+  r.run(1000);
+  TEST_ASSERT_EQUAL(sizeof(own), b.device.size());
+  TEST_ASSERT_EQUAL_MEMORY(own, b.device.data(), sizeof(own));
+}
+
 void test_result_text() {
   TEST_ASSERT_EQUAL_STRING("sent", CanBridgeSender::resultText(Result::kQueued));
   TEST_ASSERT_EQUAL_STRING("not sent: the e-stop is on", CanBridgeSender::resultText(Result::kEstop));
@@ -440,6 +490,8 @@ int main() {
   RUN_TEST(test_stats_count_what_each_bridge_was_sent);
   RUN_TEST(test_replies_from_a_claimed_bridge_reach_the_sink);
   RUN_TEST(test_vocalizer_can_at_node_50_takes_text_and_replies);
+  RUN_TEST(test_maestro_packets_reach_a_maestrocan);
+  RUN_TEST(test_moves_waiting_for_one_maestrocan_never_reach_another_at_its_id);
   RUN_TEST(test_result_text);
   return UNITY_END();
 }

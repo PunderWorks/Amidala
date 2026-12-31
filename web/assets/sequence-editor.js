@@ -1801,7 +1801,7 @@
         '<div class="field-hint">Sent to the device behind the bridge exactly as written, then the line ending. Auto adds CR, or nothing for an HCR Vocalizer or a Maestro.</div>' +
         '<button type="button" id="f-br-to-serial" class="sb-btn as-link">Send through Amidala’s serial routes instead</button></div>';
       if (SM.bridgeProfileId(ev.bridge, _network) === 3) {
-        h += '<div class="field-hint" style="grid-column:1 / -1">This bridge drives a Maestro, which takes binary packets rather than text. To move its servos, add it on the Servos page as a Maestro behind a DroidCANBridge.</div>';
+        h += '<div class="field-hint" style="grid-column:1 / -1">This bridge drives a Maestro, which takes binary packets rather than text. To move its servos, add it on the Servos page as a Maestro on CAN.</div>';
       }
       h += '<div id="seq-cmd-picker" class="seq-cmd-picker"></div>';
     } else if (ev.type === 'serial') {

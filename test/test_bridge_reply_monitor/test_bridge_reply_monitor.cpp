@@ -111,12 +111,20 @@ void test_vocalizer_can_replies_get_their_own_line() {
   TEST_ASSERT_EQUAL_STRING("vocalizer: HCR", line(1).text);
 }
 
+void test_a_maestrocan_reply_shows_under_its_label() {
+  BridgeReplyMonitor m;
+  feed(m, 119, "maestro24-7F3A", "ok\r", 100);
+  TEST_ASSERT_EQUAL(1, sMonCount);
+  TEST_ASSERT_EQUAL_STRING("maestro24-7F3A: ok", line(0).text);
+}
+
 void test_ids_outside_the_bridge_block_are_ignored() {
   BridgeReplyMonitor m;
   feed(m, 10, "amidala", "x\r", 100);
   feed(m, 49, "x", "x\r", 100);
   feed(m, 51, "x", "x\r", 100);
-  feed(m, 100, "x", "x\r", 100);
+  feed(m, 69, "x", "x\r", 100);
+  feed(m, 120, "x", "x\r", 100);
   m.feed(72, "psi", nullptr, 3, 100);
   TEST_ASSERT_EQUAL(0, sMonCount);
 }
@@ -132,6 +140,7 @@ int main() {
   RUN_TEST(test_a_relabelled_bridge_uses_its_new_name_from_the_next_line);
   RUN_TEST(test_binary_bytes_and_blank_lines_show_nothing);
   RUN_TEST(test_vocalizer_can_replies_get_their_own_line);
+  RUN_TEST(test_a_maestrocan_reply_shows_under_its_label);
   RUN_TEST(test_ids_outside_the_bridge_block_are_ignored);
   return UNITY_END();
 }

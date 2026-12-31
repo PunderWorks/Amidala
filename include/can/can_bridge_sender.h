@@ -6,8 +6,8 @@
 // The label is looked up in CanBridges (ignoring case). A label no online
 // bridge has, or one two bridges share, sends nothing and says why. Found,
 // the text and its line ending go to that bridge's port 0 through a
-// PunderCAN SerialLink, one per bridge ID in the 70-99 block and one for
-// Vocalizer CAN at node 50 (bridge_slots.h), added to the serial host the
+// PunderCAN SerialLink, one per tracked node ID (bridge_slots.h:
+// DroidCANBridge, MaestroCAN and Vocalizer CAN), added to the serial host the
 // first time it's used. The bytes pass through the bridge
 // untouched, so they're whatever the device behind it expects.
 //
@@ -17,6 +17,11 @@
 // tick() claims it again for every link that has been used. Bytes written
 // before the claim is answered wait in the link and go once the bridge gives
 // credit.
+//
+// A node ID can pass to another board (a MaestroCAN picks its own, and may
+// move). So bytes wait for a label, not an ID: a bridge that restarted or came
+// back isn't claimed until it has said who it is again, and bytes that waited
+// for a different label are dropped rather than sent to it.
 //
 // What a device behind a bridge sends back (an HCR query's answer, say)
 // reaches Amidala only on a link whose port it has claimed, so only from
@@ -33,6 +38,7 @@
 #include <new>
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
 
 #include "can/bridge_slots.h"
 #include "can/can_bridges.h"
@@ -142,6 +148,7 @@ public:
       if (!b || b->info != CanBridges::Info::kKnown) continue;
       const punder_can::NodeInfo *n = fNode->find(id(i));
       if (!n || !n->online) continue;
+      dropOthersBytes(i, *b);
       claim(i, *b);
     }
   }
@@ -200,6 +207,7 @@ private:
       if (!fHost->add(link(i))) return o;  // no room: can't happen with a link per bridge
       fUsed[i] = true;
     }
+    dropOthersBytes(i, *b);
     claim(i, *b);
     if (eol == sequence_store::BridgeEol::kAuto) eol = autoEol(b->profile);
     char end[3] = {};
@@ -217,6 +225,7 @@ private:
       fStats[i].refused++;
       return o;
     }
+    memcpy(fWaitingFor[i], b->label, sizeof(fWaitingFor[i]));
     o.written = link(i).write(data, len);
     o.written += link(i).write((const uint8_t *)end, endLen);
     o.result = Result::kQueued;
@@ -247,10 +256,24 @@ private:
     if (me.fReplySink) me.fReplySink(me.fReplyCtx, id(s.index), data, len);
   }
 
-  // Configure, unless the port is claimed or a claim is on its way.
+  // Whether the board at b's ID has restarted or come back and hasn't yet
+  // said who it is: b still holds what the last one there said.
+  bool unconfirmed(const CanBridges::Bridge &b) const {
+    const punder_can::NodeInfo *n = fNode->find(b.id);
+    return b.refreshing || !n || n->refreshing;
+  }
+
+  // Drops bytes that waited for a board with another label.
+  void dropOthersBytes(uint8_t i, const CanBridges::Bridge &b) {
+    if (!link(i).queued() || unconfirmed(b)) return;
+    if (strcasecmp(fWaitingFor[i], b.label) != 0) discard(i);
+  }
+
+  // Configure, unless the port is claimed, a claim is on its way, or the
+  // board there may be a different one (tick() claims it once it's known).
   void claim(uint8_t i, const CanBridges::Bridge &b) {
     punder_can::SerialLink &l = link(i);
-    if (l.configured() || fClaiming[i]) return;
+    if (l.configured() || fClaiming[i] || unconfirmed(b)) return;
     if (l.configure(0, b.format, onConfigured, &fSlot[i])) fClaiming[i] = true;
   }
 
@@ -283,6 +306,7 @@ private:
   void *fReplyCtx = nullptr;
   alignas(punder_can::SerialLink) uint8_t fLinkMem[kLinks][sizeof(punder_can::SerialLink)];
   uint8_t fTx[kLinks][kTxBytes];
+  char fWaitingFor[kLinks][sizeof(CanBridges::Bridge::label)] = {};  // the label the queued bytes are for
   bool fUsed[kLinks] = {};
   bool fClaiming[kLinks] = {};
   Stats fStats[kLinks];

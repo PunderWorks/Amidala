@@ -1545,7 +1545,7 @@ var SequenceModel = (function () {
 
   // Command-library devices that sit behind a bridge of each profile, offered
   // first in the bridge step's command form. A Maestro takes binary packets
-  // (the Servos page's "Maestro behind a DroidCANBridge" sends those), and
+  // (the Servos page's "Maestro on CAN" sends those), and
   // the library has no HCR text commands, so both offer none; a Custom
   // bridge, or one whose profile isn't known, could have anything behind it.
   var BRIDGE_PROFILE_DEVICES = {1: ['astropixels'], 2: ['psipro'], 3: [], 4: []};
