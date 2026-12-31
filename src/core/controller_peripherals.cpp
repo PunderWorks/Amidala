@@ -122,6 +122,14 @@ bool AmidalaController::WcbMesh::send(uint8_t wcb, const char *command) {
   return ctrl && ctrl->fWCB.sendTo(wcb, command);
 }
 
+// Serial 2 as a general text port, whenever nothing else has it. Never over a
+// motor link: that is already open at its own baud by now.
+void AmidalaController::openAuxSerial() {
+  if (portClaimed(AmidalaConfig::serialPortHolders(params), SerialPortId::kSerial2)) return;
+  AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+  fAuxSerialOpen = true;
+}
+
 void AmidalaController::applyDpsSerialPorts() {
   for (uint8_t i = 0; i < kDpsSerialSlots; i++) {
     OptionalSerialPort want = params.dpsPort[i];
@@ -140,9 +148,8 @@ void AmidalaController::applyDpsSerialPorts() {
         params.dpsPort[1 - i] != old && params.maestroPort != old) {
       SerialPortId id = (old == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
       resolveSerialPort(id).end();
-      // Serial2 goes back to being the aux port if that's switched on.
-      if (id == SerialPortId::kSerial2 && params.auxserial3)
-        AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+      // Serial2 goes back to being the aux port.
+      if (id == SerialPortId::kSerial2) openAuxSerial();
     }
     fDpsTx[i].port = nullptr;
     fDpsSerial.attach(i + 1, nullptr);
@@ -199,9 +206,8 @@ void AmidalaController::applyMaestroPort() {
     if (!taken) {
       SerialPortId id = (old == OptionalSerialPort::kSerial2) ? SerialPortId::kSerial2 : SerialPortId::kSerial1;
       resolveSerialPort(id).end();
-      // Serial2 goes back to being the aux port if that's switched on.
-      if (id == SerialPortId::kSerial2 && params.auxserial3)
-        AUX_SERIAL.begin(params.serialbaud, SERIAL_8N1, AUX_SERIAL_RX_PIN, AUX_SERIAL_TX_PIN);
+      // Serial2 goes back to being the aux port.
+      if (id == SerialPortId::kSerial2) openAuxSerial();
     }
   }
   fMaestroSerial = nullptr;

@@ -536,7 +536,9 @@ bool AmidalaConfig::cfg_gesturetimeout(const char *cmd) {
   return intparam(cmd, "gesturetimeout=", P().gesturetimeout, 200, 5000);
 }
 bool AmidalaConfig::cfg_auxserial3(const char *cmd) {
-  return boolparam(cmd, "auxserial3=", P().auxserial3);
+  // Retired: Serial 2 is always on. Still accepted, and ignored, because every
+  // older config.txt and backup has the line.
+  return strncmp(cmd, "auxserial3=", 11) == 0;
 }
 bool AmidalaConfig::cfg_btcontrolleron(const char *cmd) {
   return boolparam(cmd, "btcontrolleron=", P().btcontrolleron);

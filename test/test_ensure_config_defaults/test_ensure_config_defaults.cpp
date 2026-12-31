@@ -30,7 +30,6 @@ static AmidalaParameters makeParams() {
     p.controllertype = 2;  // CONTROLLER_TYPE_BLUETOOTH -- distinct from the 0 default
     p.volumeChA = 61;
     p.volumeChB = 62;
-    p.auxserial3 = true;
     p.domedecelzone = 33;
     p.domeimu = false;
     p.domeerrlog = true;
@@ -182,7 +181,7 @@ void test_appends_all_when_file_has_none_of_the_keys() {
     TEST_ASSERT_TRUE(got.find("controllertype=2") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("volumeChA=61") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("volumeChB=62") != std::string::npos);
-    TEST_ASSERT_TRUE(got.find("auxserial3=y") != std::string::npos);
+    TEST_ASSERT_TRUE(got.find("auxserial3=") == std::string::npos);  // retired: not added
     TEST_ASSERT_TRUE(got.find("domedecelzone=33") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("domeimu=n") != std::string::npos);
     TEST_ASSERT_TRUE(got.find("domeerrlog=y") != std::string::npos);

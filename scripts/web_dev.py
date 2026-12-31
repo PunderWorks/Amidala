@@ -939,7 +939,7 @@ _info = {
     # port -- mirrors wifi_ap.cpp's handleApiInfo() for the default build
     # (RoboClaw dome on Serial1, Roboteq-PWM drive needs no serial port).
     "serial1_role": "roboclaw",
-    "serial2_role": "unused",
+    "serial2_role": "aux",
 }
 
 # Mock for the Debugging page's log viewer (issue #199) -- there's no

@@ -525,13 +525,6 @@ struct AmidalaParameters {
   // xbee_remote.h/drive_controllers.cpp.
   uint16_t gesturetimeout;
 
-  // ---- Aux serial (Serial2/AUX_SERIAL header, GPIO21 TX / GPIO38 RX) ------
-  // auxserial3: enable UART2 at startup even when nothing in this build
-  // claims it via domeSerialPort/driveSerialPort below (default false).
-  // Real hardware UART2, not software/bit-banged serial -- see AUX_SERIAL in
-  // pin_config.h.
-  bool    auxserial3;
-
   // ---- Reassignable dome/drive serial ports (issue #147) ------------------
   // Which physical UART (Serial1 or Serial2/AUX_SERIAL) the compiled-in
   // dome/drive subsystem's serial link uses. Only meaningful (and only shown
@@ -842,7 +835,6 @@ struct AmidalaParameters {
       B[19].action = ButtonAction::kVolumeStep;
       B[19].volstep.dir = 0;       // RightDown -> down
       B[19].volstep.target = 0;
-      auxserial3 = false;
       btcontrolleron = false;
       btpct[0][0] = '\0';
       btpct[1][0] = '\0';

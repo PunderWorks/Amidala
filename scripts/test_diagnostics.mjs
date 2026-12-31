@@ -164,6 +164,21 @@ test('summarizeNetwork summarizes CAN bus and registered CAPI boards', () => {
   assert.equal(v2.boardsLevel, 'high');
 });
 
+test('summarizeNetwork says when CAN is switched off, and when nothing is on the bus', () => {
+  const net = {available: true, enabled: false, node: 10, bus: {state: 'off', bus_off: 0}, nodes: []};
+  const off = D.summarizeNetwork({can_available: true}, net, null);
+  assert.equal(off.canState, 'Turned off in Network settings');
+  assert.equal(off.canLevel, 'low');
+
+  // Regression: this was a green "Running — Node 10", as if a board were there.
+  const alone = D.summarizeNetwork({can_available: true}, {...net, enabled: true, bus: {state: 'running', bus_off: 0}}, null);
+  assert.equal(alone.canState, 'On, no boards found');
+  assert.equal(alone.canLevel, 'low');
+
+  const fault = D.summarizeNetwork({can_available: true}, {...net, enabled: true, bus: {state: 'running', bus_off: 1}}, null);
+  assert.equal(fault.canLevel, 'danger');
+});
+
 test('collectErrors raises TELEM fault and warning alerts for registered boards', () => {
   const errs = D.collectErrors(null, null, null, {
     boards: [
