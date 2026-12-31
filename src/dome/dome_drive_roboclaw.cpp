@@ -418,6 +418,7 @@ void DomeDriveRoboClaw::onHallTrigger() {
     if (fHallEverTriggered && (uint32_t)(now - fHallLastTriggerMs) < kHallDebounceMs)
         return;  // debounce: ignore rapid re-triggers
     fHallEverTriggered      = true;
+    fHallTriggerCount       = fHallTriggerCount + 1;
     fHallLastTriggerMs      = now;
     // Snapshot commanded speed at the true trigger instant, alongside the
     // timestamp -- processHallTrigger() may not run until well after this,

@@ -92,10 +92,12 @@ static void handleApiInfo() {
     const char* domeState = sCtrl->fDomeDrive->stateStr();
     bool domeHallActive = sCtrl->fDomeDrive->isHallActive();
     bool domeHomingFailed = sCtrl->fDomeDrive->isHomingFailed();
+    uint32_t domeHallCount = sCtrl->fDomeDrive->hallTriggerCount();
 #else
     const char* domeState = nullptr;
     bool domeHallActive = false;
     bool domeHomingFailed = false;
+    uint32_t domeHallCount = 0;
     const char* domeErr = nullptr;
 #endif
     const int snipsRightBatt = (snips && sCtrl->fSnipsRight.isConnected())
@@ -131,7 +133,7 @@ static void handleApiInfo() {
                       sCtrl->isEstopActive(),
                       domeState, domeHallActive, domeHomingFailed, domeErr,
                       snipsRightBatt, snipsLeftBatt,
-                      snipsRightCharging, snipsLeftCharging));
+                      snipsRightCharging, snipsLeftCharging, domeHallCount));
 }
 
 // Shared by handleApiEstop()/handleApiResume() below and the OTA upload

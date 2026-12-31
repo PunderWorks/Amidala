@@ -65,7 +65,8 @@ inline String buildInfoJson(const char* drive, const char* dome,
                              int snipsRightBatt = -1,
                              int snipsLeftBatt = -1,
                              bool snipsRightCharging = false,
-                             bool snipsLeftCharging = false) {
+                             bool snipsLeftCharging = false,
+                             uint32_t domeHallCount = 0) {
     auto appendOptStr = [](String& out, const char* key, const char* val) {
         out += "\"";
         out += key;
@@ -132,6 +133,7 @@ inline String buildInfoJson(const char* drive, const char* dome,
     else json += "null";
     json += ",";
     json += "\"dome_hall_active\":"; json += domeHallActive ? "true," : "false,";
+    json += "\"dome_hall_count\":"; json += String(domeHallCount); json += ",";
     json += "\"dome_homing_failed\":"; json += domeHomingFailed ? "true," : "false,";
     json += "\"dome_error\":";
     if (domeError && domeError[0]) json_text::appendString(json, domeError);

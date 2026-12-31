@@ -19,6 +19,14 @@
     return 'Not homed';
   }
 
+  // How often the sensor has seen the magnet since startup, so a sensor that
+  // never fires can be told from one the dome just isn't passing.
+  function hallSeen(info) {
+    var n = info.dome_hall_count || 0;
+    if (!n) return 'magnet never seen since startup';
+    return 'magnet seen ' + (n === 1 ? 'once' : n + ' times') + ' since startup';
+  }
+
   function describeHallSensor(info) {
     if (!info || (!info.dome_state && info.dome !== 'roboclaw')) {
       return { level: 'low', badge: 'NOT USED', note: 'Only used with RoboClaw dome drive' };
@@ -30,22 +38,22 @@
       return {
         level: 'high',
         badge: 'DETECTED',
-        note: info.dome_homed ? 'Magnet at sensor (homed)' : 'Magnet at sensor'
+        note: (info.dome_homed ? 'Magnet at sensor (homed)' : 'Magnet at sensor') + ', ' + hallSeen(info)
       };
     }
     if (info.dome_homing_failed) {
-      return { level: 'warn', badge: 'NOT DETECTED', note: 'Homing timed out — check sensor wiring' };
+      return { level: 'warn', badge: 'NOT DETECTED', note: 'Homing timed out, ' + hallSeen(info) };
     }
     if (info.dome_state === 'homing') {
-      return { level: 'warn', badge: 'HOMING', note: 'Sweeping for magnet' };
+      return { level: 'warn', badge: 'HOMING', note: 'Waiting for the magnet, ' + hallSeen(info) };
     }
     if (info.dome_state === 'calibrating') {
       return { level: 'high', badge: 'CALIBRATING', note: 'Counting revolutions' };
     }
     if (info.dome_homed) {
-      return { level: 'high', badge: 'CLEAR', note: 'Homed' };
+      return { level: 'high', badge: 'CLEAR', note: 'Homed, ' + hallSeen(info) };
     }
-    return { level: 'low', badge: 'CLEAR', note: 'Not homed' };
+    return { level: 'low', badge: 'CLEAR', note: 'Not homed, ' + hallSeen(info) };
   }
 
   function collectErrors(info, power, network, capi) {
@@ -101,7 +109,9 @@
       out.push({
         level: 'warn',
         title: 'Dome Homing Failed',
-        detail: 'Hall sensor was not detected during homing — check wiring.',
+        detail: info.dome_hall_count
+          ? 'The hall sensor works, but didn\u2019t see the magnet during homing. Check that the dome turns.'
+          : 'The hall sensor hasn\u2019t seen the magnet since startup. Check that the dome turns, and the sensor\u2019s wiring and 5 V supply.',
         href: '/config/drive#dome'
       });
     }

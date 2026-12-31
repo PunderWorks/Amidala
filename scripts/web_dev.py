@@ -945,6 +945,7 @@ _info = {
     "estop":        False,
     "dome_state":   "homed",
     "dome_hall_active":   False,
+    "dome_hall_count":   3,
     "dome_homing_failed": False,
     "dome_error":         None,
     # Which role (issue #147) actually occupies each reassignable physical
@@ -4363,6 +4364,7 @@ def build_demo_seed() -> dict:
         "estop":             False,
         "dome_state":        "homed",
         "dome_hall_active":  False,
+        "dome_hall_count":  3,
         "dome_homing_failed": False,
         "dome_error":        None,
         "audio":             cfg["audiohw"],

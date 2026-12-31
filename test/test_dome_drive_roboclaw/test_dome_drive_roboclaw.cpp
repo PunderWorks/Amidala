@@ -1328,6 +1328,38 @@ void test_hall_trigger_without_pending_flag_returns_false() {
     TEST_ASSERT_EQUAL_INT32(0, drive.getHomeEncoderTickForTest());
 }
 
+// The count Droid Status shows: one per pass of the magnet, however many times
+// the interrupt and the poll both report it.
+void test_hall_trigger_count_counts_each_pass_once() {
+    auto drive = make_drive();
+    TEST_ASSERT_EQUAL_UINT32(0, drive.hallTriggerCount());
+    mock_millis_value = 0xFFFFFFF0u;  // and across millis() rollover
+    drive.onHallTrigger();
+    drive.onHallTrigger();
+    TEST_ASSERT_EQUAL_UINT32(1, drive.hallTriggerCount());
+    mock_millis_value = 0x00000010u;  // 32 ms later: still the same pass
+    drive.onHallTrigger();
+    TEST_ASSERT_EQUAL_UINT32(1, drive.hallTriggerCount());
+    mock_millis_value = 0x00000100u;
+    drive.onHallTrigger();
+    TEST_ASSERT_EQUAL_UINT32(2, drive.hallTriggerCount());
+}
+
+// dome=status is the way to check the sensor over serial.
+void test_status_line_shows_the_hall_sensor() {
+    struct Text : public Print {
+        std::string s;
+        size_t write(uint8_t c) override { s += (char)c; return 1; }
+    };
+    auto drive = make_drive();
+    Text before, after;
+    drive.printStatus(before);
+    TEST_ASSERT_TRUE(before.s.find("hall=none seen=0") != std::string::npos);
+    drive.onHallTrigger();
+    drive.printStatus(after);
+    TEST_ASSERT_TRUE(after.s.find("seen=1") != std::string::npos);
+}
+
 // ---- main -------------------------------------------------------------------
 
 // ---- dome_stick_speed() ------------------------------------------------------
@@ -1885,6 +1917,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_hall_trigger_reverse_direction_compensation);
     RUN_TEST(test_hall_trigger_uses_speed_at_trigger_not_current_speed);
     RUN_TEST(test_hall_trigger_without_pending_flag_returns_false);
+    RUN_TEST(test_hall_trigger_count_counts_each_pass_once);
+    RUN_TEST(test_status_line_shows_the_hall_sensor);
 
     RUN_TEST(test_stick_speed_deadband_and_direction);
     RUN_TEST(test_stick_speed_trigger_boosts_toward_full);
