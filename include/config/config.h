@@ -284,6 +284,7 @@ private:
 #  include "SD.h"
 #  include "SPI.h"
 #endif
+#include "config/config_file.h"  // dropV1PinRoles()
 
 /// Read config.txt from the SD card.
 /// Returns true if the SD initialised, the file opened, and all characters
@@ -304,6 +305,14 @@ bool readConfig(Console& console) {
         return false;
     }
     Serial.println("initialization done.");
+#if AMIDALA_BOARD == AMIDALA_BOARD_V2
+    // Before the file is read, so none of those lines apply.
+    if (int dropped = dropV1PinRoles()) {
+        console.print("config.txt came from a V1 board: removed ");
+        console.print(dropped);
+        console.println(" V1 pin settings. Check this board's on the Pins page");
+    }
+#endif
     File conf = SD.open("/config.txt");
     if (conf) {
         while (conf.available()) {

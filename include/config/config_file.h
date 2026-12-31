@@ -146,6 +146,87 @@ inline bool rewriteConfigSection(const char* const* prefixes, size_t prefixCount
 // Returns false only on SD read/write failure; true (including when nothing
 // was missing) otherwise.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// dropV1PinRoles — on a V2 board, remove the pin settings a V1 board left in
+// /config.txt.
+//
+// "pin<N>role=" names a GPIO, and the boards wire them differently: V1's
+// Analog A2 is V2's Servo 1, and V1's Servo 2-4 are V2's GP 3-1. So a V1
+// file's lines either get refused or quietly turn the GP block into servos.
+//
+// Only V1 writes a line for GPIO 3, 39-42 or 47, so a file with one came from
+// a V1 board. Those lines always go. The GPIOs both boards have go too, unless
+// the file has already been used on a V2 board (it has a line for GPIO 7, 14
+// or 15) and the value isn't V1's default: then somebody chose it here.
+// Without the V1-only lines, later boots leave the file alone.
+//
+// Returns how many lines were removed; 0 also if the file can't be opened. If
+// the file can't be rewritten, returns 0 and leaves the settings to be read.
+// ---------------------------------------------------------------------------
+#if AMIDALA_BOARD == AMIDALA_BOARD_V2
+namespace config_file_detail {
+// The GPIO in an uncommented "pin<N>role=" line, or -1. *value is what follows.
+inline int pinRoleLine(const String& line, String* value) {
+    unsigned pin = 0;
+    int used = 0;
+    if (sscanf(line.c_str(), "pin%3urole=%n", &pin, &used) != 1 || used == 0) return -1;
+    *value = line.substring(used);
+    value->trim();
+    return (int)pin;
+}
+inline bool isV1OnlyPin(int pin) {
+    return pin == 3 || (pin >= 39 && pin <= 42) || pin == 47;
+}
+inline bool isV2OnlyPin(int pin) { return pin == 7 || pin == 14 || pin == 15; }
+inline bool isV1DefaultRole(int pin, const String& role) {
+    return role == ((pin == 1 || pin == 2) ? "analog" : "servo");
+}
+}  // namespace config_file_detail
+
+inline int dropV1PinRoles() {
+    const char* path = "/config.txt";
+    File f = SD.open(path, "r");
+    if (!f) return 0;
+    bool fromV1 = false, usedOnV2 = false;
+    String value;
+    while (f.available()) {
+        String line = f.readStringUntil('\n');
+        int pin = config_file_detail::pinRoleLine(line, &value);
+        fromV1 |= config_file_detail::isV1OnlyPin(pin);
+        usedOnV2 |= config_file_detail::isV2OnlyPin(pin);
+    }
+    f.close();
+    if (!fromV1) return 0;
+
+    f = SD.open(path, "r");
+    if (!f) return 0;
+    String out;
+    out.reserve(8192);
+    int dropped = 0;
+    while (f.available()) {
+        String line = f.readStringUntil('\n');
+        if (line.endsWith("\r")) line.remove(line.length() - 1);
+        int pin = config_file_detail::pinRoleLine(line, &value);
+        bool shared = pin == 1 || pin == 2 || (pin >= 4 && pin <= 6);
+        if (config_file_detail::isV1OnlyPin(pin) ||
+            (shared && (!usedOnV2 || config_file_detail::isV1DefaultRole(pin, value)))) {
+            dropped++;
+            continue;
+        }
+        out += line;
+        out += '\n';
+    }
+    f.close();
+
+    SD.remove(path);
+    File wf = SD.open(path, "w");
+    if (!wf) return 0;
+    wf.print(out);
+    wf.close();
+    return dropped;
+}
+#endif
+
 namespace config_file_detail {
 inline void appendDefaultVal(unsigned idx, const AmidalaParameters& params, String& out) {
     auto fmtHex2 = [&out](uint8_t v) {
