@@ -1,3 +1,4 @@
+#include "config/serial_labels.h"
 #include "config_internal.h"
 
 void AmidalaConfig::init(AmidalaController *controller) {
@@ -347,7 +348,7 @@ void AmidalaConfig::showCurrentConfiguration() {
       fOutput->print(F("Power board "));
       fOutput->print(i + 1);
       fOutput->print(F(" serial: "));
-      fOutput->print(optionalSerialPortToString(params.dpsPort[i]));
+      fOutput->print(optionalSerialPortLabel(params.dpsPort[i]));
       if (params.dpsPort[i] == OptionalSerialPort::kWcb) {
         fOutput->print(F(" "));
         fOutput->println(params.dpsWcb[i][0] ? params.dpsWcb[i] : "(no WCB port set)");
@@ -357,7 +358,7 @@ void AmidalaConfig::showCurrentConfiguration() {
       }
     }
     fOutput->print(F("Maestro serial: "));
-    fOutput->print(optionalSerialPortToString(params.maestroPort));
+    fOutput->print(optionalSerialPortLabel(params.maestroPort));
     fOutput->print(F(" @ "));
     fOutput->print(params.maestroBaud);
     fOutput->print(F(", device "));

@@ -5,6 +5,7 @@
 
 #include "arduino_mock.h"
 #include "config/pin_config.h"
+#include "config/serial_labels.h"
 #include "version.h"
 #include <unity.h>
 #include <string.h>
@@ -15,8 +16,16 @@ void tearDown(void) {}
 void test_built_for_v2() {
     TEST_ASSERT_EQUAL(AMIDALA_BOARD_V2, AMIDALA_BOARD);
     TEST_ASSERT_EQUAL_STRING("2.0", BOARD_REV);
-    TEST_ASSERT_EQUAL_STRING("Serial 3", MAIN_SERIAL_LABEL);
-    TEST_ASSERT_EQUAL_STRING("S3", MAIN_SERIAL_TAG);  // Serial Monitor tag, silkscreen SERIAL 3
+    // The silkscreen counts from 1: main (WCB), RoboClaw, extra.
+    TEST_ASSERT_EQUAL_STRING("Serial 1", MAIN_SERIAL_LABEL);
+    TEST_ASSERT_EQUAL_STRING("S1", MAIN_SERIAL_TAG);
+    TEST_ASSERT_EQUAL_STRING("Serial 2", UART1_SERIAL_LABEL);
+    TEST_ASSERT_EQUAL_STRING("S2", UART1_SERIAL_TAG);
+    TEST_ASSERT_EQUAL_STRING("Serial 3", UART2_SERIAL_LABEL);
+    TEST_ASSERT_EQUAL_STRING("S3", UART2_SERIAL_TAG);
+    TEST_ASSERT_EQUAL_STRING("Serial 1", optionalSerialPortLabel(OptionalSerialPort::kMain));
+    TEST_ASSERT_EQUAL_STRING("Serial 2", optionalSerialPortLabel(OptionalSerialPort::kSerial1));
+    TEST_ASSERT_EQUAL_STRING("Serial 3", optionalSerialPortLabel(OptionalSerialPort::kSerial2));
 }
 
 void test_servo_hall_and_gp_pins() {
@@ -32,12 +41,12 @@ void test_servo_hall_and_gp_pins() {
 }
 
 void test_serial_pins() {
-    TEST_ASSERT_EQUAL(39, SERIAL1_TX_PIN);   // SERIAL 1
-    TEST_ASSERT_EQUAL(40, SERIAL1_RX_PIN);
-    TEST_ASSERT_EQUAL(41, AUX_SERIAL_TX_PIN);  // SERIAL 2
-    TEST_ASSERT_EQUAL(42, AUX_SERIAL_RX_PIN);
-    TEST_ASSERT_EQUAL(43, SERIAL0_TX_PIN);   // SERIAL 3
-    TEST_ASSERT_EQUAL(44, SERIAL0_RX_PIN);
+    TEST_ASSERT_EQUAL(39, SERIAL0_TX_PIN);   // SERIAL 1: main / WCB
+    TEST_ASSERT_EQUAL(40, SERIAL0_RX_PIN);
+    TEST_ASSERT_EQUAL(41, SERIAL1_TX_PIN);   // SERIAL 2: RoboClaw
+    TEST_ASSERT_EQUAL(42, SERIAL1_RX_PIN);
+    TEST_ASSERT_EQUAL(43, AUX_SERIAL_TX_PIN);  // SERIAL 3: extra
+    TEST_ASSERT_EQUAL(44, AUX_SERIAL_RX_PIN);
 }
 
 void test_spi_sd_xbee_i2c_pins() {

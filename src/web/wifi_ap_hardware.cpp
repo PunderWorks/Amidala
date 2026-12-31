@@ -1,3 +1,4 @@
+#include "config/serial_labels.h"
 #include "wifi_ap_internal.h"
 #include "can/wcan_key_store.h"
 #include "esp_random.h"
@@ -665,7 +666,7 @@ static void handleApiPowerGet() {
             links.serialWcb[i] = true;
             links.wcbWrongCircuit[i] = sCtrl->dpsSerial().wcbWrongCircuit(i + 1);
         } else if (port != OptionalSerialPort::kNone) {
-            links.serialPorts[i] = port == OptionalSerialPort::kSerial2 ? "Serial 2" : "Serial 1";
+            links.serialPorts[i] = optionalSerialPortLabel(port);
         }
     }
     // The page sends the browser's clock, so the power log can carry real

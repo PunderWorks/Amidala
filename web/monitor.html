@@ -133,6 +133,19 @@ logEl.addEventListener('scroll', function() {
   _autoScroll = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 20;
 });
 
+// Line tag -> filter key. V1's tags are the keys; V2's silkscreen counts from
+// 1, so its S1 is the main port. Set from /api/info below.
+var _tagKeys = {};
+
+// Name a port's button as the board's silkscreen does.
+function namePort(key, tag, label, note) {
+  if (!tag) return;
+  _tagKeys[tag] = key;
+  var b = document.getElementById('f-' + key);
+  b.textContent = tag;
+  b.title = tag + ' — ' + label + note;
+}
+
 function portOf(text) {
   // Mesh traffic is tagged "MESH: ..." at the source (controller.h's TX log,
   // WCBClientController::poll()'s RX tag) -- mapped to the "WCB" filter key
@@ -141,13 +154,12 @@ function portOf(text) {
   // toggle, gated by the same tx/rx checks as every other port below. LOG is
   // Amidala's own console output (see console.cpp's teeConsoleToMonitor()),
   // tagged class 'i' server-side so it isn't also gated by the RX toggle.
-  // The main serial port is "S0" in the filter keys and the Send API on every
-  // board, but its lines carry the board's own name for it: S0 on V1, S3 on
-  // V2 and later (silkscreen SERIAL 3, /api/info's main_serial_tag).
+  // In the filter keys and the Send API the ports are S0 (main), S1 and S2 on
+  // every board, but their lines carry the board's own names (_tagKeys).
   var m = text.match(/^(S\d|MESH|LOG)/);
   if (!m) return null;
   if (m[1] === 'MESH') return 'WCB';
-  return m[1] === 'S3' ? 'S0' : m[1];
+  return _tagKeys[m[1]] || m[1];
 }
 
 function shouldShow(entry) {
@@ -308,12 +320,12 @@ fetch('/api/wcb/status').then(function(r) { return r.ok ? r.json() : null; }).th
 // has claimed it (see wifi_ap.cpp's handleApiInfo()).
 fetch('/api/info').then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
   if (!d) return;
-  // Name the main serial port's button as the board's silkscreen does.
+  namePort('S0', d.main_serial_tag, d.main_serial_label, ', the WCB/body controller serial. Also a Send destination.');
+  namePort('S1', d.serial1_tag, d.serial1_label, ' header');
+  namePort('S2', d.serial2_tag, d.serial2_label, ' header. Also a Send destination.');
+  renderLog();  // lines that arrived before the names did
   if (d.main_serial_tag) {
     var s0 = document.getElementById('f-S0');
-    s0.textContent = d.main_serial_tag;
-    s0.title = d.main_serial_tag + ' — ' + (d.main_serial_label || 'the main serial port')
-             + ', the WCB/body controller serial. Also a Send destination.';
     // A Maestro on the main port (maestroport=main): nothing to show or send.
     if (d.main_serial_role === 'maestro') {
       _sendEligible.S0 = false;

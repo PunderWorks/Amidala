@@ -1,3 +1,4 @@
+#include "config/serial_labels.h"
 #include "controller_internal.h"
 
 void AmidalaController::animatePower() {
@@ -185,7 +186,7 @@ void AmidalaController::applyDpsSerialPorts() {
     fConsole.print(F("Power board "));
     fConsole.print(i + 1);
     fConsole.print(F(" on "));
-    fConsole.println(optionalSerialPortToString(want));
+    fConsole.println(optionalSerialPortLabel(want));
   }
 }
 
@@ -227,7 +228,7 @@ void AmidalaController::applyMaestroPort() {
   beginSerialPort(id, baud);
   fMaestroSerial = &port;
   fConsole.print(F("Maestro on "));
-  fConsole.print(optionalSerialPortToString(want));
+  fConsole.print(optionalSerialPortLabel(want));
   fConsole.print(F(" @ "));
   fConsole.println(baud);
 }

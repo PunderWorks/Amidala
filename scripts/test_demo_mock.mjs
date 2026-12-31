@@ -250,7 +250,9 @@ test('resolveDemoHref handles root-relative page links across subpaths', () => {
 test('V2 demo seed has mainSerialLabel, no serial port conflicts, and native audio clips', () => {
   const eng = DemoMock.createDemoEngine(SEED, makeMemoryStorage());
   const cfg = JSON.parse(eng.handleRequest('GET', '/api/config').body);
-  assert.equal(cfg.mainSerialLabel, 'Serial 3');
+  assert.equal(cfg.mainSerialLabel, 'Serial 1');
+  assert.equal(cfg.serial1Label, 'Serial 2');
+  assert.equal(cfg.serial2Label, 'Serial 3');
 
   const physicalPorts = [cfg.domeserialport, cfg.dpsport1, cfg.dpsport2, cfg.maestroport]
     .filter((p) => p === 'serial1' || p === 'serial2');

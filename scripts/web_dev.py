@@ -31,7 +31,7 @@ _PORT        = 8080
 
 # Per-board pin pools -- mirror pin_assignment.h (kAssignablePins,
 # kAssignablePinLabels, kAssignablePinRoles) and params.h's defaultPinRoles()
-# (RoboClaw dome build), and board.h's MAIN_SERIAL_LABEL / version.h's BOARD_REV.
+# (RoboClaw dome build), and board.h's *_SERIAL_LABEL and _TAG / version.h's BOARD_REV.
 _ANY = ["dout", "analog", "ppm", "servo", "hall"]
 _SERVO_HDR = ["dout", "ppm", "servo"]
 _BOARDS = {
@@ -44,6 +44,8 @@ _BOARDS = {
                      "dout", "hall", "dout", "dout", "ppm"],
         "mainSerialLabel": "Serial 0",
         "mainSerialTag": "S0",
+        "serialLabels": ["Serial 1", "Serial 2"],
+        "serialTags": ["S1", "S2"],
         "board": "V1",
         "board_rev": "1.2",
     },
@@ -53,8 +55,10 @@ _BOARDS = {
                       "GP 1", "GP 2", "GP 3 / PPM", "Hall"],
         "pinAllowedRoles": [_SERVO_HDR] * 4 + [_ANY] * 3 + [["dout", "hall"]],
         "pinRoles": ["servo", "servo", "servo", "servo", "dout", "dout", "ppm", "hall"],
-        "mainSerialLabel": "Serial 3",
-        "mainSerialTag": "S3",
+        "mainSerialLabel": "Serial 1",
+        "mainSerialTag": "S1",
+        "serialLabels": ["Serial 2", "Serial 3"],
+        "serialTags": ["S2", "S3"],
         "board": "V2",
         "board_rev": "2.0",
     },
@@ -63,8 +67,10 @@ _BOARDS = {
         "pinLabels": ["Servo 1", "Servo 2", "Servo 3", "Servo 4", "Hall"],
         "pinAllowedRoles": [_SERVO_HDR] * 4 + [["dout", "hall"]],
         "pinRoles": ["servo", "servo", "servo", "servo", "hall"],
-        "mainSerialLabel": "Serial 3",
-        "mainSerialTag": "S3",
+        "mainSerialLabel": "Serial 1",
+        "mainSerialTag": "S1",
+        "serialLabels": ["Serial 2", "Serial 3"],
+        "serialTags": ["S2", "S3"],
         "board": "V2 Lite",
         "board_rev": "2.0",
     },
@@ -523,6 +529,8 @@ def parse_dev_config(path):
         "pinAllowedRoles": [list(a) for a in _BOARD["pinAllowedRoles"]],
         "pinRoles": list(_BOARD["pinRoles"]),
         "mainSerialLabel": _BOARD["mainSerialLabel"],
+        "serial1Label": _BOARD["serialLabels"][0],
+        "serial2Label": _BOARD["serialLabels"][1],
         "doutPins": [],
         "analogPins": [],
         "altbtn":        0,
@@ -910,6 +918,10 @@ _info = {
     "board_rev": _BOARD["board_rev"],
     "main_serial_label": _BOARD["mainSerialLabel"],
     "main_serial_tag": _BOARD["mainSerialTag"],
+    "serial1_label": _BOARD["serialLabels"][0],
+    "serial1_tag": _BOARD["serialTags"][0],
+    "serial2_label": _BOARD["serialLabels"][1],
+    "serial2_tag": _BOARD["serialTags"][1],
     "mcu":       "ESP32-S3 N16R8",
     "reset_reason": "watchdog",
     "reset_unexpected": True,
@@ -2513,7 +2525,7 @@ class _Handler(SimpleHTTPRequestHandler):
                 snap["can"] = {"enabled": on, "bus_on": bus_on, "node": int(_config.get("cannode", 10)),
                                "state": "running" if bus_on else "off",
                                "boards": sum(1 for c in snap["circuits"] if c.get("can_node") is not None) if on else 0}
-            labels = {"serial1": "Serial 1", "serial2": "Serial 2"}
+            labels = dict(zip(("serial1", "serial2"), _BOARD["serialLabels"]))
             ports = [_config["dpsport1"], _config["dpsport2"]]
             # A board on another WCB ("W2S3") goes over the mesh while WCB
             # Client runs (dps_serial_link.h's viaMesh()).
@@ -4273,6 +4285,8 @@ def build_demo_seed() -> dict:
         "pinAllowedRoles": copy.deepcopy(board["pinAllowedRoles"]),
         "pinRoles":        list(board["pinRoles"]),
         "mainSerialLabel": board["mainSerialLabel"],
+        "serial1Label": board["serialLabels"][0],
+        "serial2Label": board["serialLabels"][1],
         "controllertype":  1,          # Snips paired controllers
         "audiohw":         "native",   # V2 onboard audio player
         "can":             "y",
@@ -4340,6 +4354,10 @@ def build_demo_seed() -> dict:
         "can_available":     True,
         "main_serial_label": board["mainSerialLabel"],
         "main_serial_tag":   board["mainSerialTag"],
+        "serial1_label": board["serialLabels"][0],
+        "serial1_tag": board["serialTags"][0],
+        "serial2_label": board["serialLabels"][1],
+        "serial2_tag": board["serialTags"][1],
         "reset_reason":      "power on",
         "reset_unexpected":  False,
         "estop":             False,

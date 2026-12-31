@@ -39,17 +39,25 @@
 #define BOARD_NAME "V2"
 #endif
 
-// MAIN_SERIAL_LABEL: the silkscreen name of the UART0 header (GPIO43/44),
-// the fixed WCB / main serial out. Serial 1 and Serial 2 keep their names on
-// both boards. From V2 on the silkscreen is 1-indexed, so UART0 is SERIAL 3,
-// not V1's Serial 0. MAIN_SERIAL_TAG is its short name, as the Serial
-// Monitor tags that port's lines ("S3: ...").
+// The silkscreen names of the serial headers. MAIN is UART0, the fixed WCB /
+// main serial out; UART1 (the RoboClaw by default) and UART2 (the extra port)
+// are the reassignable two. V2's silkscreen counts from 1, so each name is one
+// up from V1's, in the same order. The TAGs are the short names the Serial
+// Monitor puts on each port's lines ("S1: ...").
 #if AMIDALA_BOARD == AMIDALA_BOARD_V1
-#define MAIN_SERIAL_LABEL  "Serial 0"
-#define MAIN_SERIAL_TAG    "S0"
+#define MAIN_SERIAL_LABEL   "Serial 0"
+#define MAIN_SERIAL_TAG     "S0"
+#define UART1_SERIAL_LABEL  "Serial 1"
+#define UART1_SERIAL_TAG    "S1"
+#define UART2_SERIAL_LABEL  "Serial 2"
+#define UART2_SERIAL_TAG    "S2"
 #elif AMIDALA_BOARD == AMIDALA_BOARD_V2
-#define MAIN_SERIAL_LABEL  "Serial 3"
-#define MAIN_SERIAL_TAG    "S3"
+#define MAIN_SERIAL_LABEL   "Serial 1"
+#define MAIN_SERIAL_TAG     "S1"
+#define UART1_SERIAL_LABEL  "Serial 2"
+#define UART1_SERIAL_TAG    "S2"
+#define UART2_SERIAL_LABEL  "Serial 3"
+#define UART2_SERIAL_TAG    "S3"
 #else
 #error "AMIDALA_BOARD must be AMIDALA_BOARD_V1 (1) or AMIDALA_BOARD_V2 (2)"
 #endif

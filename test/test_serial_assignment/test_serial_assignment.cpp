@@ -6,6 +6,7 @@
 // dependency.
 
 #include "config/serial_assignment.h"
+#include "config/serial_labels.h"
 #include <unity.h>
 
 void setUp(void)    {}
@@ -453,6 +454,16 @@ void test_apply_maestro_port_change_checks_live_but_not_while_loading() {
     TEST_ASSERT_EQUAL((int)OptionalSerialPort::kSerial1, (int)stored);
 }
 
+void test_labels_are_v1s_silkscreen_names() {
+    TEST_ASSERT_EQUAL_STRING("Serial 1", serialPortLabel(SerialPortId::kSerial1));
+    TEST_ASSERT_EQUAL_STRING("Serial 2", serialPortLabel(SerialPortId::kSerial2));
+    TEST_ASSERT_EQUAL_STRING("Serial 1", optionalSerialPortLabel(OptionalSerialPort::kSerial1));
+    TEST_ASSERT_EQUAL_STRING("Serial 2", optionalSerialPortLabel(OptionalSerialPort::kSerial2));
+    TEST_ASSERT_EQUAL_STRING("Serial 0", optionalSerialPortLabel(OptionalSerialPort::kMain));
+    TEST_ASSERT_EQUAL_STRING("wcb", optionalSerialPortLabel(OptionalSerialPort::kWcb));
+    TEST_ASSERT_EQUAL_STRING("none", optionalSerialPortLabel(OptionalSerialPort::kNone));
+}
+
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     UNITY_BEGIN();
@@ -493,5 +504,6 @@ int main(int argc, char** argv) {
     RUN_TEST(test_nothing_else_takes_the_main_port_from_the_maestro);
     RUN_TEST(test_sanitize_moves_the_maestro_off_a_needed_main_port);
     RUN_TEST(test_apply_maestro_port_change_checks_live_but_not_while_loading);
+    RUN_TEST(test_labels_are_v1s_silkscreen_names);
     return UNITY_END();
 }
