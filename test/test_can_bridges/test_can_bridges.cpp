@@ -533,6 +533,27 @@ void test_a_maestrocan_that_changes_id_is_found_by_its_label() {
   TEST_ASSERT_EQUAL(0, r.bridges.sharesLabel(*r.bridges.bridge(107)));
 }
 
+void test_a_maestrocans_channels_come_from_its_name() {
+  Rig r;
+  Bridge micro(100, kProfileMaestro, "micro", 9600, "com.punderworks.maestrocan.micro6");
+  Bridge mini(101, kProfileMaestro, "mini", 9600, "com.punderworks.maestrocan.mini18");
+  Bridge twinA(102, kProfileMaestro, "twin", 9600, "com.punderworks.maestrocan.mini12");
+  Bridge twinB(103, kProfileMaestro, "Twin", 9600, "com.punderworks.maestrocan.mini24");
+  Bridge bridge(73, kProfileMaestro, "bridge", 9600);
+  r.add(micro);
+  r.add(mini);
+  r.add(twinA);
+  r.add(twinB);
+  r.add(bridge);
+  r.run(4000);
+  TEST_ASSERT_EQUAL(6, r.bridges.maestroChannels("Micro"));
+  TEST_ASSERT_EQUAL(18, r.bridges.maestroChannels("mini"));
+  // Not known: a shared label, a DroidCANBridge, and no such board.
+  TEST_ASSERT_EQUAL(0, r.bridges.maestroChannels("twin"));
+  TEST_ASSERT_EQUAL(0, r.bridges.maestroChannels("bridge"));
+  TEST_ASSERT_EQUAL(0, r.bridges.maestroChannels("nope"));
+}
+
 void test_bridge_slots_map_ids_both_ways() {
   TEST_ASSERT_EQUAL(51, bridge_slots::kCount);
   TEST_ASSERT_TRUE(bridge_slots::has(50));
@@ -603,6 +624,7 @@ int main() {
   RUN_TEST(test_a_full_block_of_maestrocans_is_found);
   RUN_TEST(test_a_droidcanbridge_in_maestrocans_block_is_ignored);
   RUN_TEST(test_a_maestrocan_that_changes_id_is_found_by_its_label);
+  RUN_TEST(test_a_maestrocans_channels_come_from_its_name);
   RUN_TEST(test_bridge_slots_map_ids_both_ways);
   return UNITY_END();
 }

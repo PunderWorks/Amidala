@@ -1908,6 +1908,10 @@ _servos_store = {
         {"id": 2, "kind": "other", "board": "Periscope", "device": None,
          "channel_num": 0, "channel": "S1", "group": "Dome/Periscope",
          "label": "Dish Rotate", "closed": 1100, "open": 1900, "speed": 400},
+        # A MaestroCAN whose Maestro (a Mini 12) hasn't the channel.
+        {"id": 4, "kind": "bridge_maestro", "board": "maestro12-7F3A", "device": None,
+         "channel_num": 14, "channel": "CH14", "group": "Body/Arms",
+         "label": "Interface Arm", "closed": 1000, "open": 2000, "speed": 600},
         # A Maestro behind a DroidCANBridge (on --v2, with CAN on; the
         # sample bus has two bridges labelled body-maestro).
         {"id": 3, "kind": "bridge_maestro", "board": "body-maestro", "device": None,
@@ -1938,7 +1942,7 @@ _servos_store = {
             {"kind": "capi", "board": "BODY", "id": 3, "invert": False},
         ]},
     ],
-    "next_id": 4,
+    "next_id": 5,
 }
 
 
@@ -1996,6 +2000,11 @@ def _parse_member_list(csv_str):
 _MAESTRO_KINDS = ("maestro", "wcb_maestro", "bridge_maestro")
 
 
+# bridge_slots.h's kMaestroModels: a MaestroCAN's name gives its Maestro's size.
+_MAESTROCAN_CHANNELS = {"com.punderworks.maestrocan.micro6": 6, "com.punderworks.maestrocan.mini12": 12,
+                        "com.punderworks.maestrocan.mini18": 18, "com.punderworks.maestrocan.mini24": 24}
+
+
 def _servo_bridges():
     """The online bridges' labels, once each ignoring case (servos_json.h's
     "bridges"), and the online labels two bridges share."""
@@ -2010,7 +2019,8 @@ def _servo_bridges():
             dup.add(key)
             continue
         seen[key] = True
-        out.append({"label": b["label"], "maestro": b.get("profile_id") in (0, 3), "shared": False})
+        out.append({"label": b["label"], "maestro": b.get("profile_id") in (0, 3), "shared": False,
+                    "channels": _MAESTROCAN_CHANNELS.get(n.get("name"), 0)})
     for b in out:
         b["shared"] = b["label"].lower() in dup
     return out, dup
@@ -2279,7 +2289,7 @@ def _network_json():
             (76, {"info": "known", "label": "Body-Maestro", "profile": "Maestro", "profile_id": 3,
                   "baud": 9600, "format": "8N1", "host": 0, "shares": 73}),
             # MaestroCAN: a one-port bridge in 100-119, named by its Maestro's size.
-            (104, {"info": "known", "label": "maestro24-7F3A", "profile": "Maestro", "profile_id": 3,
+            (104, {"info": "known", "label": "maestro12-7F3A", "profile": "Maestro", "profile_id": 3,
                    "baud": 9600, "format": "8N1", "host": 0, "shares": 0}),
         ]:
             if b["info"] == "known":
@@ -2289,7 +2299,7 @@ def _network_json():
             if nid == 50:
                 n.update(name="com.punderworks.vocalizercan", sw="1.0", vcs="0c4e7a21")
             if nid == 104:
-                n.update(name="com.punderworks.maestrocan.mini24")
+                n.update(name="com.punderworks.maestrocan.mini12")
             if b["info"] == "bootloader":
                 n.update(sw="0.0", mode="maintenance", health="warning", uptime_s=40)
             d["nodes"].append(n)
@@ -3155,6 +3165,9 @@ class _Handler(SimpleHTTPRequestHandler):
                     if not hit["maestro"]:
                         self._text("not sent: that bridge isn't set up for a Maestro", 409)
                         return
+                    if hit["channels"] and m["channel_num"] >= hit["channels"]:
+                        self._text("not sent: that Maestro doesn't have that channel", 409)
+                        return
                 self._json({"ok": True})
                 return
             if op == "override":
@@ -3194,6 +3207,11 @@ class _Handler(SimpleHTTPRequestHandler):
                 is_m = kind in _MAESTRO_KINDS
                 ch_num = int(ch_raw) if (is_m and ch_raw.isdigit()) else 0
                 ch_txt = f"CH{ch_num}" if is_m else ch_raw
+                hit = next((b for b in _servo_bridges()[0] if kind == "bridge_maestro"
+                            and not b["shared"] and b["label"].lower() == board.lower()), None)
+                if hit and hit["channels"] and ch_num >= hit["channels"]:
+                    self._text("the Maestro on %s has channels 0 to %d" % (board, hit["channels"] - 1), 400)
+                    return
                 entry = {
                     "id": sid, "kind": kind, "board": board, "device": dev,
                     "channel_num": ch_num, "channel": ch_txt,

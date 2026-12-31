@@ -43,6 +43,8 @@ static void handleApiServos() {
         list += "{\"label\":";
         json_text::appendString(list, b.label);
         list += CanBridgeSender::takesMaestro(b.profile) ? ",\"maestro\":true" : ",\"maestro\":false";
+        list += ",\"channels\":";  // a MaestroCAN's Maestro's; 0: not known
+        list += String((unsigned)b.channels);
         list += bridges.sharesLabel(b) ? ",\"shared\":true}" : ",\"shared\":false}";
     }
     list += ']';
@@ -312,6 +314,15 @@ static void handleApiServosManual() {
         if (!parseU16Arg(chStr, maestro::kMaxChannel, ch)) {
             sServer.send(400, "text/plain", "Maestro channel must be 0 to 23"); return;
         }
+#if AMIDALA_HAS_CAN
+        // A MaestroCAN on the bus has said how many channels its Maestro has.
+        uint8_t channels = m.kind == servo_store::ManualKind::kBridgeMaestro
+                               ? sCtrl->canBridges().maestroChannels(m.board) : 0;
+        if (channels && ch >= channels) {
+            String why = "the Maestro on " + board + " has channels 0 to " + String((unsigned)(channels - 1));
+            sServer.send(400, "text/plain", why); return;
+        }
+#endif
         m.channelNum = (uint8_t)ch;
     } else {
         if (!chStr.length() || chStr.length() > servo_store::kMaxChannelLen) {

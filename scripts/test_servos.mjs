@@ -275,3 +275,31 @@ test('a Maestro behind a DroidCANBridge: link notes, form and badge', () => {
   // Groups can hold it, like any Maestro.
   assert.deepEqual(Object.assign({}, S.itemToMember(it)), {kind: 'manual', board: '', id: 7, invert: false});
 });
+
+test('a MaestroCAN limits channels to its Maestro\u2019s size', () => {
+  const servo = (id, board, ch) => ({id, kind: 'bridge_maestro', board, device: null, channel_num: ch, channel: 'CH' + ch,
+    group: 'Body/Arms', label: 'Arm ' + id, closed: 1000, open: 2000, speed: 500});
+  const data = {stopped: false, amidala: [], boards: [], has_can: true, can_ready: true,
+    manual: [servo(1, 'Mini', 11), servo(2, 'mini', 12), servo(3, 'bridge', 23)],
+    bridges: [{label: 'mini', maestro: true, channels: 12}, {label: 'bridge', maestro: true, channels: 0},
+      {label: 'twin', maestro: true, channels: 6, shared: true}]};
+
+  assert.equal(S.maestroMaxChannel('bridge_maestro', 'MINI', data), 11);
+  // 23 when the size isn't known.
+  assert.equal(S.maestroMaxChannel('bridge_maestro', 'bridge', data), 23);
+  assert.equal(S.maestroMaxChannel('bridge_maestro', 'twin', data), 23);
+  assert.equal(S.maestroMaxChannel('bridge_maestro', 'unplugged', data), 23);
+  assert.equal(S.maestroMaxChannel('maestro', 'mini', data), 23);
+  assert.equal(S.maestroMaxChannel('bridge_maestro', 'mini', null), 23);
+
+  assert.equal(S.canMoveManual(data.manual[0], data), true);
+  assert.equal(S.canMoveManual(data.manual[1], data), false);
+  assert.match(S.manualLinkNote(data.manual[1], data), /has channels 0–11, not 12/);
+  assert.equal(S.canMoveManual(data.manual[2], data), true);
+
+  const row = S.groupsHtml(S.groupItems(S.normalize(data)), {editingId: 'manual:2', pctById: {}});
+  assert.match(row, /Channel \(0–11\)/);
+  assert.match(row, /name="channel" type="number" min="0" max="11"/);
+  assert.match(S.addFormHtml({kind: 'bridge_maestro', maxChannel: 5}), /Channel \(0–5\)/);
+  assert.match(S.addFormHtml({kind: 'maestro'}), /max="23"/);
+});

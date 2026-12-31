@@ -165,7 +165,7 @@ bool AmidalaController::moveBridgeMaestroServo(const servo_store::ManualServo &m
   uint8_t bytes[maestro::kMaxMove];
   uint8_t len = maestro::moveBytes(m.hasDevice ? m.device : maestro::kDefaultDevice, m.channelNum,
                                    targetQuarterUs, maestroSpeed, bytes);
-  CanBridgeSender::Outcome o = params.can ? fCanBridgeSender.sendMaestro(m.board, bytes, len)
+  CanBridgeSender::Outcome o = params.can ? fCanBridgeSender.sendMaestro(m.board, m.channelNum, bytes, len)
                                           : CanBridgeSender::Outcome();
   char what[96];
   snprintf(what, sizeof(what), "%s: Maestro CH%u to %u.%02u us", m.board, (unsigned)m.channelNum,
