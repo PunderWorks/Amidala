@@ -86,6 +86,9 @@ inline String buildInfoJson(const char* drive, const char* dome,
     // The main serial port's name and the tag its Serial Monitor lines carry.
     json += "\"main_serial_label\":\"" MAIN_SERIAL_LABEL "\",";
     json += "\"main_serial_tag\":\"" MAIN_SERIAL_TAG "\",";
+    // The same for the two reassignable ports.
+    json += "\"serial1_label\":\"" UART1_SERIAL_LABEL "\",\"serial1_tag\":\"" UART1_SERIAL_TAG "\",";
+    json += "\"serial2_label\":\"" UART2_SERIAL_LABEL "\",\"serial2_tag\":\"" UART2_SERIAL_TAG "\",";
     // What's on it: "wcb" (the WCB or body controller, the default) or
     // "maestro" (maestroport=main), when the Serial Monitor can't send there.
     json += "\"main_serial_role\":\"";
@@ -781,8 +784,11 @@ inline String buildFullConfigJson(const AmidalaParameters& p) {
     json += optionalSerialPortToString(p.maestroPort);
     json += "\",\"maestrobaud\":" + String(p.maestroBaud);
     json += ",\"maestrodev\":" + String(p.maestroDev);
-    // Silkscreen name of the fixed UART0 header (WCB / main serial out).
+    // Silkscreen names: the fixed UART0 header (WCB / main serial out), and
+    // the ports the settings call serial1 and serial2.
     json += ",\"mainSerialLabel\":\"" MAIN_SERIAL_LABEL "\"";
+    json += ",\"serial1Label\":\"" UART1_SERIAL_LABEL "\"";
+    json += ",\"serial2Label\":\"" UART2_SERIAL_LABEL "\"";
 
     json += "}";
     return json;

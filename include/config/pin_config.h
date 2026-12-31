@@ -54,6 +54,12 @@
 #define ANALOG1_PIN  1   // ADC1_0
 #define ANALOG2_PIN  2   // ADC1_1
 
+// ---- Serial0 (UART0 / Serial 0 header) --------------------------------------
+// The WCB / main serial out.
+
+#define SERIAL0_RX_PIN  44
+#define SERIAL0_TX_PIN  43
+
 // ---- Serial1 (UART1 / Serial 1 header) --------------------------------------
 // GPIO17 TX / GPIO18 RX. Real hardware UART1; explicit pins required since
 // ESP32-S3 UART1 has no hardware-fixed default pins. Reassignable (issue
@@ -109,17 +115,26 @@
 #define ANALOG1_PIN  GP1_PIN
 #define ANALOG2_PIN  GP2_PIN
 
-// ---- Serial1 (UART1 / SERIAL 1 header) --------------------------------------
+// ---- Serial0 (UART0 / SERIAL 1 header) --------------------------------------
+// The WCB / main serial out. Not UART0's default pins (GPIO43/44): the ROM
+// prints its boot log there at every reset, and here the WCB doesn't see it.
+// Never end() this port and reopen it without pins: it would go back to them.
+
+#define SERIAL0_TX_PIN  39
+#define SERIAL0_RX_PIN  40
+
+// ---- Serial1 (UART1 / SERIAL 2 header) --------------------------------------
 // Reassignable (issue #147) between the dome and drive serial links -- see
 // serial_assignment.h.
 
-#define SERIAL1_TX_PIN  39
-#define SERIAL1_RX_PIN  40
+#define SERIAL1_TX_PIN  41
+#define SERIAL1_RX_PIN  42
 
-// ---- AUX serial (UART2 / SERIAL 2 header) -----------------------------------
+// ---- AUX serial (UART2 / SERIAL 3 header) -----------------------------------
+// The extra port. Whatever is on it hears the ROM's boot log at every reset.
 
-#define AUX_SERIAL_TX_PIN  41
-#define AUX_SERIAL_RX_PIN  42
+#define AUX_SERIAL_TX_PIN  43
+#define AUX_SERIAL_RX_PIN  44
 
 // ---- XBee and the SPI header's chip select ----------------------------------
 // ATTN has a 10 kΩ pull-up on the board. V2 has no XBee SLEEP line.
@@ -171,17 +186,15 @@
 
 // ---- Serial port assignments ------------------------------------------------
 // Serial  = USB-CDC console  (ARDUINO_USB_CDC_ON_BOOT=1)
-// Serial0 = UART0 GPIO43/44  WCB / body controller out  (was Serial3 on Mega;
-//           silkscreen "Serial 0" on V1, "SERIAL 3" on V2)
+// Serial0 = UART0            WCB / body controller out   (SERIAL0_*_PIN above;
+//           was Serial3 on Mega)
 // Serial1 = UART1            dome or drive serial link  (SERIAL1_*_PIN above)
 // Serial2 = UART2            AUX_SERIAL                  (AUX_SERIAL_*_PIN above)
+// The silkscreen counts from 0 on V1 and from 1 on V2 (board.h's *_SERIAL_LABEL).
 //
 // Always pass explicit pin args to Serial0/Serial1.begin(): on ESP32-S3 the
 // GPIO matrix routes UARTs to whatever pins you specify, and board-variant
 // defaults may not match the Amidala PCB wiring.
-
-#define SERIAL0_RX_PIN  44   // UART0 RX — WCB / body controller out
-#define SERIAL0_TX_PIN  43   // UART0 TX
 
 #define CONSOLE_SERIAL  Serial   // USB-CDC
 
@@ -193,5 +206,5 @@
 // AmidalaFirmware.ino), still genuinely conflicts.
 #if !defined(RDH_SERIAL)
 #undef  SERIAL
-#define SERIAL  Serial0          // UART0, GPIO43/44 — WCB serial out
+#define SERIAL  Serial0          // UART0 — WCB serial out
 #endif

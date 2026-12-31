@@ -44,7 +44,8 @@ arrive, these are still to do:
   - servo PWM on Servo 1–4;
   - the Hall input;
   - GP digital, analog and PPM in;
-  - all three serial ports (SERIAL 3 is the WCB / main serial out);
+  - all three serial ports: SERIAL 1 is the WCB / main serial out, SERIAL 2 the RoboClaw, and SERIAL 3
+    the extra port (it also carries the ESP32's boot log at every reset);
   - the XBee on SPI (CS GPIO21, ATTN GPIO47);
   - the microSD;
   - I2C;

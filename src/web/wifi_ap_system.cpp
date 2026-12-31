@@ -437,12 +437,12 @@ static void handleApiMonitorPost() {
     // portCarriesBinaryProtocol()'s matching check on the RX side above.
     if (sServer.arg("s1") == "1" && !portCarriesBinaryProtocol(SerialPortId::kSerial1)) {
         sendSerialStringTo(Serial1, cmd.c_str(), params.serialdelim, params.serialeol);
-        monAppend(("S1: " + cmd).c_str(), 't');
+        monAppend((UART1_SERIAL_TAG ": " + cmd).c_str(), 't');
     }
     if (sCtrl->auxSerialOpen() && sServer.arg("s2") == "1" &&
         !portCarriesBinaryProtocol(SerialPortId::kSerial2)) {
         sendSerialStringTo(AUX_SERIAL, cmd.c_str(), params.serialdelim, params.serialeol);
-        monAppend(("S2: " + cmd).c_str(), 't');
+        monAppend((UART2_SERIAL_TAG ": " + cmd).c_str(), 't');
     }
     if (sServer.arg("wcb") == "1") {
         // Explicit manual selection -- always attempt the mesh regardless of

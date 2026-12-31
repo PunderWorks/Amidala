@@ -23,15 +23,17 @@
 // Reassigns which physical UART (issue #147) each serial-consuming
 // subsystem's link uses -- e.g. "move the RoboClaw dome link from Serial 2
 // to Serial 1" -- not a general "any port, any protocol" tool. Only the two
-// ports the firmware can already open (Serial 1 / Serial 2, matching both
+// ports the firmware can already open (serial1 / serial2, matching both
 // the silkscreen printed on the header and the config.txt/serial_assignment.h
 // value strings -- no offset between them) are reassignable; the UART0 header
 // (the fixed WCB/body-controller main-out path, "Serial 0" on V1 and
-// "Serial 3" on V2 -- /api/config's mainSerialLabel) has its own destination toggle on
+// "Serial 1" on V2 -- /api/config's mainSerialLabel) has its own destination toggle on
 // the Connectivity page and I2C is fixed. Hand-built (like pins.html) rather
 // than schema-driven, since each row's visibility and the OTHER row's
 // current value both depend on live server state.
 
+// The board's silkscreen names for the ports the settings call serial1 and
+// serial2: Serial 1 and 2 on V1, Serial 2 and 3 on V2 (render() sets them).
 var PORT_LABELS = {serial1: 'Serial 1', serial2: 'Serial 2'};
 
 function domeNeedsSerial(d) { return d.domehw === 'roboclaw' || d.domehw === 'saber'; }
@@ -148,7 +150,7 @@ function dpsRows(d) {
 }
 
 // ---- Pololu Maestro (maestroport, issue #275) --------------------------------
-// A Maestro wired to Amidala's own Serial 1 or 2, or to the main port on a
+// A Maestro wired to one of Amidala's own two spare ports, or to the main port on a
 // build with no WCB there. It gives way to the dome and drive links and the
 // power boards, so their ports aren't offered; the main port only while
 // nothing else needs it (HCR audio, a power board behind a WCB).
@@ -189,7 +191,7 @@ function maestroRows(d) {
   var main = d.mainSerialLabel || 'Serial 0';
   var full = maestroOptions(d).length === 1 && (!d.maestroport || d.maestroport === 'none');
   var busy = mainPortBusy(d);
-  var help = (full ? 'Serial 1 and Serial 2 are both in use (dome, drive or power boards), so a Maestro here needs one of them moved or set to None. '
+  var help = (full ? PORT_LABELS.serial1 + ' and ' + PORT_LABELS.serial2 + ' are both in use (dome, drive or power boards), so a Maestro here needs one of them moved or set to None. '
                      + 'Or wire the Maestro to a WCB instead. ' : '')
     + (d.maestroport === 'main'
        ? '<strong>The Maestro has ' + main + ', so nothing else is sent on it.</strong> Commands that aren’t for the Maestro '
@@ -252,6 +254,7 @@ function i2cRows(d) {
 
 function render() {
   var d = _configData;
+  PORT_LABELS = {serial1: d.serial1Label || 'Serial 1', serial2: d.serial2Label || 'Serial 2'};
   var rows = '';
   if (domeNeedsSerial(d)) rows += domeRow(d);
   if (driveNeedsSerial(d)) rows += driveRow(d);
@@ -270,7 +273,7 @@ function render() {
     + '(<code>SERIAL_BAUD</code>, 115200 by default).<br><br>'
     + 'To keep a port free, wire the board to a WCB instead and choose “Through a WCB”: both boards can share it.', 'Connecting a power board');
   var portsHelp = helpTip((d.mainSerialLabel || 'Serial 0') + ' is the main serial out, to a WCB or body controller (see Connectivity), unless the Maestro is on it.<br><br>'
-    + 'Serial 1 and Serial 2 here are the two ports to split between the dome and drive links. '
+    + PORT_LABELS.serial1 + ' and ' + PORT_LABELS.serial2 + ' here are the two ports to split between the dome and drive links. '
     + 'Each can be claimed by only one of them at a time, so choosing the port the other is using swaps the two.<br><br>'
     + 'A port a power board or the Maestro uses isn’t available to them until that is moved or set to None.', 'How the serial ports are shared');
   document.querySelector('main').innerHTML =

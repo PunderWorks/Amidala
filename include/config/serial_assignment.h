@@ -2,8 +2,8 @@
 // Pure validation logic for runtime dome/drive serial port reassignment
 // (issue #147).
 //
-// Model: the two reassignable hardware UARTs on this board -- Serial1
-// (GPIO17/18) and Serial2/AUX_SERIAL (GPIO21/38) -- form a 2-member pool.
+// Model: the two reassignable hardware UARTs on this board -- Serial1 and
+// Serial2/AUX_SERIAL (pins in pin_config.h) -- form a 2-member pool.
 // Each of the (at most two) serial-consuming subsystems in a given build --
 // the dome drive (RoboClaw or Sabertooth) and the drive system (Sabertooth
 // or Roboteq-serial/Roboteq-PWM-serial) -- picks one port from that pool.
@@ -126,7 +126,7 @@ inline bool applySerialPortChange(SerialPortId &domePort, SerialPortId &drivePor
 // in on Serial 0, which the WCB link already uses, so it holds no port and
 // both boards can be there at once.
 
-// kMain is the main serial port itself (UART0: Serial 0 on V1, SERIAL 3 on
+// kMain is the main serial port itself (UART0: Serial 0 on V1, SERIAL 1 on
 // V2), which only the Maestro can take: see the Maestro section below.
 enum class OptionalSerialPort : uint8_t { kNone, kSerial1, kSerial2, kWcb, kMain };
 

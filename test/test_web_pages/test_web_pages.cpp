@@ -867,7 +867,7 @@ void test_serial_ports_page_has_a_maestro_section() {
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "<code>MA,sub,4</code>"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "<code>;M11</code>"));
     TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "|maestroport|serialdelim|i2cenable)$/"));
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "Serial 1 and Serial 2 are both in use"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_SERIAL_PORTS, "PORT_LABELS.serial1 + ' and ' + PORT_LABELS.serial2 + ' are both in use"));
 }
 
 // A power board can sit behind a WCB instead: its WCB port replaces the
@@ -1759,11 +1759,13 @@ void test_info_json_contains_board_rev_and_mcu() {
 }
 
 // The Serial Monitor names the main serial port as the board's silkscreen
-// does: S0 / Serial 0 on V1 (this env), S3 / SERIAL 3 on V2 and later.
+// does: S0 / Serial 0 on V1 (this env), S1 / SERIAL 1 on V2 and later.
 void test_info_json_names_main_serial_port() {
     String json = buildInfoJson("roboteq-pwm", "roboclaw", "hcr", "amidala", "192.168.4.1");
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_label\":\"Serial 0\""));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_tag\":\"S0\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"serial1_label\":\"Serial 1\",\"serial1_tag\":\"S1\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"serial2_label\":\"Serial 2\",\"serial2_tag\":\"S2\""));
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"main_serial_role\":\"wcb\""));
 }
 
@@ -1794,10 +1796,12 @@ void test_serial_ports_page_offers_the_main_port_to_the_maestro() {
 }
 
 void test_monitor_page_uses_board_main_serial_tag() {
-    // S3-tagged lines (V2+) file under the main port's S0 filter key ...
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "return m[1] === 'S3' ? 'S0' : m[1];"));
-    // ... and its button is relabelled from /api/info.
-    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "s0.textContent = d.main_serial_tag;"));
+    // A line's tag is the board's name for the port (V2's S1 is the main
+    // port), looked up from what /api/info said, as are the buttons' names.
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "return _tagKeys[m[1]] || m[1];"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "namePort('S0', d.main_serial_tag"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "namePort('S1', d.serial1_tag"));
+    TEST_ASSERT_TRUE(contains(WEB_PAGE_MONITOR, "namePort('S2', d.serial2_tag"));
 }
 
 void test_info_json_drive_string_appears() {
@@ -2036,6 +2040,7 @@ void test_full_config_json_main_serial_label() {
     AmidalaParameters p = makeParams();
     String json = buildFullConfigJson(p);
     TEST_ASSERT_TRUE(contains(json.c_str(), "\"mainSerialLabel\":\"Serial 0\""));
+    TEST_ASSERT_TRUE(contains(json.c_str(), "\"serial1Label\":\"Serial 1\",\"serial2Label\":\"Serial 2\""));
 }
 
 void test_pin_pages_load_labels_from_config() {

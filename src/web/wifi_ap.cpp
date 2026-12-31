@@ -309,8 +309,8 @@ void AmidalaWiFiAP::handle() {
     static bool sMonInit = false;
     if (!sMonInit) {
         monDrainInit(sPortWCB.state, MAIN_SERIAL_TAG ": ");
-        monDrainInit(sPortS1.state, "S1: ");
-        monDrainInit(sPortAux.state, "S2: ");
+        monDrainInit(sPortS1.state, UART1_SERIAL_TAG ": ");
+        monDrainInit(sPortAux.state, UART2_SERIAL_TAG ": ");
         sMonInit = true;
     }
 
